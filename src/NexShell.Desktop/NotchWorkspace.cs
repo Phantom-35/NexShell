@@ -1,0 +1,501 @@
+using System.Runtime.InteropServices;
+using System.Windows.Threading;
+using NexShell.Core;
+using NexShell.Windows;
+
+namespace NexShell.Desktop;
+
+// One dispatcher owns presentation and each enabled adapter's lifetime.
+internal sealed class NotchWorkspace : IDisposable
+{
+    private readonly Dispatcher _dispatcher;
+    private readonly Action _openSettings;
+    private readonly Action<string, Exception?> _report;
+    private readonly DispatcherTimer _expiry = new(DispatcherPriority.Background);
+    private readonly DispatcherTimer _volumeWrite = new(DispatcherPriority.Input) { Interval = TimeSpan.FromMilliseconds(55) };
+    private readonly NotchState _state = new();
+    private AppSettings _settings = new();
+    private Display? _display;
+    private PixelRect? _fullscreen;
+    private InstalledApp[] _catalog = [];
+    private NotchWindow? _window;
+    private MediaSessions? _media;
+    private SystemAudio? _audio;
+    private SystemPower? _power;
+    private ConnectedBluetooth? _bluetooth;
+    private CancellationTokenSource? _brightnessLifetime;
+    private BrightnessStatus? _brightness;
+    private BluetoothSnapshot? _devices;
+    private BatteryStatus? _battery;
+    private OutputVolume? _volume;
+    private (string Endpoint, int Percent)? _pendingVolume;
+    private int _audioWork;
+    private bool _animate;
+    private bool _disposed;
+    private bool _brightnessBusy;
+
+    public event Action<MediaItem?, int>? ControlsChanged;
+    public (MediaItem? Item, int Count) Selection => (_state.Selected, _state.Sessions.Count);
+
+    public NotchWorkspace(Dispatcher dispatcher, Action openSettings, Action<string, Exception?> report)
+    {
+        _dispatcher = dispatcher;
+        _openSettings = openSettings;
+        _report = report;
+        _expiry.Tick += ExpiryTick;
+        _volumeWrite.Tick += VolumeWriteTick;
+    }
+
+    public void Update(AppSettings settings, Display? display, bool animate, PixelRect? fullscreen, InstalledApp[] catalog)
+    {
+        if (_disposed)
+            return;
+        bool probe = _settings.NotchBrightness != settings.NotchBrightness || _display?.Id != display?.Id;
+        _settings = settings;
+        _display = display;
+        _animate = animate;
+        _fullscreen = fullscreen;
+        _catalog = catalog;
+        if (!Enabled)
+        {
+            StopModules();
+            _window?.Suspend();
+            Render();
+            return;
+        }
+
+        _window ??= CreateWindow();
+        UpdateHidden();
+        ReconcileModules();
+        if (probe || _settings.NotchBrightness && _brightnessLifetime is null)
+            ProbeBrightness();
+        Render();
+    }
+
+    private bool Enabled => !_disposed && _settings.ShowNotch && _display is not null;
+
+    private NotchWindow CreateWindow()
+    {
+        var window = new NotchWindow();
+        window.OpenSettings += _openSettings;
+        window.ExpansionChanged += SetExpanded;
+        window.MediaCommand += (id, action, position) => _ = SendMedia(id, action, position);
+        window.SourceChanged += Select;
+        window.VolumeCommand += RequestVolume;
+        window.MuteCommand += ToggleMute;
+        window.BrightnessCommand += value => _ = WriteBrightness(value);
+        window.PowerChanged += ReadBattery;
+        return window;
+    }
+
+    private void ReconcileModules()
+    {
+        if (_settings.NotchMedia && _media is null)
+        {
+            var service = new MediaSessions(Post);
+            service.Changed += snapshot =>
+            {
+                if (_media != service)
+                    return;
+                _state.SetMedia(snapshot);
+                Render();
+            };
+            service.Unavailable += ex => _report("Windows-Mediensitzungen sind derzeit nicht verfügbar.", ex);
+            _media = service;
+            _ = service.RefreshAsync();
+        }
+        else if (!_settings.NotchMedia)
+            StopMedia();
+
+        if (_settings.NotchVolume && _audio is null)
+        {
+            try
+            {
+                _audio = new SystemAudio(() => QueueAudio(rebind: true), () => QueueAudio(rebind: false));
+                _volume = _audio.Rebind();
+            }
+            catch (Exception ex) when (ex is COMException or InvalidCastException or UnauthorizedAccessException)
+            {
+                StopAudio();
+                _report("Windows-Audio ist derzeit nicht verfügbar.", ex);
+            }
+        }
+        else if (!_settings.NotchVolume)
+            StopAudio();
+
+        if (_settings.NotchBattery && _power is null && _window is { } window)
+        {
+            _power = new SystemPower(window.AttachPower());
+            _battery = SystemPower.Read();
+        }
+        else if (!_settings.NotchBattery)
+            StopBattery();
+
+        if (_settings.NotchBluetooth && _bluetooth is null)
+        {
+            try
+            {
+                var service = new ConnectedBluetooth(Post);
+                service.Changed += snapshot => ReadBluetooth(service, snapshot);
+                _bluetooth = service;
+                service.Start();
+            }
+            catch (Exception ex) when (ex is COMException or InvalidOperationException or UnauthorizedAccessException)
+            {
+                StopBluetooth();
+                _report("Bluetooth-Status ist derzeit nicht verfügbar.", ex);
+            }
+        }
+        else if (!_settings.NotchBluetooth)
+            StopBluetooth();
+    }
+
+    private void StopMedia()
+    {
+        if (_media is null)
+            return;
+        _media.Dispose();
+        _media = null;
+        _state.SetMedia(new([], null));
+    }
+
+    private void StopAudio()
+    {
+        _volumeWrite.Stop();
+        _pendingVolume = null;
+        _audio?.Dispose();
+        _audio = null;
+        _volume = null;
+        _state.Clear(NotchNoticeKind.Volume);
+    }
+
+    private void StopBattery()
+    {
+        _power?.Dispose();
+        _power = null;
+        _window?.DetachPower();
+        _battery = null;
+        _state.Clear(NotchNoticeKind.Power);
+        _state.Clear(NotchNoticeKind.LowBattery);
+        _state.Clear(NotchNoticeKind.CriticalBattery);
+    }
+
+    private void StopBluetooth()
+    {
+        _bluetooth?.Dispose();
+        _bluetooth = null;
+        _devices = null;
+        _state.Clear(NotchNoticeKind.Bluetooth);
+    }
+
+    private void CancelBrightness()
+    {
+        _brightnessLifetime?.Cancel();
+        _brightnessLifetime?.Dispose();
+        _brightnessLifetime = null;
+        _brightness = null;
+        _brightnessBusy = false;
+    }
+
+    private void StopModules()
+    {
+        StopMedia();
+        StopAudio();
+        StopBattery();
+        StopBluetooth();
+        CancelBrightness();
+        _expiry.Stop();
+        _state.ClearNotices();
+        _state.Expanded = false;
+    }
+
+    private void Post(Action callback)
+    {
+        _dispatcher.BeginInvoke(DispatcherPriority.Background, () =>
+        {
+            if (!_disposed && Enabled)
+                callback();
+        });
+    }
+
+    private void QueueAudio(bool rebind)
+    {
+        int work = rebind ? 2 : 1;
+        if (Interlocked.Or(ref _audioWork, work) != 0)
+            return;
+
+        _dispatcher.BeginInvoke(DispatcherPriority.Background, () =>
+        {
+            int queued = Interlocked.Exchange(ref _audioWork, 0);
+            if (!_disposed && _audio is not null)
+                ReadAudio((queued & 2) != 0);
+        });
+    }
+
+    private void ReadAudio(bool rebind)
+    {
+        if (_audio is not { } audio)
+            return;
+        var previous = _volume;
+        _volume = rebind ? audio.Rebind() : audio.Read();
+        if (_volume is { } updated && updated != previous && previous?.Endpoint == updated.Endpoint)
+            Notice(NotchNoticeKind.Volume, "Systemlautstärke", updated.Muted ? "Stumm" : $"{updated.Percent} %");
+        else if (previous?.Endpoint != _volume?.Endpoint)
+            _state.Clear(NotchNoticeKind.Volume);
+        Render();
+    }
+
+    private void RequestVolume(int percent)
+    {
+        if (_volume is null)
+            return;
+        _pendingVolume = (_volume.Endpoint, percent);
+        if (!_volumeWrite.IsEnabled)
+            _volumeWrite.Start();
+    }
+
+    private void VolumeWriteTick(object? sender, EventArgs e)
+    {
+        _volumeWrite.Stop();
+        var target = _pendingVolume;
+        _pendingVolume = null;
+        if (_audio is not null && target is { } value && _audio.Rebind()?.Endpoint == value.Endpoint)
+        {
+            if (!_audio.SetVolume(value.Percent))
+                _report("Windows konnte die Lautstärke nicht ändern.", null);
+            ReadAudio(rebind: false);
+        }
+        else if (_audio is not null)
+            ReadAudio(rebind: true);
+    }
+
+    private void ToggleMute()
+    {
+        if (_audio is not null && _volume is { } volume)
+        {
+            if (!_audio.SetMuted(!volume.Muted))
+                _report("Windows konnte die Stummschaltung nicht ändern.", null);
+            ReadAudio(rebind: false);
+        }
+    }
+
+    private void ReadBattery()
+    {
+        if (_power is null || _disposed)
+            return;
+        var prior = _battery;
+        var current = SystemPower.Read();
+        if (prior == current)
+            return;
+        _battery = current;
+        if (current is null)
+        {
+            _state.Clear(NotchNoticeKind.Power);
+            _state.Clear(NotchNoticeKind.LowBattery);
+            _state.Clear(NotchNoticeKind.CriticalBattery);
+        }
+        else
+        {
+            string percentage = current.Percent is int percent ? $"{percent} %" : "";
+            if (!current.Low) _state.Clear(NotchNoticeKind.LowBattery);
+            if (!current.Critical) _state.Clear(NotchNoticeKind.CriticalBattery);
+            if (current.Critical && prior?.Critical != true) Notice(NotchNoticeKind.CriticalBattery, "Akku fast leer", percentage);
+            else if (current.Low && prior?.Low != true) Notice(NotchNoticeKind.LowBattery, "Niedriger Akkustand", percentage);
+            if (prior is not null && current.PluggedIn is bool plugged && prior.PluggedIn != plugged)
+                Notice(NotchNoticeKind.Power, plugged ? "Netzteil verbunden" : "Akkubetrieb", percentage);
+        }
+        Render();
+    }
+
+    private void ReadBluetooth(ConnectedBluetooth service, BluetoothSnapshot snapshot)
+    {
+        if (_bluetooth != service)
+            return;
+        var last = _devices;
+        _devices = snapshot;
+        if (last is { Ready: true } && snapshot.Ready)
+        {
+            var attached = snapshot.Devices.ExceptBy(last.Devices.Select(item => item.Key), item => item.Key).FirstOrDefault();
+            var detached = last.Devices.ExceptBy(snapshot.Devices.Select(item => item.Key), item => item.Key).FirstOrDefault();
+            if (attached is not null)
+                Notice(NotchNoticeKind.Bluetooth, "Bluetooth verbunden", ShortName(attached.Name));
+            else if (detached is not null)
+                Notice(NotchNoticeKind.Bluetooth, "Bluetooth getrennt", ShortName(detached.Name));
+        }
+        Render();
+    }
+
+    private static string ShortName(string value) => value.Length > 20 ? value[..19] + "…" : value;
+
+    private void ProbeBrightness()
+    {
+        CancelBrightness();
+        if (Enabled && _settings.NotchBrightness && _display is { } display)
+        {
+            _brightnessLifetime = new CancellationTokenSource();
+            _ = ReadBrightness(display, _brightnessLifetime.Token);
+        }
+    }
+
+    private async Task ReadBrightness(Display display, CancellationToken token)
+    {
+        try
+        {
+            var state = await InternalBrightness.ReadAsync(display.Id, token);
+            if (!token.IsCancellationRequested)
+            {
+                _brightness = state;
+                Render();
+            }
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested) { }
+    }
+
+    private async Task WriteBrightness(double value)
+    {
+        if (_brightnessBusy || _brightness is not { } known || _display is not { } display || _brightnessLifetime is null)
+            return;
+        _brightnessBusy = true;
+        var token = _brightnessLifetime.Token;
+        try
+        {
+            if (!await InternalBrightness.WriteAsync(known, value, token) && !token.IsCancellationRequested)
+                _report("Der Bildschirm hat die Helligkeitsänderung abgelehnt.", null);
+            await ReadBrightness(display, token);
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested) { }
+        finally
+        {
+            if (!token.IsCancellationRequested)
+                _brightnessBusy = false;
+        }
+    }
+
+    private void Notice(NotchNoticeKind kind, string label, string detail) =>
+        _state.Notify(kind, label, detail, Environment.TickCount64, _settings.NotchNoticeSeconds * 1000);
+
+    private void ExpiryTick(object? sender, EventArgs e)
+    {
+        _expiry.Stop();
+        Render();
+    }
+
+    public void ToggleExpanded() => SetExpanded(!_state.Expanded);
+
+    private void SetExpanded(bool expanded)
+    {
+        if (_state.Hidden || !Enabled)
+            return;
+        _state.Expanded = expanded;
+        Render();
+    }
+
+    private void Select(long? id)
+    {
+        _state.Select(id);
+        if (_state.Selected is { } selected)
+            _media?.ReadArtwork(selected.Id);
+        Render();
+    }
+
+    public void CycleSource()
+    {
+        var sources = _state.Sessions;
+        var selected = _state.Selected;
+        if (selected is null || sources.Count < 2)
+            return;
+        int index = Array.FindIndex(sources.ToArray(), item => item.Id == selected.Id);
+        Select(sources[(index + 1) % sources.Count].Id);
+    }
+
+    public void Use(MediaAction action) => _ = SendMedia(_state.Selected?.Id, action, 0);
+
+    private async Task SendMedia(long? id, MediaAction action, double elapsed)
+    {
+        if (id is not long target || _media is not { } service)
+            return;
+        if (!await service.SendAsync(target, action, elapsed) && _media == service)
+            _report("Die Medienquelle hat den Befehl nicht angenommen.", null);
+    }
+
+    public void RefreshClock()
+    {
+        if (_window is { IsVisible: true } window) window.RefreshClock();
+    }
+
+    public void Resume()
+    {
+        if (!Enabled)
+            return;
+        if (_media is { } media) _ = media.RefreshAsync();
+        if (_audio is null && _settings.NotchVolume) ReconcileModules();
+        ReadAudio(rebind: true);
+        ReadBattery();
+        ProbeBrightness();
+        RefreshClock();
+    }
+
+    public void FullscreenChanged(PixelRect? area)
+    {
+        _fullscreen = area;
+        if (Enabled && UpdateHidden())
+            Render();
+    }
+
+    private bool UpdateHidden()
+    {
+        bool hidden = _settings.NotchHideFullscreen && _fullscreen is { } area
+            && _display is { } display && OverlayPlacement.ContainsCenter(area, display.WorkArea);
+        if (hidden == _state.Hidden)
+            return false;
+        _state.Hidden = hidden;
+        if (hidden)
+        {
+            _state.ClearNotices();
+            _state.Expanded = false;
+        }
+        return true;
+    }
+
+    private void Render()
+    {
+        _expiry.Stop();
+        ControlsChanged?.Invoke(_state.Selected, _state.Sessions.Count);
+        if (!Enabled || _window is null || _display is null)
+            return;
+
+        long now = Environment.TickCount64;
+        var presentation = _state.Present(now, _settings.NotchAutomaticMedia);
+        try { _window.Update(_display, _settings, _animate, presentation, _state.Sessions, SourceName, _volume, _battery, _brightness, _devices); }
+        catch (System.ComponentModel.Win32Exception ex)
+        {
+            _window.Suspend();
+            _report("Die Dynamic Notch konnte auf dem Zielbildschirm nicht positioniert werden.", ex);
+        }
+        if (!presentation.Hidden && _state.NextExpiry is long next)
+        {
+            _expiry.Interval = TimeSpan.FromMilliseconds(Math.Max(1, next - now));
+            _expiry.Start();
+        }
+    }
+
+    private string SourceName(MediaItem item)
+    {
+        string id = item.SourceId;
+        string? known = _catalog.FirstOrDefault(app => StringComparer.OrdinalIgnoreCase.Equals(app.Key, DockModel.CatalogKey(id)))?.Name;
+        if (known is not null)
+            return known;
+        string name = DockModel.Label(id.Split('!')[0].Split('_')[0]);
+        return string.IsNullOrWhiteSpace(name) ? "Windows-Mediensitzung" : ShortName(name);
+    }
+
+    public void Dispose()
+    {
+        if (_disposed)
+            return;
+        _disposed = true;
+        StopModules();
+        _expiry.Tick -= ExpiryTick;
+        _volumeWrite.Tick -= VolumeWriteTick;
+    }
+}

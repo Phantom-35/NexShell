@@ -1,0 +1,36 @@
+namespace NexShell.Core;
+
+public readonly record struct PixelRect(int X, int Y, int Width, int Height);
+public sealed record Display(string Id, string Name, bool Primary, PixelRect WorkArea);
+public enum OverlayEdge { Top, Bottom }
+
+public static class OverlayPlacement
+{
+    public static Display? Resolve(IReadOnlyList<Display> displays, string? id)
+    {
+        return displays.FirstOrDefault(display => display.Id == id)
+            ?? displays.FirstOrDefault(display => display.Primary)
+            ?? displays.FirstOrDefault();
+    }
+
+    public static PixelRect Calculate(PixelRect workArea, double width, double height, uint dpi, OverlayEdge edge)
+    {
+        double pixelsPerDip = Math.Max(1u, dpi) / 96d;
+        int sideGap = Math.Min((int)Math.Round(8 * pixelsPerDip), Math.Max(0, (workArea.Width - 1) / 2));
+        int edgeGap = Math.Min((int)Math.Round(8 * pixelsPerDip), Math.Max(0, workArea.Height - 1));
+        int pixelWidth = Math.Clamp((int)Math.Round(width * pixelsPerDip), 1, Math.Max(1, workArea.Width - 2 * sideGap));
+        int pixelHeight = Math.Clamp((int)Math.Round(height * pixelsPerDip), 1, Math.Max(1, workArea.Height - edgeGap));
+        int x = workArea.X + (workArea.Width - pixelWidth) / 2;
+        int y = edge == OverlayEdge.Top
+            ? workArea.Y + edgeGap
+            : workArea.Y + workArea.Height - edgeGap - pixelHeight;
+        return new(x, y, pixelWidth, pixelHeight);
+    }
+
+    public static bool ContainsCenter(PixelRect outer, PixelRect inner)
+    {
+        int x = inner.X + inner.Width / 2;
+        int y = inner.Y + inner.Height / 2;
+        return x >= outer.X && y >= outer.Y && (long)x < (long)outer.X + outer.Width && (long)y < (long)outer.Y + outer.Height;
+    }
+}

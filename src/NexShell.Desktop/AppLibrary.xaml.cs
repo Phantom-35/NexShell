@@ -1,0 +1,198 @@
+using System.Globalization;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Interop;
+using NexShell.Core;
+using NexShell.Windows;
+
+namespace NexShell.Desktop;
+
+public partial class AppLibrary : Window
+{
+    private sealed record Row(string Key, string Name, string? Executable, string? Pin, bool CanLaunch, int Windows)
+    {
+        public string Detail => string.Join(" · ", new[] { Pin is not null ? "Angepinnt" : null, Windows > 0 ? $"{Windows} Fenster" : null }
+            .OfType<string>());
+        public override string ToString() => Name;
+    }
+
+    private Row[] _installed = [];
+    private Row[] _running = [];
+    private Dictionary<string, TrackedWindow[]> _windows = new(StringComparer.OrdinalIgnoreCase);
+    private DockIcons? _icons;
+    private bool _ready;
+    private bool _dark;
+    private string? _loadStatus;
+
+    internal event Action? RefreshRequested;
+    internal event Action<string>? LaunchProgram;
+    internal event Action<string>? TogglePin;
+    internal event Action<TrackedWindow, bool>? WindowAction;
+
+    public AppLibrary() => InitializeComponent();
+
+    internal void Update(InstalledApp[] catalog, DockEntry[] entries, DockIcons icons, string status, bool dark)
+    {
+        _icons = icons;
+        _dark = dark;
+        SetCaption();
+        var index = entries.ToDictionary(entry => entry.Key, StringComparer.OrdinalIgnoreCase);
+        _windows = entries.Where(entry => entry.Windows.Length > 0)
+            .ToDictionary(entry => entry.Key, entry => entry.Windows, StringComparer.OrdinalIgnoreCase);
+        var installed = catalog.Select(app => index.TryGetValue(app.Key, out var item)
+                ? FromEntry(item) : new Row(app.Key, app.Name, app.Executable, null, true, 0))
+            .Concat(entries.Where(entry => entry.Pin is not null && !DockModel.IsCatalogKey(entry.Key)).Select(FromEntry)).ToArray();
+        var running = entries.Where(entry => entry.Windows.Length > 0).Select(FromEntry).ToArray();
+        if (_loadStatus != status)
+        {
+            _loadStatus = status;
+            Feedback.Text = status;
+        }
+        if (_ready && installed.SequenceEqual(_installed) && running.SequenceEqual(_running))
+            return;
+        _ready = true;
+        _installed = installed;
+        _running = running;
+        Filter();
+    }
+
+    internal void Message(string status) => Feedback.Text = status;
+
+    internal void FocusSearch()
+    {
+        if (WindowState == WindowState.Minimized)
+            WindowState = WindowState.Normal;
+        Activate();
+        Query.Focus();
+        Query.SelectAll();
+    }
+
+    protected override void OnSourceInitialized(EventArgs e)
+    {
+        base.OnSourceInitialized(e);
+        SetCaption();
+    }
+
+    private void SetCaption()
+    {
+        var handle = new WindowInteropHelper(this).Handle;
+        if (handle != 0)
+            NativeWindows.SetCaptionTheme(handle, _dark);
+    }
+
+    private static Row FromEntry(DockEntry entry) => new(entry.Key, entry.Name, entry.Executable,
+        entry.Pin, entry.CanLaunch, entry.Windows.Length);
+
+    private void FilterChanged(object sender, RoutedEventArgs e)
+    {
+        if (Results is not null)
+            Filter();
+    }
+
+    private void Filter()
+    {
+        var current = Results.SelectedItem as Row;
+        var source = RunningOnly.IsChecked == true ? _running : _installed;
+        var terms = Query.Text.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        var comparison = CultureInfo.CurrentCulture.CompareInfo;
+        var matches = source.Where(row => terms.All(term => comparison.IndexOf(row.Name,
+                term, CompareOptions.IgnoreCase | CompareOptions.IgnoreNonSpace) >= 0))
+            .OrderBy(row => row.Name, StringComparer.CurrentCultureIgnoreCase).ToArray();
+
+        Results.ItemsSource = matches;
+        Results.SelectedItem = matches.FirstOrDefault(row => row.Key == current?.Key) ?? matches.FirstOrDefault();
+        ResultCount.Text = matches.Length == 1 ? "1 App" : $"{matches.Length} Apps";
+    }
+
+    private void SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (OpenButton is null)
+            return;
+        var row = Results.SelectedItem as Row;
+        OpenButton.Content = RunningOnly.IsChecked != true || row?.Windows == 0 ? "App starten" : "Fenster öffnen";
+        OpenButton.IsEnabled = row is { CanLaunch: true } || row?.Windows > 0;
+        PinButton.Content = row?.Pin is null ? "Anpinnen" : "Vom Dock lösen";
+        PinButton.IsEnabled = row is not null && row.Key != LocalProgram.Explorer && (row.CanLaunch || row.Pin is not null);
+    }
+
+    private void RefreshClicked(object sender, RoutedEventArgs e) => RefreshRequested?.Invoke();
+
+    private void PinClicked(object sender, RoutedEventArgs e)
+    {
+        if (Results.SelectedItem is Row row)
+            TogglePin?.Invoke(row.Pin ?? row.Key);
+    }
+
+    private void OpenClicked(object sender, RoutedEventArgs e) => OpenSelection();
+    private void DoubleClickRow(object sender, MouseButtonEventArgs e)
+    {
+        if (e.OriginalSource is DependencyObject source && ItemsControl.ContainerFromElement(Results, source) is ListBoxItem)
+            OpenSelection();
+    }
+
+    private void SearchKey(object sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Down && Results.SelectedItem is { } selection)
+        {
+            (Results.ItemContainerGenerator.ContainerFromItem(selection) as ListBoxItem)?.Focus();
+            e.Handled = true;
+        }
+        else
+            ResultsKey(sender, e);
+    }
+
+    private void ResultsKey(object sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Enter)
+        {
+            OpenSelection();
+            e.Handled = true;
+        }
+        else if (e.Key == Key.Escape)
+        {
+            Close();
+            e.Handled = true;
+        }
+    }
+
+    private void OpenSelection()
+    {
+        if (Results.SelectedItem is not Row row)
+            return;
+        if ((RunningOnly.IsChecked == true || !row.CanLaunch) && _windows.TryGetValue(row.Key, out var windows))
+        {
+            if (windows.Length == 1)
+            {
+                WindowAction?.Invoke(windows[0], false);
+                return;
+            }
+            var menu = new ContextMenu { PlacementTarget = OpenButton };
+            menu.SetResourceReference(Control.BackgroundProperty, "Surface");
+            foreach (var window in windows)
+            {
+                var item = new MenuItem { Header = window.Title };
+                item.SetResourceReference(Control.ForegroundProperty, "Text");
+                item.Click += (_, _) => WindowAction?.Invoke(window, false);
+                menu.Items.Add(item);
+            }
+            menu.IsOpen = true;
+        }
+        else if (row.CanLaunch)
+            LaunchProgram?.Invoke(row.Key);
+    }
+
+    private void IconReady(object sender, RoutedEventArgs e) => _ = FillIcon((Image)sender);
+    private void IconDataChanged(object sender, DependencyPropertyChangedEventArgs e) => _ = FillIcon((Image)sender);
+
+    private async Task FillIcon(Image image)
+    {
+        if (!image.IsLoaded || _icons is null)
+            return;
+        image.Source = null;
+        if (image.DataContext is Row row && (row.CanLaunch || row.Executable is not null)
+            && await _icons.Get(row.CanLaunch ? row.Key : row.Executable!, row.Executable) is { } icon
+            && ReferenceEquals(image.DataContext, row))
+            image.Source = icon;
+    }
+}

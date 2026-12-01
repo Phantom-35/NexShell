@@ -1,0 +1,32 @@
+---
+aliases:
+  - NexShell Start
+---
+
+# NexShell · Projektübersicht
+
+Das ist der Einstieg in den Obsidian-Vault. [Projektstatus](PROJECT_STATUS.md) zeigt den letzten überprüften Stand und den nächsten freigegebenen Schritt.
+
+| Notiz | Inhalt |
+| --- | --- |
+| [Produktspezifikation](PRODUCT_SPEC.md) | Produktziele, Bedienung und erster MVP |
+| [Architektur](ARCHITECTURE.md) | Komponenten, Laufzeit, Zustände, Daten und technische Entscheidungen |
+| [Roadmap](ROADMAP.md) | Phasen, Abnahmekriterien und gelieferter Umfang |
+| [Smart Dock](SMART_DOCK.md) | Bedienung, Architekturentscheidungen und Untersuchung zur Taskleiste |
+| [Dynamic Notch](DYNAMIC_NOTCH.md) | Medien, Lautstärke, Energie, Zustandsprioritäten und Hardwaregrenzen |
+| [Feature-Matrix](FEATURE_MATRIX.md) | Machbarkeit, Abhängigkeiten und Umfang je Funktion |
+| [Designsystem](DESIGN_SYSTEM.md) | Farben, Layout, Interaktion und Barrierefreiheit |
+| [Technische Recherche](TECHNICAL_RESEARCH.md) | Umgebung, Stack-Vergleich, Windows-APIs und Machbarkeitsproben |
+| [Sicherheit und Datenschutz](SECURITY.md) | Datenflüsse, Schutzmaßnahmen und Freigabekriterien |
+| [Tests und Messungen](TESTING.md) | Testszenarien, Leistungsmessung und Nachweise |
+| [Projektstatus](PROJECT_STATUS.md) | Freigaben, überprüfte Ergebnisse und offene Entscheidungen |
+
+## Obsidian nutzen
+
+Öffne einmal den NexShell-Ordner `docs/` über **Ordner als Vault öffnen**. Öffne anschließend **START** über den Dateibaum oder die Schnellauswahl. Wenn Obsidian neue relative Markdown-Links erzeugen soll, deaktiviere **Wikilinks verwenden** unter **Dateien und Links** und stelle das Linkformat für neue Links auf **Relativer Pfad zur Datei**. Der Vault funktioniert mit Obsidian-Bordmitteln. Git ignoriert den persönlichen Einstellungsordner `docs/.obsidian/`. [Obsidian-Hilfe zu internen Links](https://obsidian.md/help/links)
+
+## Projektnotizen pflegen
+
+1. Öffne die Fachnotiz zu der Änderung und beschreibe dort das neue Verhalten, den Grund einer Entscheidung oder das aktuelle Prüfergebnis. Die Feature-Matrix führt den Umfang und die Machbarkeit.
+2. Aktualisiere den Projektstatus, wenn sich Freigabe, nächster Schritt, offene Risiken oder verifizierte Ergebnisse ändern. Aktualisiere bei geänderter Planung auch die Roadmap.
+3. Verlinke neue dauerhafte Notizen von hier aus. Prüfe nach Verschieben oder Umbenennen die Verweise und halte fachliche Details an der zuständigen Stelle.

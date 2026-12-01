@@ -1,0 +1,293 @@
+using System.Windows;
+using System.Windows.Threading;
+using NexShell.Core;
+using NexShell.Windows;
+
+namespace NexShell.Desktop;
+
+internal sealed class DockWorkspace(Action openSettings, Action<AppSettings> save, Action<string, Exception?> report) : IDisposable
+{
+    private readonly DispatcherTimer _settle = new(DispatcherPriority.Background) { Interval = TimeSpan.FromMilliseconds(110) };
+    private WindowTracker? _tracker;
+    private ShellApps? _shell;
+    private DockIcons? _icons;
+    private DockWindow? _window;
+    private AppLibrary? _library;
+    private AppSettings _settings = new();
+    private TrackedWindow[] _windows = [];
+    private PixelRect? _fullscreen;
+    private Display? _display;
+    private string _status = "";
+    private bool _animate;
+    private bool _dark;
+    private bool _loaded;
+    private bool _loading;
+    private bool _disposed;
+    private bool _tracksApps;
+
+    public InstalledApp[] Catalog { get; private set; } = [];
+    public event Action? CatalogChanged;
+    public event Action<PixelRect?>? FullscreenChanged;
+    public PixelRect? Fullscreen => _fullscreen;
+
+    private DockIcons Icons => _icons ??= new DockIcons(Shell);
+    private ShellApps Shell => _shell ??= new ShellApps();
+
+    public void Update(AppSettings settings, Display? display, bool animate, bool dark)
+    {
+        if (_disposed)
+            return;
+        _settings = settings;
+        bool displayChanged = _display != display;
+        _display = display;
+        _animate = animate;
+        _dark = dark;
+        UpdateTracking();
+        if (displayChanged)
+            ReadWindows();
+        Render();
+        if (settings.ShowDock && display is not null && !_loaded && !_loading)
+            _ = LoadCatalog();
+    }
+
+    private void UpdateTracking()
+    {
+        bool apps = _settings.ShowDock && _display is not null || _library is not null;
+        bool notch = _settings.ShowNotch && _settings.NotchHideFullscreen && _display is not null;
+        bool required = !_disposed && (apps || notch);
+        if (_tracker is not null && (!required || _tracksApps != apps))
+        {
+            _settle.Stop();
+            _settle.Tick -= Reconcile;
+            _tracker.Changed -= OnWindowEvent;
+            _tracker.Dispose();
+            _tracker = null;
+            _windows = [];
+        }
+
+        if (_tracker is null && required)
+        {
+            _tracksApps = apps;
+            _tracker = new WindowTracker(foregroundOnly: !apps);
+            _tracker.Changed += OnWindowEvent;
+            _settle.Tick += Reconcile;
+            if (!_tracker.HasHooks)
+                report("Einige Windows-Fensterereignisse sind nicht verfügbar.", null);
+            ReadWindows();
+        }
+        else if (!required)
+            ApplyFullscreen(null);
+    }
+
+    private void OnWindowEvent()
+    {
+        if (!_settle.IsEnabled)
+            _settle.Start();
+    }
+
+    private void ReadWindows()
+    {
+        if (_tracker is null)
+            return;
+        if (_tracksApps)
+        {
+            var snapshot = _tracker.Capture();
+            _windows = snapshot.Windows;
+            ApplyFullscreen(snapshot.Fullscreen);
+        }
+        else
+            ApplyFullscreen(_tracker.CaptureFullscreen());
+    }
+
+    private void ApplyFullscreen(PixelRect? area)
+    {
+        if (_fullscreen == area)
+            return;
+        _fullscreen = area;
+        if (!_disposed)
+            FullscreenChanged?.Invoke(area);
+    }
+
+    private void Reconcile(object? sender, EventArgs e)
+    {
+        _settle.Stop();
+        ReadWindows();
+        Render();
+    }
+
+    private void Render(bool reloadIcons = false)
+    {
+        if (_disposed)
+            return;
+        if ((!_settings.ShowDock || _display is null) && _library is null)
+        {
+            _window?.Suspend();
+            return;
+        }
+
+        var entries = DockModel.Project(_settings.Pins, Catalog, _windows, LocalProgram.Explorer);
+        if (_settings.ShowDock && _display is { } display)
+        {
+            _window ??= CreateDock();
+            bool hide = _settings.DockHideInFullscreen && _fullscreen is { } area && OverlayPlacement.ContainsCenter(area, display.WorkArea);
+            try { _window.Update(display, _settings, entries, _animate, hide, Icons, reloadIcons); }
+            catch (System.ComponentModel.Win32Exception ex)
+            {
+                _window.Suspend();
+                report("Das Smart Dock konnte nicht auf dem Zielbildschirm positioniert werden.", ex);
+            }
+        }
+        else
+            _window?.Suspend();
+
+        _library?.Update(Catalog, entries, Icons, _status, _dark);
+    }
+
+    private DockWindow CreateDock()
+    {
+        var window = new DockWindow();
+        window.OpenLibrary += ShowLibrary;
+        window.OpenSettings += openSettings;
+        window.LaunchProgram += key => _ = Launch(key);
+        window.TogglePin += TogglePin;
+        window.MovePin += MovePin;
+        window.WindowAction += UseWindow;
+        window.OpenSystemPage += OpenPage;
+        window.Report += message => ActionFailed(message, null);
+        return window;
+    }
+
+    public void ShowLibrary()
+    {
+        if (_disposed)
+            return;
+        if (_library is null)
+        {
+            var library = new AppLibrary();
+            library.RefreshRequested += () => _ = LoadCatalog();
+            library.LaunchProgram += key => _ = Launch(key);
+            library.TogglePin += TogglePin;
+            library.WindowAction += UseWindow;
+            library.Closed += (_, _) =>
+            {
+                _library = null;
+                UpdateTracking();
+            };
+            _library = library;
+            UpdateTracking();
+            Render();
+            library.Show();
+        }
+        _library.FocusSearch();
+        if (!_loaded && !_loading)
+            _ = LoadCatalog();
+    }
+
+    private async Task LoadCatalog()
+    {
+        if (_loading || _disposed)
+            return;
+        _loading = true;
+        _status = "Windows-Apps werden geladen …";
+        _library?.Message(_status);
+        try
+        {
+            var apps = await Shell.DiscoverAsync();
+            if (_disposed)
+                return;
+            Catalog = apps;
+            _loaded = true;
+            _status = apps.Length == 0 ? "Windows hat keine Apps gemeldet." : "";
+            Icons.Clear();
+            CatalogChanged?.Invoke();
+            Render(reloadIcons: true);
+        }
+        catch (Exception ex) when (!_disposed)
+        {
+            _loaded = true;
+            _status = "Windows-Apps konnten nicht geladen werden. Aktualisieren versucht es erneut.";
+            _library?.Message(_status);
+            report(_status, ex);
+        }
+        finally { _loading = false; }
+    }
+
+    public async Task Launch(string key)
+    {
+        if (_disposed)
+            return;
+        if (DockModel.IsCatalogKey(key) && !Catalog.Any(app => StringComparer.OrdinalIgnoreCase.Equals(app.Key, key)))
+        {
+            ActionFailed("Diese App ist im aktuellen Windows-Katalog nicht verfügbar.", null);
+            return;
+        }
+        try
+        {
+            await Shell.LaunchAsync(key);
+            // Some packaged apps expose their frame before the application window is attached.
+            await Task.Delay(700);
+            if (!_disposed && _tracker is not null)
+            {
+                ReadWindows();
+                Render();
+            }
+        }
+        catch (Exception ex) when (!_disposed)
+        {
+            ActionFailed("Die ausgewählte App konnte nicht gestartet werden.", ex);
+        }
+    }
+
+    private void UseWindow(TrackedWindow window, bool minimize)
+    {
+        if (!(minimize ? WindowTracker.Minimize(window) : WindowTracker.Activate(window)))
+            ActionFailed("Windows hat die Fensteraktion abgelehnt oder das Fenster wurde geschlossen.", null);
+        OnWindowEvent();
+    }
+
+    private void OpenPage(SystemPage page)
+    {
+        try { ShellApps.OpenSetting(page); }
+        catch (System.ComponentModel.Win32Exception ex) { ActionFailed("Die Windows-Einstellungen konnten nicht geöffnet werden.", ex); }
+    }
+
+    private void TogglePin(string key)
+    {
+        if (!DockModel.IsPin(key))
+            return;
+        var comparer = StringComparer.OrdinalIgnoreCase;
+        if (_settings.Pins.Contains(key, comparer))
+            save(_settings with { Pins = _settings.Pins.Where(pin => !comparer.Equals(pin, key)).ToArray() });
+        else if (_settings.Pins.Length < AppSettings.MaxPins)
+            save(_settings with { Pins = [.. _settings.Pins, key] });
+        else
+            ActionFailed($"Das Dock unterstützt bis zu {AppSettings.MaxPins} Pins.", null);
+    }
+
+    private void MovePin(string source, string target, bool after)
+    {
+        var order = DockModel.MovePin(_settings.Pins, source, target, after);
+        if (!ReferenceEquals(order, _settings.Pins))
+            save(_settings with { Pins = order });
+    }
+
+    private void ActionFailed(string message, Exception? ex)
+    {
+        report(message, ex);
+        if (_library is not null)
+            _library.Message(message);
+        else
+            openSettings();
+    }
+
+    public void RefreshClock() => _window?.RefreshClock();
+
+    public void Dispose()
+    {
+        if (_disposed)
+            return;
+        _disposed = true;
+        UpdateTracking();
+        _shell?.Dispose();
+    }
+}

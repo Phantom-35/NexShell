@@ -1,0 +1,46 @@
+# Dynamic Notch · Entwicklungsbericht Phase 3
+
+**Stand 2026-12-01 · Windows 11 x64**
+
+## Bedienung
+
+Ein Klick öffnet die Notch. Falls Windows eine Mediensitzung meldet, zeigt die kompakte Ansicht deren Wiedergabestatus und je nach Einstellung Titel und Cover. Die erweiterte Ansicht bietet Titel, Interpret, Album, Quelle, Dauer, Fortschritt, die von der Quelle freigegebenen Befehle und bei mehreren Sitzungen die Auswahl **Quellen**. Ohne Mediensitzung zeigt die Notch Uhr und Datum. In den Einstellungen unter **Dynamic Notch** sind alternative tastaturbedienbare Medienbefehle verfügbar.
+
+Die erweiterte Ansicht enthält die Systemlautstärke des Standard-Ausgabegeräts, sobald dieses verfügbar ist. Änderungen unter Windows erzeugen in der kompakten Notch einen zeitlich begrenzten Hinweis. Im selben Einstellungsbereich lassen sich Medien, Audio, Akku, Helligkeit und Bluetooth einzeln umschalten. Dort befinden sich auch die Hinweiseinstellung von einer bis acht Sekunden, die Vollbildregel sowie Öffnen per Hover und automatisches Einklappen. Notch und Dock folgen der Auswahl unter **Bildschirme**.
+
+## Zustände und Prioritäten
+
+`NotchState` ist vom Betriebssystem und von WPF unabhängig. Der Zustand hält die verfügbaren Mediensitzungen, eine optionale manuelle Auswahl, den geöffneten Zustand und die Vollbildsichtbarkeit. Die Quellenauswahl ist gültige manuelle Wahl, dann Windows-Standardsitzung, dann erste spielende Sitzung, dann erste verfügbare Sitzung. Eine beendete manuell gewählte Sitzung gibt die automatische Auswahl wieder frei.
+
+| Priorität | Ereignis | Darstellung |
+| --- | --- | --- |
+| 1 | Kritischer Akku bis 10 % während Entladung | Temporärer Hinweis. Die Bedienelemente der erweiterten Notch bleiben verfügbar. |
+| 2 | Niedriger Akku bis 20 % während Entladung | Temporärer Hinweis in der kompakten Notch. |
+| 3 | Lautstärke oder Mute am aktuellen Ausgang | Temporärer Hinweis mit dem von Windows gelieferten Wert. |
+| 4 | Wechsel zwischen Akku- und Netzbetrieb | Temporärer Hinweis in der kompakten Notch. |
+| 5 | Bluetooth-Verbindung oder Trennung | Temporärer Hinweis bei eingeschalteter Bluetooth-Integration. |
+| Basis | Aktuelle Medien bzw. Uhrzeit | Die erweiterte Ansicht zeigt den neuesten Zustand. |
+
+Hinweise derselben Art ersetzen sich, und ältere Werte können einen bereits neueren Hinweis nicht verdrängen. Ablaufzeiten basieren auf einer monotonen Uhr. Beim Ablauf wird aus den dann gültigen Hinweisen und Mediensitzungen neu entschieden. Die erweiterte Bedienung unterdrückt gewöhnliche Hinweise. Vollbild auf dem Zielbildschirm pausiert die Darstellung und verwirft sichtbare Hinweise. Beim Verlassen erscheinen der aktuelle Inhalt und die Einstellungen für die kompakte Notch.
+
+## Technische Entscheidungen vom 1. Dezember 2026
+
+| Baustein | Umsetzung und Grund |
+| --- | --- |
+| Windows-Mediensitzungen | GSMTC liefert Sitzungen sowie Ereignisse für Standardquelle, Metadaten, Wiedergabe und Timeline. Der Adapter bestätigt Fähigkeiten erneut vor einem Befehl und begrenzt Seeking auf das von der Sitzung gemeldete Intervall. Browser und native Player verwenden denselben Adapter. |
+| Cover | Maximal acht Einträge zu je 2 MiB im Arbeitsspeicher, Dekodierung außerhalb des UI-Threads mit höchstens 160 Pixel Kantenlänge. Neue Metadaten stornieren ausstehende Requests. Bei fehlendem oder ungültigem Bild erscheint ein Mediensymbol. |
+| Audio | MMDevice bindet den Standardendpunkt für Multimedia. EndpointVolume-Ereignisse aktualisieren Lautstärke und Mute. Bei Geräteereignissen bindet der Adapter neu. Slider-Writes werden kurz gebündelt und bleiben an den gewählten Endpunkt gebunden. |
+| Energie | `GetSystemPowerStatus` liefert den aktuellen Zustand. Windows-Power-Broadcasts und registrierte Benachrichtigungen zu Quelle und Ladestand lösen neue Abfragen aus. Ohne erkannten Akku ist die Anzeige verborgen. |
+| Helligkeit | Hintergrundabfrage für `WmiMonitorBrightness` und `WmiMonitorBrightnessMethods`. Nur wenn beide die aktive ID des ausgewählten Displays melden, erscheint der Regler. Der Schreibpfad nutzt gemeldete Stufen. DDC/CI für externe Displays bleibt eine Hardwareprüfung und wird nicht aufgerufen. |
+| Bluetooth | Optionale WinRT-Gerätewatcher beobachten verbundene Bluetooth-Classic- und LE-Endpunkte. Verfügbare Container-IDs dienen zur Zusammenführung. Namen und Transport bleiben lokal. Geräteklassen und Akkustände sind geräteabhängig und fehlen in dieser Version. |
+| WPF und Vollbild | Die Notch bleibt ein passives WPF-Overlay mit gemeinsam genutzter Bildschirmpositionierung. Dock und Notch nutzen dieselbe Vollbilderkennung. Bei alleiniger Notch erfasst der Tracker nur die relevanten Vordergrundsignale. |
+| Einstellungen und Lebensdauer | Schema 3 übernimmt bestehende Pins und alle Dock-/Viewport-Werte. Der Koordinator besitzt Module, Timer und Listener. Die Progress-Anzeige tickt nur bei sichtbar erweiterten laufenden Medien. Abschalten meldet Quellen ab und storniert noch laufende Leseoperationen. |
+
+[GSMTC-Sitzung](https://learn.microsoft.com/en-us/uwp/api/windows.media.control.globalsystemmediatransportcontrolssession) · [GSMTC-Timeline](https://learn.microsoft.com/en-us/uwp/api/windows.media.control.globalsystemmediatransportcontrolssessiontimelineproperties) · [Core Audio Endpoint Volume](https://learn.microsoft.com/en-us/windows/win32/api/endpointvolume/nn-endpointvolume-iaudioendpointvolumecallback) · [Windows-Energieereignisse](https://learn.microsoft.com/en-us/windows/win32/power/power-setting-guids) · [WMI-Helligkeit](https://learn.microsoft.com/en-us/windows/win32/wmicoreprov/wmimonitorbrightnessmethods) · [Einschränkungen externer Monitore](https://learn.microsoft.com/en-us/windows/win32/api/highlevelmonitorconfigurationapi/nf-highlevelmonitorconfigurationapi-setmonitorbrightness) · [Bluetooth-Geräteinformationen](https://learn.microsoft.com/en-us/windows/apps/develop/devices-sensors/device-information-properties)
+
+## Geprüfte und offene Konfigurationen
+
+- Praktisch geprüft wurden lokale Medien in Chrome und Edge, ein separater Windows-`MediaPlayer` mit einem echten Cover, zwei HDMI-Audioendpunkte, zwei Zielmonitore mit jeweils 96 DPI, die fehlende Akku-/Helligkeitsanzeige auf dem Desktop und Bluetooth ohne gerade verbundenes Gerät.
+- Offen bleiben Spotify-Wiedergabe, ein Notebook mit echtem Akku und WMI-Helligkeit, Bluetooth-Anschluss und -Trennung eines physischen Geräts, Standby mit Wiederaufnahme, physischer Misch-DPI-Wechsel und exklusives Spielvollbild. Die Browser und der native Testplayer wurden mit lokalen QA-Mediendaten betrieben. Geräteabhängige Grenzen und das vollständige Testprotokoll stehen im Vault. [Tests](TESTING.md)
+
+[Architektur](ARCHITECTURE.md) · [Projektstatus](PROJECT_STATUS.md) · [Designsystem](DESIGN_SYSTEM.md)

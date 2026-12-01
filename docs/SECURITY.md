@@ -1,0 +1,33 @@
+# Sicherheit und Datenschutz
+
+NexShell läuft als Standardbenutzer und bleibt innerhalb dokumentierter Windows-Schnittstellen. Das Sicherheitsmodell umfasst lokale Dateiquellen, fremde Windows-Anwendungen, Geräte im lokalen Netz und optionale externe Dienste. Jede Integration erhält nur die für ihre sichtbare Funktion notwendigen Daten und Rechte.
+
+## Lokale Anwendung
+
+| Bereich | Vorgabe |
+| --- | --- |
+| Windows-Shell | Windows-Taskleiste, Systemdateien und `explorer.exe` bleiben im regulären Betrieb unverändert. Kein Code-Injection-Pfad und keine Umgehung von Windows-Sicherheitsgrenzen. Optionale AppBar zuerst isoliert prüfen. |
+| App-Start und Fensteraktionen | Manuelle EXE-Ziele werden auf Format, lokales Laufwerk und Vorhandensein geprüft. Registrierte Apps starten nur über eine dem aktuellen Windows-Katalog bekannte Identität. Keine freie Argumentübergabe. Fensteraktionen erfolgen auf ausdrückliche Nutzerinteraktion. HWND, Prozess-ID und Sichtbarkeit werden vor der Aktion geprüft. |
+| Fensterinhalte | Vorschauen sind standardmäßig aus und werden auf Abruf vom DWM gerendert. Fenstertitel und Vorschaubilder werden weder auf Datenträger geschrieben noch protokolliert. |
+| Notch-Daten | Medienmetadaten, Cover und Bluetooth-Gerätedaten stehen nur im Arbeitsspeicher. NexShell verändert ausschließlich ausdrücklich vom Nutzer gewählte Mediensitzungen oder Systemsteuerungen und verwendet dokumentierte Windows-Schnittstellen. Bluetooth-Watcher beobachten vorhandene Verbindungen. |
+| Speicherung | Einstellungen unter `%LOCALAPPDATA%/NexShell/`. Lokale Inhalte verbleiben standardmäßig dort. Historie, Dateien und Logs können getrennte Aufbewahrung haben. Automatische Telemetrie erfordert ausdrückliche Einwilligung und gehört nicht zum MVP. |
+| Logs und Zugangsdaten | Foundation protokolliert Aktion, Zeit, Fehlertyp und Fehlercode. Pin-Pfade bleiben in der Einstellungsdatei. Medieninhalte, Clipboard-Inhalte, Zugangsdaten und Kopplungsgeheimnisse sind aus Logs ausgeschlossen. Spätere Zugangsdaten in der vorgesehenen Windows-Anmeldeinformationsablage speichern. |
+| Kamera und Mikrofon | Webcam-Vorschau nur nach ausdrücklichem Start und mit sichtbarem Stopp. Mikrofonsteuerung verändert den gewählten Endpunkt, nimmt kein Audio auf und meldet verifizierten Status. Unbekannte fremde Aufnahmestände als unbekannt behandeln. |
+| Zwischenablage | Standardmäßig aus. Ausgeschlossene Windows-Formate respektieren, Vorschau von Inhaltstypen begrenzen und sensible Inhalte soweit erkennbar auslassen. Nutzer können Einträge und Verlauf löschen. Abschalten beendet den Listener. |
+| File Shelf | Upload oder Drag-and-drop ist eine bewusste Auswahl. Vorschaudecoder nach Dateityp und Größe begrenzen. Ausführung erfolgt nur über eine separate, sichtbare Nutzeraktion. |
+
+## Phone Connect und externe Dienste
+
+- Netzwerkfunktionen bleiben standardmäßig aus. Eine Phone-Connect-Sitzung wird ausdrücklich gestartet, ist auf die beabsichtigte lokale Schnittstelle begrenzt und zeigt Verbindungsstatus und Abbruch an. Browservertrauen auf Android und iOS ist eine Freigabebedingung für private Übertragungen.
+- Die Kopplung verwendet ein kurzlebiges, einmaliges Geheimnis, separate Bestätigung am PC und anschließend widerrufbare Gerätesitzungen. Kopplungsversuche sind begrenzt. Sitzung beenden, Modul abschalten oder Prozess beenden widerruft Zugriffe und beendet den Listener.
+- Dateioperationen bleiben auf ausdrücklich ausgewählte Freigaben und ein definiertes Ziel begrenzt. Server und UI prüfen Berechtigung je Aktion, Dateigrößen, Mengen, Zielpfade und Kollisionen. Abgebrochene Übertragungen geben temporäre Dateien und Ressourcen frei.
+- Gerätesteuerung erlaubt nur fest definierte Medien- und Präsentationsaktionen für ein freigegebenes Ziel. Remote-Shell und beliebige Befehlsausführung sind ausgeschlossen. OBS, Wetter, Songtexte oder Chats erhalten eine eigene Aktivierung und geprüfte Datenquellen.
+
+## Freigabekriterien
+
+- Phase 1 braucht keine erhöhten Rechte, öffnet keine Netzwerk-Listener und kann auch nach Modulfehlern über den Infobereich beendet werden.
+- Vor jeder Netzwerkfreigabe sind Zustimmung, Ablauf, Widerruf, Zugriffsschutz, Dateigrenzen und Beendigung auch bei Fehlern auf realen Geräten nachzuweisen. Das Produkt bleibt lokal benutzbar.
+- Eine optionale Änderung an der Arbeitsfläche braucht einen getesteten Rückweg nach regulärem Stopp, abruptem Prozessende und Shell-Neustart. Ein möglicher Taskleisten-Ersatz setzt eine dokumentierte, sichere und reversible Strategie sowie ausdrückliche Freigabe voraus.
+- Veröffentlichungsartefakte werden aus einem nachvollziehbaren Build erzeugt und signiert. Updates müssen Herkunft und Integrität vor dem Anwenden überprüfen.
+
+[Architektur](ARCHITECTURE.md) · [Testplan](TESTING.md)

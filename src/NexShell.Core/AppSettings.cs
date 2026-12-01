@@ -1,0 +1,58 @@
+namespace NexShell.Core;
+
+public enum AppearanceMode { System, Dark, Light }
+public enum AccentTone { Jade, Blue, Lilac, Coral, Amber }
+
+public sealed record AppSettings
+{
+    public const int CurrentVersion = 3;
+    public const int MinScale = 80;
+    public const int MaxScale = 140;
+    public const int MaxPins = 12;
+
+    public int Version { get; init; } = CurrentVersion;
+    public bool ShowNotch { get; init; } = true;
+    public bool ShowDock { get; init; } = true;
+    public bool ReduceMotion { get; init; }
+    public bool DockAutoHide { get; init; }
+    public bool DockHideInFullscreen { get; init; } = true;
+    public bool DockPreviews { get; init; }
+    public bool NotchMedia { get; init; } = true;
+    public bool NotchAutomaticMedia { get; init; } = true;
+    public bool NotchCompactMedia { get; init; } = true;
+    public bool NotchVolume { get; init; } = true;
+    public bool NotchBattery { get; init; } = true;
+    public bool NotchBrightness { get; init; }
+    public bool NotchBluetooth { get; init; }
+    public bool NotchAutoCollapse { get; init; } = true;
+    public bool NotchOpenOnHover { get; init; }
+    public bool NotchHideFullscreen { get; init; } = true;
+    public int NotchNoticeSeconds { get; init; } = 3;
+    public AppearanceMode Theme { get; init; } = AppearanceMode.Dark;
+    public AccentTone Accent { get; init; } = AccentTone.Jade;
+    public int NotchScale { get; init; } = 100;
+    public int DockScale { get; init; } = 100;
+    public string? MonitorId { get; init; }
+    public string[] Pins { get; init; } = [];
+
+    public static bool IsExecutablePath(string? path)
+    {
+        return path is { Length: >= 8 and <= 4096 }
+            && char.IsAsciiLetter(path[0]) && path[1] == ':' && path[2] == '\\'
+            && path.AsSpan(3).IndexOfAny(":<>|\"?*".AsSpan()) < 0
+            && !path.Any(char.IsControl)
+            && path.EndsWith(".exe", StringComparison.OrdinalIgnoreCase);
+    }
+
+    public AppSettings Normalize() => this with
+    {
+        Version = CurrentVersion,
+        Theme = Enum.IsDefined(Theme) ? Theme : AppearanceMode.Dark,
+        Accent = Enum.IsDefined(Accent) ? Accent : AccentTone.Jade,
+        NotchScale = Math.Clamp(NotchScale, MinScale, MaxScale),
+        DockScale = Math.Clamp(DockScale, MinScale, MaxScale),
+        NotchNoticeSeconds = Math.Clamp(NotchNoticeSeconds, 1, 8),
+        MonitorId = string.IsNullOrWhiteSpace(MonitorId) ? null : MonitorId,
+        Pins = (Pins ?? []).Where(DockModel.IsPin).Distinct(StringComparer.OrdinalIgnoreCase).Take(MaxPins).ToArray()
+    };
+}

@@ -1,0 +1,5 @@
+/docs/.obsidian/
+**/bin/
+**/obj/
+/.vs/
+*.user

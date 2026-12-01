@@ -1,0 +1,55 @@
+using Microsoft.Win32;
+using Windows.UI.ViewManagement;
+
+namespace NexShell.Windows;
+
+public sealed class DesktopSignals : IDisposable
+{
+    private readonly UISettings _ui = new();
+    public event Action? DisplaysChanged;
+    public event Action? AppearanceChanged;
+    public event Action? TimeChanged;
+    public event Action? Resumed;
+
+    public DesktopSignals()
+    {
+        _ui.ColorValuesChanged += ColorsChanged;
+        SystemEvents.DisplaySettingsChanged += DisplaySettingsChanged;
+        SystemEvents.UserPreferenceChanged += UserPreferenceChanged;
+        SystemEvents.TimeChanged += SystemTimeChanged;
+        SystemEvents.PowerModeChanged += PowerModeChanged;
+    }
+
+    public bool IsDark
+    {
+        get
+        {
+            var background = _ui.GetColorValue(UIColorType.Background);
+            return background.R + background.G + background.B < 384;
+        }
+    }
+
+    private void DisplaySettingsChanged(object? sender, EventArgs e) => DisplaysChanged?.Invoke();
+    private void SystemTimeChanged(object? sender, EventArgs e) => TimeChanged?.Invoke();
+    private void PowerModeChanged(object? sender, PowerModeChangedEventArgs e)
+    {
+        if (e.Mode == PowerModes.Resume) Resumed?.Invoke();
+    }
+    private void ColorsChanged(UISettings sender, object args) => AppearanceChanged?.Invoke();
+
+    private void UserPreferenceChanged(object sender, UserPreferenceChangedEventArgs e)
+    {
+        AppearanceChanged?.Invoke();
+        if (e.Category is UserPreferenceCategory.Desktop or UserPreferenceCategory.General)
+            DisplaysChanged?.Invoke();
+    }
+
+    public void Dispose()
+    {
+        _ui.ColorValuesChanged -= ColorsChanged;
+        SystemEvents.DisplaySettingsChanged -= DisplaySettingsChanged;
+        SystemEvents.UserPreferenceChanged -= UserPreferenceChanged;
+        SystemEvents.TimeChanged -= SystemTimeChanged;
+        SystemEvents.PowerModeChanged -= PowerModeChanged;
+    }
+}

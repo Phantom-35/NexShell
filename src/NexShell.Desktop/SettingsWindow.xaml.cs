@@ -1,0 +1,317 @@
+using System.IO;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Interop;
+using Microsoft.Win32;
+using NexShell.Core;
+using NexShell.Windows;
+
+namespace NexShell.Desktop;
+
+public partial class SettingsWindow : Window
+{
+    private sealed record Choice<T>(T Value, string Label)
+    {
+        public override string ToString() => Label;
+    }
+
+    private sealed record Pin(string Path, string Name)
+    {
+        public override string ToString() => Name;
+    }
+    private AppSettings _value = new();
+    private IReadOnlyList<Display>? _displays;
+    private InstalledApp[]? _catalog;
+    private bool _refreshing = true;
+    private bool _darkCaption;
+
+    internal event Action<AppSettings>? Changed;
+    internal event Action? ToggleNotch;
+    internal event Action<MediaAction>? MediaControl;
+    internal event Action? NextMediaSource;
+    internal event Action<string>? OpenProgram;
+    internal event Action? OpenLibrary;
+    internal event Action? ExitRequested;
+
+    public SettingsWindow()
+    {
+        InitializeComponent();
+        ThemePicker.ItemsSource = new Choice<AppearanceMode>[]
+        {
+            new(AppearanceMode.System, "Windows übernehmen"), new(AppearanceMode.Dark, "Dunkel"), new(AppearanceMode.Light, "Hell")
+        };
+        AccentPicker.ItemsSource = new Choice<AccentTone>[]
+        {
+            new(AccentTone.Jade, "Jade"), new(AccentTone.Blue, "Blau"), new(AccentTone.Lilac, "Flieder"),
+            new(AccentTone.Coral, "Koralle"), new(AccentTone.Amber, "Bernstein")
+        };
+        Navigation.SelectedIndex = 0;
+        UpdatePinButtons();
+        _refreshing = false;
+    }
+
+    internal void Update(AppSettings settings, IReadOnlyList<Display> displays, Display? active, bool dark,
+        InstalledApp[] catalog)
+    {
+        _refreshing = true;
+        try
+        {
+            NotchEnabled.IsChecked = settings.ShowNotch;
+            NotchPreview.IsEnabled = settings.ShowNotch && active is not null;
+            DockEnabled.IsChecked = settings.ShowDock;
+            ReduceMotion.IsChecked = settings.ReduceMotion;
+            NotchScale.Value = settings.NotchScale;
+            NotchMedia.IsChecked = settings.NotchMedia;
+            NotchAutomaticMedia.IsChecked = settings.NotchAutomaticMedia;
+            NotchAutomaticMedia.IsEnabled = settings.NotchMedia;
+            NotchCompactMedia.IsChecked = settings.NotchCompactMedia;
+            NotchCompactMedia.IsEnabled = settings.NotchMedia && settings.NotchAutomaticMedia;
+            NotchVolume.IsChecked = settings.NotchVolume;
+            NotchBattery.IsChecked = settings.NotchBattery;
+            NotchBrightness.IsChecked = settings.NotchBrightness;
+            NotchBluetooth.IsChecked = settings.NotchBluetooth;
+            NotchAutoCollapse.IsChecked = settings.NotchAutoCollapse;
+            NotchOpenOnHover.IsChecked = settings.NotchOpenOnHover;
+            NotchHideFullscreen.IsChecked = settings.NotchHideFullscreen;
+            NotchDuration.Value = settings.NotchNoticeSeconds;
+            DockScale.Value = settings.DockScale;
+            AutoHide.IsChecked = settings.DockAutoHide;
+            HideFullscreen.IsChecked = settings.DockHideInFullscreen;
+            ShowPreviews.IsChecked = settings.DockPreviews;
+            ThemePicker.SelectedValue = settings.Theme;
+            AccentPicker.SelectedValue = settings.Accent;
+            bool missing = settings.MonitorId is not null && !displays.Any(display => display.Id == settings.MonitorId);
+            if (!ReferenceEquals(displays, _displays) || _value.MonitorId != settings.MonitorId)
+            {
+                var options = new List<Choice<string?>> { new(null, "Primärbildschirm (automatisch)") };
+                options.AddRange(displays.Select(display => new Choice<string?>(display.Id, display.Name)));
+                if (missing)
+                    options.Add(new(settings.MonitorId, "Gespeicherter Bildschirm (getrennt)"));
+                DisplayPicker.ItemsSource = options;
+                DisplayPicker.SelectedItem = options.First(choice => choice.Value == settings.MonitorId);
+                _displays = displays;
+            }
+            ActiveDisplay.Text = active?.Name ?? "Kein Bildschirm verfügbar";
+            DisplayInfo.Text = missing
+                ? $"Der gewählte Bildschirm ist getrennt. Aktuell: {ActiveDisplay.Text}."
+                : $"Aktuell: {ActiveDisplay.Text}.";
+
+            if (!ReferenceEquals(catalog, _catalog) || !_value.Pins.SequenceEqual(settings.Pins, StringComparer.OrdinalIgnoreCase))
+            {
+                var selected = Pins.SelectedItem as Pin;
+                var names = catalog.ToDictionary(app => app.Key, app => app.Name, StringComparer.OrdinalIgnoreCase);
+                var entries = settings.Pins.Select(pin => new Pin(pin, names.GetValueOrDefault(pin) ?? DockModel.Label(pin))).ToArray();
+                Pins.ItemsSource = entries;
+                Pins.SelectedItem = entries.FirstOrDefault(pin => pin.Path == selected?.Path);
+                _catalog = catalog;
+            }
+            _value = settings;
+            if (_darkCaption != dark)
+            {
+                _darkCaption = dark;
+                ApplyCaption();
+            }
+            UpdatePinButtons();
+        }
+        finally { _refreshing = false; }
+    }
+
+    internal void Report(string? message)
+    {
+        StatusText.Text = message;
+        Status.Visibility = string.IsNullOrEmpty(message) ? Visibility.Collapsed : Visibility.Visible;
+    }
+
+    private void ApplyCaption()
+    {
+        nint handle = new WindowInteropHelper(this).Handle;
+        if (handle != 0)
+            NativeWindows.SetCaptionTheme(handle, _darkCaption);
+    }
+
+    protected override void OnSourceInitialized(EventArgs e)
+    {
+        base.OnSourceInitialized(e);
+        ApplyCaption();
+    }
+
+    private void Navigation_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        if (PageScroll is null || !ReferenceEquals(e.Source, Navigation))
+            return;
+        FrameworkElement[] pages = [OverviewPage, NotchPage, DockPage, ThemePage, DisplayPage];
+        for (int i = 0; i < pages.Length; i++)
+            pages[i].Visibility = i == Navigation.SelectedIndex ? Visibility.Visible : Visibility.Collapsed;
+        PageScroll.ScrollToTop();
+    }
+
+    private void Submit(AppSettings settings)
+    {
+        if (!_refreshing && settings != _value)
+            Changed?.Invoke(settings);
+    }
+
+    private void Visibility_Changed(object sender, RoutedEventArgs e)
+    {
+        if (!_refreshing)
+            Submit(_value with { ShowNotch = NotchEnabled.IsChecked == true, ShowDock = DockEnabled.IsChecked == true });
+    }
+
+    private void Motion_Changed(object sender, RoutedEventArgs e) =>
+        Submit(_value with { ReduceMotion = ReduceMotion.IsChecked == true });
+
+    private void DockBehavior_Changed(object sender, RoutedEventArgs e)
+    {
+        if (!_refreshing)
+            Submit(_value with
+            {
+                DockAutoHide = AutoHide.IsChecked == true,
+                DockHideInFullscreen = HideFullscreen.IsChecked == true,
+                DockPreviews = ShowPreviews.IsChecked == true
+            });
+    }
+
+    private void OpenLibrary_Click(object sender, RoutedEventArgs e) => OpenLibrary?.Invoke();
+
+    internal void UpdateMediaControls(MediaItem? media, int sources)
+    {
+        MediaControlTitle.Text = media?.Title ?? (media is null ? "Keine Mediensitzung" : "Unbekannter Titel");
+        NotchPrevious.IsEnabled = media?.Controls.HasFlag(MediaControls.Previous) == true;
+        NotchNext.IsEnabled = media?.Controls.HasFlag(MediaControls.Next) == true;
+        NotchPlayPause.IsEnabled = media?.CanToggle == true;
+        NotchPlayPause.Content = media?.Status == Playback.Playing ? "Wiedergabe pausieren" : "Wiedergabe starten";
+        NotchCycle.IsEnabled = sources > 1;
+    }
+
+    private void MediaControlClicked(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button { Tag: string value } && Enum.TryParse<MediaAction>(value, out var action))
+            MediaControl?.Invoke(action);
+    }
+
+    private void CycleMediaClicked(object sender, RoutedEventArgs e) => NextMediaSource?.Invoke();
+
+    private void NotchOptionsChanged(object sender, RoutedEventArgs e)
+    {
+        if (_refreshing)
+            return;
+        Submit(_value with
+        {
+            NotchMedia = NotchMedia.IsChecked == true,
+            NotchAutomaticMedia = NotchAutomaticMedia.IsChecked == true,
+            NotchCompactMedia = NotchCompactMedia.IsChecked == true,
+            NotchVolume = NotchVolume.IsChecked == true,
+            NotchBattery = NotchBattery.IsChecked == true,
+            NotchBrightness = NotchBrightness.IsChecked == true,
+            NotchBluetooth = NotchBluetooth.IsChecked == true,
+            NotchAutoCollapse = NotchAutoCollapse.IsChecked == true,
+            NotchOpenOnHover = NotchOpenOnHover.IsChecked == true,
+            NotchHideFullscreen = NotchHideFullscreen.IsChecked == true,
+            NotchNoticeSeconds = (int)NotchDuration.Value
+        });
+    }
+
+    private void Scale_Changed(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (_refreshing)
+            return;
+        Submit(_value with { NotchScale = (int)NotchScale.Value, DockScale = (int)DockScale.Value });
+    }
+
+    private void Theme_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        if (ThemePicker.SelectedValue is AppearanceMode value)
+            Submit(_value with { Theme = value });
+    }
+
+    private void Accent_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        if (AccentPicker.SelectedValue is AccentTone value)
+            Submit(_value with { Accent = value });
+    }
+
+    private void Display_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        if (DisplayPicker.SelectedItem is Choice<string?> choice)
+            Submit(_value with { MonitorId = choice.Value });
+    }
+
+    private void ToggleNotch_Click(object sender, RoutedEventArgs e) => ToggleNotch?.Invoke();
+    private void Exit_Click(object sender, RoutedEventArgs e) => ExitRequested?.Invoke();
+    private void Pins_SelectionChanged(object sender, SelectionChangedEventArgs e) => UpdatePinButtons();
+    private void Pins_MouseDoubleClick(object sender, MouseButtonEventArgs e)
+    {
+        if (e.OriginalSource is DependencyObject source && ItemsControl.ContainerFromElement(Pins, source) is ListBoxItem { DataContext: Pin pin })
+            OpenProgram?.Invoke(pin.Path);
+    }
+
+    private void UpdatePinButtons()
+    {
+        int index = Pins.SelectedIndex;
+        int count = Pins.Items.Count;
+        NoPins.Visibility = count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        Pins.Visibility = count == 0 ? Visibility.Collapsed : Visibility.Visible;
+        AddPin.IsEnabled = count < AppSettings.MaxPins;
+        LaunchPin.IsEnabled = RemovePin.IsEnabled = index >= 0;
+        MoveUp.IsEnabled = index > 0;
+        MoveDown.IsEnabled = index >= 0 && index < count - 1;
+    }
+
+    private void AddPin_Click(object sender, RoutedEventArgs e)
+    {
+        var picker = new OpenFileDialog
+        {
+            Title = "Lokale Desktop-App auswählen",
+            Filter = "Windows-Programme (*.exe)|*.exe",
+            CheckFileExists = true,
+            InitialDirectory = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles)
+        };
+        if (picker.ShowDialog(this) != true)
+            return;
+
+        var path = picker.FileName;
+        if (!LocalProgram.IsAvailable(path))
+        {
+            Report("Wähle eine vorhandene EXE-Datei auf einem lokalen Laufwerk.");
+            return;
+        }
+        if (_value.Pins.Contains(path, StringComparer.OrdinalIgnoreCase)
+            || StringComparer.OrdinalIgnoreCase.Equals(path, LocalProgram.Explorer))
+        {
+            Report("Diese App ist bereits im Dock.");
+            return;
+        }
+        Submit(_value with { Pins = [.. _value.Pins, path] });
+        Pins.SelectedIndex = Pins.Items.Count - 1;
+    }
+
+    private void LaunchPin_Click(object sender, RoutedEventArgs e)
+    {
+        if (Pins.SelectedItem is Pin pin)
+            OpenProgram?.Invoke(pin.Path);
+    }
+
+    private void MoveUp_Click(object sender, RoutedEventArgs e) => MovePin(-1);
+    private void MoveDown_Click(object sender, RoutedEventArgs e) => MovePin(1);
+
+    private void MovePin(int step)
+    {
+        int index = Pins.SelectedIndex;
+        int next = index + step;
+        if (index < 0 || next < 0 || next >= _value.Pins.Length)
+            return;
+        var pins = (string[])_value.Pins.Clone();
+        (pins[index], pins[next]) = (pins[next], pins[index]);
+        Submit(_value with { Pins = pins });
+    }
+
+    private void RemovePin_Click(object sender, RoutedEventArgs e)
+    {
+        int index = Pins.SelectedIndex;
+        if (index < 0)
+            return;
+        Submit(_value with { Pins = _value.Pins.Where((_, position) => position != index).ToArray() });
+        Pins.SelectedIndex = Math.Min(index, Pins.Items.Count - 1);
+    }
+}
