@@ -36,7 +36,15 @@ using NexShell.Core;
     ("Profiles round-trip without pins, displays, shortcuts or startup settings", ProfileRoundTrip),
     ("Profile import rejects unknown, ambiguous, oversized and invalid data", InvalidProfiles),
     ("Responsive Dock capacity reserves space for overflow", DockOverflow),
-    ("Invalid shortcut combinations are dropped, preserving duplicate chords for conflict reporting", ShortcutValidation)
+    ("Invalid shortcut combinations are dropped, preserving duplicate chords for conflict reporting", ShortcutValidation),
+    ("Schema 4 migrates without enabling clipboard capture or changing stored Hotkeys", ProductivityMigration),
+    ("Shelf accepts bounded unique local references and never modifies originals", ShelfReferences),
+    ("History deduplicates, keeps favorites under capacity and expires all entries", ClipboardRetention),
+    ("Clipboard only accepts bounded text or validated DIB and supports content search", ClipboardFormats),
+    ("Atomic data files round-trip revisions, reject future schema and clear only owned files", ProductivityFiles),
+    ("Reminder batches are ordered and delivered occurrences do not replay", ReminderSchedule),
+    ("Local reminder input rejects spring DST gap and resolves autumn overlap", ReminderDaylightSaving),
+    ("File drag protects Notch state and resumes the current media and alerts", ProductivityNotch)
 ];
 
 int failures = 0;
@@ -593,6 +601,159 @@ static void ShortcutValidation()
     }.Normalize();
     Equal(2, settings.Shortcuts.Length);
     Equal(true, settings.Shortcuts.All(binding => binding.Key == 'J'));
+}
+
+static void ProductivityMigration() => WithStore((folder, store) =>
+{
+    File.WriteAllText(Path.Combine(folder, "settings.json"), """
+        {"version":4,"showDock":false,"dockMonitorId":"dock","shortcuts":[{"action":"Search","modifiers":"Control","key":74}]}
+        """);
+    var settings = store.Load().Value;
+    Equal(AppSettings.CurrentVersion, settings.Version);
+    Equal("dock", settings.DockMonitorId);
+    Equal(false, settings.ShowDock);
+    Equal(false, settings.Productivity.Clipboard);
+    Equal(false, settings.Productivity.KeepClipboard);
+    Equal(true, settings.Productivity.Shelf && settings.Productivity.Notes && settings.Productivity.Tasks);
+    Equal(new Shortcut(ShortcutAction.Search, ShortcutModifiers.Control, 'J'), settings.Shortcuts.Single());
+    store.Save(settings with { Productivity = settings.Productivity with { Clipboard = true, ClipboardHours = 999 } });
+    Equal(168, store.Load().Value.Productivity.ClipboardHours);
+    var applied = AppearanceProfile.Capture("Sample", new()).Apply(store.Load().Value);
+    Equal(true, applied.Productivity.Clipboard);
+});
+
+static void ShelfReferences() => WithStore((folder, _) =>
+{
+    var file = Path.Combine(folder, "demo.txt");
+    File.WriteAllText(file, "QA fixture");
+    string modelPath = OperatingSystem.IsWindows() ? file : @"C:\Shelf\demo.txt";
+    string[] more = [@"C:\Shelf\second.txt", @"C:\Shelf\Folder\", @"c:\shelf\SECOND.TXT", @"\\host\share\demo.txt",
+        @"C:\Shelf\..\secret", @"C:\Shelf\clip.txt:stream", @"C:\Shelf\NUL.txt", @"C:\Shelf\trailing.\file.txt"];
+    var added = ShelfModel.Add([modelPath], more, ShelfModel.Maximum);
+    Equal(3, added.Length);
+    Equal(@"C:\Shelf\Folder", added.Last());
+    Equal(2, ShelfModel.Add([modelPath], more, 2).Length);
+    var store = new ProductivityStore<string>(Path.Combine(folder, "shelf.json"), 16384, items => ShelfModel.Add([], items, 64));
+    store.Write(added);
+    File.Move(file, file + ".moved");
+    Equal(modelPath, store.Read().Items[0]);
+    store.Delete();
+    Equal("QA fixture", File.ReadAllText(file + ".moved"));
+});
+
+static void ClipboardRetention()
+{
+    var now = new DateTimeOffset(2026, 12, 1, 15, 0, 0, TimeSpan.Zero);
+    var options = new ProductivitySettings { ClipboardLimit = 5, ClipboardHours = 2 };
+    var first = new ClipboardItem(Guid.NewGuid(), now.AddMinutes(-60), true, "sample", null);
+    var repeated = new ClipboardItem(Guid.NewGuid(), now.AddMinutes(-15), false, "sample", null);
+    var duplicates = ClipboardHistory.Add([first], repeated, options, now);
+    Equal(first.Id, duplicates.Single().Id);
+    Equal(true, duplicates.Single().Favorite);
+    Equal(repeated.CopiedAt, duplicates.Single().CopiedAt);
+    var other = Enumerable.Range(1, 10).Select(n => repeated with { Id = Guid.NewGuid(), CopiedAt = now.AddMinutes(-n), Text = "entry " + n });
+    var pruned = ClipboardHistory.Prune(duplicates.Concat(other), options, now);
+    Equal(5, pruned.Length);
+    Equal(true, pruned.Any(item => item.Id == first.Id));
+    Equal(0, ClipboardHistory.Prune(pruned, options, now.AddHours(3)).Length);
+    Equal(1, ClipboardHistory.Merge([repeated], [first], options, now).Length);
+}
+
+static void ClipboardFormats()
+{
+    var now = new DateTimeOffset(2026, 12, 1, 15, 0, 0, TimeSpan.Zero);
+    var text = new ClipboardItem(Guid.NewGuid(), now, false, "First line\nhttps://example.test", null);
+    Equal(true, ClipboardHistory.Match(text.Text, "EXAMPLE"));
+    Equal(false, ClipboardHistory.Match(text.Text, "unknown"));
+    Equal(false, (text with { Text = new string('a', ClipboardHistory.MaxText + 1) }).Valid);
+    Equal(0, ClipboardHistory.Add([], text, new() { ClipboardText = false }, now).Length);
+    var dib = new byte[48];
+    dib[0] = 40; dib[4] = 2; dib[8] = 1; dib[12] = 1; dib[14] = 24;
+    Equal(true, ClipboardHistory.ValidDib(dib, 48));
+    Equal(false, ClipboardHistory.ValidDib(dib, 47));
+    var image = new ClipboardItem(Guid.NewGuid(), now, false, null, dib);
+    Equal(1, ClipboardHistory.Add([], image, new(), now).Length);
+    dib[16] = 1;
+    Equal(false, image.Valid);
+    dib[16] = 0;
+    dib[7] = 127;
+    Equal(0, ClipboardHistory.DibLength(dib, int.MaxValue));
+}
+
+static void ProductivityFiles() => WithStore((folder, _) =>
+{
+    var path = Path.Combine(folder, "notes.json");
+    var store = new ProductivityStore<QuickNote>(path, 65536, items => items.Where(item => item?.Valid == true).ToArray());
+    Equal(DataLoadStatus.Ready, store.Read().Status);
+    var note = QuickNote.New(DateTimeOffset.UnixEpoch) with { Title = "QA", Text = "First draft" };
+    store.Write([note]);
+    var revised = note with { Text = "New version\nTwo lines", Updated = note.Updated.AddMinutes(1), Favorite = true };
+    store.Write([revised]);
+    Equal(revised, store.Read().Items.Single());
+    var older = new ProductivityStore<QuickNote>(path, 5, items => items);
+    try { older.Write([note]); throw new Exception("Oversized write must fail."); }
+    catch (IOException) { }
+    Equal(revised, store.Read().Items.Single());
+    File.WriteAllText(path, """{"Version":2,"Items":[]}""");
+    Equal(DataLoadStatus.Unavailable, store.Read().Status);
+    File.WriteAllText(path, "{");
+    Equal(DataLoadStatus.Unavailable, store.Read().Status);
+    var owned = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
+    var unrelated = path + ".unrelated.tmp";
+    File.WriteAllText(owned, "staging");
+    File.WriteAllText(unrelated, "keep");
+    store.Delete();
+    Equal(false, File.Exists(path) || File.Exists(owned));
+    Equal(true, File.Exists(unrelated));
+});
+
+static void ReminderSchedule() => WithStore((folder, _) =>
+{
+    var now = new DateTimeOffset(2026, 12, 1, 15, 0, 0, TimeSpan.Zero);
+    var first = new QuickTask(Guid.NewGuid(), "First", "QA", now.AddHours(-2), false, TaskPriority.Normal,
+        DateOnly.FromDateTime(now.DateTime), now.AddMinutes(-40), null, false);
+    var second = first with { Id = Guid.NewGuid(), Title = "Second", RemindAt = now };
+    var future = first with { Id = Guid.NewGuid(), Title = "Future", RemindAt = now.AddMinutes(5) };
+    var disabled = first with { Id = Guid.NewGuid(), Done = true };
+    var batch = QuickTask.Pending([second, future, first, disabled], now);
+    Equal(first, batch.First());
+    Equal(second, batch.Last());
+    var delivered = first with { NotifiedFor = first.RemindAt };
+    var file = new ProductivityStore<QuickTask>(Path.Combine(folder, "tasks.json"), 16384, items => items.Where(item => item.Valid).ToArray());
+    file.Write([delivered, future, disabled]);
+    var restored = file.Read().Items;
+    Equal(0, QuickTask.Pending(restored, now.AddMinutes(-50)).Length);
+    Equal(0, QuickTask.Pending(restored, now).Length);
+    Equal(future.RemindAt, QuickTask.Next(restored));
+    Equal(future, QuickTask.Pending(restored, now.AddMinutes(7)).Single());
+    var postponed = delivered.Reschedule(now.AddMinutes(10));
+    Equal<DateTimeOffset?>(null, postponed.NotifiedFor);
+    Equal(postponed, QuickTask.Pending([postponed], now.AddMinutes(10)).Single());
+    Equal(0, QuickTask.Pending([postponed with { Dismissed = true }], now.AddMinutes(10)).Length);
+});
+
+static void ReminderDaylightSaving()
+{
+    var zone = TimeZoneInfo.FindSystemTimeZoneById("Europe/Berlin");
+    Equal<DateTimeOffset?>(null, QuickTask.ToInstant(new(2026, 3, 29, 2, 30, 0), zone));
+    Equal(new DateTimeOffset(2026, 10, 25, 2, 30, 0, TimeSpan.FromHours(2)), QuickTask.ToInstant(new(2026, 10, 25, 2, 30, 0), zone));
+}
+
+static void ProductivityNotch()
+{
+    var state = new NotchState { FileDrag = true, ShelfCount = 3 };
+    state.Notify(NotchNoticeKind.Reminder, "Tasks", "2", 100, 8000);
+    var drag = state.Present(100, true);
+    Equal(true, drag.Expanded && drag.FileDrag);
+    Equal<NotchNotice?>(null, drag.Notice);
+    state.FileDrag = false;
+    Equal(NotchNoticeKind.Reminder, state.Present(120, true).Notice?.Kind);
+    state.Expanded = true;
+    state.Notify(NotchNoticeKind.Volume, "Volume", "42", 125, 200);
+    Equal(NotchNoticeKind.Reminder, state.Present(130, true).Notice?.Kind);
+    Equal(3, state.Present(9000, true).ShelfCount);
+    state.Hidden = true;
+    Equal(0, state.Present(9050, true).ShelfCount);
 }
 
 static void WithStore(Action<string, SettingsStore> test)

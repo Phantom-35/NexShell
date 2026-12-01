@@ -88,6 +88,10 @@ internal sealed class Hotkeys(Action<ShortcutAction> invoke) : IDisposable
     {
         ShortcutAction.Notch => settings.ShowNotch,
         ShortcutAction.PlayPause or ShortcutAction.Next or ShortcutAction.Previous => settings.ShowNotch && settings.NotchMedia,
+        ShortcutAction.Shelf => settings.ShowNotch && settings.Productivity.Shelf,
+        ShortcutAction.Clipboard => settings.ShowNotch && settings.Productivity.Clipboard,
+        ShortcutAction.Notes or ShortcutAction.NewNote => settings.ShowNotch && settings.Productivity.Notes,
+        ShortcutAction.Tasks => settings.ShowNotch && settings.Productivity.Tasks,
         _ => true
     };
 

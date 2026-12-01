@@ -1,8 +1,8 @@
 # NexShell
 
-NexShell erweitert den Windows-11-Desktop um zwei unabhängig nutzbare Oberflächen. Die **Dynamic Notch** zeigt oben aktuelle Medien, Lautstärke- und Energiehinweise oder die Uhrzeit. Das **Smart Dock** sucht und startet Windows-Apps, zeigt angeheftete und laufende Programme und verwaltet deren Fenster. Im **Settings Center** lassen sich Darstellung, Bildschirmwahl, Dock-Verhalten und Notch-Module ändern.
+NexShell erweitert den Windows-11-Desktop um zwei unabhängig nutzbare Oberflächen. Die **Dynamic Notch** zeigt Medien und Systemhinweise und öffnet Dateiablage, Notizen, Aufgaben sowie den optionalen Zwischenablageverlauf. Das **Smart Dock** sucht und startet Windows-Apps und verwaltet Fenster. Im **Settings Center** lassen sich Darstellung, Bildschirmwahl, Tastenkürzel und Module einstellen.
 
-**Stand am 1. Dezember 2026.** Version 0.4.0 enthält Phase 4 Customization und User Experience. Zielsystem ist Windows 11 x64 ab Build 26100. [Öffentliches GitHub-Repository](https://github.com/Phantom-35/NexShell)
+**Stand am 1. Dezember 2026.** Version 0.5.0 enthält Phase 5 Productivity. Zielsystem ist Windows 11 x64 ab Build 26100. [Öffentliches GitHub-Repository](https://github.com/Phantom-35/NexShell)
 
 ## Lokal bauen und starten
 
@@ -19,7 +19,7 @@ Alternativ lässt sich nach dem Build die `NexShell.exe` unter `src/NexShell.Des
 dotnet run --project tests/NexShell.Tests/NexShell.Tests.csproj -c Release
 ```
 
-Die Tests geben eine Ergebnisliste und einen entsprechenden Exitcode aus. Einstellungen und größenbegrenzte Logs liegen unter `%LOCALAPPDATA%/NexShell/`. [Teststand](docs/TESTING.md)
+Die Tests geben eine Ergebnisliste und einen entsprechenden Exitcode aus. Einstellungen und größenbegrenzte Logs liegen unter `%LOCALAPPDATA%/NexShell/`. Produktivitätsdaten nutzen den separaten Unterordner `productivity/`. Der Zwischenablageverlauf ist standardmäßig aus. [Teststand](docs/TESTING.md)
 
 ## Projektdokumentation
 
@@ -33,6 +33,7 @@ Die Tests geben eine Ergebnisliste und einen entsprechenden Exitcode aus. Einste
 - [Smart Dock · Bedienung und Entwicklungsbericht](docs/SMART_DOCK.md)
 - [Dynamic Notch · Bedienung und Entwicklungsbericht](docs/DYNAMIC_NOTCH.md)
 - [Customization · Presets, Profile, Tastenkürzel und Monitore](docs/CUSTOMIZATION.md)
+- [Productivity · Dateiablage, Zwischenablage, Notizen und Aufgaben](docs/PRODUCTIVITY.md)
 - [Anweisungen für die Projektarbeit](AGENTS.md)
 
 In Obsidian den Ordner `docs/` über **Ordner als Vault öffnen** auswählen und die Notiz **START** öffnen. Obsidian und der Projektordner verwenden dieselben Markdown-Dateien. Die internen Links sind auch in GitHub lesbar. [Obsidian-Hilfe zu Vaults und Ordnern](https://obsidian.md/help/manage-vaults)

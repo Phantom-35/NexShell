@@ -1,6 +1,6 @@
 # Roadmap
 
-Aufwände sind grobe Planungsgrößen für eine Person in konzentrierten Arbeitstagen. Die Machbarkeitsproben und die Verfügbarkeit passender Testgeräte bestimmen die Reihenfolge. Phasen 2 bis 5 können nach ihren jeweiligen Freigaben teilweise überlappen.
+Aufwände sind grobe Planungsgrößen für eine Person in konzentrierten Arbeitstagen. Die Machbarkeitsproben und die Verfügbarkeit passender Testgeräte bestimmen die Reihenfolge.
 
 | Phase | Ergebnis | Aufwand | Abnahme |
 | --- | --- | --- | --- |
@@ -9,7 +9,8 @@ Aufwände sind grobe Planungsgrößen für eine Person in konzentrierten Arbeits
 | **2 · Smart Dock** | App-Suche, Pin-Verwaltung, Fenstergruppen und -aktionen, Schnellzugriffe, Auto-Hide, Vollbild und Vorschau | Umgesetzt | Desktop- und Store-Start, Fenstergruppen, Zeigerbedienung und zwei Monitore lokal geprüft. |
 | **3 · Intelligent Dynamic Notch** | Windows-Medien, priorisierte Notch-Hinweise, Core Audio, Energie, optionale Bluetooth-Anzeige und Helligkeitsprüfung | Umgesetzt | Echte Browser- und native Mediensitzungen, HDMI-Endpunkte und Monitorverhalten lokal geprüft. Notebook und weitere Hardware stehen zur Abnahme aus. |
 | **4 · Customization und User Experience** | Themes, Presets und Profile, unabhängige Bildschirmwahl, Dock-Layout, Live-Einstellungen, Tastenkürzel, Sprache und Diagnose | Umgesetzt | Release-Build, 35 Modelltests, Windows-Desktop- und Ressourcenstichproben. [Entwicklungsbericht](CUSTOMIZATION.md) |
-| **5 · Veröffentlichung** | Signiertes Paket, Update- und Deinstallationspfad, Leistungs- und Kompatibilitätsabnahme | 8–15 Tage | Installation, Updates, Rückweg und Deinstallation auf einem frischen Testsystem verifiziert. |
+| **5 · Productivity** | Dateiablage, lokaler Zwischenablageverlauf, Notizen, Aufgaben und Erinnerungen, Einstellungen und Kurzbefehle | Umgesetzt | Windows-Dateidrop, Clipboard-Opt-in und DPAPI, Autosave, Neustart und echte Erinnerung geprüft. [Entwicklungsbericht](PRODUCTIVITY.md) |
+| **Später · Veröffentlichung** | Signiertes Paket, Update- und Deinstallationspfad, Leistungs- und Kompatibilitätsabnahme | 8–15 Tage | Installation, Updates, Rückweg und Deinstallation auf einem frischen Testsystem verifizieren. |
 
 ## Gelieferte Phase 1
 
@@ -23,6 +24,6 @@ Phase 2 erweitert das bestehende Dock zu App-Launcher und Fensterverwaltung. Die
 
 ## Nächste Freigabe
 
-Phase 5 wartet auf einen separaten Entwicklungsauftrag. Phone Connect, OBS und weitere Netzwerkfunktionen werden separat eingeplant und freigegeben. File Shelf, Zwischenablage, Notizen, Kalender, Wetter, Gaming und weitere lokale Module gehören ebenfalls zum späteren Produktumfang. Spotify, Notebook-Hardware, Standby, reale Misch-DPI-Wechsel, Monitor-Hotplug, Narrator und Sonderfälle von Vollbild bleiben für die erweiterte Desktop-Abnahme offen. [Projektstatus](PROJECT_STATUS.md)
+Phase 6 wartet auf einen separaten Entwicklungsauftrag. Phone Connect, OBS, Kalender, Wetter, Gaming, ein signiertes Paket und weitere Integrationen werden separat eingeplant und freigegeben. Spotify, Notebook-Hardware, Standby, reale Misch-DPI-Wechsel, Monitor-Hotplug, Narrator und Sonderfälle von Vollbild bleiben für die erweiterte Desktop-Abnahme offen. [Projektstatus](PROJECT_STATUS.md)
 
 [Feature-Matrix](FEATURE_MATRIX.md) · [Technische Recherche](TECHNICAL_RESEARCH.md)

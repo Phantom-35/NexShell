@@ -5,7 +5,7 @@ public enum AccentTone { Jade, Blue, Lilac, Coral, Amber }
 
 public sealed record AppSettings
 {
-    public const int CurrentVersion = 4;
+    public const int CurrentVersion = 5;
     public const int MinScale = 80;
     public const int MaxScale = 140;
     public const int MaxPins = 32;
@@ -37,6 +37,7 @@ public sealed record AppSettings
     public string? NotchMonitorId { get; init; }
     public string? DockMonitorId { get; init; }
     public Customization Customization { get; init; } = new();
+    public ProductivitySettings Productivity { get; init; } = new();
     public AppearanceProfile[] Profiles { get; init; } = [];
     public Shortcut[] Shortcuts { get; init; } = Shortcut.Defaults();
     public bool GlobalShortcuts { get; init; } = true;
@@ -64,6 +65,7 @@ public sealed record AppSettings
         NotchMonitorId = OverlayPlacement.NormalizeMonitor(NotchMonitorId),
         DockMonitorId = OverlayPlacement.NormalizeMonitor(DockMonitorId),
         Customization = (Customization ?? new()).Normalize(),
+        Productivity = (Productivity ?? new()).Normalize(),
         Profiles = (Profiles ?? []).Where(profile => profile?.IsValid() == true)
             .DistinctBy(profile => profile.Name, StringComparer.OrdinalIgnoreCase).Take(MaxProfiles).ToArray(),
         Shortcuts = (Shortcuts ?? []).Where(shortcut => shortcut?.Valid == true).DistinctBy(shortcut => shortcut.Action).ToArray(),

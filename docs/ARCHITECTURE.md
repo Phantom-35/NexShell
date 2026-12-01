@@ -2,7 +2,7 @@
 
 ## Laufzeit und Abhängigkeiten
 
-NexShell verwendet C#/.NET 10 mit WPF für die Fenster. Der Prozess läuft einmal pro Windows-Benutzer und interaktiver Sitzung und besitzt einen WPF-Dispatcher. Notch, Dock, Settings und App-Suche sind eigene Top-Level-Fenster. Ein integrierter WinForms-`NotifyIcon` hält Einstellungen, App-Suche und Beenden aufrufbar. Die Solution verwendet das .NET-11-SDK für den Build von .NET-10-Artefakten.
+NexShell verwendet C#/.NET 10 mit WPF für die Fenster. Der Prozess läuft einmal pro Windows-Benutzer und interaktiver Sitzung und besitzt einen WPF-Dispatcher. Notch, Dock, Settings, Produktivität und App-Suche sind eigene Top-Level-Fenster. Ein integrierter WinForms-`NotifyIcon` hält Einstellungen, App-Suche und Beenden aufrufbar. Die Solution verwendet das .NET-11-SDK für den Build von .NET-10-Artefakten.
 
 ```mermaid
 flowchart LR
@@ -34,6 +34,8 @@ Die Ansichten führen UI-Ereignisse an App-Controller und Koordinatoren weiter. 
 
 Die Dock-Koordination verwaltet die gemeinsamen WinEvent-Hooks. Aktives Dock und App-Suche benötigen das Fensterinventar. Wenn nur die Notch eine Vollbildprüfung braucht, werden ausschließlich Vordergrund, relevante Geometrie und Schließen dieses Fensters beobachtet. Die Shell-Abfragen und Icon-Aufbereitung laufen über eine STA-Warteschlange.
 
+Seit Phase 5 können reine Geometrieereignisse der Vordergrundanwendung den Vollbildstatus separat aktualisieren. Fenster- und Prozessinventar werden bei tatsächlichen Fenster- und Fokusereignissen neu erfasst. Unbeteiligte Positionsereignisse starten keinen vollständigen Durchlauf.
+
 ## Smart Dock
 
 Der App-Katalog liefert `InstalledApp`-Einträge. Der Windows-Adapter liefert `TrackedWindow`-Snapshots. `DockModel.Project` führt beides mit der gespeicherten Pin-Reihenfolge zusammen. Unveränderte Fenstersnapshots lösen keinen neuen UI-Aufbau aus. Die UI hält Symbole bei reinen Aktivitäts- oder Titelwechseln stabil. Eine strukturelle Änderung während eines Menüs oder Drag-and-drop wird nach Ende der Interaktion sichtbar. `DockCapacity` begrenzt die angezeigten Symbole nach Bildschirmbreite und Layout. Der Überlauf verwendet die App-Suche mit einem Pin-Filter. Die App-Suche kann auch alle erkannten laufenden Gruppen anzeigen.
@@ -50,13 +52,19 @@ Die Overlays sind transparente, nicht aktivierende Toolfenster mit deckenden ode
 
 `NotchState` verbindet die Basisinhalte Uhr und aktuelle Mediensitzung mit dem geöffneten Zustand, sichtbaren Hinweisen und Vollbildregeln. Kritischer Akku hat Vorrang vor niedrigem Akku, Lautstärke, Netzwechsel und Bluetooth. Gleichartige Statusereignisse ersetzen einander. Nach Ablauf werden Inhalte anhand des aktuellen Zustands neu gewählt. Die erweiterte Medienbedienung bleibt bei gewöhnlichen Hinweisen erhalten.
 
-`NotchWorkspace` glättet Windows-Callbacks am Dispatcher, bindet Adapter beim Aktivieren und entfernt sie beim Abschalten. GSMTC-Metadaten und Coverlesevorgänge können storniert werden. Der Renderer verwendet bei sichtbar erweiterten laufenden Medien einen Fortschrittstimer. Vollbild und Deaktivierung stoppen die Darstellungstimer. Die Adapter- und Hardwaregrenzen sind im Entwicklungsbericht beschrieben. [Dynamic Notch](DYNAMIC_NOTCH.md)
+`NotchWorkspace` glättet Windows-Callbacks am Dispatcher, bindet Adapter beim Aktivieren und entfernt sie beim Abschalten. GSMTC-Metadaten und Coverlesevorgänge können storniert werden. Der Renderer verwendet bei sichtbar erweiterten laufenden Medien einen Fortschrittstimer. Vollbild und Deaktivierung stoppen die Darstellungstimer. `NotchState` projiziert auch den Datei-Drop, die Badge-Anzahl und Erinnerungshinweise. Die Adapter- und Hardwaregrenzen sind in den Entwicklungsberichten beschrieben. [Dynamic Notch](DYNAMIC_NOTCH.md) · [Productivity](PRODUCTIVITY.md)
+
+## Produktivität
+
+`ProductivityWorkspace` hält Modulzustand und Windows-Lebenszyklen auf dem Dispatcher. Die App öffnet ein regulär fokussierbares WPF-Fenster mit vier Ansichten. Das Windows-Clipboard-Nachrichtenfenster existiert nur bei aktiver und unpausierter Erfassung. Shelf-Metadaten und Vorschaudekodierung laufen beim Öffnen im Hintergrund und werden beim Ansichtswechsel storniert. Nutzerdaten werden in unveränderlichen Snapshots auf den UI-Thread zurückgegeben. `ProductivityData<T>` serialisiert I/O-Aufträge je Moduldatei. Shutdown leert ausstehende Autosave-Aufträge und wartet auf die Schreibaufträge.
+
+`QuickTask` hält lokalen Fälligkeitstag sowie optionalen Erinnerungszeitpunkt als `DateTimeOffset`. Der Koordinator berechnet den nächsten Termin bei Speichern, Wiederaufnahme und Zeitwechsel. Die Notch meldet, ob sie gerade Hinweise anzeigen kann. Offene fällige Zeitpunkte werden vor dem Hinweis verbucht.
 
 ## Einstellungen und Daten
 
 Versioniertes JSON in `%LOCALAPPDATA%/NexShell/` speichert Präferenzen und Pins. Der Settings-Dienst validiert die Werte. Der Dispatcher fasst Änderungen für 350 ms zusammen und schreibt eine kleine temporäre Datei am selben Ort. Der Speichervorgang ersetzt die Hauptdatei erst nach erfolgreichem Schreiben. Bei Lesefehlern verwendet die App eine gültige Sicherung oder Standardwerte. Neuere Schema-Versionen bleiben erhalten und die Sitzung bleibt bedienbar.
 
-Schema 4 führt typisierte Anpassungswerte, getrennte Ziel-IDs, Kürzel und gespeicherte Profile hinzu. Die separate Profildatei nutzt ein eigenes Schema 1 und eine begrenzte Menge visueller und verhaltensbezogener Felder. `Hotkeys` meldet die Kombinationen an ein Win32-Nachrichtenfenster. `UserStartup` schreibt bei ausdrücklicher Freigabe den Autostart für das aktuelle Windows-Konto.
+Schema 5 übernimmt die Anpassungswerte, Ziel-IDs, Kürzel und Profile aus Schema 4 und ergänzt Produktivitätsoptionen. Die separate Profildatei nutzt Schema 1 für visuelle und verhaltensbezogene Felder. Produktivitätsinhalte haben separate, begrenzte Moduldateien in `productivity/`. `Hotkeys` meldet die Kombinationen an ein Win32-Nachrichtenfenster. `UserStartup` schreibt bei ausdrücklicher Freigabe den Autostart für das aktuelle Windows-Konto.
 
 Lokale Logs rotieren ab rund 128 KiB und enthalten Zeitpunkte, Aktionsnamen und Fehlercodes. Ein eingebetteter Textkatalog versorgt XAML und dynamische UI-Texte auf Deutsch und Englisch. Uhr und Datum folgen der Windows-Benutzerkultur oder der manuell gewählten Sprache. [Entscheidungen für Phase 4](CUSTOMIZATION.md)
 

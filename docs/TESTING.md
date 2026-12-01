@@ -1,5 +1,54 @@
 # Tests und Messungen
 
+## Phase 5 · Productivity am 1. Dezember 2026
+
+Geprüft wurde der ungepackte Release-x64-Build auf Windows 11 Home Build 26300 mit .NET SDK 11.0.100 und .NET Desktop Runtime 10.0.15. Die zwei physischen Bildschirme liefen mit 1920 × 1080 und 1920 × 1200 Pixeln, beide bei 96 DPI.
+
+### Build und automatisierte Modelltests
+
+`dotnet build NexShell.slnx -c Release --nologo -warnaserror` lieferte 0 Warnungen und 0 Fehler. Der Konsolen-Runner bestand **43 von 43** Prüfungen. Die acht neuen Fälle decken Schema-4-Migration und Privacy-Defaults, sichere Shelf-Referenzen und Originaldateien, Verlaufssuche, Deduplizierung, Kapazität, Ablauf, DIB-Validierung, atomare Datendateien und beschädigte Inhalte, Fälligkeit, Neustartzustand, Zeitrücksprung, die Berliner Sommerzeitlücke sowie die Notch-Priorität beim Datei-Drop ab.
+
+### Windows-Desktop und angeschlossene Hardware
+
+| Bereich | Ergebnis |
+| --- | --- |
+| File Shelf | Zwei eigens erstellte PNG-Dateien direkt aus Explorer auf die sichtbare Notch gezogen. Die Drop-Zone öffnete sich. Bildvorschauen erschienen im Panel. Eine Referenz wurde per Windows-Drag-and-drop an eine zweite WinForms-Anwendung übergeben. Ein entfernter Eintrag ließ sein Original bestehen. Eine verschobene Datei wurde als nicht verfügbar angezeigt und ihre Referenz blieb beim Neustart erhalten. |
+| Clipboard | Opt-in nach Migration bestätigt. Harmlose Testtexte und eine kompatible DIB kamen über echte Windows-Clipboard-Updates an. Windows-Ausschlussmarker, Suche, Favorit, Deduplizierung, Einzelklick und die Kopieraktion funktionierten. Pause und Deaktivierung unterbanden neue Erfassung. Verschlüsselter Verlauf wurde nach Neustart gelesen und auf ausdrückliche Bestätigung gelöscht. |
+| Notizen | Der konfigurierte globale Shortcut öffnete eine neue Notiz. Mehrzeiliger Text wurde automatisch gespeichert und nach Neustart wieder angezeigt. Ein nativer Medienplayer blieb während der Notizbearbeitung sichtbar. Eine tatsächliche Lautstärkeänderung ließ den Fokus im Editor. Der Lautstärkewert wurde wiederhergestellt. |
+| Aufgaben und Erinnerungen | Aufgabe mit sofort fälliger Erinnerung gespeichert und den Hinweis an der echten Notch gesehen. Erledigen und Wiederöffnen wurden geprüft. Nach Neustart blieb die Aufgabe vorhanden und der gemeldete Hinweis erschien kein zweites Mal. |
+| Einstieg und Sprache | Navigation von der Notch und aus den Einstellungen geprüft. Das Produktivitätsfenster zeigte in Englisch übersetzte Bedienelemente. Die Testläufe verwendeten isolierte Testdaten und stellten die vorgefundenen Einstellungen wieder her. |
+| Produktivitätsfenster auf zweitem Monitor | Die Notch wechselte auf den zweiten physischen Monitor. Das Produktivitätsfenster öffnete dort bei X=2510 und Y=71 mit 740 × 525 Pixeln bei 96 DPI. Das Dock blieb am ersten Monitor. |
+| Regressionen | Release 0.5.0 übernahm 24 alte Pins. App-Suche, Overflow, Auto-Hide, Dock-Ausrichtung, getrennte Ziele, Vollbild und Rückkehr, native Medienbefehle, Settings-Shortcut-Konflikt, Profil-Import und -Export sowie reguläres Ende funktionierten. Die Geometrie der Windows-Taskleiste blieb gleich. |
+
+Die Datenschutzkennzeichnung wurde mit einem gezielt gesetzten Windows-Format getestet. Das Verhalten einzelner Passwortmanager und Bildformate außerhalb des unterstützten DIB-Formats hängt vom jeweiligen Windows-Angebot ab. Offen bleiben physischer Standby mit fälliger Erinnerung, Uhrzeit- und Zeitzonenwechsel am echten Desktop, reale Misch-DPI-Wechsel, Monitor-Hotplug, Narrator, Spotify, physisches Akku-/Bluetooth- und internes Helligkeitsverhalten. Zeit und DST wurden in den Modelltests simuliert. Das Projekt installiert keinen Hintergrunddienst für Erinnerungen.
+
+### Ressourcenmessung
+
+Zwei getrennte Starts mit geschlossenem Settings Center und jeweils 120 Sekunden Leerlauf. Beide Overlays waren sichtbar. Ein Lauf deaktivierte alle Produktivitätsmodule. Der andere aktivierte sie mit einer lokalen Testablage von acht PNGs und einem kleinen, eigens für die Abnahme erzeugten Clipboard-Verlauf. Danach folgten 18 Zyklen mit Modulwechseln, Notch öffnen und schließen, Theme-Wechsel und Settings neu öffnen. Der Leerlauf am Ende dauerte 25 Sekunden.
+
+Working Set und privater Commit stammen aus dem Windows-Prozesszustand. Die Heap-Reihen stammen aus einem temporär installierten `dotnet-counters` 10.0.750501 mit fünf Sekunden Auflösung. Der Heap-Wert gilt für die letzte GC und kann vor der ersten gemeldeten Collection bei null liegen. Zusätzlich wurden GDI-, USER- und allgemeine Handles aufgezeichnet. [Microsoft · .NET Runtime Metrics](https://learn.microsoft.com/en-us/dotnet/core/diagnostics/built-in-metrics-runtime)
+
+| Szenario | Working Set | Private Bytes | GDI / USER / Handles |
+| --- | ---: | ---: | ---: |
+| Phase 4, 96 Sekunden Leerlauf | 180,5 MiB | 89,4 MiB | 75 / 43 / 896 |
+| Phase 5, Module aus, 120 Sekunden Leerlauf | 181,8 MiB | 92,0 MiB | 75 / 43 / 917 |
+| Phase 5, Module an, 120 Sekunden Leerlauf | 180,5 MiB | 92,0 MiB | 79 / 45 / 941 |
+| Nach 6 Bedienzyklen | 254,3 MiB | 144,8 MiB | 90 / 59 / 996 |
+| Nach 12 Bedienzyklen | 265,4 MiB | 154,6 MiB | 90 / 59 / 996 |
+| Nach 18 Bedienzyklen | 268,1 MiB | 152,3 MiB | 90 / 61 / 998 |
+| 25 Sekunden später, Fenster geschlossen | 267,6 MiB | 144,1 MiB | 90 / 51 / 984 |
+
+Die beiden Leerlaufproben verbrauchten seit ihrer ersten Probe jeweils ungefähr 0,33 und 0,45 Sekunden CPU-Zeit. Die 18 Bedienzyklen beanspruchten rund 14,1 Sekunden CPU-Zeit. Während der Bedienung stieg der gemessene verwaltete Heap von 16,9 MiB nach einer frühen Collection auf 30,8 MiB in der letzten Stichprobe. Der GC meldete zuletzt 48,2 MiB zugesicherten Speicher. Die privaten Bytes gingen nach der Bedienung teilweise zurück. GDI blieb während der drei Interaktionsstichproben bei 90. Diese Reihe ordnet die Phase-4-Beobachtung ein. Ob ein Leck vorliegt, erfordert längere Reihen mit Heap- und nativen Allokations-Traces. Das Ziel von 150 MiB Working Set bleibt offen. Der Lauf erzwingt keine Garbage Collection und leert den Working Set nicht.
+
+Die lokale Clipboard-Testdatei belegte verschlüsselt rund 27 KiB. Für Datei-Shelf werden keine Originale oder Vorschaubilder kopiert. Acht kleine PNG-Vorschauen wurden beim Öffnen erzeugt. Schaltereignisse stoppen Clipboard-Listener, Vorschaujobs und inaktive Timer. Die Dock-Fenstererkennung verwendet bei reinen Positionsereignissen nur die erforderliche Vordergrundprüfung. Unterschiede zwischen Phasen und Laufbedingungen sind Momentaufnahmen.
+
+Für eine Wiederholung den Release-Build mit `--background` starten, in **Produktivität** die Module für den jeweiligen Lauf einstellen und vor der Messung das Settings Center schließen. In einer zweiten PowerShell lassen sich Prozessgröße, CPU-Zeit und Handles parallel zum Laufzeit-Meter abfragen.
+
+```powershell
+Get-Process NexShell | Select-Object CPU, WorkingSet64, PrivateMemorySize64, HandleCount
+dotnet-counters collect -p (Get-Process NexShell).Id --duration 00:00:02:00 --refresh-interval 5 --format csv --counters 'System.Runtime[dotnet.gc.last_collection.heap.size,dotnet.gc.last_collection.memory.committed_size]' --output nexshell-metrics.csv
+```
+
 ## Phase 4 · Customization und User Experience am 1. Dezember 2026
 
 Geprüft wurde der ungepackte Release-x64-Build auf Windows 11 Home Build 26300 mit .NET SDK 11.0.100 und .NET Desktop Runtime 10.0.15. Die zwei physischen Monitore liefen mit 1920 × 1080 bzw. 1920 × 1200 Pixeln, beide bei 96 DPI.

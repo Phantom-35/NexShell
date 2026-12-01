@@ -93,6 +93,12 @@
                             <TextBlock Text="{DynamicResource Ui.General}" />
                         </StackPanel>
                     </ListBoxItem>
+                    <ListBoxItem AutomationProperties.Name="{DynamicResource Ui.Productivity}">
+                        <StackPanel Orientation="Horizontal">
+                            <Path Data="{StaticResource IconProfiles}" Width="16" Height="16" Stretch="Uniform" Stroke="{DynamicResource Accent}" StrokeThickness="1.5" Margin="0,0,10,0" />
+                            <TextBlock Text="{DynamicResource Ui.Productivity}" />
+                        </StackPanel>
+                    </ListBoxItem>
                 </ListBox>
             </DockPanel>
         </Border>
@@ -291,6 +297,10 @@
                     <StackPanel x:Name="GeneralPage" Visibility="Collapsed">
                         <TextBlock Text="{DynamicResource Ui.General}" Style="{StaticResource PageTitle}" />
                         <ContentControl x:Name="GeneralHost" />
+                    </StackPanel>
+                    <StackPanel x:Name="ProductivityPage" Visibility="Collapsed">
+                        <TextBlock Text="{DynamicResource Ui.Productivity}" Style="{StaticResource PageTitle}" />
+                        <ContentControl x:Name="ProductivityHost" />
                     </StackPanel>
                     <TextBlock x:Name="NoPage" Text="{DynamicResource Ui.NoMatchingSettingsPage}" Visibility="Collapsed" />
                 </Grid>

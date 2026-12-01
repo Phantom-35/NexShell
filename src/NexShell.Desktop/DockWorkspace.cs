@@ -25,6 +25,7 @@ internal sealed class DockWorkspace(Action openSettings, Action<AppSettings> sav
     private bool _loading;
     private bool _disposed;
     private bool _tracksApps;
+    private bool _windowsDirty;
 
     public InstalledApp[] Catalog { get; private set; } = [];
     public event Action? CatalogChanged;
@@ -62,8 +63,10 @@ internal sealed class DockWorkspace(Action openSettings, Action<AppSettings> sav
             _settle.Stop();
             _settle.Tick -= Reconcile;
             _tracker.Changed -= OnWindowEvent;
+            _tracker.GeometryChanged -= ScheduleReconcile;
             _tracker.Dispose();
             _tracker = null;
+            _windowsDirty = false;
             _windows = [];
         }
 
@@ -72,6 +75,7 @@ internal sealed class DockWorkspace(Action openSettings, Action<AppSettings> sav
             _tracksApps = apps;
             _tracker = new WindowTracker(foregroundOnly: !apps);
             _tracker.Changed += OnWindowEvent;
+            _tracker.GeometryChanged += ScheduleReconcile;
             _settle.Tick += Reconcile;
             if (!_tracker.HasHooks)
                 report("Einige Windows-Fensterereignisse sind nicht verfügbar.", null);
@@ -82,6 +86,12 @@ internal sealed class DockWorkspace(Action openSettings, Action<AppSettings> sav
     }
 
     private void OnWindowEvent()
+    {
+        _windowsDirty = true;
+        ScheduleReconcile();
+    }
+
+    private void ScheduleReconcile()
     {
         if (!_settle.IsEnabled)
             _settle.Start();
@@ -115,7 +125,13 @@ internal sealed class DockWorkspace(Action openSettings, Action<AppSettings> sav
         _settle.Stop();
         var previous = _windows;
         var fullscreen = _fullscreen;
-        ReadWindows();
+        if (_windowsDirty)
+        {
+            _windowsDirty = false;
+            ReadWindows();
+        }
+        else
+            ApplyFullscreen(_tracker?.CaptureFullscreen());
         if (fullscreen != _fullscreen || !previous.SequenceEqual(_windows))
             Render();
     }

@@ -28,4 +28,10 @@ WPF-Ressourcen teilen die Rollen zwischen Settings Center, Dynamic Notch und Sma
 - Die Notch beginnt einen neuen Größenübergang am sichtbaren Zwischenwert. Dock-Hover vergrößert das Symbol und seine unmittelbaren Nachbarn. Auto-Hide blendet den Wechsel zwischen Griff und Dock ein. Windows-Clientanimationen, Kontrastdesign, reduzierte Bewegung und die NexShell-Bewegungsoption bestimmen, ob Übergänge laufen. Die Geschwindigkeit skaliert die Dauer. Menüs und Vorschauen öffnen unmittelbar.
 - Bei deaktivierten oder nicht verfügbaren Aktionen erscheinen Ursache und gegebenenfalls ein verständlicher nächster Schritt. Fehler werden durch Text oder Symbol und Text erkennbar.
 
-[Produktspezifikation](PRODUCT_SPEC.md) · [Phase 4](CUSTOMIZATION.md) · [Abnahmetests](TESTING.md)
+## Produktivitätsfenster
+
+- Die erweiterte Notch führt aktive Module in einer schmalen Aktionsreihe. Beim Dateidrag übernimmt die Drop-Zone temporär den Innenbereich. Der kompakte Kopf zeigt eine kleine Ablagezahl nur bei abgelegten Dateien und ohne konkurrierenden Hinweis.
+- Das aktivierbare Fenster verwendet dieselben Rollen für Oberfläche, Akzent, Fokus, Typografie und Textgröße. Liste und Detailansicht teilen den Platz. Eine Textsuche filtert die Liste. Tastaturnutzer können Einträge auswählen, Aktionen auslösen und mit Esc schließen. Der Notizeditor erhält bei einer bewusst neu erstellten Notiz den Fokus.
+- Systemhinweise bleiben in der Notch. Aufgabenhinweise zeigen eine Zahl. Die Titel stehen im Produktivitätsfenster. Beim Datei-Drop aus Explorer ändert NexShell den Vordergrundfokus nicht.
+
+[Produktspezifikation](PRODUCT_SPEC.md) · [Phase 4](CUSTOMIZATION.md) · [Phase 5](PRODUCTIVITY.md) · [Abnahmetests](TESTING.md)

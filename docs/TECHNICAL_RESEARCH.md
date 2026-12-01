@@ -2,6 +2,14 @@
 
 Stand 2026-12-01. API-Dokumentation belegt die Schnittstellen. Beobachtungen aus lokalen Proben gelten für die hier genannte Umgebung.
 
+## Erkenntnisse aus Phase 5
+
+- Native Windows-Dateidrops funktionieren an der passiven WPF-Notch. Der Explorer-QA-Lauf übergab zwei Dateien. Der Rückweg verwendete das standardisierte Dateiformat und bot Kopieren an. Virtuelle Drag-Quellen brauchen ein separates Datenmodell. [Microsoft · WPF Drag-and-drop](https://learn.microsoft.com/en-us/dotnet/desktop/wpf/advanced/drag-and-drop-overview)
+- Der Clipboard-Adapter verwendet `AddClipboardFormatListener`, Sequenznummer und registrierte Ausschlussformate. Persistenz bindet DPAPI an das Benutzerkonto. Der praktische Test empfing Texte und eine DIB, respektierte einen Ausschlussmarker und las den verschlüsselten Verlauf nach Neustart. [Microsoft · Clipboard](https://learn.microsoft.com/en-us/windows/win32/dataxchg/using-the-clipboard) · [Microsoft · DPAPI](https://learn.microsoft.com/en-us/windows/win32/api/dpapi/nf-dpapi-cryptprotectdata)
+- Der integrierte .NET-Meter liefert die Heap-Größe zum Zeitpunkt der letzten Garbage Collection. Private Bytes erfassen auch übrigen privaten Commit. Die getrennten Zeitreihen lassen Wachstum im Heap und im gesamten Prozess vergleichen. [Microsoft · .NET Runtime Metrics](https://learn.microsoft.com/en-us/dotnet/core/diagnostics/built-in-metrics-runtime)
+
+[Datenhaltung und Entscheidungen](PRODUCTIVITY.md) · [Messwerte](TESTING.md)
+
 ## Erkenntnisse aus Phase 4
 
 - Die WPF-Overlays bleiben passive transparente Fenster. Der getönte WPF-Verlauf liefert in dieser Fenstertechnik eine stabile Materialdarstellung. Microsofts System-Backdrop-Dokumentation bezieht sich auf Windows App SDK und begründet allein keine Unterstützung an diesen WPF-Fenstern. [Microsoft · System Backdrops](https://learn.microsoft.com/en-us/windows/apps/windows-app-sdk/system-backdrop-controller)

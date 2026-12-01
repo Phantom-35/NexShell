@@ -24,6 +24,7 @@ public sealed class WindowTracker : IDisposable
     private HashSet<nint> _known = [];
     private nint _foregroundCandidate;
     public event Action? Changed;
+    public event Action? GeometryChanged;
     public bool HasHooks => _hooks.All(hook => hook != 0);
 
     public WindowTracker(bool foregroundOnly = false)
@@ -59,7 +60,14 @@ public sealed class WindowTracker : IDisposable
         if (hwnd == 0)
             return;
 
-        if (type is 0x0003 or 0x000B or 0x0016 or 0x0017 || _known.Contains(hwnd)
+        if (type is 0x000B or 0x800B)
+        {
+            if (hwnd == _foregroundCandidate || hwnd == GetForegroundWindow())
+                GeometryChanged?.Invoke();
+            return;
+        }
+
+        if (type is 0x0003 or 0x0016 or 0x0017 || _known.Contains(hwnd)
             || type is 0x8002 or 0x800C or 0x8018 && IsWindowVisible(hwnd)
                 && (GetAncestor(hwnd, 2) == hwnd || ClassName(hwnd) == "Windows.UI.Core.CoreWindow"))
             Changed?.Invoke();
@@ -68,6 +76,7 @@ public sealed class WindowTracker : IDisposable
     public (TrackedWindow[] Windows, PixelRect? Fullscreen) Capture()
     {
         nint foreground = GetForegroundWindow();
+        _foregroundCandidate = foreground;
         nint activeRoot = GetAncestor(foreground, 3);
         nint shell = GetShellWindow();
         var result = new List<TrackedWindow>();
@@ -133,6 +142,8 @@ public sealed class WindowTracker : IDisposable
     {
         nint foreground = GetForegroundWindow();
         _foregroundCandidate = foreground;
+        if (!_foregroundOnly)
+            return _known.Contains(foreground) && !IsIconic(foreground) ? InspectFullscreen(foreground) : null;
         if (foreground == 0 || foreground == GetShellWindow() || !IsWindowVisible(foreground) || IsIconic(foreground)
             || GetWindowTextLengthW(foreground) == 0 || SystemClasses.Contains(ClassName(foreground))
             || (GetWindowLongPtrW(foreground, -20) & 0x08000080) != 0)

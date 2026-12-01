@@ -43,9 +43,9 @@ public sealed record BatteryStatus(int? Percent, bool? PluggedIn, bool Charging,
     public bool Critical => PluggedIn == false && Percent is >= 0 and <= 10;
 }
 
-public enum NotchNoticeKind { Bluetooth, Power, Volume, LowBattery, CriticalBattery }
+public enum NotchNoticeKind { Bluetooth, Power, Shelf, Reminder, Volume, LowBattery, CriticalBattery }
 public sealed record NotchNotice(NotchNoticeKind Kind, string Label, string Detail, long Occurred, long Expires);
-public sealed record NotchPresentation(bool Expanded, bool Hidden, MediaItem? Media, NotchNotice? Notice);
+public sealed record NotchPresentation(bool Expanded, bool Hidden, MediaItem? Media, NotchNotice? Notice, bool FileDrag = false, int ShelfCount = 0);
 
 public sealed class NotchState
 {
@@ -55,6 +55,8 @@ public sealed class NotchState
 
     public bool Expanded { get; set; }
     public bool Hidden { get; set; }
+    public bool FileDrag { get; set; }
+    public int ShelfCount { get; set; }
     public IReadOnlyList<MediaItem> Sessions => _media.Items;
     public long? NextExpiry => _notices.Count == 0 ? null : _notices.Values.Min(notice => notice.Expires);
     public MediaItem? Selected => _media.Items.FirstOrDefault(item => item.Id == _chosen)
@@ -97,14 +99,14 @@ public sealed class NotchState
         foreach (var notice in _notices.Values.Where(notice => notice.Expires <= now).ToArray())
             _notices.Remove(notice.Kind);
 
-        var noticeToShow = Hidden ? null : _notices.Values
-            .Where(notice => !Expanded || notice.Kind == NotchNoticeKind.CriticalBattery)
+        var noticeToShow = Hidden || FileDrag ? null : _notices.Values
+            .Where(notice => !Expanded || notice.Kind is NotchNoticeKind.CriticalBattery or NotchNoticeKind.Reminder or NotchNoticeKind.Shelf)
             .OrderByDescending(notice => notice.Kind).ThenByDescending(notice => notice.Occurred).FirstOrDefault();
 
         var media = Hidden ? null : Selected;
         if (media is not null && !Expanded
             && (!showMediaAutomatically || media.Status is Playback.Unknown or Playback.Stopped))
             media = null;
-        return new(Expanded && !Hidden, Hidden, media, noticeToShow);
+        return new((Expanded || FileDrag) && !Hidden, Hidden, media, noticeToShow, FileDrag && !Hidden, Hidden ? 0 : ShelfCount);
     }
 }

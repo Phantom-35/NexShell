@@ -9,7 +9,7 @@ Die Phase gibt den geplanten Lieferzeitpunkt an. **Dokumentiert** bedeutet, dass
 | Oben zentriert, schwebend, kompakt/erweitert | 1–3 | Umgesetzt. Klick, optionaler Hover und automatisches Einklappen. Das Settings Center bietet ein alternatives Bedienelement. |
 | Dynamische Größe und flüssige Übergänge | 1 | Umgesetzt. Übergänge und einstellbare Größe, inklusive reduzierter Bewegung. |
 | Ereignispriorität und Rückkehr | 3 | Umgesetzt mit zentraler Zustandsprojektion, monotoner Ablaufzeit und Schutz für die erweiterte Bedienung. |
-| Bündige Darstellung am Arbeitsbereich | 4 | Umgesetzt über konfigurierbaren Randabstand. Datei-Drop gehört zum späteren File Shelf. |
+| Bündige Darstellung am Arbeitsbereich | 4 | Umgesetzt über konfigurierbaren Randabstand. |
 | Aktuelle Sitzung, Titel, Interpret, Play/Pause, Vor und Zurück | 3 | Umgesetzt über GSMTC und die Fähigkeiten der Mediensitzung. Chrome, Edge und nativer Windows-Player lokal geprüft. Spotify-Wiedergabe bleibt offen. |
 | Album, Cover, Auswahl unter Sitzungen, Fortschritt, Seeking | 3 | Umgesetzt. Die Anzeige folgt den tatsächlich gemeldeten Metadaten und Befehlsgrenzen. |
 | Synchronisierte Songtexte | Option | Offen. Lizenz, Zuordnung und Nutzereinwilligung für externe Abfragen klären. |
@@ -18,9 +18,9 @@ Die Phase gibt den geplanten Lieferzeitpunkt an. **Dokumentiert** bedeutet, dass
 | Akku- und Ladestatus | 3 | Umgesetzt über dokumentierte Energieereignisse. Fehlender Akku und Schwellen geprüft. Physische Notebook-Abnahme offen. |
 | Verbundene Bluetooth-Geräte | 3 / Später | Umgesetzt für verbundene Bluetooth-Classic/LE-Endpunkte mit Status und Name. Physische Übergänge und Geräteakkus stehen aus. |
 | Redundante Windows-HUDs unterdrücken | Prüfoption | Offen. Geeigneter öffentlicher und zuverlässiger Mechanismus fehlt als Nachweis. |
-| File Shelf, Dateiablage per Drag-and-drop in beide Richtungen, Dateivorschau | Später | Dokumentiert für Dateidrop. Vorschau auf geprüfte Typen begrenzen und Ressourcen deckeln. |
-| Zwischenablage Text/Bild, Suche und Favoriten | Später | Bedingt. Opt-in, Ausschlusshinweise, Aufbewahrung und vollständiges Löschen nachweisen. |
-| Notizen, To-dos, Erinnerungen, Kalender | Später | Dokumentiert für lokale Daten. Hintergrundzustellung, Kalender-Sync und OS-Integration sind gesonderte Entscheidungen. |
+| File Shelf, Dateidrop in beide Richtungen und Bildvorschau | 5 | Umgesetzt für lokale Referenzen und unterstützte Explorer-/App-Drops. Kleine Bildvorschauen für PNG/JPEG, generische Symbole für weitere Typen. |
+| Zwischenablage für Text und Bilder, Suche und Favoriten | 5 | Standardmäßig aus. Opt-in, Windows-Ausschlusskennzeichen, Pause, Grenzen, lokale DPAPI-Persistenz und Löschen. Begrenztes DIB-Format bei Bildern. |
+| Notizen, Aufgaben und Erinnerungen | 5 | Lokale Notizen mit Autosave und Export, Aufgaben mit Fälligkeit, Filtern und Erinnerung in der laufenden Notch. Kalender und Wiederholungen bleiben spätere Optionen. |
 | Weltuhr, Wetter und Fokus-Timer | Später | Dokumentiert für Zeitzonen und Timer. Wetter abhängig von Datenquelle und Netzwerk-Opt-in. |
 | Phone Connect, QR, Browser-Transfer, Fortschritt, Status und Trennung | Später | Bedingt. Gerätezustimmung, Transportvertrauen, lokale Erreichbarkeit und sichere Dateipfade zuerst nachweisen. |
 | Phone Connect Mediencontroller und Clicker | Später | Bedingt. Fest definierte Aktionen, bestätigtes Ziel und getrennte Laufzeitfreigabe. |
@@ -56,10 +56,10 @@ Die Phase gibt den geplanten Lieferzeitpunkt an. **Dokumentiert** bedeutet, dass
 | --- | --- | --- |
 | Settings mit Suche, Live-Vorschau und Diagnose | 4 | Umgesetzt für acht Kategorien mit Live-Änderungen an den tatsächlichen Desktop-Overlays. |
 | Globale Kürzel und optionaler Autostart | 4 | Umgesetzt mit Konfliktmeldungen, Freigabe bei Stopp und separater Aktivierung für das aktuelle Windows-Konto. |
-| Phone Connect und Updates | Später / 5 | Bedingt. Nur in Betrieb nehmen, wenn Kopplung bzw. Paket- und Update-Vertrauen überprüft wurden. |
+| Phone Connect und Updates | Später | Bedingt. Nur in Betrieb nehmen, wenn Kopplung bzw. Paket- und Update-Vertrauen überprüft wurden. |
 | Themes, Profile, reduzierte Bewegung und Design Tokens | 1–4 | Umgesetzt mit fünf Akzentfarben, Custom- und Windows-Akzent, fünf Presets und validiertem Austauschformat. Narrator und Windows-Kontrastdesigns sind als vollständiger Durchlauf offen. |
 | Instanzschutz, Tray, Ressourcenfreigabe und Logging | 1 | Umgesetzt. Sichtbarkeit stoppt den Uhrtimer. Beenden gibt Fenster, Tray, Systemsignale und Instanzschutz frei. |
 | Deutsch, Englisch und Ressourcenmodell | 4 | Umgesetzt mit sofortigem Sprachwechsel und Datum/Zeit nach Windows-Kultur oder manueller Auswahl. |
-| Installer, Signierung, Updates und optional Arm64/Windows 10 | 5 / Option | Bedingt. Saubere Testsysteme, unterstützte Windows-Builds, Paket- und Update-Pfade nachweisen. |
+| Installer, Signierung, Updates und optional Arm64/Windows 10 | Später / Option | Bedingt. Saubere Testsysteme, unterstützte Windows-Builds, Paket- und Update-Pfade nachweisen. |
 
 [Produktspezifikation](PRODUCT_SPEC.md) · [Roadmap](ROADMAP.md)

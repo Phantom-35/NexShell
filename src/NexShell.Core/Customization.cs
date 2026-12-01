@@ -142,7 +142,7 @@ public sealed record Customization
     }
 }
 
-public enum ShortcutAction { Notch, Dock, Search, Settings, PlayPause, Next, Previous }
+public enum ShortcutAction { Notch, Dock, Search, Settings, PlayPause, Next, Previous, Shelf, Clipboard, Notes, NewNote, Tasks }
 
 [Flags]
 public enum ShortcutModifiers : uint { None = 0, Alt = 1, Control = 2, Shift = 4 }

@@ -60,6 +60,7 @@ public partial class SettingsWindow
         BuildShortcuts();
         BuildProfiles();
         BuildGeneral();
+        BuildProductivity();
     }
 
     private void UpdateCustomization(AppSettings settings, IReadOnlyList<Display> displays)
@@ -297,7 +298,10 @@ public partial class SettingsWindow
     {
         ShortcutAction.Notch => "Notch öffnen oder schließen", ShortcutAction.Dock => "Dock anzeigen oder ausblenden",
         ShortcutAction.Search => "App-Suche öffnen", ShortcutAction.Settings => "Einstellungen öffnen",
-        ShortcutAction.PlayPause => "Wiedergabe umschalten", ShortcutAction.Next => "Nächster Titel", _ => "Vorheriger Titel"
+        ShortcutAction.PlayPause => "Wiedergabe umschalten", ShortcutAction.Next => "Nächster Titel",
+        ShortcutAction.Previous => "Vorheriger Titel", ShortcutAction.Shelf => "Dateiablage öffnen",
+        ShortcutAction.Clipboard => "Zwischenablageverlauf öffnen", ShortcutAction.Notes => "Notizen öffnen",
+        ShortcutAction.NewNote => "Neue Notiz", _ => "Aufgaben öffnen"
     };
 
     private static string FormatShortcut(Shortcut shortcut)
@@ -457,17 +461,17 @@ public partial class SettingsWindow
         [
             "Übersicht", "Dynamic Notch Medien Lautstärke Bluetooth Helligkeit Hover", "Smart Dock Pins Reihenfolge Uhr Vollbild",
             "Darstellung Farbe Akzent Animation Barrierefreiheit", "Bildschirme Monitor Anzeige", "Tastenkürzel Shortcut Hotkey",
-            "Profile Presets Import Export", "Allgemein Autostart Diagnose Sprache Version"
+            "Profile Presets Import Export", "Allgemein Autostart Diagnose Sprache Version", "Produktivität Dateiablage Zwischenablage Notizen Aufgaben"
         ];
         string[] english =
         [
             "Overview", "Dynamic Notch media audio volume Bluetooth brightness hover",
             "Smart Dock pins reorder date time fullscreen", "Appearance theme color accent animation accessibility",
             "Displays monitor screens", "Shortcuts hotkeys keyboard", "Profiles presets import export",
-            "General startup diagnostics language version"
+            "General startup diagnostics language version", "Productivity file shelf clipboard notes tasks reminders"
         ];
         var search = CultureInfo.CurrentCulture.CompareInfo;
-        _searchLabels ??= new FrameworkElement[] { OverviewPage, NotchPage, DockPage, ThemePage, DisplayPage, ShortcutPage, ProfilesPage, GeneralPage }
+        _searchLabels ??= new FrameworkElement[] { OverviewPage, NotchPage, DockPage, ThemePage, DisplayPage, ShortcutPage, ProfilesPage, GeneralPage, ProductivityPage }
             .Select(page => string.Join(' ', SearchLabels(page))).ToArray();
         var terms = query.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
         int first = -1;

@@ -1,5 +1,7 @@
 # Dynamic Notch · Entwicklungsbericht Phase 3
 
+Phase 5 ergänzt die erweiterte Notch um Produktivitätsaktionen und den Notch-Zustand um die Datei-Drop-Zone und Aufgabenerinnerungen. [Productivity](PRODUCTIVITY.md)
+
 **Stand 2026-12-01 · Windows 11 x64**
 
 ## Bedienung

@@ -1,6 +1,7 @@
 using System.IO;
 using System.Diagnostics;
 using System.Windows;
+using System.Windows.Interop;
 using System.Windows.Markup;
 using System.Windows.Threading;
 using NexShell.Core;
@@ -24,6 +25,9 @@ public partial class App : Application
     private DockWorkspace? _dock;
     private SettingsWindow? _settingsWindow;
     private Hotkeys? _hotkeys;
+    private ProductivityWorkspace? _productivity;
+    private ProductivityPanel? _productivityPanel;
+    private Display? _productivityDisplay;
     private bool _editingShortcut;
     private bool _startupEnabled;
     private string? _storageMessage;
@@ -70,7 +74,9 @@ public partial class App : Application
             _theme = new Theme(Resources);
             _hotkeys = new Hotkeys(InvokeShortcut);
             _startupEnabled = ReadStartup();
-            _notch = new NotchWorkspace(Dispatcher, OpenSettings, ReportAction);
+            _productivity = new ProductivityWorkspace(_profile, ReportAction);
+            _notch = new NotchWorkspace(Dispatcher, OpenSettings, ReportAction, _productivity);
+            _notch.ProductivityRequested += module => OpenProductivity(module);
             _notch.ControlsChanged += (media, count) => _settingsWindow?.UpdateMediaControls(media, count);
             _dock = new DockWorkspace(OpenSettings, Change, ReportAction);
             _dock.CatalogChanged += Render;
@@ -82,11 +88,14 @@ public partial class App : Application
             {
                 RefreshDisplays();
                 _notch.Resume();
+                _productivity.Recheck();
             });
             _signals.TimeChanged += () => Queue(() =>
             {
+                TimeZoneInfo.ClearCachedData();
                 _notch?.RefreshClock();
                 _dock.RefreshClock();
+                _productivity.Recheck();
             });
             _tray = new TrayControl(() => Queue(OpenSettings),
                 () => Queue(() => Change(_settings with { ShowNotch = !_settings.ShowNotch })),
@@ -134,8 +143,19 @@ public partial class App : Application
         _tray?.Update(_settings.ShowNotch, _settings.ShowDock);
         _tray?.SetLanguage(Ui.German);
 
+        _productivity?.Update(_settings);
         _dock?.Update(_settings, dock, notch is not null, animate, _theme.IsDark);
         _notch?.Update(_settings, notch, animate, _dock?.Fullscreen, _dock?.Catalog ?? []);
+        if (_productivityPanel is { } panel && _productivity is { } productivity)
+        {
+            if (notch is null || !productivity.Enabled(panel.Module))
+                panel.CloseForLifecycle();
+            else
+            {
+                panel.RefreshAppearance(_theme.IsDark, _settings.Customization.TextPercent);
+                PlaceProductivity(notch);
+            }
+        }
         UpdateShortcuts();
         _settingsWindow?.Update(_settings, _displays, notch, dock, _theme.IsDark, _dock?.Catalog ?? []);
         if (_notch?.Selection is { } selection)
@@ -161,6 +181,12 @@ public partial class App : Application
             window.StartupChanged += ConfigureStartup;
             window.OpenLogs += OpenLogs;
             window.ResetAll += ResetAll;
+            window.OpenProductivity += module => OpenProductivity(module);
+            window.ClearProductivity += module =>
+            {
+                if (_productivityPanel?.Module == module) _productivityPanel.CloseForLifecycle();
+                _productivity?.Clear(module);
+            };
             window.ExitRequested += () => Shutdown();
             window.Closed += (_, _) =>
             {
@@ -180,6 +206,38 @@ public partial class App : Application
         if (_settingsWindow.WindowState == WindowState.Minimized)
             _settingsWindow.WindowState = WindowState.Normal;
         _settingsWindow.Activate();
+    }
+
+    private void OpenProductivity(ProductivityModule module, bool create = false)
+    {
+        if (_ending || _productivity is not { } productivity || !productivity.Enabled(module) || Targets().Notch is not { } display)
+            return;
+        if (_productivityPanel is null)
+        {
+            var panel = new ProductivityPanel(productivity);
+            panel.Closed += (_, _) => { _productivityPanel = null; _productivityDisplay = null; };
+            _productivityPanel = panel;
+            panel.Present(module, create);
+            panel.Show();
+        }
+        else
+            _productivityPanel.Present(module, create);
+        _productivityPanel.RefreshAppearance(_theme?.IsDark == true, _settings.Customization.TextPercent);
+        PlaceProductivity(display);
+        if (_productivityPanel.WindowState == WindowState.Minimized)
+            _productivityPanel.WindowState = WindowState.Normal;
+        _productivityPanel.Activate();
+    }
+
+    private void PlaceProductivity(Display display)
+    {
+        if (_productivityDisplay == display || _productivityPanel is not { } panel)
+            return;
+        _productivityDisplay = display;
+        var layout = _settings.Customization.Notch;
+        int gap = layout.EdgeGap + (int)(layout.CompactHeight * _settings.NotchScale / 100d) + 15;
+        try { NativeWindows.PlaceOverlay(new WindowInteropHelper(panel).Handle, display, panel.Width, panel.Height, OverlayEdge.Top, gap, OverlayAlignment.Center); }
+        catch (System.ComponentModel.Win32Exception ex) { ReportAction("Das Produktivitätsfenster konnte nicht positioniert werden.", ex); }
     }
 
     private (Display? Notch, Display? Dock) Targets() =>
@@ -204,6 +262,11 @@ public partial class App : Application
             case ShortcutAction.PlayPause: _notch?.Use(MediaAction.Toggle); break;
             case ShortcutAction.Next: _notch?.Use(MediaAction.Next); break;
             case ShortcutAction.Previous: _notch?.Use(MediaAction.Previous); break;
+            case ShortcutAction.Shelf: OpenProductivity(ProductivityModule.Shelf); break;
+            case ShortcutAction.Clipboard: OpenProductivity(ProductivityModule.Clipboard); break;
+            case ShortcutAction.Notes: OpenProductivity(ProductivityModule.Notes); break;
+            case ShortcutAction.NewNote: OpenProductivity(ProductivityModule.Notes, create: true); break;
+            case ShortcutAction.Tasks: OpenProductivity(ProductivityModule.Tasks); break;
         }
     }
 
@@ -317,6 +380,7 @@ public partial class App : Application
         Persist();
         _dock?.Dispose();
         _notch?.Dispose();
+        _productivity?.Dispose();
         _hotkeys?.Dispose();
         _signals?.Dispose();
         _tray?.Dispose();

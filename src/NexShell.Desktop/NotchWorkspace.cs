@@ -11,6 +11,7 @@ internal sealed class NotchWorkspace : IDisposable
     private readonly Dispatcher _dispatcher;
     private readonly Action _openSettings;
     private readonly Action<string, Exception?> _report;
+    private readonly ProductivityWorkspace _productivity;
     private readonly DispatcherTimer _expiry = new(DispatcherPriority.Background);
     private readonly DispatcherTimer _volumeWrite = new(DispatcherPriority.Input) { Interval = TimeSpan.FromMilliseconds(55) };
     private readonly NotchState _state = new();
@@ -35,13 +36,17 @@ internal sealed class NotchWorkspace : IDisposable
     private bool _brightnessBusy;
 
     public event Action<MediaItem?, int>? ControlsChanged;
+    public event Action<ProductivityModule>? ProductivityRequested;
     public (MediaItem? Item, int Count) Selection => (_state.Selected, _state.Sessions.Count);
 
-    public NotchWorkspace(Dispatcher dispatcher, Action openSettings, Action<string, Exception?> report)
+    public NotchWorkspace(Dispatcher dispatcher, Action openSettings, Action<string, Exception?> report, ProductivityWorkspace productivity)
     {
         _dispatcher = dispatcher;
         _openSettings = openSettings;
         _report = report;
+        _productivity = productivity;
+        _productivity.Changed += OnProductivityChanged;
+        _productivity.ReminderDue += OnReminder;
         _expiry.Tick += ExpiryTick;
         _volumeWrite.Tick += VolumeWriteTick;
     }
@@ -56,8 +61,14 @@ internal sealed class NotchWorkspace : IDisposable
         _animate = animate;
         _fullscreen = fullscreen;
         _catalog = catalog;
+        _state.ShelfCount = settings.Productivity.Shelf ? _productivity.Shelf.Length : 0;
+        if (!settings.Productivity.Shelf || !settings.Productivity.ShelfDrop) _state.FileDrag = false;
+        if (!settings.Productivity.Shelf) _state.Clear(NotchNoticeKind.Shelf);
+        if (!settings.Productivity.Tasks || !settings.Productivity.Reminders) _state.Clear(NotchNoticeKind.Reminder);
         if (!Enabled)
         {
+            _productivity.CanNotify(false);
+            _state.FileDrag = false;
             StopModules();
             _window?.Suspend();
             Render();
@@ -66,6 +77,7 @@ internal sealed class NotchWorkspace : IDisposable
 
         _window ??= CreateWindow();
         UpdateHidden();
+        _productivity.CanNotify(!_state.Hidden && !_state.FileDrag);
         ReconcileModules();
         if (probe || _settings.NotchBrightness && _brightnessLifetime is null)
             ProbeBrightness();
@@ -85,7 +97,37 @@ internal sealed class NotchWorkspace : IDisposable
         window.MuteCommand += ToggleMute;
         window.BrightnessCommand += value => _ = WriteBrightness(value);
         window.PowerChanged += ReadBattery;
+        window.ProductivityRequested += module => ProductivityRequested?.Invoke(module);
+        window.FileDragChanged += dragging =>
+        {
+            _state.FileDrag = dragging && Enabled && _settings.Productivity.Shelf && _settings.Productivity.ShelfDrop;
+            _productivity.CanNotify(!_state.Hidden && !_state.FileDrag);
+            Render();
+        };
+        window.FilesDropped += paths =>
+        {
+            _state.FileDrag = false;
+            _productivity.CanNotify(!_state.Hidden);
+            int count = _productivity.AddFiles(paths);
+            var detail = count > 0 ? Ui.Format("{0} hinzugefügt", count) : Ui.Text("Keine neuen lokalen Dateien");
+            _state.Notify(NotchNoticeKind.Shelf, "Dateiablage", detail, Environment.TickCount64, 2500);
+            Render();
+        };
         return window;
+    }
+
+    private void OnProductivityChanged(ProductivityModule module)
+    {
+        if (module != ProductivityModule.Shelf) return;
+        _state.ShelfCount = _settings.Productivity.Shelf ? _productivity.Shelf.Length : 0;
+        Render();
+    }
+
+    private void OnReminder(int count, int seconds)
+    {
+        string detail = Ui.Format(count == 1 ? "{0} Erinnerung" : "{0} Erinnerungen", count);
+        _state.Notify(NotchNoticeKind.Reminder, "Aufgaben", detail, Environment.TickCount64, seconds * 1000);
+        Render();
     }
 
     private void ReconcileModules()
@@ -384,7 +426,7 @@ internal sealed class NotchWorkspace : IDisposable
 
     private void SetExpanded(bool expanded)
     {
-        if (_state.Hidden || !Enabled)
+        if (_state.Hidden || _state.FileDrag || !Enabled)
             return;
         _state.Expanded = expanded;
         Render();
@@ -439,7 +481,10 @@ internal sealed class NotchWorkspace : IDisposable
     {
         _fullscreen = area;
         if (Enabled && UpdateHidden())
+        {
+            _productivity.CanNotify(!_state.Hidden);
             Render();
+        }
     }
 
     private bool UpdateHidden()
@@ -453,6 +498,7 @@ internal sealed class NotchWorkspace : IDisposable
         {
             _state.ClearNotices();
             _state.Expanded = false;
+            _state.FileDrag = false;
         }
         return true;
     }
@@ -467,7 +513,7 @@ internal sealed class NotchWorkspace : IDisposable
         long now = Environment.TickCount64;
         var presentation = _state.Present(now, _settings.NotchAutomaticMedia);
         if (!_settings.Customization.Notch.ShowIdle && !presentation.Hidden && !presentation.Expanded
-            && presentation.Media is null && presentation.Notice is null)
+            && presentation.Media is null && presentation.Notice is null && presentation.ShelfCount == 0)
         {
             _window.Suspend();
             return;
@@ -497,6 +543,8 @@ internal sealed class NotchWorkspace : IDisposable
 
     public void Dispose()
     {
+        _productivity.Changed -= OnProductivityChanged;
+        _productivity.ReminderDue -= OnReminder;
         if (_disposed)
             return;
         _disposed = true;

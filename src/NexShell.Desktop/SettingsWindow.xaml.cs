@@ -136,7 +136,7 @@ public partial class SettingsWindow : Window
     {
         if (PageScroll is null || !ReferenceEquals(e.Source, Navigation))
             return;
-        FrameworkElement[] pages = [OverviewPage, NotchPage, DockPage, ThemePage, DisplayPage, ShortcutPage, ProfilesPage, GeneralPage];
+        FrameworkElement[] pages = [OverviewPage, NotchPage, DockPage, ThemePage, DisplayPage, ShortcutPage, ProfilesPage, GeneralPage, ProductivityPage];
         for (int i = 0; i < pages.Length; i++)
             pages[i].Visibility = i == Navigation.SelectedIndex ? Visibility.Visible : Visibility.Collapsed;
         PageScroll.ScrollToTop();

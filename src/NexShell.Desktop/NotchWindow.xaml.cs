@@ -20,6 +20,7 @@ public partial class NotchWindow : OverlayWindow
     private readonly DispatcherTimer _progress = new(DispatcherPriority.Background) { Interval = TimeSpan.FromMilliseconds(450) };
     private readonly DispatcherTimer _hover = new() { Interval = TimeSpan.FromMilliseconds(260) };
     private readonly DispatcherTimer _collapse = new() { Interval = TimeSpan.FromMilliseconds(1050) };
+    private readonly DispatcherTimer _dragLeave = new() { Interval = TimeSpan.FromMilliseconds(100) };
     private AppSettings _settings = new();
     private NotchPresentation _view = new(false, false, null, null);
     private IReadOnlyList<MediaItem> _sources = [];
@@ -48,12 +49,20 @@ public partial class NotchWindow : OverlayWindow
     internal event Action? MuteCommand;
     internal event Action<double>? BrightnessCommand;
     internal event Action? PowerChanged;
+    internal event Action<ProductivityModule>? ProductivityRequested;
+    internal event Action<bool>? FileDragChanged;
+    internal event Action<string[]>? FilesDropped;
 
     public NotchWindow()
     {
         InitializeComponent();
         _clock.Tick += (_, _) => RefreshClock();
         _progress.Tick += (_, _) => PaintTimeline();
+        _dragLeave.Tick += (_, _) =>
+        {
+            _dragLeave.Stop();
+            if (_view.FileDrag) FileDragChanged?.Invoke(false);
+        };
         _hover.Tick += (_, _) =>
         {
             _hover.Stop();
@@ -63,7 +72,7 @@ public partial class NotchWindow : OverlayWindow
         _collapse.Tick += (_, _) =>
         {
             _collapse.Stop();
-            if (!_settings.NotchAutoCollapse || !_view.Expanded)
+            if (!_settings.NotchAutoCollapse || !_view.Expanded || _view.FileDrag)
                 return;
             if (!_seekPointer && !_brightnessPointer && !IsMouseOver && _sourceMenu?.IsOpen != true)
                 ExpansionChanged?.Invoke(false);
@@ -185,7 +194,16 @@ public partial class NotchWindow : OverlayWindow
         _chrome.Apply(Surface, layout.Surface);
         int shadow = OverlayChrome.Margin(layout.Surface);
         Envelope.Width = layout.ExpandedWidth + 2 * shadow;
-        Envelope.Height = 349 + layout.CompactHeight - 48 + 2 * shadow;
+        AllowDrop = Surface.AllowDrop = settings.Productivity.Shelf && settings.Productivity.ShelfDrop;
+        ShelfLink.Visibility = LinkVisibility(settings.Productivity.Shelf);
+        ClipboardLink.Visibility = LinkVisibility(settings.Productivity.Clipboard);
+        NotesLink.Visibility = LinkVisibility(settings.Productivity.Notes);
+        TasksLink.Visibility = LinkVisibility(settings.Productivity.Tasks);
+        bool hasProductivity = settings.Productivity.Shelf || settings.Productivity.Clipboard || settings.Productivity.Notes || settings.Productivity.Tasks;
+        ProductivityBar.Visibility = LinkVisibility(hasProductivity);
+        Envelope.Height = (hasProductivity ? 391 : 349) + layout.CompactHeight - 48 + 2 * shadow;
+        DropZone.Visibility = LinkVisibility(view.FileDrag);
+        NotchContent.Visibility = LinkVisibility(!view.FileDrag);
         Surface.Margin = new Thickness(shadow, shadow, shadow, 0);
         HeaderRow.Height = new GridLength(layout.CompactHeight - 2 * layout.Surface.BorderWidth);
         Details.Width = layout.ExpandedWidth - 38;
@@ -207,7 +225,7 @@ public partial class NotchWindow : OverlayWindow
 
         double ratio = settings.NotchScale / 100d;
         Present(display, Envelope.Width * ratio, Envelope.Height * ratio, OverlayEdge.Top, layout.EdgeGap);
-        bool liveProgress = view.Expanded && view.Media is { Status: Playback.Playing, Timeline: not null };
+        bool liveProgress = view.Expanded && !view.FileDrag && view.Media is { Status: Playback.Playing, Timeline: not null };
         if (liveProgress && !_progress.IsEnabled) _progress.Start();
         else if (!liveProgress) _progress.Stop();
 
@@ -224,18 +242,23 @@ public partial class NotchWindow : OverlayWindow
         bool titleInHeader = media is not null && _settings.NotchCompactMedia && !_view.Expanded && notice is null;
         bool art = titleInHeader && _cover is not null;
         Cover(HeaderCover, HeaderGlyph, art ? _cover : null);
-        HeaderGlyph.Text = notice?.Kind switch
+        HeaderGlyph.Text = _view.FileDrag ? "\uE8B7" : notice?.Kind switch
         {
             NotchNoticeKind.Volume => notice.Detail == "Stumm" ? "\uE74F" : "\uE767",
             NotchNoticeKind.CriticalBattery or NotchNoticeKind.LowBattery or NotchNoticeKind.Power => "\uE850",
             NotchNoticeKind.Bluetooth => "\uE702",
+            NotchNoticeKind.Reminder => "\uE739",
+            NotchNoticeKind.Shelf => "\uE8B7",
             _ => media is null ? "\uE823" : "\uE189"
         };
-        HeaderTitle.Text = notice is not null ? Ui.Text(notice.Label) : media is null ? "NexShell"
+        HeaderTitle.Text = _view.FileDrag ? Ui.Text("Dateiablage") : notice is not null ? Ui.Text(notice.Label) : media is null ? "NexShell"
             : titleInHeader ? media.Title ?? _sourceName(media) : _view.Expanded ? Ui.Text("Medien") : "NexShell";
         HeaderTitle.ToolTip = HeaderTitle.Text;
-        HeaderValue.Text = notice is null ? (media is null ? LocalTime() : PlaybackLabel(media.Status))
+        HeaderValue.Text = _view.FileDrag ? "" : notice is null ? (media is null ? LocalTime() : PlaybackLabel(media.Status))
             : notice.Kind == NotchNoticeKind.Volume ? Ui.Text(notice.Detail) : notice.Detail;
+        ShelfBadge.Visibility = LinkVisibility(_view.ShelfCount > 0 && !_view.Expanded && notice is null);
+        ShelfBadge.Text = Ui.Format("↥ {0}", _view.ShelfCount);
+        ShelfBadge.ToolTip = Ui.Format("{0} Dateien in der Ablage", _view.ShelfCount);
         bool isLevel = notice?.Kind == NotchNoticeKind.Volume
             && int.TryParse(notice.Detail.TrimEnd(' ', '%'), CultureInfo.InvariantCulture, out _);
         NoticeMeter.Visibility = isLevel ? Visibility.Visible : Visibility.Collapsed;
@@ -345,10 +368,11 @@ public partial class NotchWindow : OverlayWindow
         var layout = _settings.Customization.Notch;
         var next = (_view.Expanded ? layout.ExpandedWidth : _view.Notice is not null ? Math.Min(layout.ExpandedWidth - 12, Math.Max(258, layout.CompactWidth + 42))
             : _view.Media is not null && _settings.NotchCompactMedia ? Math.Min(layout.ExpandedWidth - 12, layout.CompactWidth + 74) : layout.CompactWidth,
-            !_view.Expanded ? layout.CompactHeight : layout.CompactHeight + 1 + (_view.Media is null ? 76 : 157)
+            !_view.Expanded ? layout.CompactHeight : layout.CompactHeight + (_view.FileDrag ? 87 : 1 + (_view.Media is null ? 76 : 157)
               + (VolumePanel.Visibility == Visibility.Visible ? 40 : 0)
               + (BrightnessPanel.Visibility == Visibility.Visible ? 36 : 0)
-              + (StatusPanel.Visibility == Visibility.Visible ? 29 : 0) + 10, _view.Expanded);
+              + (StatusPanel.Visibility == Visibility.Visible ? 29 : 0)
+              + (ProductivityBar.Visibility == Visibility.Visible ? 42 : 0) + 10), _view.Expanded);
         if (_shape == next && !motionChanged)
             return;
 
@@ -483,7 +507,7 @@ public partial class NotchWindow : OverlayWindow
     internal void RefreshClock()
     {
         _clock.Stop();
-        if (_view.Media is not null)
+        if (_view.Media is not null || _view.FileDrag)
             return;
         var now = DateTime.Now;
         if (_view.Notice is null) HeaderValue.Text = now.ToString("t", CultureInfo.CurrentCulture);
@@ -495,7 +519,7 @@ public partial class NotchWindow : OverlayWindow
 
     private void QueueCollapse()
     {
-        if (_settings.NotchAutoCollapse && _view.Expanded && _sourceMenu?.IsOpen != true)
+        if (_settings.NotchAutoCollapse && _view.Expanded && !_view.FileDrag && _sourceMenu?.IsOpen != true)
         {
             _collapse.Stop();
             _collapse.Start();
@@ -510,6 +534,57 @@ public partial class NotchWindow : OverlayWindow
     }
 
     private void ToggleClicked(object sender, RoutedEventArgs e) => ExpansionChanged?.Invoke(!_view.Expanded);
+    private static Visibility LinkVisibility(bool visible) => visible ? Visibility.Visible : Visibility.Collapsed;
+
+    private void ProductivityClicked(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button { Tag: string tag } && Enum.TryParse<ProductivityModule>(tag, out var module))
+            ProductivityRequested?.Invoke(module);
+    }
+
+    private void FileDragOver(object sender, DragEventArgs e)
+    {
+        bool allowed = false;
+        try
+        {
+            allowed = Surface.AllowDrop && e.AllowedEffects.HasFlag(DragDropEffects.Copy)
+                && e.Data.GetDataPresent(DataFormats.FileDrop, autoConvert: false);
+        }
+        catch (Exception ex) when (ex is System.Runtime.InteropServices.COMException or InvalidOperationException) { }
+        e.Effects = allowed ? DragDropEffects.Copy : DragDropEffects.None;
+        e.Handled = true;
+        _dragLeave.Stop();
+        if (_view.FileDrag != allowed) FileDragChanged?.Invoke(allowed);
+    }
+
+    private void FileDragLeave(object sender, DragEventArgs e)
+    {
+        if (_view.FileDrag)
+        {
+            _dragLeave.Stop();
+            _dragLeave.Start();
+        }
+    }
+
+    private void FilesDrop(object sender, DragEventArgs e)
+    {
+        _dragLeave.Stop();
+        e.Effects = DragDropEffects.None;
+        e.Handled = true;
+        try
+        {
+            if (Surface.AllowDrop && e.AllowedEffects.HasFlag(DragDropEffects.Copy)
+                && e.Data.GetData(DataFormats.FileDrop, autoConvert: false) is string[] paths)
+            {
+                var accepted = paths.Take(256).Where(ShelfFiles.LocalDrive).ToArray();
+                if (accepted.Length > 0) e.Effects = DragDropEffects.Copy;
+                FilesDropped?.Invoke(accepted);
+                return;
+            }
+        }
+        catch (Exception ex) when (ex is System.Runtime.InteropServices.COMException or InvalidOperationException) { }
+        FileDragChanged?.Invoke(false);
+    }
     private void SettingsClicked(object sender, RoutedEventArgs e) => OpenSettings?.Invoke();
     private void PlayClicked(object sender, RoutedEventArgs e) => MediaCommand?.Invoke(_view.Media?.Id, MediaAction.Toggle, 0);
     private void PreviousClicked(object sender, RoutedEventArgs e) => MediaCommand?.Invoke(_view.Media?.Id, MediaAction.Previous, 0);
@@ -561,6 +636,7 @@ public partial class NotchWindow : OverlayWindow
         _clock.Stop();
         _progress.Stop();
         _hover.Stop();
+        _dragLeave.Stop();
         _collapse.Stop();
         _view = new(false, true, null, null);
         _sources = [];
@@ -576,6 +652,7 @@ public partial class NotchWindow : OverlayWindow
         _clock.Stop();
         _progress.Stop();
         _hover.Stop();
+        _dragLeave.Stop();
         _collapse.Stop();
         _decoding?.Cancel();
         base.OnClosed(e);

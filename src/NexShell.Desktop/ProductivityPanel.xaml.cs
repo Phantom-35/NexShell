@@ -1,0 +1,716 @@
+
+using System.Globalization;
+using System.IO;
+using System.Windows;
+using System.Windows.Automation;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Interop;
+using System.Windows.Media;
+using Microsoft.Win32;
+using NexShell.Core;
+using NexShell.Windows;
+
+namespace NexShell.Desktop;
+
+public partial class ProductivityPanel : Window
+{
+    private sealed record Row(object Key, string Title, string Detail, string Glyph, ImageSource? Preview = null)
+    {
+        public override string ToString() => Title + " · " + Detail;
+    }
+
+    private readonly ProductivityWorkspace _work;
+    private readonly Dictionary<string, ShelfFile> _files = new(StringComparer.OrdinalIgnoreCase);
+    private CancellationTokenSource? _preview;
+    private ProductivityModule _module;
+    private QuickNote? _note;
+    private QuickTask? _task;
+    private bool _changing;
+    private bool _taskDirty;
+    private bool _newNotePending;
+    private bool _focusNewNote;
+    private int _taskFilter;
+    private int _language = -1;
+    private Point? _dragStart;
+
+    internal ProductivityPanel(ProductivityWorkspace work)
+    {
+        _work = work;
+        InitializeComponent();
+        _work.Changed += OnData;
+        Items.PreviewMouseLeftButtonDown += StartDrag;
+        Items.PreviewMouseMove += DragRow;
+        Items.PreviewMouseLeftButtonUp += (_, _) => _dragStart = null;
+        Items.AddHandler(MouseLeftButtonUpEvent, new MouseButtonEventHandler(ClipboardRowClicked), handledEventsToo: true);
+    }
+
+    internal ProductivityModule Module => _module;
+
+    internal static string NameOf(ProductivityModule module) => module switch
+    {
+        ProductivityModule.Shelf => "Dateiablage", ProductivityModule.Clipboard => "Zwischenablage",
+        ProductivityModule.Notes => "Notizen", _ => "Aufgaben"
+    };
+
+    internal void Present(ProductivityModule module, bool create = false)
+    {
+        if (!_work.Enabled(module) || module != _module && !ConfirmTaskDiscard())
+            return;
+        bool switching = module != _module || _language < 0;
+        if (switching)
+        {
+            _note = null;
+            _task = null;
+            _taskDirty = false;
+            _newNotePending = false;
+            _focusNewNote = false;
+            _dragStart = null;
+            CancelPreview();
+            _files.Clear();
+        }
+        _module = module;
+        _work.Open(module);
+        _newNotePending |= create && module == ProductivityModule.Notes;
+        if (switching)
+        {
+            _changing = true;
+            Search.Clear();
+            _changing = false;
+            Feedback.Text = "";
+        }
+        RefreshChrome();
+        ShowModule();
+    }
+
+    internal void RefreshAppearance(bool dark, int scale)
+    {
+        FontSize = 14 * scale / 100d;
+        Resources["SecondaryTextSize"] = 13 * scale / 100d;
+        Resources["SectionTitleSize"] = 16 * scale / 100d;
+        Resources["PageTitleSize"] = 29 * scale / 100d;
+        if (new WindowInteropHelper(this).Handle is nint handle && handle != 0)
+            NativeWindows.SetCaptionTheme(handle, dark);
+        if (_language != Ui.Revision)
+        {
+            RefreshChrome();
+            if (_note is null && !_taskDirty)
+                RefreshRows();
+        }
+    }
+
+    private void RefreshChrome()
+    {
+        _language = Ui.Revision;
+        Title = Ui.Text("NexShell Produktivität");
+        Heading.Text = Ui.Text(NameOf(_module));
+        AutomationProperties.SetName(Search, Ui.Text("Einträge suchen"));
+        Search.ToolTip = Ui.Text("Einträge suchen");
+        AutomationProperties.SetName(Items, Ui.Text(NameOf(_module)));
+        Tabs.Children.Clear();
+        foreach (var module in Enum.GetValues<ProductivityModule>().Where(_work.Enabled))
+        {
+            var button = Button(NameOf(module), () => Present(module));
+            button.Margin = new Thickness(0, 0, 7, 4);
+            if (_module == module) button.SetResourceReference(StyleProperty, "AccentButton");
+            Tabs.Children.Add(button);
+        }
+
+        ListTools.Children.Clear();
+        if (_module == ProductivityModule.Notes)
+            ListTools.Children.Add(Button("Neue Notiz", () => { _newNotePending = true; ShowModule(); }));
+        else if (_module == ProductivityModule.Tasks)
+            ListTools.Children.Add(Button("Neue Aufgabe", () => { if (ConfirmTaskDiscard()) NewTask(); }));
+        else
+            ListTools.Children.Add(Button("Liste leeren", Clear));
+    }
+
+    private void ShowModule()
+    {
+        if (!_work.Ready(_module))
+        {
+            RefreshRows(paint: false);
+            Details.Children.Clear();
+            Text("Lokale Daten werden geladen …");
+            return;
+        }
+        if (_module == ProductivityModule.Shelf)
+            _ = LoadShelf();
+        if (_newNotePending)
+        {
+            _newNotePending = false;
+            NewNote();
+            return;
+        }
+        RefreshRows();
+    }
+
+    private void OnData(ProductivityModule module)
+    {
+        if (_module != module)
+            return;
+        if (module == ProductivityModule.Shelf)
+        {
+            foreach (var path in _files.Keys.Where(path => !_work.Shelf.Contains(path, StringComparer.OrdinalIgnoreCase)).ToArray())
+                _files.Remove(path);
+            _ = LoadShelf();
+        }
+        if (_newNotePending && _work.Ready(module))
+        {
+            ShowModule();
+            return;
+        }
+        RefreshRows(paint: _note is null && !_taskDirty);
+    }
+
+    private async Task LoadShelf()
+    {
+        CancelPreview();
+        _preview = new CancellationTokenSource();
+        var token = _preview.Token;
+        var paths = _work.Shelf;
+        bool previews = _work.Options.ShelfPreviews;
+        try
+        {
+            // Metadata and previews are limited to the bounded shelf and are discarded when the panel closes.
+            var result = await Task.Run(() => paths.Select(path => ShelfFiles.Inspect(path, previews, token)).ToArray(), token);
+            if (token.IsCancellationRequested)
+                return;
+            _files.Clear();
+            foreach (var file in result) _files.Add(file.Path, file);
+            RefreshRows();
+        }
+        catch (OperationCanceledException) { }
+    }
+
+    private void CancelPreview()
+    {
+        _preview?.Cancel();
+        _preview?.Dispose();
+        _preview = null;
+    }
+
+    private void SearchChanged(object sender, TextChangedEventArgs e)
+    {
+        if (!_changing && Details is not null)
+            RefreshRows(paint: _note is null && !_taskDirty);
+    }
+
+    private void RefreshRows(bool paint = true)
+    {
+        var selected = _module switch
+        {
+            ProductivityModule.Notes when _note is not null => _note.Id,
+            ProductivityModule.Tasks when _task is not null => _task.Id,
+            _ => (Items.SelectedItem as Row)?.Key
+        };
+        IEnumerable<Row> rows = _module switch
+        {
+            ProductivityModule.Shelf => _work.Shelf.Select(ShelfRow),
+            ProductivityModule.Clipboard => _work.History.Select(ClipRow),
+            ProductivityModule.Notes => _work.Notes.OrderByDescending(item => item.Favorite).ThenByDescending(item => item.Updated).Select(NoteRow),
+            _ => _work.Tasks.Where(item => _taskFilter == 0 || item.Done == (_taskFilter == 2))
+                .OrderBy(item => item.Done).ThenByDescending(item => item.Priority)
+                .ThenBy(item => item.Due ?? DateOnly.MaxValue).ThenByDescending(item => item.Created).Select(TaskRow)
+        };
+        var query = Search.Text.Trim();
+        var matches = rows.Where(row => ClipboardHistory.Match(row.Title, query) || ClipboardHistory.Match(row.Detail, query)
+            || FullTextMatches(row.Key, query)).ToArray();
+        _changing = true;
+        Items.ItemsSource = matches;
+        Items.SelectedItem = matches.FirstOrDefault(row => Equals(row.Key, selected));
+        _changing = false;
+        if (paint) Paint();
+    }
+
+    private bool FullTextMatches(object key, string query) => key is Guid id && (_module switch
+    {
+        ProductivityModule.Notes => ClipboardHistory.Match(_work.Notes.FirstOrDefault(note => note.Id == id)?.Text, query),
+        ProductivityModule.Clipboard => ClipboardHistory.Match(_work.History.FirstOrDefault(item => item.Id == id)?.Text, query),
+        ProductivityModule.Tasks => ClipboardHistory.Match(_work.Tasks.FirstOrDefault(item => item.Id == id)?.Details, query),
+        _ => false
+    });
+
+    private Row ShelfRow(string path)
+    {
+        var file = _files.GetValueOrDefault(path);
+        string info = file switch
+        {
+            null => Ui.Text("Datei wird geprüft …"),
+            { Available: false } => Ui.Text("Quelle nicht verfügbar"),
+            { Folder: true } => Ui.Text("Ordner"),
+            _ => (Path.GetExtension(path).Length > 1 ? Path.GetExtension(path)[1..].ToUpperInvariant() : Ui.Text("Datei"))
+                + " · " + Size(file.Bytes ?? 0)
+        };
+        return new(path, Path.GetFileName(path), info, file is { Folder: true } ? "\uE8B7" : "\uE8A5", file?.Image);
+    }
+
+    private static Row ClipRow(ClipboardItem clip) => new(clip.Id,
+        clip.Text is { } text ? FirstLine(text) : Ui.Text("Bild"),
+        (clip.Favorite ? "★  " : "") + clip.CopiedAt.ToLocalTime().ToString("g", CultureInfo.CurrentCulture)
+        + (clip.Pixels is null ? "" : " · " + Size(clip.Pixels.Length)), "\uE77F");
+
+    private static Row NoteRow(QuickNote note) => new(note.Id,
+        string.IsNullOrWhiteSpace(note.Title) ? note.Text.Length == 0 ? Ui.Text("Notiz ohne Titel") : FirstLine(note.Text) : note.Title,
+        (note.Favorite ? "★  " : "") + note.Updated.ToLocalTime().ToString("g", CultureInfo.CurrentCulture), "\uE70B");
+
+    private static Row TaskRow(QuickTask task)
+    {
+        string state = task switch
+        {
+            { Done: true } => "Erledigt",
+            { Dismissed: false, RemindAt: { } at } when at <= DateTimeOffset.UtcNow => "Erinnerung fällig",
+            { Due: { } due } when due < DateOnly.FromDateTime(DateTime.Today) => "Überfällig",
+            { Priority: TaskPriority.High } => "Hohe Priorität",
+            _ => "Offen"
+        };
+        return new(task.Id, task.Title, Ui.Text(state)
+            + (task.Due is { } date ? " · " + date.ToString("d", CultureInfo.CurrentCulture) : ""), task.Done ? "\uE73E" : "\uE739");
+    }
+
+    private static string FirstLine(string value)
+    {
+        int limit = Math.Min(90, value.Length);
+        int newline = value.AsSpan(0, limit).IndexOfAny('\r', '\n');
+        return (newline < 0 ? value[..limit] : value[..newline]) + (value.Length > limit || newline >= 0 ? "…" : "");
+    }
+
+    private static string Size(long bytes) => bytes < 1024 ? Ui.Format("{0} B", bytes)
+        : bytes < 1024 * 1024 ? Ui.Format("{0:0.#} KiB", bytes / 1024d) : Ui.Format("{0:0.#} MiB", bytes / (1024d * 1024d));
+
+    private void SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_changing || !ReferenceEquals(e.Source, Items))
+            return;
+        if (!ConfirmTaskDiscard())
+        {
+            _changing = true;
+            Items.SelectedItem = Items.Items.Cast<Row>().FirstOrDefault(row => Equals(row.Key, _task?.Id));
+            _changing = false;
+            return;
+        }
+        _note = null;
+        _task = null;
+        Paint();
+    }
+
+    private void Paint()
+    {
+        Details.Children.Clear();
+        if (_work.Unavailable(_module))
+            Text("Lokale Daten sind beschädigt oder nicht lesbar. In den Einstellungen können sie ausdrücklich gelöscht werden.");
+        if (!_work.Ready(_module))
+        {
+            Text("Lokale Daten werden geladen …");
+            return;
+        }
+        if (_module == ProductivityModule.Tasks) TaskSummary();
+        var row = Items.SelectedItem as Row;
+        switch (_module)
+        {
+            case ProductivityModule.Shelf: PaintShelf(row); break;
+            case ProductivityModule.Clipboard: PaintClipboard(row); break;
+            case ProductivityModule.Notes: PaintNote(row); break;
+            case ProductivityModule.Tasks: PaintTask(row); break;
+        }
+    }
+
+    private void PaintShelf(Row? row)
+    {
+        Text(Ui.Format("{0} von {1} Einträgen", _work.Shelf.Length, _work.Options.ShelfLimit), translated: true);
+        if (row?.Key is not string path)
+        {
+            Text(_work.Options.ShelfDrop ? "Dateien oder Ordner auf die Notch ziehen. Ziehe einen Eintrag aus der Liste zurück in eine andere App."
+                : "Dateidrops auf die Notch sind ausgeschaltet. Du kannst Dateien über die Schaltfläche auswählen.");
+            AddButton("Dateien auswählen", PickFiles);
+            return;
+        }
+        TitleText(row.Title);
+        Text(row.Detail, translated: true);
+        if (_files.GetValueOrDefault(path) is { } file)
+        {
+            Image(file.Image);
+            if (file.Available) AddButton("Speicherort öffnen", () => _ = OpenLocation(path));
+        }
+        AddButton("Dateipfad kopieren", () => Copy(path));
+        AddButton("Entfernen", () => _work.RemoveFile(path));
+        AddButton("Verfügbarkeit prüfen", () => _ = LoadShelf());
+    }
+
+    private void PickFiles()
+    {
+        var picker = new OpenFileDialog { Multiselect = true, CheckFileExists = true, Title = Ui.Text("Dateien auswählen") };
+        if (picker.ShowDialog(this) == true)
+            Feedback.Text = Ui.Format("{0} hinzugefügt", _work.AddFiles(picker.FileNames.Where(ShelfFiles.LocalDrive).ToArray()));
+    }
+
+    private async Task OpenLocation(string path)
+    {
+        try
+        {
+            var fresh = await Task.Run(() => ShelfFiles.Inspect(path, false, CancellationToken.None));
+            if (IsVisible && fresh.Available)
+                ShelfFiles.ShowLocation(fresh);
+            else
+                Feedback.Text = Ui.Text("Quelle nicht verfügbar");
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.ComponentModel.Win32Exception)
+        {
+            Feedback.Text = Ui.Text("Speicherort konnte nicht geöffnet werden.");
+        }
+    }
+
+    private void StartDrag(object sender, MouseButtonEventArgs e)
+    {
+        _dragStart = _module == ProductivityModule.Shelf
+            && ItemsControl.ContainerFromElement(Items, e.OriginalSource as DependencyObject) is ListBoxItem ? e.GetPosition(Items) : null;
+    }
+
+    private async void DragRow(object sender, MouseEventArgs e)
+    {
+        if (_dragStart is not Point start || e.LeftButton != MouseButtonState.Pressed)
+            return;
+        Point now = e.GetPosition(Items);
+        if (Math.Abs(now.X - start.X) < SystemParameters.MinimumHorizontalDragDistance
+            && Math.Abs(now.Y - start.Y) < SystemParameters.MinimumVerticalDragDistance)
+            return;
+        _dragStart = null;
+        if (Items.SelectedItem is Row { Key: string path } && _files.GetValueOrDefault(path) is { Available: true })
+        {
+            var file = await Task.Run(() => ShelfFiles.Inspect(path, false, CancellationToken.None));
+            if (IsVisible && _module == ProductivityModule.Shelf && _work.Enabled(_module) && Mouse.LeftButton == MouseButtonState.Pressed)
+            {
+                if (file.Available)
+                    System.Windows.DragDrop.DoDragDrop(Items, new DataObject(DataFormats.FileDrop, new[] { path }), DragDropEffects.Copy);
+                else
+                {
+                    _files[path] = file;
+                    RefreshRows();
+                }
+            }
+        }
+    }
+
+    private void PaintClipboard(Row? row)
+    {
+        if (_work.Options.ClipboardPaused) Text("Der Verlauf ist pausiert.");
+        if (row?.Key is not Guid id || _work.History.FirstOrDefault(item => item.Id == id) is not { } clip)
+        {
+            Text(_work.History.Length == 0 ? "Noch keine unterstützten Inhalte im Verlauf." : "Klicke auf einen Eintrag, um ihn erneut zu kopieren.");
+            return;
+        }
+        if (clip.Text is { } text)
+            Text(text.Length > 1200 ? text[..1200] + "…" : text, translated: true);
+        else if (clip.Pixels is { } pixels)
+            Image(ShelfFiles.ClipboardPreview(pixels));
+        AddButton("In Zwischenablage kopieren", () => Copy(clip.Text, clip.Pixels));
+        AddButton(clip.Favorite ? "Favorit entfernen" : "Als Favorit markieren", () => _work.ToggleClipboardFavorite(id));
+        AddButton("Entfernen", () => _work.RemoveClipboard(id));
+    }
+
+    private void ClipboardRowClicked(object sender, MouseButtonEventArgs e)
+    {
+        if (_module == ProductivityModule.Clipboard && e.OriginalSource is DependencyObject origin
+            && ItemsControl.ContainerFromElement(Items, origin) is ListBoxItem { DataContext: Row { Key: Guid id } }
+            && _work.History.FirstOrDefault(item => item.Id == id) is { } clip)
+            Copy(clip.Text, clip.Pixels);
+    }
+
+    private void NewNote()
+    {
+        if (_work.Notes.Length >= QuickNote.Limit)
+        {
+            Feedback.Text = Ui.Text("Das Limit für Notizen wurde erreicht.");
+            return;
+        }
+        _note = QuickNote.New(DateTimeOffset.UtcNow);
+        _work.SaveNote(_note);
+        _focusNewNote = true;
+        RefreshRows();
+    }
+
+    private void PaintNote(Row? row)
+    {
+        _note ??= row?.Key is Guid id ? _work.Notes.FirstOrDefault(item => item.Id == id) : null;
+        if (_note is not { } note)
+        {
+            Text("Erstelle eine Notiz oder wähle eine zum Bearbeiten aus.");
+            return;
+        }
+        var title = Edit("Titel (optional)", note.Title, 120);
+        var body = Edit("Notiztext", note.Text, QuickNote.TextLimit, multiline: true);
+        Text(Ui.Format("Erstellt {0:g} · bearbeitet {1:g}", note.Created.ToLocalTime(), note.Updated.ToLocalTime()), translated: true);
+        void Save()
+        {
+            if (_note is null) return;
+            _note = _note with { Title = title.Text, Text = body.Text, Updated = DateTimeOffset.UtcNow };
+            _work.SaveNote(_note);
+        }
+        title.TextChanged += (_, _) => Save();
+        body.TextChanged += (_, _) => Save();
+        AddButton(note.Favorite ? "Favorit entfernen" : "Als Favorit markieren", () =>
+        {
+            _note = _note! with { Favorite = !_note!.Favorite };
+            Save();
+            RefreshRows();
+        });
+        AddButton("In Zwischenablage kopieren", () => Copy(body.Text));
+        AddButton("Als Text exportieren", () => ExportNote(body.Text));
+        AddButton("Notiz löschen", () =>
+        {
+            if (!Confirm("Diese Notiz löschen?")) return;
+            Guid key = _note!.Id;
+            _note = null;
+            _work.RemoveNote(key);
+        });
+        if (_focusNewNote)
+        {
+            _focusNewNote = false;
+            Dispatcher.BeginInvoke(() => title.Focus());
+        }
+    }
+
+    private async void ExportNote(string contents)
+    {
+        var dialog = new SaveFileDialog { Filter = Ui.Text("Textdatei") + " (*.txt)|*.txt", FileName = "nexshell-note.txt" };
+        if (dialog.ShowDialog(this) != true) return;
+        try { await File.WriteAllTextAsync(dialog.FileName, contents); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { Feedback.Text = Ui.Text("Die Notiz konnte nicht exportiert werden."); }
+    }
+
+    private void TaskSummary()
+    {
+        int completed = _work.Tasks.Count(item => item.Done);
+        var summary = new TextBlock { Text = Ui.Format("{0} von {1} erledigt", completed, _work.Tasks.Length) };
+        summary.SetResourceReference(StyleProperty, "SecondaryText");
+        Details.Children.Add(summary);
+        if (_work.Tasks.Length > 0)
+        {
+            var progress = new ProgressBar { Height = 4, Margin = new Thickness(0, 4, 0, 3), Maximum = _work.Tasks.Length, Value = completed };
+            progress.SetResourceReference(ForegroundProperty, "Accent");
+            progress.SetResourceReference(BackgroundProperty, "Raised");
+            AutomationProperties.SetName(progress, summary.Text);
+            Details.Children.Add(progress);
+        }
+        var filters = new WrapPanel { Margin = new Thickness(0, 5, 0, 8) };
+        string[] names = ["Alle Aufgaben", "Offen", "Erledigt"];
+        for (int i = 0; i < names.Length; i++)
+        {
+            int filter = i;
+            var button = Button(names[i], () =>
+            {
+                if (!ConfirmTaskDiscard()) return;
+                _taskFilter = filter;
+                _task = null;
+                RefreshRows();
+            });
+            button.Padding = new Thickness(6, 3, 6, 3);
+            button.Margin = new Thickness(0, 0, 4, 3);
+            if (filter == _taskFilter) button.SetResourceReference(StyleProperty, "AccentButton");
+            filters.Children.Add(button);
+        }
+        Details.Children.Add(filters);
+    }
+
+    private void NewTask()
+    {
+        if (_work.Tasks.Length >= QuickTask.Limit)
+        {
+            Feedback.Text = Ui.Text("Das Limit für Aufgaben wurde erreicht.");
+            return;
+        }
+        _task = new(Guid.NewGuid(), "", "", DateTimeOffset.UtcNow, false, TaskPriority.Normal, null,
+            _work.Options.DefaultReminderMinutes == 0 ? null : DateTimeOffset.Now.AddMinutes(_work.Options.DefaultReminderMinutes), null, false);
+        _changing = true;
+        Items.SelectedIndex = -1;
+        _changing = false;
+        Paint();
+        Details.Children.OfType<TextBox>().FirstOrDefault()?.Focus();
+    }
+
+    private void PaintTask(Row? row)
+    {
+        var existing = row?.Key is Guid id ? _work.Tasks.FirstOrDefault(item => item.Id == id) : null;
+        if (_task is null || existing?.Id == _task.Id)
+            _task = existing;
+        if (_task is not { } task)
+        {
+            Text("Erstelle eine Aufgabe oder wähle einen Eintrag aus.");
+            return;
+        }
+        var title = Edit("Aufgabentitel", task.Title, 160);
+        var details = Edit("Beschreibung (optional)", task.Details, 2000, multiline: true);
+        var due = Edit("Fälligkeit (JJJJ-MM-TT)", task.Due?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) ?? "", 10);
+        var reminder = Edit("Erinnerung (JJJJ-MM-TT HH:mm)", task.RemindAt?.ToLocalTime().ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture) ?? "", 16);
+        var priority = new CheckBox { Content = Ui.Text("Hohe Priorität"), IsChecked = task.Priority == TaskPriority.High };
+        Details.Children.Add(priority);
+        foreach (var editor in new[] { title, details, due, reminder })
+            editor.TextChanged += (_, _) => _taskDirty = true;
+        priority.Checked += (_, _) => _taskDirty = true;
+        priority.Unchecked += (_, _) => _taskDirty = true;
+        AddButton("Aufgabe speichern", () =>
+        {
+            var next = task with { Title = title.Text.Trim(), Details = details.Text,
+                Priority = priority.IsChecked == true ? TaskPriority.High : TaskPriority.Normal };
+            if (!next.Valid)
+            {
+                Feedback.Text = Ui.Text("Gib der Aufgabe einen Titel.");
+                return;
+            }
+            if (!ReadDates(due.Text.Trim(), reminder.Text.Trim(), task, out var day, out var when))
+                return;
+            _taskDirty = false;
+            _task = (next with { Due = day }).Reschedule(when);
+            _work.SaveTask(_task);
+            Feedback.Text = Ui.Text("Aufgabe gespeichert.");
+        });
+        if (existing is not null || _work.Tasks.Any(item => item.Id == task.Id))
+        {
+            AddButton(task.Done ? "Wieder öffnen" : "Als erledigt markieren", () => UpdateTask(task with { Done = !task.Done }));
+            if (!task.Done && task.RemindAt <= DateTimeOffset.UtcNow && !task.Dismissed)
+            {
+                AddButton("Erinnerung schließen", () => UpdateTask(task with { Dismissed = true }));
+                AddButton("In 10 Minuten erinnern", () => UpdateTask(task.Reschedule(DateTimeOffset.UtcNow.AddMinutes(10))));
+            }
+            AddButton("Aufgabe löschen", () =>
+            {
+                if (!Confirm("Diese Aufgabe löschen?")) return;
+                _taskDirty = false;
+                _task = null;
+                _work.RemoveTask(task.Id);
+            });
+        }
+    }
+
+    private void UpdateTask(QuickTask value)
+    {
+        if (!ConfirmTaskDiscard()) return;
+        _task = value;
+        _work.SaveTask(value);
+    }
+
+    private bool ReadDates(string due, string reminder, QuickTask original, out DateOnly? day, out DateTimeOffset? instant)
+    {
+        day = null;
+        instant = null;
+        if (due.Length != 0)
+        {
+            if (!DateOnly.TryParseExact(due, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var parsed))
+            {
+                Feedback.Text = Ui.Text("Fälligkeit im angegebenen Format eingeben.");
+                return false;
+            }
+            day = parsed;
+        }
+        if (reminder.Length == 0)
+            return true;
+        if (reminder == original.RemindAt?.ToLocalTime().ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture))
+        {
+            instant = original.RemindAt;
+            return true;
+        }
+        if (DateTime.TryParseExact(reminder, "yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture, DateTimeStyles.None, out var clock)
+            && QuickTask.ToInstant(clock, TimeZoneInfo.Local) is { } result)
+        {
+            instant = result;
+            return true;
+        }
+        Feedback.Text = Ui.Text("Erinnerung im angegebenen Format und mit gültiger Ortszeit eingeben.");
+        return false;
+    }
+
+    private bool ConfirmTaskDiscard()
+    {
+        if (!_taskDirty) return true;
+        if (!Confirm("Ungespeicherte Aufgabenänderungen verwerfen?")) return false;
+        _taskDirty = false;
+        return true;
+    }
+
+    private void Clear()
+    {
+        string prompt = _module == ProductivityModule.Shelf ? "Alle Dateireferenzen entfernen?" : "Den gesamten Zwischenablageverlauf löschen?";
+        if (Confirm(prompt))
+            _work.Clear(_module);
+    }
+
+    private void Copy(string? text, byte[]? pixels = null) =>
+        Feedback.Text = Ui.Text(_work.Copy(text, pixels) ? "Kopiert." : "Die Windows-Zwischenablage ist gerade nicht verfügbar.");
+
+    private bool Confirm(string message) => MessageBox.Show(this, Ui.Text(message), Title, MessageBoxButton.YesNo,
+        MessageBoxImage.Question, MessageBoxResult.No) == MessageBoxResult.Yes;
+
+    private void TitleText(string title)
+    {
+        var text = new TextBlock { Text = title, Margin = new Thickness(0, 5, 0, 5) };
+        text.SetResourceReference(StyleProperty, "SectionTitle");
+        Details.Children.Add(text);
+    }
+
+    private void Text(string value, bool translated = false)
+    {
+        var text = new TextBlock { Text = translated ? value : Ui.Text(value), Margin = new Thickness(0, 0, 0, 7) };
+        text.SetResourceReference(StyleProperty, "SecondaryText");
+        Details.Children.Add(text);
+    }
+
+    private TextBox Edit(string label, string value, int length, bool multiline = false)
+    {
+        Text(label);
+        var box = new TextBox { Text = value, MaxLength = length, MinHeight = multiline ? 90 : 31,
+            AcceptsReturn = multiline, TextWrapping = multiline ? TextWrapping.Wrap : TextWrapping.NoWrap,
+            VerticalScrollBarVisibility = multiline ? ScrollBarVisibility.Auto : ScrollBarVisibility.Hidden,
+            Padding = new Thickness(7, 4, 7, 4), Margin = new Thickness(0, 0, 0, 9) };
+        AutomationProperties.SetName(box, Ui.Text(label));
+        Details.Children.Add(box);
+        return box;
+    }
+
+    private void Image(ImageSource? source)
+    {
+        if (source is not null)
+            Details.Children.Add(new Image { Source = source, Height = 96, Stretch = Stretch.Uniform, HorizontalAlignment = HorizontalAlignment.Left });
+    }
+
+    private static Button Button(string label, Action action)
+    {
+        var simple = new Button { Content = Ui.Text(label) };
+        simple.Click += (_, _) => action();
+        return simple;
+    }
+
+    private void AddButton(string label, Action action)
+    {
+        var button = Button(label, action);
+        button.HorizontalAlignment = HorizontalAlignment.Left;
+        button.Margin = new Thickness(0, 5, 0, 0);
+        Details.Children.Add(button);
+    }
+
+    private void OnPanelKey(object sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.Escape) return;
+        Close();
+        e.Handled = true;
+    }
+
+    protected override void OnClosing(System.ComponentModel.CancelEventArgs e)
+    {
+        base.OnClosing(e);
+        if (!ConfirmTaskDiscard()) e.Cancel = true;
+    }
+
+    internal void CloseForLifecycle()
+    {
+        _taskDirty = false;
+        Close();
+    }
+
+    protected override void OnClosed(EventArgs e)
+    {
+        _work.Changed -= OnData;
+        CancelPreview();
+        _files.Clear();
+        base.OnClosed(e);
+    }
+}
