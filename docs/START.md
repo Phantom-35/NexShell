@@ -14,6 +14,7 @@ Das ist der Einstieg in den Obsidian-Vault. [Projektstatus](PROJECT_STATUS.md) z
 | [Roadmap](ROADMAP.md) | Phasen, Abnahmekriterien und gelieferter Umfang |
 | [Smart Dock](SMART_DOCK.md) | Bedienung, Architekturentscheidungen und Untersuchung zur Taskleiste |
 | [Dynamic Notch](DYNAMIC_NOTCH.md) | Medien, Lautstärke, Energie, Zustandsprioritäten und Hardwaregrenzen |
+| [Customization und User Experience](CUSTOMIZATION.md) | Erscheinungsbild, Profile, globale Kürzel, Sprache und unabhängige Bildschirmwahl |
 | [Feature-Matrix](FEATURE_MATRIX.md) | Machbarkeit, Abhängigkeiten und Umfang je Funktion |
 | [Designsystem](DESIGN_SYSTEM.md) | Farben, Layout, Interaktion und Barrierefreiheit |
 | [Technische Recherche](TECHNICAL_RESEARCH.md) | Umgebung, Stack-Vergleich, Windows-APIs und Machbarkeitsproben |

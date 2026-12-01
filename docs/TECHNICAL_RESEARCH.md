@@ -2,6 +2,14 @@
 
 Stand 2026-12-01. API-Dokumentation belegt die Schnittstellen. Beobachtungen aus lokalen Proben gelten für die hier genannte Umgebung.
 
+## Erkenntnisse aus Phase 4
+
+- Die WPF-Overlays bleiben passive transparente Fenster. Der getönte WPF-Verlauf liefert in dieser Fenstertechnik eine stabile Materialdarstellung. Microsofts System-Backdrop-Dokumentation bezieht sich auf Windows App SDK und begründet allein keine Unterstützung an diesen WPF-Fenstern. [Microsoft · System Backdrops](https://learn.microsoft.com/en-us/windows/apps/windows-app-sdk/system-backdrop-controller)
+- `RegisterHotKey` meldete in der Windows-Desktop-Abnahme einen außerhalb von NexShell belegten Akkord. Nach Freigabe ließ er sich erneut registrieren. Die App verwendet registrierte Hotkey-Nachrichten. [Microsoft · RegisterHotKey](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-registerhotkey)
+- Der Autostart verwendet den benutzerspezifischen Run-Schlüssel mit quotiertem EXE-Pfad. Windows kann den Zeitpunkt nach der Anmeldung verzögern. Positionierung und DPI nutzen das Per-Monitor-V2-Manifest und die effektive Fenster-DPI. Zwei reale Monitore wurden bei 96 DPI geprüft. Misch-DPI-Wechsel sind zusätzlich als Modellfall abgedeckt. [Microsoft · Run und RunOnce](https://learn.microsoft.com/en-us/windows/win32/setupapi/run-and-runonce-registry-keys) · [Microsoft · High DPI Desktop Application Development](https://learn.microsoft.com/en-us/windows/win32/hidpi/high-dpi-desktop-application-development-on-windows)
+
+[Entscheidungen, Alternativen und Neubewertung](CUSTOMIZATION.md)
+
 ## Entwicklungsumgebung
 
 | Prüfung | Lokales Ergebnis |

@@ -6,14 +6,18 @@ namespace NexShell.Desktop;
 
 internal sealed class Theme(ResourceDictionary resources)
 {
-    private (bool Dark, bool HighContrast, AccentTone Accent)? _current;
+    private (bool Dark, bool HighContrast, AccentTone Accent, AccentSource Source, string AccentColor, string? Canvas)? _current;
     public bool IsDark => _current is { Dark: true, HighContrast: false };
 
-    public void Apply(AppSettings settings, bool systemDark)
+    public void Apply(AppSettings settings, bool systemDark, string systemAccent)
     {
-        bool dark = settings.Theme == AppearanceMode.Dark || settings.Theme == AppearanceMode.System && systemDark;
+        var choice = settings.Customization;
+        string? customCanvas = settings.Theme == AppearanceMode.Custom ? choice.CustomCanvas : null;
+        bool dark = customCanvas is not null ? Luminance(Parse(customCanvas)) < .32
+            : settings.Theme == AppearanceMode.Dark || settings.Theme == AppearanceMode.System && systemDark;
         bool highContrast = SystemParameters.HighContrast;
-        var state = (dark, highContrast, settings.Accent);
+        string accentColor = choice.AccentSource == AccentSource.Windows ? systemAccent : choice.CustomAccent;
+        var state = (dark, highContrast, settings.Accent, choice.AccentSource, accentColor, customCanvas);
         if (_current == state && !highContrast)
             return;
         _current = state;
@@ -26,27 +30,74 @@ internal sealed class Theme(ResourceDictionary resources)
             AccentTone.Amber => ("#7C4E0C", "#FFD190"),
             _ => ("#13604C", "#80EDC6")
         };
-        Brush("Canvas", dark ? "#111616" : "#F2F5F3", SystemColors.WindowColor);
-        Brush("Rail", dark ? "#151D1C" : "#E7EEEA", SystemColors.WindowColor);
-        Brush("Surface", dark ? "#1A2322" : "#FFFFFF", SystemColors.WindowColor);
-        Brush("Raised", dark ? "#222D2C" : "#EAF0ED", SystemColors.WindowColor);
-        Brush("Hover", dark ? "#2E3D3A" : "#DAE9E1", SystemColors.ControlColor);
-        Brush("Outline", dark ? "#364542" : "#BCCBC3", SystemColors.WindowTextColor);
-        Brush("Text", dark ? "#EFF5F2" : "#17241F", SystemColors.WindowTextColor);
-        Brush("Muted", dark ? "#B0C2BC" : "#4D6259", SystemColors.WindowTextColor);
-        Brush("Accent", dark ? darkAccent : lightAccent, SystemColors.WindowTextColor);
-        Brush("AccentFill", dark ? "#263F37" : "#DEEEE6", SystemColors.ControlColor);
-        Brush("Overlay", dark ? "#172120" : "#F9FDFB", SystemColors.WindowColor);
-        Brush("Warning", dark ? "#FFD190" : "#7C4E0C", SystemColors.WindowTextColor);
+        var canvas = Parse(customCanvas ?? (dark ? "#111616" : "#F2F5F3"));
+        var surface = customCanvas is not null ? Mix(canvas, dark ? Colors.White : Colors.Black, 0.06)
+            : Parse(dark ? "#1A2322" : "#FFFFFF");
+        var text = customCanvas is not null ? Readable(surface) : Parse(dark ? "#EFF5F2" : "#17241F");
+        var accent = Parse(choice.AccentSource == AccentSource.Palette ? dark ? darkAccent : lightAccent : accentColor);
+        accent = WithContrast(accent, surface, 4.5);
+        var raised = customCanvas is not null ? Mix(surface, text, .10) : Parse(dark ? "#222D2C" : "#EAF0ED");
 
-        void Brush(string key, string value, Color highContrastValue)
-        {
-            var brush = new SolidColorBrush(highContrast ? highContrastValue : (Color)ColorConverter.ConvertFromString(value));
-            brush.Freeze();
-            resources[key] = brush;
-        }
+        Set("Canvas", canvas, SystemColors.WindowColor);
+        Set("Rail", customCanvas is not null ? Mix(canvas, text, .035) : Parse(dark ? "#151D1C" : "#E7EEEA"), SystemColors.WindowColor);
+        Set("Surface", surface, SystemColors.WindowColor);
+        Set("Raised", raised, SystemColors.WindowColor);
+        Set("Hover", customCanvas is not null ? Mix(raised, text, .11) : Parse(dark ? "#2E3D3A" : "#DAE9E1"), SystemColors.ControlColor);
+        Set("Outline", customCanvas is not null ? Mix(surface, text, .24) : Parse(dark ? "#364542" : "#BCCBC3"), SystemColors.WindowTextColor);
+        Set("Text", text, SystemColors.WindowTextColor);
+        Set("Muted", customCanvas is not null ? WithContrast(Mix(text, surface, .24), surface, 4.5)
+            : Parse(dark ? "#B0C2BC" : "#4D6259"), SystemColors.WindowTextColor);
+        Set("Accent", accent, SystemColors.HighlightColor);
+        Set("AccentFill", choice.AccentSource == AccentSource.Palette && customCanvas is null
+            ? Parse(dark ? "#263F37" : "#DEEEE6") : Mix(surface, accent, .14), SystemColors.ControlColor);
+        Set("Overlay", customCanvas is not null ? surface : Parse(dark ? "#172120" : "#F9FDFB"), SystemColors.WindowColor);
+        Set("Warning", WithContrast(Parse(dark ? "#FFD190" : "#7C4E0C"), surface, 4.5), SystemColors.WindowTextColor);
+
+        void Set(string key, Color value, Color highContrastValue) => resources[key] = Brush(highContrast ? highContrastValue : value);
     }
 
-    public static bool Animate(AppSettings settings) =>
+    public static bool Animate(AppSettings settings) => settings.Customization.Animations &&
         !settings.ReduceMotion && !SystemParameters.HighContrast && SystemParameters.ClientAreaAnimation;
+
+    public static double Motion(AppSettings settings, double milliseconds) => milliseconds * 100 / settings.Customization.MotionPercent;
+
+    internal static Color Parse(string value) => (Color)ColorConverter.ConvertFromString(value);
+
+    internal static SolidColorBrush Brush(Color color)
+    {
+        var brush = new SolidColorBrush(color);
+        brush.Freeze();
+        return brush;
+    }
+
+    internal static Color Mix(Color a, Color b, double fraction) => Color.FromRgb(
+        (byte)Math.Round(a.R + (b.R - a.R) * fraction),
+        (byte)Math.Round(a.G + (b.G - a.G) * fraction),
+        (byte)Math.Round(a.B + (b.B - a.B) * fraction));
+
+    internal static Color Readable(Color surface) => Contrast(Colors.White, surface) >= Contrast(Colors.Black, surface)
+        ? Colors.White : Colors.Black;
+
+    internal static Color WithContrast(Color foreground, Color surface, double minimum)
+    {
+        var text = Readable(surface);
+        var candidate = foreground;
+        for (int step = 1; step <= 20 && Contrast(candidate, surface) < minimum; step++)
+            candidate = Mix(foreground, text, step / 20d);
+        return candidate;
+    }
+
+    private static double Contrast(Color a, Color b)
+    {
+        double x = Luminance(a), y = Luminance(b);
+        return (Math.Max(x, y) + .05) / (Math.Min(x, y) + .05);
+    }
+
+    private static double Luminance(Color color) => .2126 * Channel(color.R) + .7152 * Channel(color.G) + .0722 * Channel(color.B);
+
+    private static double Channel(byte component)
+    {
+        double value = component / 255d;
+        return value <= 0.04045 ? value / 12.92 : Math.Pow((value + 0.055) / 1.055, 2.4);
+    }
 }

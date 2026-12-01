@@ -37,26 +37,18 @@ public partial class SettingsWindow : Window
     public SettingsWindow()
     {
         InitializeComponent();
-        ThemePicker.ItemsSource = new Choice<AppearanceMode>[]
-        {
-            new(AppearanceMode.System, "Windows übernehmen"), new(AppearanceMode.Dark, "Dunkel"), new(AppearanceMode.Light, "Hell")
-        };
-        AccentPicker.ItemsSource = new Choice<AccentTone>[]
-        {
-            new(AccentTone.Jade, "Jade"), new(AccentTone.Blue, "Blau"), new(AccentTone.Lilac, "Flieder"),
-            new(AccentTone.Coral, "Koralle"), new(AccentTone.Amber, "Bernstein")
-        };
         Navigation.SelectedIndex = 0;
         UpdatePinButtons();
         _refreshing = false;
     }
 
-    internal void Update(AppSettings settings, IReadOnlyList<Display> displays, Display? active, bool dark,
+    internal void Update(AppSettings settings, IReadOnlyList<Display> displays, Display? active, Display? dock, bool dark,
         InstalledApp[] catalog)
     {
         _refreshing = true;
         try
         {
+            RefreshLanguage();
             NotchEnabled.IsChecked = settings.ShowNotch;
             NotchPreview.IsEnabled = settings.ShowNotch && active is not null;
             DockEnabled.IsChecked = settings.ShowDock;
@@ -84,18 +76,21 @@ public partial class SettingsWindow : Window
             bool missing = settings.MonitorId is not null && !displays.Any(display => display.Id == settings.MonitorId);
             if (!ReferenceEquals(displays, _displays) || _value.MonitorId != settings.MonitorId)
             {
-                var options = new List<Choice<string?>> { new(null, "Primärbildschirm (automatisch)") };
+                var options = new List<Choice<string?>> { new(null, Ui.Text("Primärbildschirm (automatisch)")) };
                 options.AddRange(displays.Select(display => new Choice<string?>(display.Id, display.Name)));
                 if (missing)
-                    options.Add(new(settings.MonitorId, "Gespeicherter Bildschirm (getrennt)"));
+                    options.Add(new(settings.MonitorId, Ui.Text("Gespeicherter Bildschirm (getrennt)")));
                 DisplayPicker.ItemsSource = options;
                 DisplayPicker.SelectedItem = options.First(choice => choice.Value == settings.MonitorId);
                 _displays = displays;
             }
-            ActiveDisplay.Text = active?.Name ?? "Kein Bildschirm verfügbar";
-            DisplayInfo.Text = missing
-                ? $"Der gewählte Bildschirm ist getrennt. Aktuell: {ActiveDisplay.Text}."
-                : $"Aktuell: {ActiveDisplay.Text}.";
+            ActiveDisplay.Text = active?.Name ?? Ui.Text("Kein Bildschirm verfügbar");
+            if (dock != active)
+                ActiveDisplay.Text = Ui.Format("Notch · {0}   |   Dock · {1}", ActiveDisplay.Text, dock?.Name ?? Ui.Text("Kein Bildschirm verfügbar"));
+            bool missingTarget = new[] { settings.NotchMonitorId ?? settings.MonitorId, settings.DockMonitorId ?? settings.MonitorId }
+                .Any(id => id is not (null or OverlayPlacement.PrimaryMonitor) && !displays.Any(display => display.Id == id));
+            DisplayInfo.Text = Ui.Format(missingTarget
+                ? "Der gewählte Bildschirm ist getrennt. Aktuell: {0}." : "Aktuell: {0}.", ActiveDisplay.Text);
 
             if (!ReferenceEquals(catalog, _catalog) || !_value.Pins.SequenceEqual(settings.Pins, StringComparer.OrdinalIgnoreCase))
             {
@@ -107,6 +102,7 @@ public partial class SettingsWindow : Window
                 _catalog = catalog;
             }
             _value = settings;
+            UpdateCustomization(settings, displays);
             if (_darkCaption != dark)
             {
                 _darkCaption = dark;
@@ -140,7 +136,7 @@ public partial class SettingsWindow : Window
     {
         if (PageScroll is null || !ReferenceEquals(e.Source, Navigation))
             return;
-        FrameworkElement[] pages = [OverviewPage, NotchPage, DockPage, ThemePage, DisplayPage];
+        FrameworkElement[] pages = [OverviewPage, NotchPage, DockPage, ThemePage, DisplayPage, ShortcutPage, ProfilesPage, GeneralPage];
         for (int i = 0; i < pages.Length; i++)
             pages[i].Visibility = i == Navigation.SelectedIndex ? Visibility.Visible : Visibility.Collapsed;
         PageScroll.ScrollToTop();
@@ -176,11 +172,11 @@ public partial class SettingsWindow : Window
 
     internal void UpdateMediaControls(MediaItem? media, int sources)
     {
-        MediaControlTitle.Text = media?.Title ?? (media is null ? "Keine Mediensitzung" : "Unbekannter Titel");
+        MediaControlTitle.Text = media?.Title ?? Ui.Text(media is null ? "Keine Mediensitzung" : "Unbekannter Titel");
         NotchPrevious.IsEnabled = media?.Controls.HasFlag(MediaControls.Previous) == true;
         NotchNext.IsEnabled = media?.Controls.HasFlag(MediaControls.Next) == true;
         NotchPlayPause.IsEnabled = media?.CanToggle == true;
-        NotchPlayPause.Content = media?.Status == Playback.Playing ? "Wiedergabe pausieren" : "Wiedergabe starten";
+        NotchPlayPause.Content = Ui.Text(media?.Status == Playback.Playing ? "Wiedergabe pausieren" : "Wiedergabe starten");
         NotchCycle.IsEnabled = sources > 1;
     }
 
@@ -262,8 +258,8 @@ public partial class SettingsWindow : Window
     {
         var picker = new OpenFileDialog
         {
-            Title = "Lokale Desktop-App auswählen",
-            Filter = "Windows-Programme (*.exe)|*.exe",
+            Title = Ui.Text("Lokale Desktop-App auswählen"),
+            Filter = Ui.Text("Windows-Programme (*.exe)") + "|*.exe",
             CheckFileExists = true,
             InitialDirectory = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles)
         };
@@ -273,13 +269,13 @@ public partial class SettingsWindow : Window
         var path = picker.FileName;
         if (!LocalProgram.IsAvailable(path))
         {
-            Report("Wähle eine vorhandene EXE-Datei auf einem lokalen Laufwerk.");
+            Report(Ui.Text("Wähle eine vorhandene EXE-Datei auf einem lokalen Laufwerk."));
             return;
         }
         if (_value.Pins.Contains(path, StringComparer.OrdinalIgnoreCase)
             || StringComparer.OrdinalIgnoreCase.Equals(path, LocalProgram.Explorer))
         {
-            Report("Diese App ist bereits im Dock.");
+            Report(Ui.Text("Diese App ist bereits im Dock."));
             return;
         }
         Submit(_value with { Pins = [.. _value.Pins, path] });

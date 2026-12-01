@@ -466,6 +466,12 @@ internal sealed class NotchWorkspace : IDisposable
 
         long now = Environment.TickCount64;
         var presentation = _state.Present(now, _settings.NotchAutomaticMedia);
+        if (!_settings.Customization.Notch.ShowIdle && !presentation.Hidden && !presentation.Expanded
+            && presentation.Media is null && presentation.Notice is null)
+        {
+            _window.Suspend();
+            return;
+        }
         try { _window.Update(_display, _settings, _animate, presentation, _state.Sessions, SourceName, _volume, _battery, _brightness, _devices); }
         catch (System.ComponentModel.Win32Exception ex)
         {
@@ -486,7 +492,7 @@ internal sealed class NotchWorkspace : IDisposable
         if (known is not null)
             return known;
         string name = DockModel.Label(id.Split('!')[0].Split('_')[0]);
-        return string.IsNullOrWhiteSpace(name) ? "Windows-Mediensitzung" : ShortName(name);
+        return string.IsNullOrWhiteSpace(name) ? Ui.Text("Windows-Mediensitzung") : ShortName(name);
     }
 
     public void Dispose()

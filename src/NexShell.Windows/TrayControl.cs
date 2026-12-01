@@ -10,6 +10,7 @@ public sealed class TrayControl : IDisposable
     private readonly ContextMenuStrip _menu;
     private readonly ToolStripMenuItem _notch;
     private readonly ToolStripMenuItem _dock;
+    private bool _german = true;
 
     public TrayControl(Action showSettings, Action toggleNotch, Action toggleDock, Action exit, Action openLibrary)
     {
@@ -35,6 +36,16 @@ public sealed class TrayControl : IDisposable
     {
         _notch.Checked = notch;
         _dock.Checked = dock;
+    }
+
+    public void SetLanguage(bool german)
+    {
+        if (_german == german)
+            return;
+        _german = german;
+        _menu.Items[0].Text = german ? "Einstellungen öffnen" : "Open settings";
+        _menu.Items[1].Text = german ? "App-Suche öffnen" : "Open app search";
+        _menu.Items[6].Text = german ? "NexShell beenden" : "Exit NexShell";
     }
 
     public void Dispose()

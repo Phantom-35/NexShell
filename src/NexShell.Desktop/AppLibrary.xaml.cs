@@ -12,13 +12,15 @@ public partial class AppLibrary : Window
 {
     private sealed record Row(string Key, string Name, string? Executable, string? Pin, bool CanLaunch, int Windows)
     {
-        public string Detail => string.Join(" · ", new[] { Pin is not null ? "Angepinnt" : null, Windows > 0 ? $"{Windows} Fenster" : null }
+        public string Detail => string.Join(" · ", new[] { Pin is not null ? Ui.Text("Angepinnt") : null, Windows > 0 ? Ui.Format("{0} Fenster", Windows) : null }
             .OfType<string>());
         public override string ToString() => Name;
     }
 
     private Row[] _installed = [];
     private Row[] _running = [];
+    private Row[] _pinned = [];
+    private int _languageRevision;
     private Dictionary<string, TrackedWindow[]> _windows = new(StringComparer.OrdinalIgnoreCase);
     private DockIcons? _icons;
     private bool _ready;
@@ -40,27 +42,39 @@ public partial class AppLibrary : Window
         var index = entries.ToDictionary(entry => entry.Key, StringComparer.OrdinalIgnoreCase);
         _windows = entries.Where(entry => entry.Windows.Length > 0)
             .ToDictionary(entry => entry.Key, entry => entry.Windows, StringComparer.OrdinalIgnoreCase);
+        var catalogKeys = catalog.Select(app => app.Key).ToHashSet(StringComparer.OrdinalIgnoreCase);
         var installed = catalog.Select(app => index.TryGetValue(app.Key, out var item)
                 ? FromEntry(item) : new Row(app.Key, app.Name, app.Executable, null, true, 0))
-            .Concat(entries.Where(entry => entry.Pin is not null && !DockModel.IsCatalogKey(entry.Key)).Select(FromEntry)).ToArray();
+            .Concat(entries.Where(entry => entry.Pin is not null && !catalogKeys.Contains(entry.Key)).Select(FromEntry)).ToArray();
         var running = entries.Where(entry => entry.Windows.Length > 0).Select(FromEntry).ToArray();
-        if (_loadStatus != status)
+        var pinned = entries.Where(entry => entry.Pin is not null).Select(FromEntry).ToArray();
+        bool languageChanged = _languageRevision != Ui.Revision;
+        if (_loadStatus != status || languageChanged)
         {
             _loadStatus = status;
-            Feedback.Text = status;
+            Message(status);
         }
-        if (_ready && installed.SequenceEqual(_installed) && running.SequenceEqual(_running))
+        if (_ready && !languageChanged && installed.SequenceEqual(_installed)
+            && running.SequenceEqual(_running) && pinned.SequenceEqual(_pinned))
             return;
+        _languageRevision = Ui.Revision;
         _ready = true;
         _installed = installed;
         _running = running;
+        _pinned = pinned;
         Filter();
     }
 
-    internal void Message(string status) => Feedback.Text = status;
+    internal void Message(string status) => Feedback.Text = Ui.Text(status);
 
-    internal void FocusSearch()
+    internal void FocusSearch(bool overflow)
     {
+        PinnedOnly.IsChecked = overflow;
+        if (overflow)
+        {
+            RunningOnly.IsChecked = false;
+            Query.Clear();
+        }
         if (WindowState == WindowState.Minimized)
             WindowState = WindowState.Normal;
         Activate();
@@ -93,16 +107,18 @@ public partial class AppLibrary : Window
     private void Filter()
     {
         var current = Results.SelectedItem as Row;
-        var source = RunningOnly.IsChecked == true ? _running : _installed;
+        var source = PinnedOnly.IsChecked == true
+            ? RunningOnly.IsChecked == true ? _pinned.Where(row => row.Windows > 0) : _pinned
+            : RunningOnly.IsChecked == true ? _running : _installed;
         var terms = Query.Text.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
         var comparison = CultureInfo.CurrentCulture.CompareInfo;
-        var matches = source.Where(row => terms.All(term => comparison.IndexOf(row.Name,
-                term, CompareOptions.IgnoreCase | CompareOptions.IgnoreNonSpace) >= 0))
-            .OrderBy(row => row.Name, StringComparer.CurrentCultureIgnoreCase).ToArray();
+        var matching = source.Where(row => terms.All(term => comparison.IndexOf(row.Name,
+                term, CompareOptions.IgnoreCase | CompareOptions.IgnoreNonSpace) >= 0));
+        var matches = (PinnedOnly.IsChecked == true ? matching : matching.OrderBy(row => row.Name, StringComparer.CurrentCultureIgnoreCase)).ToArray();
 
         Results.ItemsSource = matches;
         Results.SelectedItem = matches.FirstOrDefault(row => row.Key == current?.Key) ?? matches.FirstOrDefault();
-        ResultCount.Text = matches.Length == 1 ? "1 App" : $"{matches.Length} Apps";
+        ResultCount.Text = Ui.Format(matches.Length == 1 ? "{0} App" : "{0} Apps", matches.Length);
     }
 
     private void SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -110,9 +126,9 @@ public partial class AppLibrary : Window
         if (OpenButton is null)
             return;
         var row = Results.SelectedItem as Row;
-        OpenButton.Content = RunningOnly.IsChecked != true || row?.Windows == 0 ? "App starten" : "Fenster öffnen";
+        OpenButton.Content = Ui.Text(row is { Windows: > 0 } && (RunningOnly.IsChecked == true || !row.CanLaunch) ? "Fenster öffnen" : "App starten");
         OpenButton.IsEnabled = row is { CanLaunch: true } || row?.Windows > 0;
-        PinButton.Content = row?.Pin is null ? "Anpinnen" : "Vom Dock lösen";
+        PinButton.Content = Ui.Text(row?.Pin is null ? "Anpinnen" : "Vom Dock lösen");
         PinButton.IsEnabled = row is not null && row.Key != LocalProgram.Explorer && (row.CanLaunch || row.Pin is not null);
     }
 

@@ -17,6 +17,7 @@ internal sealed class DockWorkspace(Action openSettings, Action<AppSettings> sav
     private TrackedWindow[] _windows = [];
     private PixelRect? _fullscreen;
     private Display? _display;
+    private bool _notchOnDisplay;
     private string _status = "";
     private bool _animate;
     private bool _dark;
@@ -33,13 +34,14 @@ internal sealed class DockWorkspace(Action openSettings, Action<AppSettings> sav
     private DockIcons Icons => _icons ??= new DockIcons(Shell);
     private ShellApps Shell => _shell ??= new ShellApps();
 
-    public void Update(AppSettings settings, Display? display, bool animate, bool dark)
+    public void Update(AppSettings settings, Display? display, bool notchOnDisplay, bool animate, bool dark)
     {
         if (_disposed)
             return;
         _settings = settings;
         bool displayChanged = _display != display;
         _display = display;
+        _notchOnDisplay = notchOnDisplay;
         _animate = animate;
         _dark = dark;
         UpdateTracking();
@@ -53,7 +55,7 @@ internal sealed class DockWorkspace(Action openSettings, Action<AppSettings> sav
     private void UpdateTracking()
     {
         bool apps = _settings.ShowDock && _display is not null || _library is not null;
-        bool notch = _settings.ShowNotch && _settings.NotchHideFullscreen && _display is not null;
+        bool notch = _settings.ShowNotch && _settings.NotchHideFullscreen && _notchOnDisplay;
         bool required = !_disposed && (apps || notch);
         if (_tracker is not null && (!required || _tracksApps != apps))
         {
@@ -111,8 +113,11 @@ internal sealed class DockWorkspace(Action openSettings, Action<AppSettings> sav
     private void Reconcile(object? sender, EventArgs e)
     {
         _settle.Stop();
+        var previous = _windows;
+        var fullscreen = _fullscreen;
         ReadWindows();
-        Render();
+        if (fullscreen != _fullscreen || !previous.SequenceEqual(_windows))
+            Render();
     }
 
     private void Render(bool reloadIcons = false)
@@ -157,7 +162,7 @@ internal sealed class DockWorkspace(Action openSettings, Action<AppSettings> sav
         return window;
     }
 
-    public void ShowLibrary()
+    public void ShowLibrary(bool overflow = false)
     {
         if (_disposed)
             return;
@@ -178,7 +183,7 @@ internal sealed class DockWorkspace(Action openSettings, Action<AppSettings> sav
             Render();
             library.Show();
         }
-        _library.FocusSearch();
+        _library.FocusSearch(overflow);
         if (!_loaded && !_loading)
             _ = LoadCatalog();
     }
@@ -261,7 +266,7 @@ internal sealed class DockWorkspace(Action openSettings, Action<AppSettings> sav
         else if (_settings.Pins.Length < AppSettings.MaxPins)
             save(_settings with { Pins = [.. _settings.Pins, key] });
         else
-            ActionFailed($"Das Dock unterstützt bis zu {AppSettings.MaxPins} Pins.", null);
+            ActionFailed(Ui.Format("Das Dock unterstützt bis zu {0} Pins.", AppSettings.MaxPins), null);
     }
 
     private void MovePin(string source, string target, bool after)

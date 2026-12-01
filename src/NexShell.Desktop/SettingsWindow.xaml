@@ -21,13 +21,34 @@
                         <TextBlock Text="Settings Center" Style="{StaticResource SecondaryText}" FontSize="11" />
                     </StackPanel>
                 </StackPanel>
-                <Button DockPanel.Dock="Bottom" Content="NexShell beenden" Click="Exit_Click" />
+                <Button DockPanel.Dock="Bottom" Content="{DynamicResource Ui.ExitNexShell}" Click="Exit_Click" />
+                <Grid DockPanel.Dock="Top" Margin="0,0,0,10">
+                    <TextBox x:Name="SettingsSearch" Padding="8,5,8,5" MinHeight="33"
+                             AutomationProperties.Name="{DynamicResource Ui.SearchSettings}" TextChanged="Search_Settings" />
+                    <TextBlock Text="{DynamicResource Ui.SearchSettings}" IsHitTestVisible="False"
+                               VerticalAlignment="Center" Margin="9,0" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock" BasedOn="{StaticResource SecondaryText}">
+                                <Setter Property="Visibility" Value="Collapsed" />
+                                <Style.Triggers>
+                                    <MultiDataTrigger>
+                                        <MultiDataTrigger.Conditions>
+                                            <Condition Binding="{Binding Text, ElementName=SettingsSearch}" Value="" />
+                                            <Condition Binding="{Binding IsKeyboardFocused, ElementName=SettingsSearch}" Value="False" />
+                                        </MultiDataTrigger.Conditions>
+                                        <Setter Property="Visibility" Value="Visible" />
+                                    </MultiDataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
+                </Grid>
                 <ListBox x:Name="Navigation" SelectionChanged="Navigation_Changed" ItemContainerStyle="{StaticResource RailItem}"
-                         AutomationProperties.Name="Einstellungsseiten" BorderThickness="0" Background="Transparent">
-                    <ListBoxItem AutomationProperties.Name="Übersicht">
+                         AutomationProperties.Name="{DynamicResource Ui.SettingsPages}" BorderThickness="0" Background="Transparent">
+                    <ListBoxItem AutomationProperties.Name="{DynamicResource Ui.Overview}">
                         <StackPanel Orientation="Horizontal">
                             <Path Data="{StaticResource IconOverview}" Width="16" Height="16" Stretch="Uniform" Stroke="{DynamicResource Accent}" StrokeThickness="1.4" Margin="0,0,10,0" />
-                            <TextBlock Text="Übersicht" />
+                            <TextBlock Text="{DynamicResource Ui.Overview}" />
                         </StackPanel>
                     </ListBoxItem>
                     <ListBoxItem AutomationProperties.Name="Dynamic Notch">
@@ -42,16 +63,34 @@
                             <TextBlock Text="Smart Dock" />
                         </StackPanel>
                     </ListBoxItem>
-                    <ListBoxItem AutomationProperties.Name="Darstellung">
+                    <ListBoxItem AutomationProperties.Name="{DynamicResource Ui.Appearance}">
                         <StackPanel Orientation="Horizontal">
                             <Path Data="{StaticResource IconAppearance}" Width="16" Height="16" Stretch="Uniform" Stroke="{DynamicResource Accent}" StrokeThickness="1.5" Margin="0,0,10,0" />
-                            <TextBlock Text="Darstellung" />
+                            <TextBlock Text="{DynamicResource Ui.Appearance}" />
                         </StackPanel>
                     </ListBoxItem>
-                    <ListBoxItem AutomationProperties.Name="Bildschirme">
+                    <ListBoxItem AutomationProperties.Name="{DynamicResource Ui.Displays}">
                         <StackPanel Orientation="Horizontal">
                             <Path Data="{StaticResource IconDisplay}" Width="16" Height="16" Stretch="Uniform" Stroke="{DynamicResource Accent}" StrokeThickness="1.5" Margin="0,0,10,0" />
-                            <TextBlock Text="Bildschirme" />
+                            <TextBlock Text="{DynamicResource Ui.Displays}" />
+                        </StackPanel>
+                    </ListBoxItem>
+                    <ListBoxItem AutomationProperties.Name="{DynamicResource Ui.Shortcuts}">
+                        <StackPanel Orientation="Horizontal">
+                            <Path Data="{StaticResource IconKeyboard}" Width="16" Height="16" Stretch="Uniform" Stroke="{DynamicResource Accent}" StrokeThickness="1.5" Margin="0,0,10,0" />
+                            <TextBlock Text="{DynamicResource Ui.Shortcuts}" />
+                        </StackPanel>
+                    </ListBoxItem>
+                    <ListBoxItem AutomationProperties.Name="{DynamicResource Ui.Profiles}">
+                        <StackPanel Orientation="Horizontal">
+                            <Path Data="{StaticResource IconProfiles}" Width="16" Height="16" Stretch="Uniform" Stroke="{DynamicResource Accent}" StrokeThickness="1.5" Margin="0,0,10,0" />
+                            <TextBlock Text="{DynamicResource Ui.Profiles}" />
+                        </StackPanel>
+                    </ListBoxItem>
+                    <ListBoxItem AutomationProperties.Name="{DynamicResource Ui.General}">
+                        <StackPanel Orientation="Horizontal">
+                            <Path Data="{StaticResource IconSettings}" Width="16" Height="16" Stretch="Uniform" Stroke="{DynamicResource Accent}" StrokeThickness="1.5" Margin="0,0,10,0" />
+                            <TextBlock Text="{DynamicResource Ui.General}" />
                         </StackPanel>
                     </ListBoxItem>
                 </ListBox>
@@ -65,8 +104,8 @@
             <ScrollViewer x:Name="PageScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                 <Grid Margin="30,28,30,26" MaxWidth="690">
                     <StackPanel x:Name="OverviewPage">
-                        <TextBlock Text="Desktop-Übersicht" Style="{StaticResource PageTitle}" />
-                        <TextBlock Text="Steuere die beiden Oberflächen und sieh, auf welchem Bildschirm sie angezeigt werden." Style="{StaticResource SecondaryText}" />
+                        <TextBlock Text="{DynamicResource Ui.DesktopOverview}" Style="{StaticResource PageTitle}" />
+                        <TextBlock Text="{DynamicResource Ui.ManageTheOverlaysAndSee}" Style="{StaticResource SecondaryText}" />
                         <Border Style="{StaticResource Card}" Margin="0,20,0,0">
                             <Grid>
                                 <Grid.ColumnDefinitions>
@@ -75,12 +114,12 @@
                                 </Grid.ColumnDefinitions>
                                 <StackPanel>
                                     <TextBlock Text="Dynamic Notch" Style="{StaticResource SectionTitle}" />
-                                    <TextBlock Text="Uhr und Datum am oberen Bildschirmrand." Style="{StaticResource SecondaryText}" Margin="0,4,0,0" />
+                                    <TextBlock Text="{DynamicResource Ui.TimeAndDateAtThe}" Style="{StaticResource SecondaryText}" Margin="0,4,0,0" />
                                     <Button x:Name="NotchPreview" HorizontalAlignment="Left" Margin="0,12,0,0"
-                                            Content="Notch ein- oder ausklappen" Click="ToggleNotch_Click" />
+                                            Content="{DynamicResource Ui.ExpandOrCollapseTheNotch}" Click="ToggleNotch_Click" />
                                 </StackPanel>
                                 <CheckBox x:Name="NotchEnabled" Grid.Column="1" Margin="16,0,0,0" VerticalAlignment="Top"
-                                          Content="Sichtbar" AutomationProperties.Name="Dynamic Notch sichtbar"
+                                          Content="{DynamicResource Ui.Visible}" AutomationProperties.Name="{DynamicResource Ui.ShowDynamicNotch}"
                                           Checked="Visibility_Changed" Unchecked="Visibility_Changed" />
                             </Grid>
                         </Border>
@@ -92,86 +131,88 @@
                                 </Grid.ColumnDefinitions>
                                 <StackPanel>
                                     <TextBlock Text="Smart Dock" Style="{StaticResource SectionTitle}" />
-                                    <TextBlock Text="Schnellzugriff auf Apps am unteren Bildschirmrand." Style="{StaticResource SecondaryText}" Margin="0,4,0,0" />
+                                    <TextBlock Text="{DynamicResource Ui.QuickAccessToAppsAt}" Style="{StaticResource SecondaryText}" Margin="0,4,0,0" />
                                 </StackPanel>
                                 <CheckBox x:Name="DockEnabled" Grid.Column="1" Margin="16,0,0,0" VerticalAlignment="Top"
-                                          Content="Sichtbar" AutomationProperties.Name="Smart Dock sichtbar"
+                                          Content="{DynamicResource Ui.Visible}" AutomationProperties.Name="{DynamicResource Ui.ShowSmartDock}"
                                           Checked="Visibility_Changed" Unchecked="Visibility_Changed" />
                             </Grid>
                         </Border>
                         <Border Style="{StaticResource Card}">
                             <StackPanel>
-                                <TextBlock Text="Aktiver Bildschirm" Style="{StaticResource SectionTitle}" />
+                                <TextBlock Text="{DynamicResource Ui.ActiveDisplay}" Style="{StaticResource SectionTitle}" />
                                 <TextBlock x:Name="ActiveDisplay" Style="{StaticResource SecondaryText}" Margin="0,4,0,0" />
                             </StackPanel>
                         </Border>
                     </StackPanel>
                     <StackPanel x:Name="NotchPage" Visibility="Collapsed">
                         <TextBlock Text="Dynamic Notch" Style="{StaticResource PageTitle}" />
-                        <TextBlock Text="Wähle die Medien- und Systeminformationen, die am oberen Bildschirmrand erscheinen." Style="{StaticResource SecondaryText}" />
+                        <TextBlock Text="{DynamicResource Ui.ChooseWhatMediaAndSystem}" Style="{StaticResource SecondaryText}" />
                         <Border Style="{StaticResource Card}" Margin="0,20,0,0">
                             <StackPanel>
-                                <TextBlock Text="Größe" Style="{StaticResource SectionTitle}" />
-                                <Slider x:Name="NotchScale" AutomationProperties.Name="Größe der Notch" Margin="0,16,0,0" ValueChanged="Scale_Changed" />
+                                <TextBlock Text="{DynamicResource Ui.Size}" Style="{StaticResource SectionTitle}" />
+                                <Slider x:Name="NotchScale" AutomationProperties.Name="{DynamicResource Ui.NotchSize}" Margin="0,16,0,0" ValueChanged="Scale_Changed" />
                                 <TextBlock Text="{Binding Value, ElementName=NotchScale, StringFormat={}{0:0} %}" HorizontalAlignment="Right"
                                            Style="{StaticResource SecondaryText}" />
                             </StackPanel>
                         </Border>
+                        <ContentControl x:Name="NotchLayoutHost" />
                         <Border Style="{StaticResource Card}">
                             <StackPanel>
-                                <TextBlock Text="Medien" Style="{StaticResource SectionTitle}" />
-                                <CheckBox x:Name="NotchMedia" Content="Windows-Mediensitzungen verwenden" Checked="NotchOptionsChanged" Unchecked="NotchOptionsChanged" />
-                                <CheckBox x:Name="NotchAutomaticMedia" Content="Medien automatisch in der geschlossenen Notch anzeigen" Checked="NotchOptionsChanged" Unchecked="NotchOptionsChanged" />
-                                <CheckBox x:Name="NotchCompactMedia" Content="Titel und Cover im kompakten Zustand zeigen" Checked="NotchOptionsChanged" Unchecked="NotchOptionsChanged" />
+                                <TextBlock Text="{DynamicResource Ui.Media}" Style="{StaticResource SectionTitle}" />
+                                <CheckBox x:Name="NotchMedia" Content="{DynamicResource Ui.UseWindowsMediaSessions}" Checked="NotchOptionsChanged" Unchecked="NotchOptionsChanged" />
+                                <CheckBox x:Name="NotchAutomaticMedia" Content="{DynamicResource Ui.ShowPlaybackAutomaticallyWhenThe}" Checked="NotchOptionsChanged" Unchecked="NotchOptionsChanged" />
+                                <CheckBox x:Name="NotchCompactMedia" Content="{DynamicResource Ui.ShowTitleAndCoverIn}" Checked="NotchOptionsChanged" Unchecked="NotchOptionsChanged" />
                                 <TextBlock x:Name="MediaControlTitle" Style="{StaticResource SecondaryText}" Margin="0,8,0,6" />
                                 <WrapPanel>
-                                    <Button x:Name="NotchPrevious" Content="Vorheriger Titel" Tag="Previous" Click="MediaControlClicked" Margin="0,0,6,5" />
-                                    <Button x:Name="NotchPlayPause" Content="Wiedergabe starten" Tag="Toggle" Click="MediaControlClicked" Margin="0,0,6,5" />
-                                    <Button x:Name="NotchNext" Content="Nächster Titel" Tag="Next" Click="MediaControlClicked" Margin="0,0,6,5" />
-                                    <Button x:Name="NotchCycle" Content="Medienquelle wechseln" Click="CycleMediaClicked" Margin="0,0,6,5" />
+                                    <Button x:Name="NotchPrevious" Content="{DynamicResource Ui.PreviousTrack}" Tag="Previous" Click="MediaControlClicked" Margin="0,0,6,5" />
+                                    <Button x:Name="NotchPlayPause" Content="{DynamicResource Ui.StartPlayback}" Tag="Toggle" Click="MediaControlClicked" Margin="0,0,6,5" />
+                                    <Button x:Name="NotchNext" Content="{DynamicResource Ui.NextTrack}" Tag="Next" Click="MediaControlClicked" Margin="0,0,6,5" />
+                                    <Button x:Name="NotchCycle" Content="{DynamicResource Ui.SwitchMediaSource}" Click="CycleMediaClicked" Margin="0,0,6,5" />
                                 </WrapPanel>
                             </StackPanel>
                         </Border>
                         <Border Style="{StaticResource Card}">
                             <StackPanel>
-                                <TextBlock Text="System und Hinweise" Style="{StaticResource SectionTitle}" />
-                                <CheckBox x:Name="NotchVolume" Content="Lautstärke und Stummschaltung" Checked="NotchOptionsChanged" Unchecked="NotchOptionsChanged" />
-                                <CheckBox x:Name="NotchBattery" Content="Akku und Ladehinweise" Checked="NotchOptionsChanged" Unchecked="NotchOptionsChanged" />
-                                <CheckBox x:Name="NotchBrightness" Content="Helligkeit bei kompatiblem internen Display" Checked="NotchOptionsChanged" Unchecked="NotchOptionsChanged" />
-                                <CheckBox x:Name="NotchBluetooth" Content="Verbundene Bluetooth-Geräte" Checked="NotchOptionsChanged" Unchecked="NotchOptionsChanged" />
-                                <TextBlock Text="Dauer temporärer Hinweise" Style="{StaticResource SecondaryText}" Margin="0,9,0,4" />
+                                <TextBlock Text="{DynamicResource Ui.SystemAndNotifications}" Style="{StaticResource SectionTitle}" />
+                                <CheckBox x:Name="NotchVolume" Content="{DynamicResource Ui.VolumeAndMute}" Checked="NotchOptionsChanged" Unchecked="NotchOptionsChanged" />
+                                <CheckBox x:Name="NotchBattery" Content="{DynamicResource Ui.BatteryAndChargingNotifications}" Checked="NotchOptionsChanged" Unchecked="NotchOptionsChanged" />
+                                <CheckBox x:Name="NotchBrightness" Content="{DynamicResource Ui.BrightnessForACompatibleBuilt}" Checked="NotchOptionsChanged" Unchecked="NotchOptionsChanged" />
+                                <CheckBox x:Name="NotchBluetooth" Content="{DynamicResource Ui.ConnectedBluetoothDevices}" Checked="NotchOptionsChanged" Unchecked="NotchOptionsChanged" />
+                                <TextBlock Text="{DynamicResource Ui.TemporaryNotificationDuration}" Style="{StaticResource SecondaryText}" Margin="0,9,0,4" />
                                 <Slider x:Name="NotchDuration" Minimum="1" Maximum="8" TickFrequency="1" SmallChange="1" LargeChange="1"
-                                        AutomationProperties.Name="Hinweisdauer in Sekunden" ValueChanged="NotchOptionsChanged" />
+                                        AutomationProperties.Name="{DynamicResource Ui.NotificationDurationInSeconds}" ValueChanged="NotchOptionsChanged" />
                                 <TextBlock Text="{Binding Value, ElementName=NotchDuration, StringFormat={}{0:0} s}" Style="{StaticResource SecondaryText}" HorizontalAlignment="Right" />
                             </StackPanel>
                         </Border>
                         <Border Style="{StaticResource Card}">
                             <StackPanel>
-                                <TextBlock Text="Interaktion" Style="{StaticResource SectionTitle}" />
-                                <CheckBox x:Name="NotchAutoCollapse" Content="Nach Verlassen automatisch einklappen" Checked="NotchOptionsChanged" Unchecked="NotchOptionsChanged" />
-                                <CheckBox x:Name="NotchOpenOnHover" Content="Auch beim Überfahren mit der Maus öffnen" Checked="NotchOptionsChanged" Unchecked="NotchOptionsChanged" />
-                                <CheckBox x:Name="NotchHideFullscreen" Content="Bei Vollbild auf dem gewählten Bildschirm ausblenden" Checked="NotchOptionsChanged" Unchecked="NotchOptionsChanged" />
-                                <TextBlock Text="Der Zielbildschirm wird unter Bildschirme gewählt." Style="{StaticResource SecondaryText}" Margin="0,7,0,0" />
+                                <TextBlock Text="{DynamicResource Ui.Interaction}" Style="{StaticResource SectionTitle}" />
+                                <CheckBox x:Name="NotchAutoCollapse" Content="{DynamicResource Ui.CollapseWhenThePointerLeaves}" Checked="NotchOptionsChanged" Unchecked="NotchOptionsChanged" />
+                                <CheckBox x:Name="NotchOpenOnHover" Content="{DynamicResource Ui.ExpandWhenHovering}" Checked="NotchOptionsChanged" Unchecked="NotchOptionsChanged" />
+                                <CheckBox x:Name="NotchHideFullscreen" Content="{DynamicResource Ui.HideWhenAnAppIs}" Checked="NotchOptionsChanged" Unchecked="NotchOptionsChanged" />
+                                <TextBlock Text="{DynamicResource Ui.ChooseTheTargetUnderDisplays}" Style="{StaticResource SecondaryText}" Margin="0,7,0,0" />
                             </StackPanel>
                         </Border>
                     </StackPanel>
                     <StackPanel x:Name="DockPage" Visibility="Collapsed">
                         <TextBlock Text="Smart Dock" Style="{StaticResource PageTitle}" />
-                        <TextBlock Text="Passe App-Start, Fenstergruppen und das Verhalten der Leiste an." Style="{StaticResource SecondaryText}" />
+                        <TextBlock Text="{DynamicResource Ui.ManageAppLaunchWindowGroups}" Style="{StaticResource SecondaryText}" />
                         <Border Style="{StaticResource Card}" Margin="0,20,0,0">
                             <StackPanel>
-                                <TextBlock Text="Größe" Style="{StaticResource SectionTitle}" />
-                                <Slider x:Name="DockScale" AutomationProperties.Name="Größe des Docks" Margin="0,16,0,0" ValueChanged="Scale_Changed" />
+                                <TextBlock Text="{DynamicResource Ui.Size}" Style="{StaticResource SectionTitle}" />
+                                <Slider x:Name="DockScale" AutomationProperties.Name="{DynamicResource Ui.DockSize}" Margin="0,16,0,0" ValueChanged="Scale_Changed" />
                                 <TextBlock Text="{Binding Value, ElementName=DockScale, StringFormat={}{0:0} %}" HorizontalAlignment="Right"
                                            Style="{StaticResource SecondaryText}" />
                             </StackPanel>
                         </Border>
+                        <ContentControl x:Name="DockLayoutHost" />
                         <Border Style="{StaticResource Card}">
                             <StackPanel>
-                                <TextBlock Text="Angeheftete Apps" Style="{StaticResource SectionTitle}" />
-                                <TextBlock Text="Pins lassen sich im Dock ziehen oder hier mit Schaltflächen sortieren." Style="{StaticResource SecondaryText}" Margin="0,4,0,11" />
-                                <TextBlock x:Name="NoPins" Text="Noch keine weiteren Apps angeheftet." Style="{StaticResource SecondaryText}" Margin="0,0,0,7" />
-                                <ListBox x:Name="Pins" AutomationProperties.Name="Angeheftete Apps" MaxHeight="175"
+                                <TextBlock Text="{DynamicResource Ui.PinnedApps}" Style="{StaticResource SectionTitle}" />
+                                <TextBlock Text="{DynamicResource Ui.DragAppsInTheDock}" Style="{StaticResource SecondaryText}" Margin="0,4,0,11" />
+                                <TextBlock x:Name="NoPins" Text="{DynamicResource Ui.NoAdditionalAppsPinned}" Style="{StaticResource SecondaryText}" Margin="0,0,0,7" />
+                                <ListBox x:Name="Pins" AutomationProperties.Name="{DynamicResource Ui.PinnedApps}" MaxHeight="175"
                                          BorderBrush="{DynamicResource Outline}" Background="{DynamicResource Canvas}"
                                          Foreground="{DynamicResource Text}" SelectionChanged="Pins_SelectionChanged"
                                          MouseDoubleClick="Pins_MouseDoubleClick">
@@ -182,61 +223,76 @@
                                     </ListBox.ItemTemplate>
                                 </ListBox>
                                 <WrapPanel Margin="0,9,0,0">
-                                    <Button Content="Installierte Apps suchen" Click="OpenLibrary_Click" Style="{StaticResource AccentButton}" Margin="0,0,6,6" />
-                                    <Button x:Name="AddPin" Content="EXE hinzufügen" Click="AddPin_Click" Margin="0,0,6,6" />
-                                    <Button x:Name="LaunchPin" Content="Öffnen" Click="LaunchPin_Click" Margin="0,0,6,6" />
-                                    <Button x:Name="MoveUp" Content="Nach oben" Click="MoveUp_Click" Margin="0,0,6,6" />
-                                    <Button x:Name="MoveDown" Content="Nach unten" Click="MoveDown_Click" Margin="0,0,6,6" />
-                                    <Button x:Name="RemovePin" Content="Entfernen" Click="RemovePin_Click" Margin="0,0,0,6" />
+                                    <Button Content="{DynamicResource Ui.SearchInstalledApps}" Click="OpenLibrary_Click" Style="{StaticResource AccentButton}" Margin="0,0,6,6" />
+                                    <Button x:Name="AddPin" Content="{DynamicResource Ui.AddEXE}" Click="AddPin_Click" Margin="0,0,6,6" />
+                                    <Button x:Name="LaunchPin" Content="{DynamicResource Ui.Open}" Click="LaunchPin_Click" Margin="0,0,6,6" />
+                                    <Button x:Name="MoveUp" Content="{DynamicResource Ui.MoveUp}" Click="MoveUp_Click" Margin="0,0,6,6" />
+                                    <Button x:Name="MoveDown" Content="{DynamicResource Ui.MoveDown}" Click="MoveDown_Click" Margin="0,0,6,6" />
+                                    <Button x:Name="RemovePin" Content="{DynamicResource Ui.Remove}" Click="RemovePin_Click" Margin="0,0,0,6" />
                                 </WrapPanel>
                             </StackPanel>
                         </Border>
                         <Border Style="{StaticResource Card}">
                             <StackPanel>
-                                <TextBlock Text="Verhalten" Style="{StaticResource SectionTitle}" />
-                                <CheckBox x:Name="AutoHide" Content="Automatisch ausblenden" Margin="0,7,0,0" Checked="DockBehavior_Changed" Unchecked="DockBehavior_Changed" />
-                                <CheckBox x:Name="HideFullscreen" Content="Bei Vollbild auf dem Dock-Monitor ausblenden" Checked="DockBehavior_Changed" Unchecked="DockBehavior_Changed" />
-                                <CheckBox x:Name="ShowPreviews" Content="Fenstervorschau im Kontextmenü anbieten" Checked="DockBehavior_Changed" Unchecked="DockBehavior_Changed" />
+                                <TextBlock Text="{DynamicResource Ui.Behavior}" Style="{StaticResource SectionTitle}" />
+                                <CheckBox x:Name="AutoHide" Content="{DynamicResource Ui.AutoHide}" Margin="0,7,0,0" Checked="DockBehavior_Changed" Unchecked="DockBehavior_Changed" />
+                                <CheckBox x:Name="HideFullscreen" Content="{DynamicResource Ui.HideWhenAnAppIs2}" Checked="DockBehavior_Changed" Unchecked="DockBehavior_Changed" />
+                                <CheckBox x:Name="ShowPreviews" Content="{DynamicResource Ui.OfferAWindowPreviewIn}" Checked="DockBehavior_Changed" Unchecked="DockBehavior_Changed" />
                             </StackPanel>
                         </Border>
                     </StackPanel>
                     <StackPanel x:Name="ThemePage" Visibility="Collapsed">
-                        <TextBlock Text="Darstellung" Style="{StaticResource PageTitle}" />
-                        <TextBlock Text="Farbmodus, Akzent und Bewegung gelten für alle NexShell-Fenster." Style="{StaticResource SecondaryText}" />
+                        <TextBlock Text="{DynamicResource Ui.Appearance}" Style="{StaticResource PageTitle}" />
+                        <TextBlock Text="{DynamicResource Ui.ColorModeAccentAndMotion}" Style="{StaticResource SecondaryText}" />
                         <Border Style="{StaticResource Card}" Margin="0,20,0,0">
                             <StackPanel>
-                                <TextBlock Text="Farbmodus" Style="{StaticResource SectionTitle}" />
-                                <ComboBox x:Name="ThemePicker" AutomationProperties.Name="Farbmodus" DisplayMemberPath="Label"
+                                <TextBlock Text="{DynamicResource Ui.ColorMode}" Style="{StaticResource SectionTitle}" />
+                                <ComboBox x:Name="ThemePicker" AutomationProperties.Name="{DynamicResource Ui.ColorMode}" DisplayMemberPath="Label"
                                           SelectedValuePath="Value" HorizontalAlignment="Left" Margin="0,10,0,0" SelectionChanged="Theme_Changed" />
                             </StackPanel>
                         </Border>
+                        <ContentControl x:Name="AppearanceHost" />
                         <Border Style="{StaticResource Card}">
                             <StackPanel>
-                                <TextBlock Text="Akzentfarbe" Style="{StaticResource SectionTitle}" />
-                                <ComboBox x:Name="AccentPicker" AutomationProperties.Name="Akzentfarbe" DisplayMemberPath="Label"
+                                <TextBlock Text="{DynamicResource Ui.AccentColor}" Style="{StaticResource SectionTitle}" />
+                                <ComboBox x:Name="AccentPicker" AutomationProperties.Name="{DynamicResource Ui.AccentColor}" DisplayMemberPath="Label"
                                           SelectedValuePath="Value" HorizontalAlignment="Left" Margin="0,10,0,0" SelectionChanged="Accent_Changed" />
                             </StackPanel>
                         </Border>
                         <Border Style="{StaticResource Card}">
                             <StackPanel>
-                                <TextBlock Text="Bewegung" Style="{StaticResource SectionTitle}" />
-                                <CheckBox x:Name="ReduceMotion" Content="Animationen reduzieren" Margin="0,7,0,0"
+                                <TextBlock Text="{DynamicResource Ui.Motion}" Style="{StaticResource SectionTitle}" />
+                                <CheckBox x:Name="ReduceMotion" Content="{DynamicResource Ui.ReduceMotion}" Margin="0,7,0,0"
                                           Checked="Motion_Changed" Unchecked="Motion_Changed" />
                             </StackPanel>
                         </Border>
                     </StackPanel>
                     <StackPanel x:Name="DisplayPage" Visibility="Collapsed">
-                        <TextBlock Text="Bildschirme" Style="{StaticResource PageTitle}" />
-                        <TextBlock Text="Notch und Dock folgen gemeinsam dem ausgewählten Bildschirm." Style="{StaticResource SecondaryText}" />
+                        <TextBlock Text="{DynamicResource Ui.Displays}" Style="{StaticResource PageTitle}" />
+                        <TextBlock Text="{DynamicResource Ui.ChooseASeparateDisplayFor}" Style="{StaticResource SecondaryText}" />
                         <Border Style="{StaticResource Card}" Margin="0,20,0,0">
                             <StackPanel>
-                                <TextBlock Text="Zielbildschirm" Style="{StaticResource SectionTitle}" />
-                                <ComboBox x:Name="DisplayPicker" AutomationProperties.Name="Zielbildschirm" DisplayMemberPath="Label"
+                                <TextBlock Text="{DynamicResource Ui.TargetDisplay}" Style="{StaticResource SectionTitle}" />
+                                <ComboBox x:Name="DisplayPicker" AutomationProperties.Name="{DynamicResource Ui.TargetDisplay}" DisplayMemberPath="Label"
                                           HorizontalAlignment="Left" MaxWidth="420" Margin="0,10,0,0" SelectionChanged="Display_Changed" />
                                 <TextBlock x:Name="DisplayInfo" Style="{StaticResource SecondaryText}" Margin="0,10,0,0" />
                             </StackPanel>
                         </Border>
+                        <ContentControl x:Name="DisplayTargetsHost" />
                     </StackPanel>
+                    <StackPanel x:Name="ShortcutPage" Visibility="Collapsed">
+                        <TextBlock Text="{DynamicResource Ui.Shortcuts}" Style="{StaticResource PageTitle}" />
+                        <ContentControl x:Name="ShortcutsHost" />
+                    </StackPanel>
+                    <StackPanel x:Name="ProfilesPage" Visibility="Collapsed">
+                        <TextBlock Text="{DynamicResource Ui.Profiles}" Style="{StaticResource PageTitle}" />
+                        <ContentControl x:Name="ProfilesHost" />
+                    </StackPanel>
+                    <StackPanel x:Name="GeneralPage" Visibility="Collapsed">
+                        <TextBlock Text="{DynamicResource Ui.General}" Style="{StaticResource PageTitle}" />
+                        <ContentControl x:Name="GeneralHost" />
+                    </StackPanel>
+                    <TextBlock x:Name="NoPage" Text="{DynamicResource Ui.NoMatchingSettingsPage}" Visibility="Collapsed" />
                 </Grid>
             </ScrollViewer>
         </DockPanel>

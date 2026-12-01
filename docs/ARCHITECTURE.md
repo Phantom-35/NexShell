@@ -28,23 +28,23 @@ Die Ansichten führen UI-Ereignisse an App-Controller und Koordinatoren weiter. 
 ## Start, Stopp und Fehler
 
 1. Ein sitzungslokaler Mutex mit Benutzer-SID bestimmt die Instanz. Ein benanntes AutoReset-Event signalisiert einen Zweitstart. Die erste Instanz öffnet ihre Einstellungen auf dem Dispatcher. Die zweite beendet sich.
-2. Einstellungen und Monitore laden, Tray anmelden und sichtbare Overlays erzeugen. Beim manuellen Start erscheint das Settings Center. Sein Schließen beendet die Anwendung nicht.
+2. Einstellungen und Monitore laden, Tray und globale Kürzel anmelden, sichtbare Overlays erzeugen. Beim manuellen Standardstart erscheint das Settings Center. Der optionale Hintergrundstart lässt es geschlossen. Sein Schließen lässt die Anwendung weiterlaufen.
 3. Einstellungen, Notch-Zustände und Shell-Signale laufen seriell am Dispatcher. Im ausgeblendeten Zustand laufen keine Notch-Anzeigetimer. Deaktivierte Module geben ihre Ressourcen frei. Das Dock hält App-Icons bei reinen Aktivitätswechseln stabil.
-4. Explizites WPF-Shutdown schließt die Fenster. Die App speichert ausstehende Änderungen, meldet Tray und Systemsignale ab und gibt den Instanzschutz zuletzt frei. Fehler bei Positionierung und Programmstart werden im Settings Center gemeldet. Unerwartete Dispatcherfehler werden protokolliert und führen zu einem kontrollierten Ende.
+4. Explizites WPF-Shutdown schließt die Fenster. Die App speichert ausstehende Änderungen, deregistriert Hotkeys, meldet Tray und Systemsignale ab und gibt den Instanzschutz zuletzt frei. Fehler bei Positionierung und Programmstart werden im Settings Center gemeldet. Unerwartete Dispatcherfehler werden protokolliert und führen zu einem kontrollierten Ende.
 
 Die Dock-Koordination verwaltet die gemeinsamen WinEvent-Hooks. Aktives Dock und App-Suche benötigen das Fensterinventar. Wenn nur die Notch eine Vollbildprüfung braucht, werden ausschließlich Vordergrund, relevante Geometrie und Schließen dieses Fensters beobachtet. Die Shell-Abfragen und Icon-Aufbereitung laufen über eine STA-Warteschlange.
 
 ## Smart Dock
 
-Der App-Katalog liefert `InstalledApp`-Einträge. Der Windows-Adapter liefert `TrackedWindow`-Snapshots. `DockModel.Project` führt beides mit der gespeicherten Pin-Reihenfolge zusammen. Die UI hält Symbole bei reinen Aktivitäts- oder Titelwechseln stabil. Eine strukturelle Änderung während eines Menüs oder Drag-and-drop wird unmittelbar nach Ende der Interaktion sichtbar. Die App-Suche kann alle erkannten laufenden Gruppen anzeigen.
+Der App-Katalog liefert `InstalledApp`-Einträge. Der Windows-Adapter liefert `TrackedWindow`-Snapshots. `DockModel.Project` führt beides mit der gespeicherten Pin-Reihenfolge zusammen. Unveränderte Fenstersnapshots lösen keinen neuen UI-Aufbau aus. Die UI hält Symbole bei reinen Aktivitäts- oder Titelwechseln stabil. Eine strukturelle Änderung während eines Menüs oder Drag-and-drop wird nach Ende der Interaktion sichtbar. `DockCapacity` begrenzt die angezeigten Symbole nach Bildschirmbreite und Layout. Der Überlauf verwendet die App-Suche mit einem Pin-Filter. Die App-Suche kann auch alle erkannten laufenden Gruppen anzeigen.
 
 Der Vordergrundstatus ermittelt randloses Vollbild im tatsächlichen Monitorrechteck. Auto-Hide wird unabhängig davon über Zeiger und Timer gesteuert. Die optionale DWM-Vorschau ist ein separates passives Fenster mit zeitlich begrenzter Lebensdauer. Die konkreten Entscheidungen und die Untersuchung zur Windows-Arbeitsfläche stehen im Entwicklungsbericht. [Smart Dock](SMART_DOCK.md)
 
 ## Fenster, DPI und Fokus
 
-WPF rechnet das Layout in DIPs. Win32 liefert Arbeitsbereiche in Pixeln. Das Manifest aktiviert Per-Monitor-V2. Der Adapter verwendet die effektive HWND-DPI und berechnet die Position bei einem DPI-Wechsel erneut. Der Mittelpunkt liegt horizontal im Arbeitsbereich. Notch und Dock erhalten je 8 DIPs Abstand zu dessen oberer bzw. unterer Kante. Monitore werden nach Möglichkeit über ihre Geräteidentität gespeichert. Ein fehlender Zielmonitor fällt auf den Primärmonitor zurück und behält die Präferenz bei.
+WPF rechnet das Layout in DIPs. Win32 liefert Arbeitsbereiche in Pixeln. Das Manifest aktiviert Per-Monitor-V2. Der Adapter verwendet die effektive HWND-DPI und berechnet die Position bei einem DPI-Wechsel erneut. Die Notch liegt oben mittig. Das Dock richtet sich unten links, mittig oder rechts aus. Beide haben standardmäßig 8 DIP Randabstand. Monitore werden unabhängig je Overlay über die verfügbare Geräteidentität gespeichert. Bei einem fehlenden Zielmonitor fällt das betreffende Overlay auf den Primärmonitor zurück und behält die Präferenz bei.
 
-Die Overlays sind transparente, nicht aktivierende Toolfenster mit gezeichneten, deckenden Karten. Die Notch animiert die sichtbare Karte innerhalb der Fensterfläche. Vollständig transparente Bereiche sind für Klicks durchlässig. Einstellungen und Tastaturalternativen liegen im aktivierbaren Hauptfenster. [Tests](TESTING.md)
+Die Overlays sind transparente, nicht aktivierende Toolfenster mit deckenden oder getönten WPF-Oberflächen. Die Notch animiert die sichtbare Karte innerhalb der Fensterfläche. Vollständig transparente Bereiche sind für Klicks durchlässig. Einstellungen und Tastaturalternativen liegen im aktivierbaren Hauptfenster. [Tests](TESTING.md)
 
 ## Zustandsmodell der Notch
 
@@ -56,7 +56,9 @@ Die Overlays sind transparente, nicht aktivierende Toolfenster mit gezeichneten,
 
 Versioniertes JSON in `%LOCALAPPDATA%/NexShell/` speichert Präferenzen und Pins. Der Settings-Dienst validiert die Werte. Der Dispatcher fasst Änderungen für 350 ms zusammen und schreibt eine kleine temporäre Datei am selben Ort. Der Speichervorgang ersetzt die Hauptdatei erst nach erfolgreichem Schreiben. Bei Lesefehlern verwendet die App eine gültige Sicherung oder Standardwerte. Neuere Schema-Versionen bleiben erhalten und die Sitzung bleibt bedienbar.
 
-Lokale Logs rotieren ab rund 128 KiB und enthalten Zeitpunkte, Aktionsnamen und Fehlercodes. Phase 1 verwendet deutsche UI-Texte in XAML und Code. Uhr und Datum folgen der Windows-Benutzerkultur. Ein Ressourcenmodell für weitere Sprachen ist eine spätere Erweiterung.
+Schema 4 führt typisierte Anpassungswerte, getrennte Ziel-IDs, Kürzel und gespeicherte Profile hinzu. Die separate Profildatei nutzt ein eigenes Schema 1 und eine begrenzte Menge visueller und verhaltensbezogener Felder. `Hotkeys` meldet die Kombinationen an ein Win32-Nachrichtenfenster. `UserStartup` schreibt bei ausdrücklicher Freigabe den Autostart für das aktuelle Windows-Konto.
+
+Lokale Logs rotieren ab rund 128 KiB und enthalten Zeitpunkte, Aktionsnamen und Fehlercodes. Ein eingebetteter Textkatalog versorgt XAML und dynamische UI-Texte auf Deutsch und Englisch. Uhr und Datum folgen der Windows-Benutzerkultur oder der manuell gewählten Sprache. [Entscheidungen für Phase 4](CUSTOMIZATION.md)
 
 ## Architekturentscheidungen
 

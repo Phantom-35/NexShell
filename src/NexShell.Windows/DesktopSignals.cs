@@ -29,6 +29,15 @@ public sealed class DesktopSignals : IDisposable
         }
     }
 
+    public string AccentColor
+    {
+        get
+        {
+            var value = _ui.GetColorValue(UIColorType.Accent);
+            return $"#{value.R:X2}{value.G:X2}{value.B:X2}";
+        }
+    }
+
     private void DisplaySettingsChanged(object? sender, EventArgs e) => DisplaysChanged?.Invoke();
     private void SystemTimeChanged(object? sender, EventArgs e) => TimeChanged?.Invoke();
     private void PowerModeChanged(object? sender, PowerModeChangedEventArgs e)

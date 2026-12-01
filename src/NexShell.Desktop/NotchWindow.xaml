@@ -54,17 +54,17 @@
         </Style>
     </local:OverlayWindow.Resources>
     <Viewbox VerticalAlignment="Top" HorizontalAlignment="Center">
-        <Grid Width="444" Height="349">
+        <Grid x:Name="Envelope" Width="444" Height="349">
             <Border x:Name="Surface" Width="244" Height="48" HorizontalAlignment="Center" VerticalAlignment="Top"
                     CornerRadius="23" ClipToBounds="True" Background="{DynamicResource Overlay}"
                     BorderBrush="{DynamicResource Outline}" BorderThickness="1">
                 <Grid ClipToBounds="True">
                     <Grid.RowDefinitions>
-                        <RowDefinition Height="46" /><RowDefinition Height="*" />
+                        <RowDefinition x:Name="HeaderRow" Height="46" /><RowDefinition Height="*" />
                     </Grid.RowDefinitions>
                     <Button x:Name="Toggle" Click="ToggleClicked" Padding="12,0,13,0" Background="Transparent"
                             BorderThickness="0" HorizontalContentAlignment="Stretch"
-                            AutomationProperties.Name="Notch ausklappen">
+                            AutomationProperties.Name="{DynamicResource Ui.ExpandNotch}">
                         <Button.Template>
                             <ControlTemplate TargetType="Button">
                                 <Border Background="{TemplateBinding Background}" CornerRadius="22" Padding="{TemplateBinding Padding}">
@@ -103,8 +103,8 @@
                                 <TextBlock x:Name="ExpandedTime" FontSize="28" FontWeight="SemiBold" Typography.NumeralAlignment="Tabular" />
                                 <TextBlock x:Name="DateText" Style="{StaticResource SecondaryText}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
                             </StackPanel>
-                            <Button Content="Einstellungen" HorizontalAlignment="Right" VerticalAlignment="Center" Click="SettingsClicked"
-                                    AutomationProperties.Name="NexShell-Einstellungen öffnen" />
+                            <Button Content="{DynamicResource Ui.Settings}" HorizontalAlignment="Right" VerticalAlignment="Center" Click="SettingsClicked"
+                                    AutomationProperties.Name="{DynamicResource Ui.OpenNexShellSettings}" />
                         </Grid>
                         <StackPanel x:Name="MediaPanel" Visibility="Collapsed">
                             <Grid Height="84">
@@ -128,7 +128,7 @@
                                 <TextBlock x:Name="Elapsed" FontSize="11" VerticalAlignment="Center" Typography.NumeralAlignment="Tabular" />
                                 <Grid Grid.Column="1" Margin="4,0">
                                     <Slider x:Name="Timeline" Style="{StaticResource NotchRange}" Minimum="0" Maximum="1" IsSnapToTickEnabled="False" IsMoveToPointEnabled="True"
-                                            AutomationProperties.Name="Wiedergabeposition" VerticalAlignment="Center" ValueChanged="SeekChanged" />
+                                            AutomationProperties.Name="{DynamicResource Ui.PlaybackPosition}" VerticalAlignment="Center" ValueChanged="SeekChanged" />
                                     <ProgressBar x:Name="Progress" Height="4" Visibility="Collapsed" Minimum="0" Maximum="1"
                                                  Foreground="{DynamicResource Accent}" Background="{DynamicResource Raised}"
                                                  BorderThickness="0" VerticalAlignment="Center" />
@@ -139,24 +139,24 @@
                             <Grid Height="44">
                                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
                                     <Button x:Name="Previous" Width="38" Margin="0,0,6,0" FontFamily="Segoe MDL2 Assets" Content="&#xE892;"
-                                            Click="PreviousClicked" AutomationProperties.Name="Vorheriger Titel" />
+                                            Click="PreviousClicked" AutomationProperties.Name="{DynamicResource Ui.PreviousTrack}" />
                                     <Button x:Name="PlayPause" Width="49" Style="{StaticResource AccentButton}" FontFamily="Segoe MDL2 Assets"
-                                            Click="PlayClicked" AutomationProperties.Name="Wiedergabe starten" />
+                                            Click="PlayClicked" AutomationProperties.Name="{DynamicResource Ui.StartPlayback}" />
                                     <Button x:Name="Next" Width="38" Margin="6,0,0,0" FontFamily="Segoe MDL2 Assets" Content="&#xE893;"
-                                            Click="NextClicked" AutomationProperties.Name="Nächster Titel" />
+                                            Click="NextClicked" AutomationProperties.Name="{DynamicResource Ui.NextTrack}" />
                                 </StackPanel>
-                                <Button x:Name="SourcePicker" Content="Quellen" HorizontalAlignment="Left" VerticalAlignment="Center" Click="SourceClicked"
+                                <Button x:Name="SourcePicker" Content="{DynamicResource Ui.Sources}" HorizontalAlignment="Left" VerticalAlignment="Center" Click="SourceClicked"
                                         Visibility="Collapsed" />
                                 <Button HorizontalAlignment="Right" VerticalAlignment="Center" Width="35" Content="&#xE713;"
-                                        FontFamily="Segoe MDL2 Assets" Click="SettingsClicked" AutomationProperties.Name="NexShell-Einstellungen öffnen" />
+                                        FontFamily="Segoe MDL2 Assets" Click="SettingsClicked" AutomationProperties.Name="{DynamicResource Ui.OpenNexShellSettings}" />
                             </Grid>
                         </StackPanel>
                         <Grid x:Name="VolumePanel" Height="40" Visibility="Collapsed">
                             <Grid.ColumnDefinitions><ColumnDefinition Width="42" /><ColumnDefinition Width="*" /><ColumnDefinition Width="44" /></Grid.ColumnDefinitions>
                             <Button x:Name="Mute" Width="35" Height="31" MinHeight="31" HorizontalAlignment="Left" VerticalAlignment="Center"
-                                    FontFamily="Segoe MDL2 Assets" Click="MuteClicked" AutomationProperties.Name="Stummschalten" />
+                                    FontFamily="Segoe MDL2 Assets" Click="MuteClicked" AutomationProperties.Name="{DynamicResource Ui.Mute}" />
                             <Slider x:Name="Volume" Style="{StaticResource NotchRange}" Grid.Column="1" Minimum="0" Maximum="100" TickFrequency="1" IsMoveToPointEnabled="True"
-                                    AutomationProperties.Name="Systemlautstärke" VerticalAlignment="Center" ValueChanged="VolumeChanged" />
+                                    AutomationProperties.Name="{DynamicResource Ui.SystemVolume}" VerticalAlignment="Center" ValueChanged="VolumeChanged" />
                             <TextBlock x:Name="VolumeValue" Grid.Column="2" FontSize="11" TextAlignment="Right" VerticalAlignment="Center" />
                         </Grid>
                         <Grid x:Name="BrightnessPanel" Height="36" Visibility="Collapsed">
@@ -164,7 +164,7 @@
                             <TextBlock Text="&#xE706;" FontFamily="Segoe MDL2 Assets" Foreground="{DynamicResource Accent}"
                                        HorizontalAlignment="Left" Margin="10,0,0,0" VerticalAlignment="Center" />
                             <Slider x:Name="Brightness" Style="{StaticResource NotchRange}" Minimum="0" Maximum="100" TickFrequency="1" Grid.Column="1"
-                                    AutomationProperties.Name="Bildschirmhelligkeit" VerticalAlignment="Center" IsMoveToPointEnabled="True" />
+                                    AutomationProperties.Name="{DynamicResource Ui.DisplayBrightness}" VerticalAlignment="Center" IsMoveToPointEnabled="True" />
                             <TextBlock x:Name="BrightnessValue" Grid.Column="2" FontSize="11" TextAlignment="Right" VerticalAlignment="Center" />
                         </Grid>
                         <Grid x:Name="StatusPanel" Height="29" Visibility="Collapsed">

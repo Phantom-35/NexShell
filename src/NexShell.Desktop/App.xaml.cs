@@ -1,4 +1,5 @@
 using System.IO;
+using System.Diagnostics;
 using System.Windows;
 using System.Windows.Markup;
 using System.Windows.Threading;
@@ -22,6 +23,9 @@ public partial class App : Application
     private NotchWorkspace? _notch;
     private DockWorkspace? _dock;
     private SettingsWindow? _settingsWindow;
+    private Hotkeys? _hotkeys;
+    private bool _editingShortcut;
+    private bool _startupEnabled;
     private string? _storageMessage;
     private string? _actionMessage;
     private bool _ending;
@@ -33,10 +37,11 @@ public partial class App : Application
         base.OnStartup(e);
         try
         {
+            bool background = e.Args.Contains("--background", StringComparer.OrdinalIgnoreCase);
             _instance = new SingleInstance();
             if (!_instance.IsOwner)
             {
-                _instance.SignalOwner();
+                if (!background) _instance.SignalOwner();
                 Shutdown();
                 return;
             }
@@ -49,6 +54,7 @@ public partial class App : Application
             _store = new SettingsStore(_profile);
             var loaded = _store.Load();
             _settings = loaded.Value;
+            Ui.Apply(Resources, _settings.Customization.Language);
             _readOnly = loaded.Status == SettingsLoadStatus.TooNew;
             _storageMessage = loaded.Status switch
             {
@@ -62,6 +68,8 @@ public partial class App : Application
             _saveTimer.Tick += SaveTick;
 
             _theme = new Theme(Resources);
+            _hotkeys = new Hotkeys(InvokeShortcut);
+            _startupEnabled = ReadStartup();
             _notch = new NotchWorkspace(Dispatcher, OpenSettings, ReportAction);
             _notch.ControlsChanged += (media, count) => _settingsWindow?.UpdateMediaControls(media, count);
             _dock = new DockWorkspace(OpenSettings, Change, ReportAction);
@@ -84,16 +92,17 @@ public partial class App : Application
                 () => Queue(() => Change(_settings with { ShowNotch = !_settings.ShowNotch })),
                 () => Queue(() => Change(_settings with { ShowDock = !_settings.ShowDock })),
                 () => Queue(() => Shutdown()),
-                () => Queue(_dock.ShowLibrary));
+                () => Queue(() => _dock.ShowLibrary()));
             _instance.Listen(() => Queue(OpenSettings));
             RefreshDisplays();
-            OpenSettings();
+            if (!background && !_settings.StartInBackground)
+                OpenSettings();
             _log.Write("Oberflächen bereit.");
         }
         catch (Exception ex)
         {
             _log?.Write("Start fehlgeschlagen.", ex);
-            MessageBox.Show("NexShell konnte nicht gestartet werden.", "NexShell", MessageBoxButton.OK, MessageBoxImage.Error);
+            MessageBox.Show(Ui.Text("NexShell konnte nicht gestartet werden."), "NexShell", MessageBoxButton.OK, MessageBoxImage.Error);
             Shutdown(1);
         }
     }
@@ -117,14 +126,20 @@ public partial class App : Application
     {
         if (_ending || _theme is null || _signals is null)
             return;
-        _theme.Apply(_settings, _settings.Theme == AppearanceMode.System && _signals.IsDark);
-        var active = OverlayPlacement.Resolve(_displays, _settings.MonitorId);
+        Ui.Apply(Resources, _settings.Customization.Language);
+        _theme.Apply(_settings, _settings.Theme == AppearanceMode.System && _signals.IsDark,
+            _settings.Customization.AccentSource == AccentSource.Windows ? _signals.AccentColor : _settings.Customization.CustomAccent);
+        var (notch, dock) = Targets();
         bool animate = Theme.Animate(_settings);
         _tray?.Update(_settings.ShowNotch, _settings.ShowDock);
+        _tray?.SetLanguage(Ui.German);
 
-        _dock?.Update(_settings, active, animate, _theme.IsDark);
-        _notch?.Update(_settings, active, animate, _dock?.Fullscreen, _dock?.Catalog ?? []);
-        _settingsWindow?.Update(_settings, _displays, active, _theme.IsDark, _dock?.Catalog ?? []);
+        _dock?.Update(_settings, dock, notch is not null, animate, _theme.IsDark);
+        _notch?.Update(_settings, notch, animate, _dock?.Fullscreen, _dock?.Catalog ?? []);
+        UpdateShortcuts();
+        _settingsWindow?.Update(_settings, _displays, notch, dock, _theme.IsDark, _dock?.Catalog ?? []);
+        if (_notch?.Selection is { } selection)
+            _settingsWindow?.UpdateMediaControls(selection.Item, selection.Count);
         ReportStatus();
     }
 
@@ -141,11 +156,22 @@ public partial class App : Application
             window.NextMediaSource += () => _notch?.CycleSource();
             window.OpenProgram += key => _ = _dock?.Launch(key);
             window.OpenLibrary += () => _dock?.ShowLibrary();
+            window.EditShortcut += editing => { _editingShortcut = editing; UpdateShortcuts(); };
+            window.RetryShortcuts += () => UpdateShortcuts(retry: true);
+            window.StartupChanged += ConfigureStartup;
+            window.OpenLogs += OpenLogs;
+            window.ResetAll += ResetAll;
             window.ExitRequested += () => Shutdown();
-            window.Closed += (_, _) => _settingsWindow = null;
+            window.Closed += (_, _) =>
+            {
+                _settingsWindow = null;
+                _editingShortcut = false;
+                if (!_ending) UpdateShortcuts();
+            };
             _settingsWindow = window;
-            window.Update(_settings, _displays, OverlayPlacement.Resolve(_displays, _settings.MonitorId),
-                _theme?.IsDark == true, _dock?.Catalog ?? []);
+            var (notch, dock) = Targets();
+            window.Update(_settings, _displays, notch, dock, _theme?.IsDark == true, _dock?.Catalog ?? []);
+            UpdateShortcuts();
             if (_notch?.Selection is { } selection)
                 window.UpdateMediaControls(selection.Item, selection.Count);
             ReportStatus();
@@ -154,6 +180,76 @@ public partial class App : Application
         if (_settingsWindow.WindowState == WindowState.Minimized)
             _settingsWindow.WindowState = WindowState.Normal;
         _settingsWindow.Activate();
+    }
+
+    private (Display? Notch, Display? Dock) Targets() =>
+        (OverlayPlacement.ResolveTarget(_displays, _settings.NotchMonitorId, _settings.MonitorId),
+         OverlayPlacement.ResolveTarget(_displays, _settings.DockMonitorId, _settings.MonitorId));
+
+    private void UpdateShortcuts(bool retry = false)
+    {
+        var settings = _editingShortcut ? _settings with { GlobalShortcuts = false } : _settings;
+        _hotkeys?.Update(settings, retry);
+        _settingsWindow?.UpdateServices(_hotkeys?.States, _startupEnabled);
+    }
+
+    private void InvokeShortcut(ShortcutAction action)
+    {
+        switch (action)
+        {
+            case ShortcutAction.Notch: _notch?.ToggleExpanded(); break;
+            case ShortcutAction.Dock: Change(_settings with { ShowDock = !_settings.ShowDock }); break;
+            case ShortcutAction.Search: _dock?.ShowLibrary(); break;
+            case ShortcutAction.Settings: OpenSettings(); break;
+            case ShortcutAction.PlayPause: _notch?.Use(MediaAction.Toggle); break;
+            case ShortcutAction.Next: _notch?.Use(MediaAction.Next); break;
+            case ShortcutAction.Previous: _notch?.Use(MediaAction.Previous); break;
+        }
+    }
+
+    private bool ReadStartup()
+    {
+        try { return UserStartup.IsEnabled(); }
+        catch (Exception ex) when (ex is UnauthorizedAccessException or IOException or InvalidOperationException or System.Security.SecurityException)
+        {
+            _log?.Write("Windows-Autostart konnte nicht gelesen werden.", ex);
+            return false;
+        }
+    }
+
+    private void ConfigureStartup(bool enabled)
+    {
+        try { UserStartup.SetEnabled(enabled); }
+        catch (Exception ex) when (ex is UnauthorizedAccessException or IOException or InvalidOperationException or System.Security.SecurityException)
+        {
+            ReportAction("Windows-Autostart konnte nicht geändert werden.", ex);
+        }
+        _startupEnabled = ReadStartup();
+        UpdateShortcuts();
+    }
+
+    private void OpenLogs()
+    {
+        try
+        {
+            Directory.CreateDirectory(_profile);
+            using var explorer = Process.Start(new ProcessStartInfo(_profile) { UseShellExecute = true });
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.ComponentModel.Win32Exception)
+        {
+            ReportAction("Das Log-Verzeichnis konnte nicht geöffnet werden.", ex);
+        }
+    }
+
+    private void ResetAll()
+    {
+        if (_readOnly)
+        {
+            ReportStatus();
+            return;
+        }
+        if (_startupEnabled) ConfigureStartup(false);
+        Change(new AppSettings());
     }
 
     private void Change(AppSettings settings)
@@ -200,7 +296,7 @@ public partial class App : Application
         ReportStatus();
     }
 
-    private void ReportStatus() => _settingsWindow?.Report(_actionMessage ?? _storageMessage);
+    private void ReportStatus() => _settingsWindow?.Report((_actionMessage ?? _storageMessage) is { } message ? Ui.Text(message) : null);
 
     private void OnUnhandled(object sender, DispatcherUnhandledExceptionEventArgs e)
     {
@@ -208,7 +304,7 @@ public partial class App : Application
         e.Handled = true;
         if (!_ending)
         {
-            MessageBox.Show("NexShell wird nach einem unerwarteten Fehler beendet.", "NexShell", MessageBoxButton.OK, MessageBoxImage.Error);
+            MessageBox.Show(Ui.Text("NexShell wird nach einem unerwarteten Fehler beendet."), "NexShell", MessageBoxButton.OK, MessageBoxImage.Error);
             Shutdown(1);
         }
     }
@@ -221,6 +317,7 @@ public partial class App : Application
         Persist();
         _dock?.Dispose();
         _notch?.Dispose();
+        _hotkeys?.Dispose();
         _signals?.Dispose();
         _tray?.Dispose();
         DispatcherUnhandledException -= OnUnhandled;

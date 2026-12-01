@@ -1,5 +1,48 @@
 # Tests und Messungen
 
+## Phase 4 · Customization und User Experience am 1. Dezember 2026
+
+Geprüft wurde der ungepackte Release-x64-Build auf Windows 11 Home Build 26300 mit .NET SDK 11.0.100 und .NET Desktop Runtime 10.0.15. Die zwei physischen Monitore liefen mit 1920 × 1080 bzw. 1920 × 1200 Pixeln, beide bei 96 DPI.
+
+### Build und automatisierte Modelltests
+
+`dotnet build NexShell.slnx -c Release --nologo -warnaserror` lieferte 0 Warnungen und 0 Fehler. Der paketfreie Runner bestand **35 von 35** Prüfungen. Die sieben neuen Fälle behandeln Schema-3-Migration, Wiedererkennung eines getrennten Ziels, Positionierung bei modellierten negativen Koordinaten und 150 % DPI, Validierung von Layouts und Farben, Profil-Import und -Export, Dock-Überlauf und gültige beziehungsweise ungültige Shortcut-Belegungen. Die vorherigen 28 Fälle prüfen weiterhin Speicherung, Fehlerbehandlung, Notch-Zustandslogik und Dock-Fenstermodell.
+
+### Windows-Desktop und angeschlossene Hardware
+
+| Bereich | Ergebnis |
+| --- | --- |
+| Settings Center und Darstellung | Hell und Dunkel sichtbar geprüft. Glass auf den echten Overlays angewendet. Randabstand von 21 DIP sofort gemessen. Wechsel zu Englisch und Suche nach dem Akzent funktionierten per UI Automation. |
+| Persistenz und Profile | Ein Schema-3-Testprofil mit 24 Pins wurde migriert. Profil im Windows-Dateidialog exportiert, entfernt und erneut importiert. Eine Datei mit unbekanntem Befehlsfeld wurde abgelehnt. Sprache und gespeichertes Profil blieben nach Neustart erhalten. Das ursprüngliche Benutzerprofil und seine Sicherung wurden bytegenau wiederhergestellt. |
+| Monitor und DPI | Notch links bei Fensterkoordinaten X=733 und Y=21, Dock rechts bei X=2644 und Y=1070. Beide HWNDs meldeten 96 DPI. Rechts- und Linksausrichtung beim selben Dock geprüft. |
+| Dock und Shell | Der Überlauf zeigte alle 24 Testpins. Suche, Auto-Hide und Einblenden per Griff bestanden. Randloses Vollbild im Vordergrund blendete beide Overlays am Ziel aus. Schließen stellte sie wieder her. Die Geometrie der Windows-Taskleiste blieb gleich. |
+| Notch und Medien | Globales Auf- und Zuklappen sowie Abschalten geprüft. Ein nativer Testplayer veröffentlichte eine echte Windows-Mediensitzung. Titel und Pause am Player wurden über NexShell bestätigt. |
+| Tastenkürzel und Prozessende | Ein separater Testprozess reservierte zuerst das Settings-Kürzel. NexShell meldete den Konflikt und registrierte das Kürzel nach Freigabe und Wiederholungsversuch. Getestet wurden Settings, Suche, Notch und Dock. Beim Abschalten der Notch und nach Programmende ließ sich ihr Kürzel extern registrieren. Die Zweitinstanz endete und der ursprüngliche Prozess blieb erreichbar. |
+
+Der Hintergrundstart wurde im Leerlaufversuch praktisch verwendet. Ein echter Windows-Anmeldezyklus mit aktivem Autostart wurde ausgelassen. Offen bleiben Narrator und Windows-Kontrastdesigns, eine vollständige Tastaturbegehung, Heißwechsel und Standby, reale Misch-DPI- und Hochformatkonfigurationen, Spotify und hardwareabhängige Notebook-Funktionen. Die Simulation des 150-%-Monitors ersetzt keinen echten Windows-DPI-Wechsel. Frühere Ergebnisse für App-Starts, Fensteraktionen, DWM-Vorschau, HDMI-Audio und Browser-Medien stehen weiter unten.
+
+### Ressourcenmessung
+
+Frischer Prozess pro Phase, dieselbe Windows-Sitzung und das vorhandene Benutzerprofil, Settings geschlossen. Gemessen wurden Working Set, privater Commit, CPU-Zeit, GDI- und USER-Objekte, Handles und Threads. Es handelt sich um einzelne Stichproben auf einem benutzten Desktop. Andere Vordergrundereignisse und Schwankungen des Window Managers sind möglich. CPU-Werte geben die zusätzlich verbrauchte Prozessorzeit seit der ersten Probe an. Speicherwerte stehen für den Zeitpunkt am Ende des Intervalls.
+
+| Build und Dauer | CPU-Zeit | Working Set | Private Bytes | GDI / USER |
+| --- | ---: | ---: | ---: | ---: |
+| Phase 3, 36,07 s | 1.250 ms | 213,2 MiB | 136,2 MiB | 78 / 47 |
+| Phase 4, 36,05 s | 78 ms | 180,3 MiB | 89,2 MiB | 75 / 43 |
+| Phase 4, 96,11 s | 141 ms | 180,5 MiB | 89,4 MiB | 75 / 43 |
+
+Phase 4 lag zwischen Sekunde 36 und 96 bei 180,3 bis 180,5 MiB Working Set und 89,2 bis 89,4 MiB privatem Commit. Am Ende zählte der Prozess 896 Handles und 13 Threads. Das Working-Set-Ziel von 150 MiB bleibt offen. Der Unterschied zur Phase-3-Stichprobe erlaubt wegen einzelner Messläufe keine allgemeine Leistungszusage.
+
+Im separaten Desktop-Durchlauf mit 24 Testpins, Dateidialogen, Vollbild und nativer Medienprobe wurden anschließend acht Zyklen mit Theme-Wechsel, Notch-Interaktion und Schließen und Wiederöffnen des Settings Centers durchgeführt. Das Working Set stieg von 282,5 auf 294,2 MiB. Private Bytes stiegen von 161,3 auf 206,2 MiB. GDI ging von 113 auf 109, USER von 83 auf 82 und die Handles von 1.400 auf 1.389. Der private Anstieg bleibt ein Messpunkt für längere Serien und Heap-Analyse. Diese Stichprobe belegt keine stetige Zunahme von GUI-Objekten. Es gab keine erzwungene Garbage Collection und kein künstliches Leeren des Working Sets.
+
+Die Codeprüfung fand reguläre Uhr-Timer nur für sichtbare Inhalte. Der Fortschrittstimer läuft bei erweiterter Notch und laufender Medientimeline. Die übrigen Timer bedienen Ereignisgruppen, Hover, verzögertes Speichern und die kurze Lebensdauer geöffneter Vorschauen. Der Dock-Icon-Cache fasst 256 Einträge. DWM-Vorschauen werden bei Stopp, Ablauf oder neuer Vorschau freigegeben. Identische Fenstersnapshots lösen keinen weiteren Dock-Render aus. Für eine langfristige Abnahme fehlen wiederholte längere A/B-Läufe, Heap-Zeitreihen, Framezeiten und ein separater Vergleich mit deaktivierten Modulen.
+
+Working Set und privater Commit lassen sich nach einem frischen Hintergrundstart jederzeit in PowerShell abfragen.
+
+```powershell
+Get-Process NexShell | Select-Object CPU, @{n='WorkingMiB';e={[math]::Round($_.WorkingSet64 / 1MB, 1)}}, @{n='PrivateMiB';e={[math]::Round($_.PrivateMemorySize64 / 1MB, 1)}}, HandleCount
+```
+
 ## Phase 3 · Dynamic Notch am 1. Dezember 2026
 
 Geprüft wurde der ungepackte Release-x64-Build auf Windows 11 Home Build 26300 mit .NET SDK 11.0.100 und .NET Desktop Runtime 10.0.15. Die beiden Bildschirme liefen mit 1920 × 1080 bzw. 1920 × 1200 Pixeln und jeweils 96 DPI.

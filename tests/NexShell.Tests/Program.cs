@@ -29,7 +29,14 @@ using NexShell.Core;
     ("Media controls are gated by flags and the valid seek interval", MediaCapabilities),
     ("Media position respects update time, playback and timeline limits", MediaTime),
     ("Low battery states require discharging and actual charge data", BatteryThresholds),
-    ("Version 2 Dock preferences survive Notch settings migration", NotchSettingsMigration)
+    ("Version 2 Dock preferences survive Notch settings migration", NotchSettingsMigration),
+    ("Version 3 settings preserve shared displays until individually overridden", CustomizationMigration),
+    ("Position and gap follow the work area on a negative portrait monitor at 150%", AlignedDisplay),
+    ("Appearance bounds and presets preserve private preferences", NormalizeAppearance),
+    ("Profiles round-trip without pins, displays, shortcuts or startup settings", ProfileRoundTrip),
+    ("Profile import rejects unknown, ambiguous, oversized and invalid data", InvalidProfiles),
+    ("Responsive Dock capacity reserves space for overflow", DockOverflow),
+    ("Invalid shortcut combinations are dropped, preserving duplicate chords for conflict reporting", ShortcutValidation)
 ];
 
 int failures = 0;
@@ -55,7 +62,7 @@ static void NormalizeSettings()
     {
         NotchScale = int.MinValue, DockScale = int.MaxValue, Theme = (AppearanceMode)999,
         Accent = (AccentTone)999, MonitorId = "  ",
-        Pins = [@"C:\Apps\Tool.exe", @"c:\apps\tool.EXE", "relative.exe", .. Enumerable.Range(1, 15).Select(n => $@"D:\{n}.exe")]
+        Pins = [@"C:\Apps\Tool.exe", @"c:\apps\tool.EXE", "relative.exe", .. Enumerable.Range(1, AppSettings.MaxPins + 5).Select(n => $@"D:\{n}.exe")]
     }.Normalize();
     Equal(AppSettings.MinScale, settings.NotchScale);
     Equal(AppSettings.MaxScale, settings.DockScale);
@@ -452,7 +459,7 @@ static void NotchSettingsMigration() => WithStore((folder, store) =>
     Equal("app:Existing.App", previous.Pins.Single());
     store.Save(previous with { NotchNoticeSeconds = 95, NotchVolume = false, NotchOpenOnHover = true });
     var next = store.Load().Value;
-    Equal(3, next.Version);
+    Equal(AppSettings.CurrentVersion, next.Version);
     Equal(8, next.NotchNoticeSeconds);
     Equal(false, next.NotchVolume);
     Equal(true, next.NotchOpenOnHover);
@@ -460,6 +467,133 @@ static void NotchSettingsMigration() => WithStore((folder, store) =>
     Equal("display-2", next.MonitorId);
     Equal("app:Existing.App", next.Pins.Single());
 });
+
+static void CustomizationMigration() => WithStore((folder, store) =>
+{
+    File.WriteAllText(Path.Combine(folder, "settings.json"), """
+        {"version":3,"monitorId":"right","notchOpenOnHover":true,"notchBluetooth":true,"dockPreviews":true}
+        """);
+    Display[] displays = [new("primary", "Primary", true, new(0, 0, 1920, 1040)), new("right", "Right", false, new(1920, 0, 1920, 1000))];
+    var before = store.Load().Value;
+    Equal("right", OverlayPlacement.ResolveTarget(displays, before.NotchMonitorId, before.MonitorId)?.Id);
+    Equal("right", OverlayPlacement.ResolveTarget(displays, before.DockMonitorId, before.MonitorId)?.Id);
+    store.Save(before with { NotchMonitorId = OverlayPlacement.PrimaryMonitor, DockMonitorId = "disconnected" });
+    var current = store.Load().Value;
+    Equal(AppSettings.CurrentVersion, current.Version);
+    Equal(true, current.NotchOpenOnHover && current.NotchBluetooth && current.DockPreviews);
+    Equal("primary", OverlayPlacement.ResolveTarget(displays, current.NotchMonitorId, current.MonitorId)?.Id);
+    Equal("primary", OverlayPlacement.ResolveTarget(displays, current.DockMonitorId, current.MonitorId)?.Id);
+    Equal("disconnected", OverlayPlacement.ResolveTarget([.. displays, new("disconnected", "Reconnected", false, new(-1200, -300, 1200, 1920))], current.DockMonitorId, current.MonitorId)?.Id);
+});
+
+static void AlignedDisplay()
+{
+    PixelRect workspace = new(-1200, -250, 1200, 1800);
+    Equal(new PixelRect(-1188, 1430, 450, 90), OverlayPlacement.Calculate(workspace, 300, 60, 144, OverlayEdge.Bottom, 20, OverlayAlignment.Left));
+    Equal(new PixelRect(-462, 1430, 450, 90), OverlayPlacement.Calculate(workspace, 300, 60, 144, OverlayEdge.Bottom, 20, OverlayAlignment.Right));
+    Equal(new PixelRect(-825, -250, 450, 90), OverlayPlacement.Calculate(workspace, 300, 60, 144, OverlayEdge.Top, 0));
+}
+
+static void NormalizeAppearance()
+{
+    var settings = new AppSettings
+    {
+        Customization = new()
+        {
+            Language = (UiLanguage)11, CustomCanvas = "transparent", CustomAccent = "#04f5AB", MotionPercent = 0, TextPercent = 800,
+            Notch = new() { CompactWidth = -1, EdgeGap = 900, Surface = new() { Opacity = 0, BorderWidth = 6, Border = "invalid" } },
+            Dock = new() { Alignment = (OverlayAlignment)80, IconSize = 400, RevealDelay = -1 }
+        }
+    }.Normalize();
+    var visual = settings.Customization;
+    Equal(UiLanguage.System, visual.Language);
+    Equal("#151B22", visual.CustomCanvas);
+    Equal("#04F5AB", visual.CustomAccent);
+    Equal(50, visual.MotionPercent);
+    Equal(130, visual.TextPercent);
+    Equal(200, visual.Notch.CompactWidth);
+    Equal(36, visual.Notch.EdgeGap);
+    Equal(78, visual.Notch.Surface.Opacity);
+    Equal(3, visual.Notch.Surface.BorderWidth);
+    Equal<string?>(null, visual.Notch.Surface.Border);
+    Equal(OverlayAlignment.Center, visual.Dock.Alignment);
+    Equal(40, visual.Dock.IconSize);
+    Equal(0, visual.Dock.RevealDelay);
+    var preset = Customization.ApplyPreset(settings with { DockMonitorId = "external", StartInBackground = true }, ProfilePreset.Glass);
+    Equal("external", preset.DockMonitorId);
+    Equal(true, preset.StartInBackground);
+    Equal(SurfaceMaterial.Tinted, preset.Customization.Dock.Surface.Material);
+    Equal(130, preset.Customization.TextPercent);
+}
+
+static void ProfileRoundTrip()
+{
+    var local = new AppSettings { Pins = [@"C:\Local\Program.exe"], MonitorId = "personal-display", StartInBackground = true,
+        Customization = new() { Language = UiLanguage.German } };
+    var profile = AppearanceProfile.Capture(" Test ", Customization.ApplyPreset(local, ProfilePreset.Compact));
+    using var file = new MemoryStream();
+    ProfileFiles.Export(file, profile);
+    string serialized = System.Text.Encoding.UTF8.GetString(file.ToArray());
+    Equal(false, new[] { "personal-display", "Program.exe", "startInBackground", "shortcuts", "pins" }.Any(serialized.Contains));
+    file.Position = 0;
+    var restored = ProfileFiles.Import(file);
+    Equal(profile, restored);
+    var applied = restored.Apply(local);
+    Equal(UiLanguage.German, applied.Customization.Language);
+    Equal("personal-display", applied.MonitorId);
+    Equal(true, applied.StartInBackground);
+    Equal(@"C:\Local\Program.exe", applied.Pins.Single());
+    Equal(85, applied.DockScale);
+}
+
+static void InvalidProfiles()
+{
+    string[] invalid =
+    [
+        "{}", "{", """{"version":2,"profile":{"name":"Old"}}""",
+        """{"version":1,"profile":{"name":"Unsafe","command":"calc.exe"}}""",
+        """{"version":1,"profile":{"name":"Unsafe","visuals":{"dock":{"surface":{"command":"calc.exe"}}}}}""",
+        """{"version":1,"profile":{"name":"Invalid","dockScale":500}}""",
+        """{"version":1,"profile":{"name":"Invalid","accent":4}}""",
+        """{"version":1,"version":1,"profile":{"name":"Duplicate"}}""",
+        """{"version":1,"profile":{"name":"Invalid","visuals":{"notch":null}}}""",
+        new string(' ', 16385)
+    ];
+    foreach (string value in invalid)
+    {
+        using var file = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(value));
+        try { ProfileFiles.Import(file); }
+        catch (Exception ex) when (ex is InvalidDataException or System.Text.Json.JsonException) { continue; }
+        throw new Exception("Invalid profile was accepted.");
+    }
+}
+
+static void DockOverflow()
+{
+    Equal(0, DockCapacity.Fit(1920, 0, 45, 150));
+    Equal(12, DockCapacity.Fit(1920, 12, 45, 150));
+    Equal(19, DockCapacity.Fit(1920, 32, 45, 150));
+    Equal(4, DockCapacity.Fit(300, 32, 40, 100));
+    Equal(1, DockCapacity.Fit(130, 32, 52, 90));
+}
+
+static void ShortcutValidation()
+{
+    var settings = new AppSettings
+    {
+        Shortcuts =
+        [
+            new(ShortcutAction.Settings, ShortcutModifiers.Control, 'J'),
+            new(ShortcutAction.Settings, ShortcutModifiers.Control, 'L'),
+            new(ShortcutAction.Search, ShortcutModifiers.Control, 'J'),
+            new(ShortcutAction.Notch, ShortcutModifiers.Shift, 'N'),
+            new(ShortcutAction.Dock, (ShortcutModifiers)99, 'D'),
+            new(ShortcutAction.Next, ShortcutModifiers.Alt, 0x7B)
+        ]
+    }.Normalize();
+    Equal(2, settings.Shortcuts.Length);
+    Equal(true, settings.Shortcuts.All(binding => binding.Key == 'J'));
+}
 
 static void WithStore(Action<string, SettingsStore> test)
 {

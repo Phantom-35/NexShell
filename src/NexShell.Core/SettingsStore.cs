@@ -68,7 +68,7 @@ public sealed class SettingsStore(string folder)
         try
         {
             using var stream = File.OpenRead(file);
-            if (stream.Length > 128 * 1024)
+            if (stream.Length > 512 * 1024)
                 return (null, SettingsLoadStatus.DefaultsAfterError);
 
             using var document = JsonDocument.Parse(stream);

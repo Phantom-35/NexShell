@@ -45,15 +45,16 @@ public static class NativeWindows
             throw new Win32Exception();
     }
 
-    public static void PlaceOverlay(nint window, Display display, double width, double height, OverlayEdge edge)
+    public static void PlaceOverlay(nint window, Display display, double width, double height, OverlayEdge edge,
+        int gap, OverlayAlignment alignment)
     {
         uint dpi = GetDpiForWindow(window);
-        SetBounds(window, OverlayPlacement.Calculate(display.WorkArea, width, height, dpi == 0 ? 96u : dpi, edge));
+        SetBounds(window, OverlayPlacement.Calculate(display.WorkArea, width, height, dpi == 0 ? 96u : dpi, edge, gap, alignment));
 
         // Moving the HWND to the chosen display also updates its effective DPI.
         uint actual = GetDpiForWindow(window);
         if (actual != 0 && actual != dpi)
-            SetBounds(window, OverlayPlacement.Calculate(display.WorkArea, width, height, actual, edge));
+            SetBounds(window, OverlayPlacement.Calculate(display.WorkArea, width, height, actual, edge, gap, alignment));
     }
 
     public static void SetCaptionTheme(nint window, bool dark)

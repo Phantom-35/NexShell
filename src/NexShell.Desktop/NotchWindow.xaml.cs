@@ -25,7 +25,6 @@ public partial class NotchWindow : OverlayWindow
     private IReadOnlyList<MediaItem> _sources = [];
     private Func<MediaItem, string> _sourceName = _ => "";
     private ContextMenu? _sourceMenu;
-    private Display? _display;
     private bool _animate = true;
     private bool _painting;
     private bool _seekPointer;
@@ -39,6 +38,7 @@ public partial class NotchWindow : OverlayWindow
     private ImageBrush? _cover;
     private CancellationTokenSource? _decoding;
     private HwndSource? _powerSource;
+    private readonly OverlayChrome _chrome = new();
 
     internal event Action? OpenSettings;
     internal event Action<bool>? ExpansionChanged;
@@ -169,20 +169,28 @@ public partial class NotchWindow : OverlayWindow
             Suspend();
             return;
         }
-        bool position = !IsVisible || _display != display || settings.NotchScale != _settings.NotchScale;
+        var layout = settings.Customization.Notch;
         if (_view.Media?.Id != view.Media?.Id)
         {
             _seekValue = null;
             _seekSession = null;
             _seekPointer = false;
         }
-        bool motionChanged = _animate != animate;
+        bool motionChanged = _animate != animate || settings.Customization.MotionPercent != _settings.Customization.MotionPercent;
         _settings = settings;
         _view = view;
         _sources = sources;
         _sourceName = sourceName;
-        _display = display;
         _animate = animate;
+        _chrome.Apply(Surface, layout.Surface);
+        int shadow = OverlayChrome.Margin(layout.Surface);
+        Envelope.Width = layout.ExpandedWidth + 2 * shadow;
+        Envelope.Height = 349 + layout.CompactHeight - 48 + 2 * shadow;
+        Surface.Margin = new Thickness(shadow, shadow, shadow, 0);
+        HeaderRow.Height = new GridLength(layout.CompactHeight - 2 * layout.Surface.BorderWidth);
+        Details.Width = layout.ExpandedWidth - 38;
+        SetInterval(_hover, layout.HoverDelay);
+        SetInterval(_collapse, layout.CollapseDelay);
 
         _painting = true;
         try
@@ -197,11 +205,8 @@ public partial class NotchWindow : OverlayWindow
         }
         finally { _painting = false; }
 
-        if (position)
-        {
-            double ratio = settings.NotchScale / 100d;
-            Present(display, 444 * ratio, 349 * ratio, OverlayEdge.Top);
-        }
+        double ratio = settings.NotchScale / 100d;
+        Present(display, Envelope.Width * ratio, Envelope.Height * ratio, OverlayEdge.Top, layout.EdgeGap);
         bool liveProgress = view.Expanded && view.Media is { Status: Playback.Playing, Timeline: not null };
         if (liveProgress && !_progress.IsEnabled) _progress.Start();
         else if (!liveProgress) _progress.Stop();
@@ -226,10 +231,11 @@ public partial class NotchWindow : OverlayWindow
             NotchNoticeKind.Bluetooth => "\uE702",
             _ => media is null ? "\uE823" : "\uE189"
         };
-        HeaderTitle.Text = notice?.Label ?? (media is null ? "NexShell"
-            : titleInHeader ? media.Title ?? _sourceName(media) : _view.Expanded ? "Medien" : "NexShell");
+        HeaderTitle.Text = notice is not null ? Ui.Text(notice.Label) : media is null ? "NexShell"
+            : titleInHeader ? media.Title ?? _sourceName(media) : _view.Expanded ? Ui.Text("Medien") : "NexShell";
         HeaderTitle.ToolTip = HeaderTitle.Text;
-        HeaderValue.Text = notice?.Detail ?? (media is null ? LocalTime() : PlaybackLabel(media.Status));
+        HeaderValue.Text = notice is null ? (media is null ? LocalTime() : PlaybackLabel(media.Status))
+            : notice.Kind == NotchNoticeKind.Volume ? Ui.Text(notice.Detail) : notice.Detail;
         bool isLevel = notice?.Kind == NotchNoticeKind.Volume
             && int.TryParse(notice.Detail.TrimEnd(' ', '%'), CultureInfo.InvariantCulture, out _);
         NoticeMeter.Visibility = isLevel ? Visibility.Visible : Visibility.Collapsed;
@@ -238,7 +244,7 @@ public partial class NotchWindow : OverlayWindow
             int amount = int.Parse(notice.Detail.TrimEnd(' ', '%'), CultureInfo.InvariantCulture);
             NoticeMeter.Width = 2.45 * Math.Clamp(amount, 0, 100);
         }
-        AutomationProperties.SetName(Toggle, _view.Expanded ? "Notch einklappen" : "Notch ausklappen");
+        AutomationProperties.SetName(Toggle, Ui.Text(_view.Expanded ? "Notch einklappen" : "Notch ausklappen"));
         AutomationProperties.SetHelpText(Toggle, $"{HeaderTitle.Text} · {HeaderValue.Text}");
     }
 
@@ -250,19 +256,19 @@ public partial class NotchWindow : OverlayWindow
         if (media is null)
             return;
         Cover(LargeCover, LargeGlyph, _cover);
-        MediaTitle.Text = media.Title ?? "Unbekannter Titel";
+        MediaTitle.Text = media.Title ?? Ui.Text("Unbekannter Titel");
         MediaTitle.ToolTip = MediaTitle.Text;
         MediaArtist.Text = string.Join(" · ", new[] { media.Artist, media.Album }.OfType<string>());
         MediaArtist.Visibility = MediaArtist.Text.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
         MediaArtist.ToolTip = MediaArtist.Text;
         MediaSource.Text = _sourceName(media) + " · " + PlaybackLabel(media.Status);
         PlayPause.Content = media.Status == Playback.Playing ? "\uE769" : "\uE768";
-        AutomationProperties.SetName(PlayPause, media.Status == Playback.Playing ? "Wiedergabe pausieren" : "Wiedergabe starten");
+        AutomationProperties.SetName(PlayPause, Ui.Text(media.Status == Playback.Playing ? "Wiedergabe pausieren" : "Wiedergabe starten"));
         PlayPause.IsEnabled = media.CanToggle;
         Previous.IsEnabled = media.Controls.HasFlag(MediaControls.Previous);
         Next.IsEnabled = media.Controls.HasFlag(MediaControls.Next);
         SourcePicker.Visibility = _sources.Count > 1 ? Visibility.Visible : Visibility.Collapsed;
-        SourcePicker.ToolTip = $"{_sources.Count} Medienquellen";
+        SourcePicker.ToolTip = Ui.Format("{0} Medienquellen", _sources.Count);
         Timeline.Visibility = media.CanSeek ? Visibility.Visible : Visibility.Collapsed;
         Progress.Visibility = media.CanSeek ? Visibility.Collapsed : Visibility.Visible;
     }
@@ -307,7 +313,7 @@ public partial class NotchWindow : OverlayWindow
             if (!Volume.IsMouseCaptureWithin) Volume.Value = volume.Percent;
             VolumeValue.Text = $"{volume.Percent} %";
             Mute.Content = volume.Muted ? "\uE74F" : "\uE767";
-            AutomationProperties.SetName(Mute, volume.Muted ? "Stummschaltung aufheben" : "Stummschalten");
+            AutomationProperties.SetName(Mute, Ui.Text(volume.Muted ? "Stummschaltung aufheben" : "Stummschalten"));
         }
 
         BrightnessPanel.Visibility = brightness is null ? Visibility.Collapsed : Visibility.Visible;
@@ -319,15 +325,15 @@ public partial class NotchWindow : OverlayWindow
         StatusPanel.Visibility = battery is not null || bluetooth is { Ready: true } ? Visibility.Visible : Visibility.Collapsed;
         BatteryText.Text = battery is null ? "" : string.Join(" · ", new[]
         {
-            battery.Percent is int percent ? $"Akku {percent} %" : "Akku",
-            battery.Charging ? "Lädt" : battery.PluggedIn == true ? "Netzbetrieb" : null
+            battery.Percent is int percent ? Ui.Format("Akku {0} %", percent) : Ui.Text("Akku"),
+            battery.Charging ? Ui.Text("Lädt") : battery.PluggedIn == true ? Ui.Text("Netzbetrieb") : null
         }.OfType<string>());
-        BatteryText.ToolTip = battery?.Remaining is { } rest ? $"Geschätzte Restlaufzeit: {(int)rest.TotalMinutes} min" : BatteryText.Text;
+        BatteryText.ToolTip = battery?.Remaining is { } rest ? Ui.Format("Geschätzte Restlaufzeit: {0} min", (int)rest.TotalMinutes) : BatteryText.Text;
         BluetoothText.Text = bluetooth is not { Ready: true } ? "" : bluetooth.Devices.Length switch
         {
-            0 => "Bluetooth · getrennt",
+            0 => Ui.Text("Bluetooth · getrennt"),
             1 => bluetooth.Devices[0].Name,
-            _ => $"Bluetooth · {bluetooth.Devices.Length} verbunden"
+            _ => Ui.Format("Bluetooth · {0} verbunden", bluetooth.Devices.Length)
         };
         BluetoothText.ToolTip = bluetooth?.Devices.Length > 0
             ? string.Join("\n", bluetooth.Devices.Select(device => $"{device.Name} ({(device.LowEnergy ? "LE" : "Classic")})"))
@@ -336,9 +342,10 @@ public partial class NotchWindow : OverlayWindow
 
     private void SetShape(bool motionChanged)
     {
-        var next = (_view.Expanded ? 444d : _view.Notice is not null ? 286d
-            : _view.Media is not null && _settings.NotchCompactMedia ? 318d : 244d,
-            !_view.Expanded ? 48d : 48d + 1 + (_view.Media is null ? 76 : 157)
+        var layout = _settings.Customization.Notch;
+        var next = (_view.Expanded ? layout.ExpandedWidth : _view.Notice is not null ? Math.Min(layout.ExpandedWidth - 12, Math.Max(258, layout.CompactWidth + 42))
+            : _view.Media is not null && _settings.NotchCompactMedia ? Math.Min(layout.ExpandedWidth - 12, layout.CompactWidth + 74) : layout.CompactWidth,
+            !_view.Expanded ? layout.CompactHeight : layout.CompactHeight + 1 + (_view.Media is null ? 76 : 157)
               + (VolumePanel.Visibility == Visibility.Visible ? 40 : 0)
               + (BrightnessPanel.Visibility == Visibility.Visible ? 36 : 0)
               + (StatusPanel.Visibility == Visibility.Visible ? 29 : 0) + 10, _view.Expanded);
@@ -347,7 +354,7 @@ public partial class NotchWindow : OverlayWindow
 
         int version = ++_animationVersion;
         _shape = next;
-        double milliseconds = IsVisible && _animate ? 195 : 0;
+        double milliseconds = IsVisible && _animate ? Theme.Motion(_settings, 195) : 0;
         if (_view.Expanded)
             Details.Visibility = Visibility.Visible;
         Details.IsHitTestVisible = _view.Expanded;
@@ -463,10 +470,10 @@ public partial class NotchWindow : OverlayWindow
         glyph.Visibility = image is null ? Visibility.Visible : Visibility.Hidden;
     }
 
-    private static string PlaybackLabel(Playback state) => state switch
+    private static string PlaybackLabel(Playback state) => Ui.Text(state switch
     {
         Playback.Playing => "Spielt", Playback.Paused => "Pausiert", Playback.Stopped => "Beendet", _ => "Bereit"
-    };
+    });
 
     private static string FormatTime(TimeSpan time) => time.TotalHours >= 1
         ? $"{(int)time.TotalHours}:{time.Minutes:00}:{time.Seconds:00}" : $"{time.Minutes}:{time.Seconds:00}";
@@ -493,6 +500,13 @@ public partial class NotchWindow : OverlayWindow
             _collapse.Stop();
             _collapse.Start();
         }
+    }
+
+    private static void SetInterval(DispatcherTimer timer, int milliseconds)
+    {
+        var interval = TimeSpan.FromMilliseconds(milliseconds);
+        if (timer.Interval != interval)
+            timer.Interval = interval;
     }
 
     private void ToggleClicked(object sender, RoutedEventArgs e) => ExpansionChanged?.Invoke(!_view.Expanded);
@@ -523,7 +537,7 @@ public partial class NotchWindow : OverlayWindow
     {
         var menu = new ContextMenu { PlacementTarget = SourcePicker };
         menu.SetResourceReference(Control.BackgroundProperty, "Surface");
-        AddChoice("Automatisch auswählen", null);
+        AddChoice(Ui.Text("Automatisch auswählen"), null);
         foreach (var source in _sources)
             AddChoice(source.Title is { } title ? $"{_sourceName(source)} · {title}" : _sourceName(source), source.Id);
 

@@ -11,9 +11,9 @@
                     CornerRadius="19" Padding="9,8" Height="65">
                 <StackPanel x:Name="Items" Orientation="Horizontal" VerticalAlignment="Center" />
             </Border>
-            <Button x:Name="Reveal" Visibility="Collapsed" Height="11" Width="110" MinHeight="0" Padding="0"
+            <Button x:Name="Reveal" Visibility="Collapsed" Height="13" Width="114" MinHeight="0" Padding="0"
                     Background="{DynamicResource Overlay}" BorderBrush="{DynamicResource Outline}"
-                    AutomationProperties.Name="Smart Dock einblenden" MouseEnter="RevealDock" Click="RevealDock">
+                    AutomationProperties.Name="{DynamicResource Ui.RevealSmartDock}" MouseEnter="QueueReveal" MouseLeave="CancelReveal" Click="RevealDock">
                 <Border Height="2" Width="34" CornerRadius="1" Background="{DynamicResource Accent}" />
             </Button>
         </Grid>

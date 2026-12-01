@@ -1,0 +1,641 @@
+using System.Globalization;
+using System.IO;
+using System.Text.Json;
+using System.Windows;
+using System.Windows.Automation;
+using System.Windows.Controls;
+using System.Windows.Input;
+using Microsoft.Win32;
+using NexShell.Core;
+
+namespace NexShell.Desktop;
+
+public partial class SettingsWindow
+{
+    private readonly List<Action<AppSettings>> _readers = [];
+    private readonly Dictionary<ShortcutAction, TextBlock> _shortcutLabels = [];
+    private IReadOnlyDictionary<ShortcutAction, HotkeyStatus>? _shortcutStates;
+    private IReadOnlyList<Display>? _targetDisplays;
+    private Display[] _availableTargets = [];
+    private CheckBox? _startup;
+    private bool _startupValue;
+    private int _languageRevision = -1;
+    private int _textPercent;
+    private string[]? _searchLabels;
+
+    internal event Action<bool>? EditShortcut;
+    internal event Action? RetryShortcuts;
+    internal event Action<bool>? StartupChanged;
+    internal event Action? OpenLogs;
+    internal event Action? ResetAll;
+
+    private void RefreshLanguage()
+    {
+        if (_languageRevision == Ui.Revision)
+            return;
+        _languageRevision = Ui.Revision;
+        BuildCustomization();
+        ThemePicker.ItemsSource = Choices(
+            (AppearanceMode.System, "Windows übernehmen"), (AppearanceMode.Dark, "Dunkel"),
+            (AppearanceMode.Light, "Hell"), (AppearanceMode.Custom, "Benutzerdefiniert"));
+        AccentPicker.ItemsSource = Choices(
+            (AccentTone.Jade, "Jade"), (AccentTone.Blue, "Blau"), (AccentTone.Lilac, "Flieder"),
+            (AccentTone.Coral, "Koralle"), (AccentTone.Amber, "Bernstein"));
+        _displays = null;
+        _searchLabels = null;
+        ApplySettingsSearch();
+    }
+
+    private static Choice<T>[] Choices<T>(params (T Item, string Text)[] items) =>
+        items.Select(item => new Choice<T>(item.Item, Ui.Text(item.Text))).ToArray();
+
+    private void BuildCustomization()
+    {
+        _readers.Clear();
+        _shortcutLabels.Clear();
+        BuildAppearance();
+        BuildNotch();
+        BuildDock();
+        BuildDisplays();
+        BuildShortcuts();
+        BuildProfiles();
+        BuildGeneral();
+    }
+
+    private void UpdateCustomization(AppSettings settings, IReadOnlyList<Display> displays)
+    {
+        if (_textPercent != settings.Customization.TextPercent)
+        {
+            _textPercent = settings.Customization.TextPercent;
+            double scale = _textPercent / 100d;
+            FontSize = 14 * scale;
+            Resources["SecondaryTextSize"] = 13 * scale;
+            Resources["SectionTitleSize"] = 16 * scale;
+            Resources["PageTitleSize"] = 29 * scale;
+        }
+        if (!ReferenceEquals(displays, _targetDisplays))
+        {
+            _targetDisplays = displays;
+            _availableTargets = displays.ToArray();
+        }
+        foreach (var reader in _readers)
+            reader(settings);
+        UpdateServices(_shortcutStates, _startupValue);
+    }
+
+    internal void UpdateServices(IReadOnlyDictionary<ShortcutAction, HotkeyStatus>? states, bool startup)
+    {
+        _shortcutStates = states;
+        _startupValue = startup;
+        var refreshing = _refreshing;
+        _refreshing = true;
+        try
+        {
+            if (_startup is not null)
+                _startup.IsChecked = startup;
+
+            foreach (var (action, label) in _shortcutLabels)
+            {
+                label.Text = Ui.Text((states?.GetValueOrDefault(action) ?? HotkeyStatus.Unassigned) switch
+                {
+                    HotkeyStatus.Registered => "Registriert", HotkeyStatus.Conflict => "Bereits belegt",
+                    HotkeyStatus.Unavailable => "Windows hat die Registrierung abgelehnt",
+                    HotkeyStatus.Disabled => "Deaktiviert", _ => "Nicht belegt"
+                });
+            }
+        }
+        finally { _refreshing = refreshing; }
+    }
+
+    private void BuildAppearance()
+    {
+        var root = Host(AppearanceHost);
+        var colors = Card(root, "Individuelle Farben", "Farbwerte als #RRGGBB eingeben und mit Enter übernehmen.");
+        Pick(colors, "Akzentquelle", Choices((AccentSource.Palette, "NexShell-Palette"), (AccentSource.Windows, "Windows-Akzent"), (AccentSource.Custom, "Eigene Farbe")),
+            s => s.Customization.AccentSource, (s, v) => WithVisual(s, s.Customization with { AccentSource = v }));
+        ColorBox(colors, "Eigene Akzentfarbe", s => s.Customization.CustomAccent,
+            (s, v) => WithVisual(s, s.Customization with { CustomAccent = v! }), s => s.Customization.AccentSource == AccentSource.Custom);
+        ColorBox(colors, "Hintergrund bei benutzerdefiniertem Farbmodus", s => s.Customization.CustomCanvas,
+            (s, v) => WithVisual(s, s.Customization with { CustomCanvas = v! }), s => s.Theme == AppearanceMode.Custom);
+        var motion = Card(root, "Animation und Lesbarkeit", "Die Desktop-Overlays zeigen Änderungen sofort.");
+        Check(motion, "Animationen verwenden", s => s.Customization.Animations,
+            (s, v) => WithVisual(s, s.Customization with { Animations = v }));
+        Number(motion, "Animationsgeschwindigkeit", 50, 180, 5, " %", s => s.Customization.MotionPercent,
+            (s, v) => WithVisual(s, s.Customization with { MotionPercent = v }));
+        Number(motion, "Textgröße in den Einstellungen", 90, 130, 5, " %", s => s.Customization.TextPercent,
+            (s, v) => WithVisual(s, s.Customization with { TextPercent = v }));
+        ActionButton(motion, "Notch-Vorschau umschalten", () => ToggleNotch?.Invoke());
+        ActionButton(motion, "Darstellung zurücksetzen", () => Submit(Customization.ApplyPreset(_value, ProfilePreset.Standard)));
+    }
+
+    private void BuildNotch()
+    {
+        var host = Host(NotchLayoutHost);
+        var shape = Card(host, "Form und Position", "Ein Randabstand von 0 verankert die Notch am Arbeitsbereich.");
+        Number(shape, "Kompakte Breite", 200, 400, 1, " DIP", s => s.Customization.Notch.CompactWidth,
+            (s, v) => WithNotch(s, s.Customization.Notch with { CompactWidth = v }));
+        Number(shape, "Kompakte Höhe", 42, 64, 1, " DIP", s => s.Customization.Notch.CompactHeight,
+            (s, v) => WithNotch(s, s.Customization.Notch with { CompactHeight = v }));
+        Number(shape, "Erweiterte Breite", 420, 560, 1, " DIP", s => s.Customization.Notch.ExpandedWidth,
+            (s, v) => WithNotch(s, s.Customization.Notch with { ExpandedWidth = v }));
+        Number(shape, "Abstand zum oberen Rand", 0, 36, 1, " DIP", s => s.Customization.Notch.EdgeGap,
+            (s, v) => WithNotch(s, s.Customization.Notch with { EdgeGap = v }));
+        var behavior = Card(host, "Feinsteuerung der Notch");
+        Check(behavior, "Im Ruhezustand anzeigen", s => s.Customization.Notch.ShowIdle,
+            (s, v) => WithNotch(s, s.Customization.Notch with { ShowIdle = v }));
+        Number(behavior, "Hover-Verzögerung", 80, 1200, 10, " ms", s => s.Customization.Notch.HoverDelay,
+            (s, v) => WithNotch(s, s.Customization.Notch with { HoverDelay = v }));
+        Number(behavior, "Verzögerung bis zum Einklappen", 250, 4000, 50, " ms", s => s.Customization.Notch.CollapseDelay,
+            (s, v) => WithNotch(s, s.Customization.Notch with { CollapseDelay = v }));
+        Surface(host, s => s.Customization.Notch.Surface, (s, v) => WithNotch(s, s.Customization.Notch with { Surface = v }));
+        ActionButton(behavior, "Notch-Layout zurücksetzen", () => Submit(WithNotch(_value, new())));
+    }
+
+    private void BuildDock()
+    {
+        var host = Host(DockLayoutHost);
+        var shape = Card(host, "Form und Position", "Weitere Pins bleiben über die App-Suche erreichbar.");
+        Pick(shape, "Ausrichtung am unteren Rand", Choices((OverlayAlignment.Center, "Zentriert"), (OverlayAlignment.Left, "Links"), (OverlayAlignment.Right, "Rechts")),
+            s => s.Customization.Dock.Alignment, (s, v) => WithDock(s, s.Customization.Dock with { Alignment = v }));
+        Number(shape, "Symbolgröße", 18, 40, 1, " DIP", s => s.Customization.Dock.IconSize,
+            (s, v) => WithDock(s, s.Customization.Dock with { IconSize = v }));
+        Number(shape, "Symbolabstand", 2, 14, 1, " DIP", s => s.Customization.Dock.ItemSpacing,
+            (s, v) => WithDock(s, s.Customization.Dock with { ItemSpacing = v }));
+        Number(shape, "Innenabstand", 5, 20, 1, " DIP", s => s.Customization.Dock.Padding,
+            (s, v) => WithDock(s, s.Customization.Dock with { Padding = v }));
+        Number(shape, "Abstand zum unteren Rand", 0, 40, 1, " DIP", s => s.Customization.Dock.EdgeGap,
+            (s, v) => WithDock(s, s.Customization.Dock with { EdgeGap = v }));
+        var content = Card(host, "Inhalte und Bewegung");
+        Check(content, "Uhr und Datum anzeigen", s => s.Customization.Dock.ShowClock,
+            (s, v) => WithDock(s, s.Customization.Dock with { ShowClock = v }));
+        Check(content, "System-Schnellzugriffe anzeigen", s => s.Customization.Dock.ShowSystem,
+            (s, v) => WithDock(s, s.Customization.Dock with { ShowSystem = v }));
+        Check(content, "Laufende Apps zusätzlich zu Pins anzeigen", s => s.Customization.Dock.ShowRunning,
+            (s, v) => WithDock(s, s.Customization.Dock with { ShowRunning = v }));
+        Pick(content, "Aktivitätsindikator", Choices((DockIndicator.Bar, "Balken"), (DockIndicator.Dot, "Punkt")),
+            s => s.Customization.Dock.Indicator, (s, v) => WithDock(s, s.Customization.Dock with { Indicator = v }));
+        Number(content, "Größe des Aktivitätsindikators", 2, 6, 1, " DIP", s => s.Customization.Dock.IndicatorSize,
+            (s, v) => WithDock(s, s.Customization.Dock with { IndicatorSize = v }));
+        Number(content, "Hover-Vergrößerung", 0, 28, 1, " %", s => s.Customization.Dock.HoverZoom,
+            (s, v) => WithDock(s, s.Customization.Dock with { HoverZoom = v }));
+        Check(content, "Automatisch am Rand einblenden", s => s.Customization.Dock.RevealOnHover,
+            (s, v) => WithDock(s, s.Customization.Dock with { RevealOnHover = v }));
+        Number(content, "Einblendverzögerung", 0, 1400, 10, " ms", s => s.Customization.Dock.RevealDelay,
+            (s, v) => WithDock(s, s.Customization.Dock with { RevealDelay = v }));
+        Number(content, "Ausblendverzögerung", 200, 4000, 50, " ms", s => s.Customization.Dock.CollapseDelay,
+            (s, v) => WithDock(s, s.Customization.Dock with { CollapseDelay = v }));
+        Surface(host, s => s.Customization.Dock.Surface, (s, v) => WithDock(s, s.Customization.Dock with { Surface = v }));
+        ActionButton(content, "Dock-Layout zurücksetzen", () => Submit(WithDock(_value, new())));
+    }
+
+    private void Surface(Panel host, Func<AppSettings, SurfaceStyle> read, Func<AppSettings, SurfaceStyle, AppSettings> write)
+    {
+        var block = Card(host, "Fläche und Rahmen", "Getönt verwendet einen Farbverlauf. Leere Farbfelder übernehmen das Theme.");
+        Pick(block, "Material", Choices((SurfaceMaterial.Solid, "Einfarbig"), (SurfaceMaterial.Tinted, "Getönt")),
+            s => read(s).Material, (s, v) => write(s, read(s) with { Material = v }));
+        ColorBox(block, "Hintergrundfarbe", s => read(s).Background, (s, v) => write(s, read(s) with { Background = v }), optional: true);
+        ColorBox(block, "Rahmenfarbe", s => read(s).Border, (s, v) => write(s, read(s) with { Border = v }), optional: true);
+        Number(block, "Deckkraft", 78, 100, 1, " %", s => read(s).Opacity, (s, v) => write(s, read(s) with { Opacity = v }));
+        Number(block, "Eckenradius", 0, 32, 1, " DIP", s => read(s).Radius, (s, v) => write(s, read(s) with { Radius = v }));
+        Number(block, "Rahmenstärke", 0, 3, 1, " DIP", s => read(s).BorderWidth, (s, v) => write(s, read(s) with { BorderWidth = v }));
+        Number(block, "Schatten", 0, 12, 1, " DIP", s => read(s).Shadow, (s, v) => write(s, read(s) with { Shadow = v }));
+    }
+
+    private void BuildDisplays()
+    {
+        var panel = Card(Host(DisplayTargetsHost), "Unabhängige Ziele",
+            "Bei einem getrennten Bildschirm verwendet NexShell den primären Bildschirm.");
+        Target(panel, "Ziel für Dynamic Notch", s => s.NotchMonitorId, (s, v) => s with { NotchMonitorId = v });
+        Target(panel, "Ziel für Smart Dock", s => s.DockMonitorId, (s, v) => s with { DockMonitorId = v });
+    }
+
+    private void Target(Panel panel, string caption, Func<AppSettings, string?> read, Func<AppSettings, string?, AppSettings> write)
+    {
+        FieldLabel(panel, caption);
+        var box = ChoiceBox(caption);
+        panel.Children.Add(box);
+        Display[]? previous = null;
+        string? previousId = null;
+        box.SelectionChanged += (_, _) =>
+        {
+            if (!_refreshing && box.SelectedItem is Choice<string?> choice)
+                Submit(write(_value, choice.Value));
+        };
+        _readers.Add(settings =>
+        {
+            string? id = read(settings);
+            if (!ReferenceEquals(previous, _availableTargets) || previousId != id)
+            {
+                previous = _availableTargets;
+                previousId = id;
+                var available = new List<Choice<string?>>
+                {
+                    new(null, Ui.Text("Gemeinsames Ziel verwenden")),
+                    new(OverlayPlacement.PrimaryMonitor, Ui.Text("Primärbildschirm (automatisch)"))
+                };
+                available.AddRange(_availableTargets.Select(item => new Choice<string?>(item.Id, item.Name)));
+                if (!available.Any(item => item.Value == id))
+                    available.Add(new(id, Ui.Text("Gespeicherter Bildschirm (getrennt)")));
+                box.ItemsSource = available;
+                box.SelectedItem = available.First(item => item.Value == id);
+            }
+        });
+    }
+
+    private void BuildShortcuts()
+    {
+        var pane = Card(Host(ShortcutsHost), "Globale Tastenkürzel",
+            "Feld fokussieren und Strg oder Alt mit Buchstabe, Zahl oder F1–F11 drücken. Entf löst die Belegung.");
+        Check(pane, "Globale Tastenkürzel aktivieren", s => s.GlobalShortcuts, (s, v) => s with { GlobalShortcuts = v });
+        foreach (var action in Enum.GetValues<ShortcutAction>())
+        {
+            string name = Ui.Text(ActionLabel(action));
+            var label = FieldLabel(pane, ActionLabel(action));
+            label.FontWeight = FontWeights.SemiBold;
+            var row = new StackPanel { Orientation = Orientation.Horizontal };
+            var box = Input(name);
+            box.IsReadOnly = true;
+            box.Width = 175;
+            var status = new TextBlock { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(10, 0, 0, 0) };
+            status.SetResourceReference(TextBlock.ForegroundProperty, "Muted");
+            _shortcutLabels.Add(action, status);
+            AutomationProperties.SetLiveSetting(status, AutomationLiveSetting.Polite);
+            row.Children.Add(box);
+            row.Children.Add(status);
+            pane.Children.Add(row);
+            box.GotKeyboardFocus += (_, _) => EditShortcut?.Invoke(true);
+            box.LostKeyboardFocus += (_, _) => EditShortcut?.Invoke(false);
+            box.PreviewKeyDown += (_, e) =>
+            {
+                var key = e.Key == Key.System ? e.SystemKey : e.Key;
+                if (key == Key.Tab || key == Key.Escape)
+                    return;
+                e.Handled = true;
+                var remaining = _value.Shortcuts.Where(item => item.Action != action).ToArray();
+                if (key is Key.Delete or Key.Back)
+                {
+                    Submit(_value with { Shortcuts = remaining });
+                    return;
+                }
+
+                var modifiers = Keyboard.Modifiers;
+                var candidate = new Shortcut(action, (ShortcutModifiers)(uint)(modifiers & ~ModifierKeys.Windows), KeyInterop.VirtualKeyFromKey(key));
+                if (candidate.Valid && !modifiers.HasFlag(ModifierKeys.Windows))
+                    Submit(_value with { Shortcuts = [.. remaining, candidate] });
+            };
+            _readers.Add(settings =>
+            {
+                box.Text = settings.Shortcuts.FirstOrDefault(item => item.Action == action) is { } binding
+                    ? FormatShortcut(binding) : "—";
+            });
+        }
+        ActionButton(pane, "Standard-Tastenkürzel wiederherstellen", () => Submit(_value with { Shortcuts = Shortcut.Defaults() }));
+        ActionButton(pane, "Tastenkürzel erneut registrieren", () => RetryShortcuts?.Invoke());
+    }
+
+    private static string ActionLabel(ShortcutAction action) => action switch
+    {
+        ShortcutAction.Notch => "Notch öffnen oder schließen", ShortcutAction.Dock => "Dock anzeigen oder ausblenden",
+        ShortcutAction.Search => "App-Suche öffnen", ShortcutAction.Settings => "Einstellungen öffnen",
+        ShortcutAction.PlayPause => "Wiedergabe umschalten", ShortcutAction.Next => "Nächster Titel", _ => "Vorheriger Titel"
+    };
+
+    private static string FormatShortcut(Shortcut shortcut)
+    {
+        var parts = new List<string>();
+        if (shortcut.Modifiers.HasFlag(ShortcutModifiers.Control)) parts.Add(Ui.Text("Strg"));
+        if (shortcut.Modifiers.HasFlag(ShortcutModifiers.Alt)) parts.Add("Alt");
+        if (shortcut.Modifiers.HasFlag(ShortcutModifiers.Shift)) parts.Add(Ui.Text("Umschalt"));
+        parts.Add(shortcut.Key >= 0x70 ? $"F{shortcut.Key - 0x6F}" : ((char)shortcut.Key).ToString());
+        return string.Join(" + ", parts);
+    }
+
+    private void BuildProfiles()
+    {
+        var root = Host(ProfilesHost);
+        var presetPane = Card(root, "Design-Presets");
+        var preset = ChoiceBox("Design-Presets");
+        preset.ItemsSource = Choices((ProfilePreset.Standard, "Standard"), (ProfilePreset.Midnight, "Midnight"), (ProfilePreset.Glass, "Glass"),
+            (ProfilePreset.Light, "Hell"), (ProfilePreset.Compact, "Compact"));
+        preset.SelectedIndex = 0;
+        presetPane.Children.Add(preset);
+        ActionButton(presetPane, "Preset anwenden", () =>
+        {
+            if (preset.SelectedItem is Choice<ProfilePreset> item)
+                Submit(Customization.ApplyPreset(_value, item.Value));
+        });
+
+        var profiles = Card(root, "Gespeicherte Profile", "Profile speichern Gestaltung und Verhalten. Pins, Bildschirm-IDs und Tastenkürzel bleiben privat.");
+        FieldLabel(profiles, "Profilname");
+        var name = Input(Ui.Text("Profilname"));
+        name.MaxLength = 48;
+        profiles.Children.Add(name);
+        ActionButton(profiles, "Aktuelle Gestaltung speichern", () => SaveProfile(AppearanceProfile.Capture(name.Text, _value)));
+
+        var selection = ChoiceBox("Gespeicherte Profile");
+        selection.DisplayMemberPath = nameof(AppearanceProfile.Name);
+        profiles.Children.Add(selection);
+        AppearanceProfile[] current = [];
+        _readers.Add(s =>
+        {
+            if (current.SequenceEqual(s.Profiles))
+                return;
+            var selected = (selection.SelectedItem as AppearanceProfile)?.Name;
+            current = s.Profiles;
+            selection.ItemsSource = s.Profiles;
+            selection.SelectedItem = s.Profiles.FirstOrDefault(item => item.Name == selected) ?? s.Profiles.FirstOrDefault();
+        });
+        var apply = ActionButton(profiles, "Profil anwenden", () =>
+        {
+            if (selection.SelectedItem is AppearanceProfile profile)
+                Submit(profile.Apply(_value));
+        });
+        var export = ActionButton(profiles, "Profil exportieren", () =>
+        {
+            if (selection.SelectedItem is AppearanceProfile profile)
+                ExportProfile(profile);
+        });
+        var remove = ActionButton(profiles, "Profil entfernen", () =>
+        {
+            if (selection.SelectedItem is AppearanceProfile profile)
+                Submit(_value with { Profiles = _value.Profiles.Where(item => item != profile).ToArray() });
+        });
+        void SetSelection() => apply.IsEnabled = export.IsEnabled = remove.IsEnabled = selection.SelectedItem is not null;
+        selection.SelectionChanged += (_, _) => SetSelection();
+        SetSelection();
+        ActionButton(profiles, "Profil importieren", ImportProfile);
+    }
+
+    private void SaveProfile(AppearanceProfile profile)
+    {
+        if (!profile.IsValid())
+        {
+            Report(Ui.Text("Gib einen gültigen Profilnamen ein."));
+            return;
+        }
+        var entries = _value.Profiles.Where(item => !item.Name.Equals(profile.Name, StringComparison.OrdinalIgnoreCase)).ToArray();
+        if (entries.Length >= AppSettings.MaxProfiles)
+        {
+            Report(Ui.Text("Es können höchstens zwölf Profile gespeichert werden."));
+            return;
+        }
+        Submit(_value with { Profiles = [.. entries, profile] });
+    }
+
+    private void ExportProfile(AppearanceProfile profile)
+    {
+        var picker = new SaveFileDialog { Filter = "NexShell (*.nexshell.json)|*.nexshell.json", FileName = "nexshell-profile.nexshell.json" };
+        if (picker.ShowDialog(this) != true) return;
+        string temporary = picker.FileName + "." + Guid.NewGuid().ToString("N") + ".tmp";
+        try
+        {
+            using (var stream = File.Open(temporary, FileMode.CreateNew, FileAccess.Write))
+                ProfileFiles.Export(stream, profile);
+            File.Move(temporary, picker.FileName, overwrite: true);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
+        {
+            Report(Ui.Text("Das Profil konnte nicht exportiert werden."));
+        }
+        finally
+        {
+            try { File.Delete(temporary); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+        }
+    }
+
+    private void ImportProfile()
+    {
+        var picker = new OpenFileDialog { Filter = "NexShell (*.nexshell.json)|*.nexshell.json|JSON|*.json", CheckFileExists = true };
+        if (picker.ShowDialog(this) != true) return;
+        try
+        {
+            using var stream = File.OpenRead(picker.FileName);
+            SaveProfile(ProfileFiles.Import(stream));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or JsonException)
+        {
+            Report(Ui.Text("Die Datei ist kein gültiges NexShell-Profil."));
+        }
+    }
+
+    private void BuildGeneral()
+    {
+        var root = Host(GeneralHost);
+        var startup = Card(root, "Startverhalten", "Beim Windows-Start bleiben die Einstellungen geschlossen.");
+        _startup = new CheckBox { Content = Ui.Text("Mit Windows starten"), IsChecked = _startupValue };
+        _startup.Checked += (_, _) => { if (!_refreshing) StartupChanged?.Invoke(true); };
+        _startup.Unchecked += (_, _) => { if (!_refreshing) StartupChanged?.Invoke(false); };
+        startup.Children.Add(_startup);
+        Check(startup, "Auch beim manuellen Start im Hintergrund bleiben", s => s.StartInBackground, (s, v) => s with { StartInBackground = v });
+        var language = Card(root, "Sprache und Diagnose");
+        Pick(language, "Oberflächensprache", Choices((UiLanguage.System, "Windows übernehmen"), (UiLanguage.German, "Deutsch"), (UiLanguage.English, "Englisch")),
+            s => s.Customization.Language, (s, v) => WithVisual(s, s.Customization with { Language = v }));
+        var info = new TextBlock { Margin = new Thickness(0, 12, 0, 5) };
+        info.SetResourceReference(StyleProperty, "SecondaryText");
+        language.Children.Add(info);
+        _readers.Add(_ => info.Text = Ui.Format("NexShell {0} · Windows-Build {1} · .NET {2} · {3} Bildschirm(e)",
+            typeof(App).Assembly.GetName().Version?.ToString(3), Environment.OSVersion.Version.Build,
+            Environment.Version, _availableTargets.Length));
+        ActionButton(language, "Log-Verzeichnis öffnen", () => OpenLogs?.Invoke());
+        ActionButton(language, "Alle Einstellungen zurücksetzen", () =>
+        {
+            if (MessageBox.Show(this, Ui.Text("Alle Einstellungen, Pins und gespeicherten Profile zurücksetzen?"), "NexShell",
+                                MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) == MessageBoxResult.Yes)
+                ResetAll?.Invoke();
+        });
+    }
+
+    private void Search_Settings(object sender, TextChangedEventArgs e) => ApplySettingsSearch();
+
+    private void ApplySettingsSearch()
+    {
+        if (Navigation is null || NoPage is null)
+            return;
+        string query = SettingsSearch.Text.Trim();
+        string[] keywords =
+        [
+            "Übersicht", "Dynamic Notch Medien Lautstärke Bluetooth Helligkeit Hover", "Smart Dock Pins Reihenfolge Uhr Vollbild",
+            "Darstellung Farbe Akzent Animation Barrierefreiheit", "Bildschirme Monitor Anzeige", "Tastenkürzel Shortcut Hotkey",
+            "Profile Presets Import Export", "Allgemein Autostart Diagnose Sprache Version"
+        ];
+        string[] english =
+        [
+            "Overview", "Dynamic Notch media audio volume Bluetooth brightness hover",
+            "Smart Dock pins reorder date time fullscreen", "Appearance theme color accent animation accessibility",
+            "Displays monitor screens", "Shortcuts hotkeys keyboard", "Profiles presets import export",
+            "General startup diagnostics language version"
+        ];
+        var search = CultureInfo.CurrentCulture.CompareInfo;
+        _searchLabels ??= new FrameworkElement[] { OverviewPage, NotchPage, DockPage, ThemePage, DisplayPage, ShortcutPage, ProfilesPage, GeneralPage }
+            .Select(page => string.Join(' ', SearchLabels(page))).ToArray();
+        var terms = query.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        int first = -1;
+        for (int i = 0; i < Navigation.Items.Count; i++)
+        {
+            var item = (ListBoxItem)Navigation.Items[i];
+            string labels = (Ui.German ? keywords[i] : english[i]) + " " + _searchLabels[i];
+            bool visible = terms.All(term => search.IndexOf(labels, term,
+                CompareOptions.IgnoreCase | CompareOptions.IgnoreNonSpace) >= 0);
+            item.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
+            if (visible && first < 0) first = i;
+        }
+        if (Navigation.SelectedItem is not ListBoxItem { Visibility: Visibility.Visible })
+            Navigation.SelectedIndex = first;
+        NoPage.Visibility = first < 0 ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private static IEnumerable<string> SearchLabels(DependencyObject element)
+    {
+        if (element is TextBlock { Text.Length: > 0 } text)
+            yield return text.Text;
+        else if (element is ContentControl { Content: string label })
+            yield return label;
+
+        foreach (var child in LogicalTreeHelper.GetChildren(element).OfType<FrameworkElement>())
+            foreach (var label in SearchLabels(child))
+                yield return label;
+    }
+
+    private static AppSettings WithVisual(AppSettings settings, Customization value) => settings with { Customization = value };
+    private static AppSettings WithNotch(AppSettings settings, NotchLayout value) =>
+        WithVisual(settings, settings.Customization with { Notch = value });
+    private static AppSettings WithDock(AppSettings settings, DockLayout value) =>
+        WithVisual(settings, settings.Customization with { Dock = value });
+
+    private static StackPanel Host(ContentControl control)
+    {
+        var panel = new StackPanel();
+        control.Content = panel;
+        return panel;
+    }
+
+    private static StackPanel Card(Panel parent, string title, string? description = null)
+    {
+        var panel = new StackPanel();
+        var box = new Border { Child = panel };
+        box.SetResourceReference(StyleProperty, "Card");
+        var heading = new TextBlock { Text = Ui.Text(title) };
+        heading.SetResourceReference(StyleProperty, "SectionTitle");
+        panel.Children.Add(heading);
+        if (description is not null)
+        {
+            var help = new TextBlock { Text = Ui.Text(description), Margin = new Thickness(0, 4, 0, 6) };
+            help.SetResourceReference(StyleProperty, "SecondaryText");
+            panel.Children.Add(help);
+        }
+        parent.Children.Add(box);
+        return panel;
+    }
+
+    private static TextBlock FieldLabel(Panel panel, string title)
+    {
+        var label = new TextBlock { Text = Ui.Text(title), Margin = new Thickness(0, 8, 0, 3) };
+        panel.Children.Add(label);
+        return label;
+    }
+
+    private static ComboBox ChoiceBox(string title)
+    {
+        var box = new ComboBox { DisplayMemberPath = "Label" };
+        AutomationProperties.SetName(box, Ui.Text(title));
+        return box;
+    }
+
+    private static TextBox Input(string title)
+    {
+        var box = new TextBox { Padding = new Thickness(8, 5, 8, 5), MinHeight = 32, MaxWidth = 390, HorizontalAlignment = HorizontalAlignment.Left, MinWidth = 135 };
+        AutomationProperties.SetName(box, title);
+        return box;
+    }
+
+    private static Button ActionButton(Panel panel, string title, Action run)
+    {
+        var button = new Button { Content = Ui.Text(title), Margin = new Thickness(0, 8, 0, 0), HorizontalAlignment = HorizontalAlignment.Left };
+        button.Click += (_, _) => run();
+        panel.Children.Add(button);
+        return button;
+    }
+
+    private void Pick<T>(Panel panel, string title, Choice<T>[] values, Func<AppSettings, T> read, Func<AppSettings, T, AppSettings> write)
+    {
+        FieldLabel(panel, title);
+        var box = ChoiceBox(title);
+        box.ItemsSource = values;
+        panel.Children.Add(box);
+        box.SelectionChanged += (_, _) =>
+        {
+            if (!_refreshing && box.SelectedItem is Choice<T> selected)
+                Submit(write(_value, selected.Value));
+        };
+        _readers.Add(settings => box.SelectedItem = values.FirstOrDefault(item => EqualityComparer<T>.Default.Equals(item.Value, read(settings))));
+    }
+
+    private void Check(Panel panel, string title, Func<AppSettings, bool> read, Func<AppSettings, bool, AppSettings> write)
+    {
+        var box = new CheckBox { Content = Ui.Text(title) };
+        void Changed(object sender, RoutedEventArgs e)
+        {
+            if (!_refreshing) Submit(write(_value, box.IsChecked == true));
+        }
+        box.Checked += Changed;
+        box.Unchecked += Changed;
+        panel.Children.Add(box);
+        _readers.Add(s => box.IsChecked = read(s));
+    }
+
+    private void Number(Panel panel, string title, int minimum, int maximum, int step, string unit,
+        Func<AppSettings, int> read, Func<AppSettings, int, AppSettings> write)
+    {
+        FieldLabel(panel, title);
+        var slider = new Slider { Minimum = minimum, Maximum = maximum, TickFrequency = step, SmallChange = step,
+            LargeChange = step * 3, IsMoveToPointEnabled = true, VerticalAlignment = VerticalAlignment.Center };
+        AutomationProperties.SetName(slider, Ui.Text(title));
+        var display = new TextBlock { Margin = new Thickness(10, 0, 0, 0), MinWidth = 59, TextAlignment = TextAlignment.Right };
+        var row = new DockPanel();
+        DockPanel.SetDock(display, Dock.Right);
+        row.Children.Add(display);
+        row.Children.Add(slider);
+        panel.Children.Add(row);
+        _readers.Add(settings =>
+        {
+            int value = read(settings);
+            slider.Value = value;
+            display.Text = value.ToString(CultureInfo.CurrentCulture) + unit;
+        });
+        slider.ValueChanged += (_, e) =>
+        {
+            if (!_refreshing) Submit(write(_value, (int)Math.Round(e.NewValue)));
+        };
+    }
+
+    private void ColorBox(Panel panel, string title, Func<AppSettings, string?> read, Func<AppSettings, string?, AppSettings> write,
+        Func<AppSettings, bool>? enabled = null, bool optional = false)
+    {
+        FieldLabel(panel, title);
+        var box = Input(Ui.Text(title));
+        box.MaxLength = 7;
+        panel.Children.Add(box);
+        void Commit()
+        {
+            if (_refreshing) return;
+            string? color = Customization.Hex(box.Text.Trim());
+            if (color is null && (!optional || box.Text.Length != 0))
+            {
+                Report(Ui.Text("Eine Farbe muss im Format #RRGGBB eingegeben werden."));
+                return;
+            }
+            if (color != read(_value)) Submit(write(_value, color));
+        }
+        box.LostKeyboardFocus += (_, _) => Commit();
+        box.PreviewKeyDown += (_, e) =>
+        {
+            if (e.Key == Key.Enter) { e.Handled = true; Commit(); }
+        };
+        _readers.Add(settings =>
+        {
+            box.IsEnabled = enabled?.Invoke(settings) ?? true;
+            if (!box.IsKeyboardFocusWithin) box.Text = read(settings) ?? "";
+        });
+    }
+}

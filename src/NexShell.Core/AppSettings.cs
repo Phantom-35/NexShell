@@ -1,14 +1,15 @@
 namespace NexShell.Core;
 
-public enum AppearanceMode { System, Dark, Light }
+public enum AppearanceMode { System, Dark, Light, Custom }
 public enum AccentTone { Jade, Blue, Lilac, Coral, Amber }
 
 public sealed record AppSettings
 {
-    public const int CurrentVersion = 3;
+    public const int CurrentVersion = 4;
     public const int MinScale = 80;
     public const int MaxScale = 140;
-    public const int MaxPins = 12;
+    public const int MaxPins = 32;
+    public const int MaxProfiles = 12;
 
     public int Version { get; init; } = CurrentVersion;
     public bool ShowNotch { get; init; } = true;
@@ -33,6 +34,13 @@ public sealed record AppSettings
     public int NotchScale { get; init; } = 100;
     public int DockScale { get; init; } = 100;
     public string? MonitorId { get; init; }
+    public string? NotchMonitorId { get; init; }
+    public string? DockMonitorId { get; init; }
+    public Customization Customization { get; init; } = new();
+    public AppearanceProfile[] Profiles { get; init; } = [];
+    public Shortcut[] Shortcuts { get; init; } = Shortcut.Defaults();
+    public bool GlobalShortcuts { get; init; } = true;
+    public bool StartInBackground { get; init; }
     public string[] Pins { get; init; } = [];
 
     public static bool IsExecutablePath(string? path)
@@ -53,6 +61,12 @@ public sealed record AppSettings
         DockScale = Math.Clamp(DockScale, MinScale, MaxScale),
         NotchNoticeSeconds = Math.Clamp(NotchNoticeSeconds, 1, 8),
         MonitorId = string.IsNullOrWhiteSpace(MonitorId) ? null : MonitorId,
+        NotchMonitorId = OverlayPlacement.NormalizeMonitor(NotchMonitorId),
+        DockMonitorId = OverlayPlacement.NormalizeMonitor(DockMonitorId),
+        Customization = (Customization ?? new()).Normalize(),
+        Profiles = (Profiles ?? []).Where(profile => profile?.IsValid() == true)
+            .DistinctBy(profile => profile.Name, StringComparer.OrdinalIgnoreCase).Take(MaxProfiles).ToArray(),
+        Shortcuts = (Shortcuts ?? []).Where(shortcut => shortcut?.Valid == true).DistinctBy(shortcut => shortcut.Action).ToArray(),
         Pins = (Pins ?? []).Where(DockModel.IsPin).Distinct(StringComparer.OrdinalIgnoreCase).Take(MaxPins).ToArray()
     };
 }
