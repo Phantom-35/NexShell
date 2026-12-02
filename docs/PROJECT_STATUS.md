@@ -4,6 +4,8 @@
 
 ## Erledigt
 
+- 0.10.3 behebt den Startabsturz im Settings Center. WPF-Schalter erhalten bei Bedarf eine veränderbare Kopie ihres eingefrorenen Template-Transforms. [Tests](TESTING.md)
+
 - Windows-Setup pro Konto, selbstenthaltender x64-Publish, reproduzierbarer Build, Startmenü, Ersteinrichtung, Update-Hinweis und Diagnoseexport. Praktische QA-Installation, Upgrade, Downgrade-Schutz und Deinstallation mit Datenerhalt. [Installer](INSTALLER.md) · [Tests](TESTING.md)
 
 - Ausführbare WPF-Anwendung für Windows 11 x64 mit Dynamic Notch, schwebendem Smart Dock und zentralen Einstellungen. Das Buildziel ist .NET 10 Desktop ab Windows-Build 26100.

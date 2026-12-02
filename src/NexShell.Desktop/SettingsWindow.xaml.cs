@@ -50,8 +50,15 @@ public partial class SettingsWindow : Window
     private void SettingsSwitchState(object sender, RoutedEventArgs e)
     {
         if (sender is not CheckBox check || check.Template?.FindName("SettingsThumb", check) is not FrameworkElement
-            { RenderTransform: TranslateTransform thumb })
+            { RenderTransform: TranslateTransform thumb } element)
             return;
+
+        // WPF can share and freeze transforms declared in a control template.
+        if (thumb.IsFrozen)
+        {
+            thumb = thumb.CloneCurrentValue();
+            element.RenderTransform = thumb;
+        }
 
         double target = check.IsChecked == true ? 16 : 0;
         double previous = thumb.X;

@@ -1,5 +1,9 @@
 # Tests und Messungen
 
+## 0.10.3 · Startkorrektur
+
+Windows 11 x64 Build 26300. Das lokale Protokoll von 0.10.2 dokumentierte eine `InvalidOperationException` in `SettingsSwitchState` beim Laden des Settings Centers. Nach der Korrektur öffnete der Release-Build das Settings Center mit einem neutralen Testprofil und ausgeblendeter Island sowie ausgeblendetem Dock. Das Startprotokoll meldete die Oberflächen als bereit und der Prozess blieb aktiv.
+
 
 ## 0.10.1 · UX Polish
 

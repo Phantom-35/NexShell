@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.10.3 · Startkorrektur
+
+- Das Settings Center verwendet für animierte Schalter eigene, veränderbare WPF-Transforms. Dadurch kann es beim Laden der Schalter geöffnet werden.
+
 ## 0.10.2 · Update-Suche
 
 - Die stabile Update-Suche nutzt den offiziellen GitHub-Endpunkt für das neueste stabile Release. Die optionale Vorabversionssuche nutzt weiterhin die Release-Liste.
