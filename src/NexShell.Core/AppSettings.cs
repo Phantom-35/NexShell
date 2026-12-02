@@ -5,13 +5,14 @@ public enum AccentTone { Jade, Blue, Lilac, Coral, Amber, Neutral }
 
 public sealed record AppSettings
 {
-    public const int CurrentVersion = 10;
+    public const int CurrentVersion = 11;
     public const int MinScale = 80;
     public const int MaxScale = 140;
     public const int MaxPins = 32;
     public const int MaxProfiles = 12;
 
     public int Version { get; init; } = CurrentVersion;
+    public bool WelcomeDismissed { get; init; }
     public bool ShowNotch { get; init; } = true;
     public bool ShowDock { get; init; } = true;
     public bool ReduceMotion { get; init; }

@@ -8,6 +8,10 @@ aliases:
 
 **Stand 2026-12-02.** 0.7.0 ergänzt die Dynamic Island um einen lokalen HTTPS-Dienst mit kurzlebiger Kopplung, Dateiablage und getrennten Sitzungserlaubnissen. Die Smartphone-Oberfläche besteht aus eingebettetem HTML, CSS und JavaScript. Safe Areas, Systemdesign, reduzierte Bewegung, Touch-Ziele, Deutsch und Englisch sind vorgesehen.
 
+## Beta-Hinweis
+
+Der Netzwerk-Scanner gibt Betriebssystemfehler im Settings Center aus. Zum Löschen gespeicherter Verbindungsdaten ist eine separate Bestätigung nötig. Ein HTTPS-Name und das dazu passende, auf dem Mobilgerät bereits vertrauenswürdige Zertifikat bleiben erforderlich. Lokale Namensauflösung allein kann das Browservertrauen nicht herstellen. [Sicherheitsaudit](SECURITY_AUDIT.md)
+
 ## Einrichtung und Bedienung
 
 1. Im **Settings Center → Produktivität → Phone Connect** das Modul aktivieren. Optional den Empfangsordner und die angebotenen Fernsteuerungsfunktionen einstellen.

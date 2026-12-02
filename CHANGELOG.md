@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.10.0 · Beta
+
+- Selbstenthaltendes Windows-x64-Setup für das aktuelle Konto, optionale Verknüpfung und datenerhaltende Deinstallation.
+- Echter Windows-Desktop, per Monitor gelesene Windows-Wallpaper-Quelle, unveränderte Glasqualität und begrenzte Texturwiederverwendung.
+- Überspringbare Ersteinrichtung, manuelle Update-Suche und Diagnoseexport.
+- Engere PresentMon- und Autostart-Vertrauensgrenzen sowie bessere Phone-Connect-Fehlerbehandlung. [Beta-Audit](docs/BETA_AUDIT.md)
+
 ## 0.9.0 · Entwicklungsvorschau
 
 - Core-Audio-Mikrofon-Mute und konfigurierbares Ctrl + Alt + M. Integrierte Datenschutzansicht mit expliziter Kamera-Vorschau.

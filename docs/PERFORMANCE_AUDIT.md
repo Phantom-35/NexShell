@@ -1,0 +1,7 @@
+# Performance-Audit
+
+Stand 2. Dezember 2026. Die früheren **150 MiB Working Set** bleiben ein historischer Richtwert. Stabile Nutzung und Qualität der Glas-, Hover- und Dock-Animationen sind die Kriterien der Beta. Die App erzwingt weder Working-Set-Trims noch Collections.
+
+Begrenzt sind vier dekodierte Wallpaper-Quellen pro Revision und drei bereits gerenderte Texturen je Hülle. Umschalten zwischen vorhandenen Größen verwendet dieselbe gerenderte Qualität. Ein Cache verwirft Einträge beim Wechsel von Material oder Wallpaper. Neue Renderanfragen brechen veraltete Jobs ab. Der Quellpfad wird nur nach Dokumentationssignalen oder geänderter Anzeigegeometrie invalidiert. OBS, Chat, Phone, Kamera und Gaming behalten ihre bisherigen Laufzeitgrenzen.
+
+Die Vergleichsserie verwendet selbstenthaltende x64-Builds desselben Systems, den echten Windows-Desktop, dieselben isolierten Profile, wiederholte Modulwechsel und Ruhephasen. Working Set bezeichnet residente Prozessseiten. Private Bytes sind eine separate Messgröße. Ein erhöhter Working Set nach Interaktion ist allein kein Leck. Gepufferte und reservierte Seiten können im Prozess bleiben. Native Allokationen und DWM-Kosten brauchen getrennte Messwerkzeuge. [Messwerte](TESTING.md) · [Glas-Rendering](RENDERING_RESEARCH.md)

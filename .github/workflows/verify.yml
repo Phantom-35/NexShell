@@ -1,0 +1,29 @@
+name: Verify Windows build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: verify-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    runs-on: windows-2025
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@9f698171ed81b15d1823a05fc7211befd50c8ae0 # v6.0.3
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+      - name: Restore, audit and build
+        run: dotnet build NexShell.slnx -c Release -warnaserror -p:NuGetAudit=true -p:NuGetAuditMode=all
+      - name: Run regression checks
+        run: dotnet run --project tests/NexShell.Tests -c Release --no-build

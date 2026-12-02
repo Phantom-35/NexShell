@@ -35,7 +35,18 @@ public partial class SettingsWindow
         });
         var open = ActionButton(card, "Phone Connect öffnen", () => OpenPhone?.Invoke());
         _readers.Add(s => open.IsEnabled = s.ShowNotch && s.Phone.Enabled);
-        ActionButton(card, "Phone-Verbindungsdaten löschen", () => ClearPhone?.Invoke());
+        var clear = ActionButton(card, "Phone-Verbindungsdaten löschen", () => { });
+        var confirm = ActionButton(card, "Löschen bestätigen", () => { });
+        var cancel = ActionButton(card, "Abbrechen", () => { });
+        void SetConfirmation(bool shown)
+        {
+            clear.Visibility = shown ? Visibility.Collapsed : Visibility.Visible;
+            confirm.Visibility = cancel.Visibility = shown ? Visibility.Visible : Visibility.Collapsed;
+        }
+        SetConfirmation(false);
+        clear.Click += (_, _) => SetConfirmation(true);
+        cancel.Click += (_, _) => SetConfirmation(false);
+        confirm.Click += (_, _) => { SetConfirmation(false); ClearPhone?.Invoke(); };
 
         var advanced = Disclosure(card, "HTTPS und Netzwerk");
         var description = FieldLabel(advanced, "Verwende ein bereits vertrautes Serverzertifikat aus dem persönlichen Windows-Zertifikatspeicher. Akzeptiere keine Browser-Zertifikatswarnung.");
@@ -56,6 +67,9 @@ public partial class SettingsWindow
                 networks.SelectedItem = values.FirstOrDefault(n => n.Address == _value.Phone.Address) ?? values.FirstOrDefault();
                 networkResult.Text = values.Length == 0 ? Ui.Text("Kein passendes privates Windows-Netzwerk.") : "";
             }
+            catch (Exception ex) when (ex is System.Net.NetworkInformation.NetworkInformationException
+                or System.Runtime.InteropServices.COMException or InvalidOperationException)
+            { networkResult.Text = Ui.Text("Private Netzwerke konnten nicht ermittelt werden."); }
             finally { scan.IsEnabled = true; }
         };
 

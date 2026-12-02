@@ -6,6 +6,10 @@ Notch und Dock teilen eine ruhige, kompakte Formensprache. Die Notch hebt einen 
 
 Neutral ist der Standardakzent. Graphit, gebrochenes Weiß und leichte Silbertöne dominieren Flächen und Bedienelemente. App-Icons und Cover behalten ihre Farben. Die Island bildet eine durchgehende optische Hülle. Ein Radius mit beleuchtetem Rand und unterschiedlicher Materialstärke fasst die App-Module zusammen. Am Dock liegen Symbole frei auf einer gemeinsamen Fläche. Selten benötigte Regler werden aufgeklappt. [Redesign](VISUAL_REDESIGN.md) · [Rendering](RENDERING_RESEARCH.md)
 
+## Echte Desktop-Hülle
+
+Material bleibt auf Island und Dock begrenzt. Die Windows-Wallpaper-Textur dient ausschließlich zur Gestaltung der bestehenden Hülle. Verfügbare Bildschirmbereiche und Kontrastmodi bleiben maßgeblich. Eine Senkung des Speichers rechtfertigt keine reduzierte Glasqualität oder zusätzliche Hover-Zeit. [Rendering](RENDERING_RESEARCH.md)
+
 ## Integrierte Module
 
 Island First und Dock Second sind UI-Verträge. Widgets teilen die Glasschicht, den Header, die Bewegungsoptionen und den Rückweg zur Medienansicht. Eine flache Liste führt zu Ansichten mit gruppiertem Kalendertext, tabellarischen Weltzeiten, kompakten Wetterzeilen und einem fokussierten Timer mit Fortschrittsanzeige. Die Höhen folgen dem Inhalt innerhalb definierter Grenzen. Längere Listen scrollen in derselben Hülle. Farben kommen aus den vorhandenen Rollen. Aktive Medien und Timer können im kompakten Header nebeneinander erscheinen.

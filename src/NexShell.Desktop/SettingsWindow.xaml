@@ -114,6 +114,13 @@
                     <StackPanel x:Name="OverviewPage">
                         <TextBlock Text="{DynamicResource Ui.DesktopOverview}" Style="{StaticResource PageTitle}" />
                         <TextBlock Text="{DynamicResource Ui.ManageTheOverlaysAndSee}" Style="{StaticResource SecondaryText}" />
+                        <Border x:Name="Welcome" Style="{StaticResource Card}" Margin="0,16,0,0" Visibility="Collapsed">
+                            <StackPanel>
+                                <TextBlock Text="{DynamicResource Ui.BetaWelcome}" Style="{StaticResource SectionTitle}" />
+                                <TextBlock Text="{DynamicResource Ui.BetaWelcomeBody}" Style="{StaticResource SecondaryText}" TextWrapping="Wrap" Margin="0,4,0,9" />
+                                <Button HorizontalAlignment="Left" Content="{DynamicResource Ui.BetaWelcomeDismiss}" Click="Welcome_Click" />
+                            </StackPanel>
+                        </Border>
                         <Border Style="{StaticResource Card}" Margin="0,20,0,0">
                             <Grid>
                                 <Grid.ColumnDefinitions>

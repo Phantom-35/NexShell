@@ -45,6 +45,10 @@ Phase 7 konkretisiert die bisherige Netzwerkplanung. Die Anwendung verlangt vorh
 - Dateioperationen bleiben auf ausdrücklich ausgewählte Freigaben und ein definiertes Ziel begrenzt. Server und UI prüfen Berechtigung je Aktion, Dateigrößen, Mengen, Zielpfade und Kollisionen. Abgebrochene Übertragungen geben temporäre Dateien und Ressourcen frei.
 - Gerätesteuerung erlaubt nur fest definierte Medien- und Präsentationsaktionen für ein freigegebenes Ziel. Remote-Shell und beliebige Befehlsausführung sind ausgeschlossen. OBS, Wetter, Songtexte oder Chats erhalten eine eigene Aktivierung und geprüfte Datenquellen.
 
+## Beta-Verteilung
+
+Der Installer enthält ausschließlich den Release-Publish und Lizenzhinweise. Die Deinstallation löscht Benutzerdaten nur auf ausdrückliche Anforderung und anhand bekannter Ziele. Die Update-Suche ist manuell und öffnet eine fest begrenzte offizielle Release-Adresse. [Sicherheits-Audit](SECURITY_AUDIT.md) · [Updates](UPDATE_SYSTEM.md)
+
 ## Freigabekriterien
 
 - Phase 1 braucht keine erhöhten Rechte, öffnet keine Netzwerk-Listener und kann auch nach Modulfehlern über den Infobereich beendet werden.

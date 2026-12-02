@@ -37,7 +37,8 @@ public static class UserStartup
         else
         {
             using var key = Registry.CurrentUser.OpenSubKey(RunKey, writable: true);
-            key?.DeleteValue(Entry, throwOnMissingValue: false);
+            if (key?.GetValue(Entry) is string value && StringComparer.OrdinalIgnoreCase.Equals(value, Command))
+                key.DeleteValue(Entry, throwOnMissingValue: false);
         }
     }
 }

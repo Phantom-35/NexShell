@@ -71,6 +71,8 @@ using NexShell.Core;
     ("Frame averages and slowest percentile require sufficient samples", GamingTests.Frames),
     ("Bounded histories, benchmark summary, and warning hysteresis", GamingTests.Session),
     ("Gaming alerts preserve higher-priority requests and file drops", GamingTests.Priority),
+    ("Existing settings migration suppresses first-launch onboarding", BetaSettings),
+    ("Official update metadata validates tags, source, channel, and release ordering", BetaReleases),
     ("Privacy defaults, microphone shortcut and profile exclusion", PrivacyTests.Defaults),
     ("Stream confirmation expires and does not override active interaction", PrivacyTests.Confirmations),
     ("RTSS snapshots match the process, validate bounds and expire", PrivacyTests.Frames),
@@ -1096,6 +1098,43 @@ static void Equal<T>(T expected, T actual)
 {
     if (!EqualityComparer<T>.Default.Equals(expected, actual))
         throw new Exception($"Expected {expected}, got {actual}.");
+}
+
+static void BetaSettings() => WithStore((folder, store) =>
+{
+    Equal(false, store.Load().Value.WelcomeDismissed);
+    File.WriteAllText(Path.Combine(folder, "settings.json"), """
+        {"version":10,"theme":"Light","showDock":false,"pins":["C:\\Windows\\notepad.exe"],"privacy":{"camera":false},"gaming":{"fpsSource":"Rtss"}}
+        """);
+    var previous = store.Load().Value;
+    Equal(true, previous.WelcomeDismissed);
+    Equal(false, previous.ShowDock);
+    Equal(AppearanceMode.Light, previous.Theme);
+    Equal(FpsProvider.Rtss, previous.Gaming.FpsSource);
+    store.Save(previous);
+    Equal(true, store.Load().Value.WelcomeDismissed);
+});
+
+static void BetaReleases()
+{
+    var json = System.Text.Encoding.UTF8.GetBytes("""
+        [
+          {"tag_name":"v9.0.0","draft":true,"prerelease":false},
+          {"tag_name":"v8.00.0","draft":false,"prerelease":false},
+          {"tag_name":"//example.invalid/","draft":false,"prerelease":false},
+          {"tag_name":"v0.11.0-beta.2","draft":false,"prerelease":true},
+          {"tag_name":"v0.11.0-beta.3","draft":false,"prerelease":true},
+          {"tag_name":"v0.10.0","draft":false,"prerelease":false,"html_url":"https://example.invalid","body":"plain text"},
+          {"tag_name":"v0.9.0","draft":false,"prerelease":false}
+        ]
+        """);
+    var current = new Version(0, 10, 0);
+    var stable = ReleaseInfo.Select(json, current, installedPreview: true, includePreviews: false);
+    Equal("v0.10.0", stable?.Tag);
+    Equal("https://github.com/Phantom-35/NexShell/releases/tag/v0.10.0", stable?.Page.AbsoluteUri);
+    Equal("plain text", stable?.Notes);
+    Equal("v0.11.0-beta.3", ReleaseInfo.Select(json, current, installedPreview: false, includePreviews: true)?.Tag);
+    Equal<ReleaseInfo?>(null, ReleaseInfo.Select(json, current, installedPreview: false, includePreviews: false));
 }
 
 sealed class WeatherFixture : HttpMessageHandler

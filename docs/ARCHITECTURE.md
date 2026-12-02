@@ -81,6 +81,10 @@ Die Overlays sind transparente, nicht aktivierende Toolfenster mit deckenden ode
 
 `PrivacyWorkspace` verwendet den Core-Audio-Endpunktadapter für Eingabe und besitzt die explizite OBS-Sitzung. `PrivacyPanel` ist Teil des bestehenden Modulhosts und verwaltet den Kamera-Lifecycle. `WebcamPreview` hält einen wiederverwendeten CPU-Puffer und gibt WinRT-Capture und FrameReader beim Schließen frei. `ObsClient` kapselt Authentifizierung, den erlaubten Request-Satz und begrenzte WebSocket-Nachrichten. `ChatWorkspace` besitzt einen abbrechbaren, begrenzten Hintergrundkanal. `RtssFrames` liest lokale SDK-Daten ohne Schreibrecht. [Datenschutz](PRIVACY.md) · [OBS](OBS_INTEGRATION.md) · [Chat](CHAT_INTEGRATIONS.md)
 
+## Beta-Start und Verteilung
+
+Der Produktivpfad verwendet das Standardprofil. Eine explizite Entwickleroption trennt Vorschauprofile und deaktiviert dort Autostart-Eingriffe. Windows-Wallpaper kommt lesend aus Shell-COM. Revisions- und hüllenbezogene Caches begrenzen Dekodierung und Texturarbeit. Schema 11 trägt den Status der Ersteinrichtung. [Installer](INSTALLER.md) · [Audit](BETA_AUDIT.md)
+
 ## Einstellungen und Daten
 
 Versioniertes JSON in `%LOCALAPPDATA%/NexShell/` speichert Präferenzen und Pins. Der Settings-Dienst validiert die Werte. Der Dispatcher fasst Änderungen für 350 ms zusammen und schreibt eine kleine temporäre Datei am selben Ort. Der Speichervorgang ersetzt die Hauptdatei erst nach erfolgreichem Schreiben. Bei Lesefehlern verwendet die App eine gültige Sicherung oder Standardwerte. Neuere Schema-Versionen bleiben erhalten und die Sitzung bleibt bedienbar.

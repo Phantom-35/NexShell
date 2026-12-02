@@ -41,15 +41,15 @@ public sealed class FrameCapture : IDisposable
         try
         {
             if (!AppSettings.IsExecutablePath(path) || !LocalFile(path)) { Error = "PresentMon-Datei ungültig"; return; }
-            // The input stays locked through the verified copy. The executable starts
-            // in a private staging directory without any files adjacent to the input.
-            using var verified = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
-            if (verified.Length != 980320 || Convert.ToHexString(await SHA256.HashDataAsync(verified, token).ConfigureAwait(false)) != ExpectedSha256)
+            if (new FileInfo(path).Length != 980320)
             { Error = "PresentMon-Datei entspricht nicht der geprüften Version 2.6.0"; return; }
-            token.ThrowIfCancellationRequested();
             staging = Directory.CreateTempSubdirectory("NexShell-PresentMon-").FullName;
             stagedPath = Path.Combine(staging, "PresentMon-2.6.0-x64.exe");
+            // File.Copy keeps Windows zone information. Verify and hold the exact staged image used by the launcher.
             File.Copy(path, stagedPath, overwrite: false);
+            using var verified = new FileStream(stagedPath, FileMode.Open, FileAccess.Read, FileShare.Read);
+            if (verified.Length != 980320 || Convert.ToHexString(await SHA256.HashDataAsync(verified, token).ConfigureAwait(false)) != ExpectedSha256)
+            { Error = "PresentMon-Datei entspricht nicht der geprüften Version 2.6.0"; return; }
             token.ThrowIfCancellationRequested();
             tool.StartInfo = Launcher(stagedPath, "--process_id", pid.ToString(CultureInfo.InvariantCulture), "--session_name", session,
                 "--output_stdout", "--no_console_stats", "--v1_metrics", "--no_track_input", "--no_track_gpu", "--no_track_display",

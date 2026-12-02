@@ -2,6 +2,10 @@
 
 Stand 2026-12-02. API-Dokumentation belegt die Schnittstellen. Beobachtungen aus lokalen Proben gelten für die hier genannte Umgebung.
 
+## Erkenntnisse aus Phase 10
+
+IDesktopWallpaper liefert Pfad, Bounds und Layout ohne Bildschirmaufnahme. Die eigene Hüllentextur bleibt begrenzt und orientiert sich am jeweiligen Monitor. Inno Setup und Self-contained Publish erfüllen den Benutzerpfad. Der Update-Client prüft begrenzte GitHub-Metadaten. [Audit](BETA_AUDIT.md) · [Deployment](DEPLOYMENT.md)
+
 ## Erkenntnisse aus Phase 9
 
 Windows Core Audio liefert Mute und Endpunktwechsel. Berechtigungen und Zugriffshistorien liefern keinen belastbaren globalen Echtzeitstatus für fremde Aufnahmearten. MediaCapture mit SharedReadOnly liefert ausdrücklich gezogene Video-Frames. Ein gemeinsamer Puffer begrenzt dessen Allokationen. OBS nutzt v5-Loopback ohne eigenen Server. Twitch EventSub und YouTube Live-Daten benötigen autorisierte Nutzer-Tokens. RTSS stellt eine veröffentlichte lesbare v2-Mapping-Struktur bereit. Eine externe Installation und ihre Anwendungskompatibilität bleiben Voraussetzungen. [Datenschutz](PRIVACY.md) · [OBS](OBS_INTEGRATION.md) · [Chat](CHAT_INTEGRATIONS.md) · [FPS](HARDWARE_MONITORING.md)

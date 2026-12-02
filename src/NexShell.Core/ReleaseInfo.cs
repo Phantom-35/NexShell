@@ -1,0 +1,44 @@
+using System.Text.Json;
+using System.Text.RegularExpressions;
+
+namespace NexShell.Core;
+
+public sealed record ReleaseInfo(string Tag, Version Version, bool Preview, int PreviewNumber, string Notes)
+{
+    public Uri Page => new("https://github.com/Phantom-35/NexShell/releases/tag/" + Uri.EscapeDataString(Tag));
+
+    public static ReleaseInfo? Select(ReadOnlyMemory<byte> json, Version installed, bool installedPreview, bool includePreviews)
+    {
+        if (json.Length is 0 or > 524288) throw new InvalidDataException("Release metadata size is outside the expected range.");
+        using var document = JsonDocument.Parse(json, new JsonDocumentOptions { MaxDepth = 24 });
+        if (document.RootElement.ValueKind != JsonValueKind.Array) throw new InvalidDataException("Release metadata must be an array.");
+        return document.RootElement.EnumerateArray().Take(20).Select(Parse).OfType<ReleaseInfo>()
+            .Where(item => (includePreviews || !item.Preview) &&
+                (item.Version > installed || item.Version == installed && installedPreview && !item.Preview))
+            .OrderByDescending(item => item.Version)
+            .ThenBy(item => item.Preview)
+            .ThenByDescending(item => item.PreviewNumber)
+            .FirstOrDefault();
+    }
+
+    private static ReleaseInfo? Parse(JsonElement item)
+    {
+        if (item.ValueKind != JsonValueKind.Object || !item.TryGetProperty("draft", out var draft) || draft.ValueKind != JsonValueKind.False
+            || !item.TryGetProperty("prerelease", out var preview) || preview.ValueKind is not (JsonValueKind.True or JsonValueKind.False)
+            || !item.TryGetProperty("tag_name", out var tag) || tag.ValueKind != JsonValueKind.String
+            || tag.GetString() is not { Length: > 0 and <= 48 } name)
+            return null;
+        var match = TagPattern.Match(name);
+        if (!match.Success || !Version.TryParse(match.Groups[1].Value, out var version)
+            || match.Groups[2].Success != preview.GetBoolean())
+            return null;
+        int.TryParse(match.Groups[3].Value, out int number);
+        var notes = item.TryGetProperty("body", out var body) && body.ValueKind == JsonValueKind.String ? body.GetString() ?? "" : "";
+        notes = new string(notes.Take(880).Where(c => !char.IsControl(c) || c is '\n' or '\t')
+            .Where(c => c is not (>= '\u202a' and <= '\u202e' or >= '\u2066' and <= '\u2069')).ToArray());
+        return new(name, version, preview.GetBoolean(), number, notes);
+    }
+
+    private static readonly Regex TagPattern = new(@"\Av?((?:0|[1-9][0-9]{0,5})\.(?:0|[1-9][0-9]{0,5})\.(?:0|[1-9][0-9]{0,5}))(?:-(beta|rc)(?:\.([1-9][0-9]{0,5}))?)?\z",
+        RegexOptions.CultureInvariant | RegexOptions.NonBacktracking);
+}

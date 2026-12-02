@@ -2,6 +2,15 @@
 
 Die Phase gibt den geplanten Lieferzeitpunkt an. **Dokumentiert** bedeutet, dass es eine öffentliche Schnittstelle oder einen etablierten lokalen Ansatz gibt. **Bedingt** markiert ein offenes Geräte-, Rechte-, Datenquellen- oder Plattformproblem. **Offen** erfordert einen Machbarkeitsnachweis vor einer Zusage. Für den geprüften lokalen Umfang siehe [Technische Recherche](TECHNICAL_RESEARCH.md).
 
+## Beta 0.10.0
+
+| Funktion | Stand |
+| --- | --- |
+| Windows-Desktop | Native Overlays, lesendes Windows-Material, kein Test-Wallpaper im App-Code. |
+| Installer und Update | Benutzer-Setup mit Runtime und Uninstaller, manuelle offizielle Release-Suche. |
+| Ersteinrichtung und Diagnose | Optionale Willkommen-Karte, lokaler Export technischer Felder. |
+| Abnahme | [Praktische Windows- und Hardware-Matrix](MANUAL_ACCEPTANCE.md). |
+
 ## Phase 9 · Privacy und Streaming
 
 | Funktion | Stand |

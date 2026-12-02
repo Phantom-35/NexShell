@@ -1,6 +1,27 @@
 # Tests und Messungen
 
 
+## Phase 10 · Beta und Installer
+
+- Windows 11 x64 Build 26300. .NET SDK 11.0.100 und Microsoft .NET, Desktop und ASP.NET Core 10.0.15. Windows-Release-Build ohne Warnungen und Fehler. 74 automatisierte Fälle einschließlich Phone-TLS, OBS-Loopback, Onboarding-Migration und Update-Validierung. NuGet Audit sah keine bekannten Paket-Advisories.
+- Vergleich und Installationsprüfung liefen ohne künstliches Hintergrundfenster. Beide Overlay-HWNDs waren sichtbar, der Wallpaper-Pfad und das Taskleisten-HWND blieben gleich. Das installierte QA-Paket startete seine beiden Overlays und zeigte im frischen Profil die Willkommen-Karte. Nach dem Schließen blieb sie beim Neustart ausgeblendet. In einem migrierten 0.9.0-Profil blieb sie ebenfalls geschlossen. Der zweite Prozess aktivierte die vorhandene Settings-Instanz und beendete sich.
+- Windows-Setup mit eigenem QA-AppId, Programmpfad, Startmenü-/Desktop-Einträgen und Testprofil. Neuinstallation von 0.9.0, Upgrade auf 0.10.0, Schutz vor Downgrade, geordneter Stopp, erneuter Start und anschließende Deinstallation bestanden. Der Startmenü-Link adressierte direkt NexShell.exe. Der QA-Uninstaller entfernte seine Registrierung, Dateien, beide Verknüpfungen und ausschließlich seinen Run-Eintrag. Der Profilmarker und die im Testprofil gespeicherte Konfiguration blieben erhalten. Interaktive Datenlöschung und ein echter Anmeldezyklus waren nicht Bestandteil dieses Laufs.
+- Die manuelle Update-Suche erreichte auf dem Windows-Desktop die offizielle GitHub-API. Das Repository lieferte eine leere Release-Liste. Die UI zeigte deshalb keinen verfügbaren Download an. Entwurf, Kanalwahl, Downgrade und fremde URLs wurden mit lokalen Metadatenfällen geprüft.
+- Echte ETW-Erfassung ist für den vorliegenden Standardbenutzer weiterhin nicht abgenommen. Der PresentMon-CSV-Replay und der RTSS-Provider mit kontrollierten Daten bleiben getrennt von Spielmessungen. Reales iOS, Android, PowerPoint, Live-OBS, Kamera, Mikrofon und autorisierte Chat-Konten bleiben offen. [Vollständige Abnahmematrix](MANUAL_ACCEPTANCE.md)
+
+### Vergleich 0.9.0 / 0.10.0
+
+Selbstenthaltende Builds mit je rund 137 Sekunden auf demselben tatsächlichen Desktop. 55 Sekunden Leerlauf, 18 Wechsel zwischen Datenschutz und Medien, Dock-Hover und 55 Sekunden Ruhe. Die CPU-Angabe ist die kumulierte Prozesszeit seit Programmstart. Messpunkte stammen aus einem einzelnen Lauf je Version.
+
+| Zustand | Working Set 0.9.0 / 0.10.0 | Private Bytes 0.9.0 / 0.10.0 | CPU 0.9.0 / 0.10.0 | GDI / USER 0.9.0 → 0.10.0 |
+| --- | ---: | ---: | ---: | --- |
+| Fenster bereit, je ca. 1,2 s | 188,1 / 189,7 MiB | 108,8 / 111,2 MiB | 1,22 / 1,31 s | 46 / 58 → 46 / 59 |
+| Leerlauf, ca. 57 s | 202,8 / 204,6 MiB | 113,2 / 116,2 MiB | 1,53 / 1,61 s | 82 / 49 → 82 / 51 |
+| Nach 18 Wechseln | 244,0 / 240,5 MiB | 172,1 / 156,5 MiB | 8,50 / 7,48 s | 82 / 55 → 82 / 52 |
+| Nach erneuter Ruhe | 239,9 / 241,5 MiB | 170,7 / 156,6 MiB | 8,55 / 11,52 s | 82 / 49 → 82 / 55 |
+
+Der zuletzt gemeldete Managed Heap lag bei 11,3 / 9,2 MiB. GC-Commit am Ende 30,5 / 31,7 MiB. Private Bytes waren in der Beta nach den Wechseln 15,6 MiB niedriger. Im Ruheabschnitt enthielt die Beta zusätzliche Prozess-CPU-Zeit. Aus dieser Einzelreihe lässt sich weder ein genereller CPU-Vorteil noch Leckfreiheit ableiten. DWM-, GPU- und native Allokationskosten müssen separat erhoben werden. Die Qualitätseinstellungen wurden für den Vergleich beibehalten. [Performance-Audit](PERFORMANCE_AUDIT.md)
+
 ## Phase 9 · Privacy und Streaming
 
 ### Baseline und automatisierte Prüfungen

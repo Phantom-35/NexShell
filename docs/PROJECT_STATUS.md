@@ -1,8 +1,10 @@
 # Projektstatus
 
-**Stand 2026-12-02.** 0.9.0 ergänzt Datenschutz, Streaming und RTSS als Entwicklungsvorschau. Der zuvor veröffentlichte Stand 0.8.0 ist als Commit `d3291cb` nachvollziehbar. [Datenschutz](PRIVACY.md) · [Streaming](STREAMING.md) · [Gaming](GAMING.md) · [Phone Connect](PHONE_CONNECT.md)
+**Stand 2026-12-02.** 0.10.0 bereitet eine installierbare Beta vor. Der Ausgangsstand 0.9.0 ist als a57c894 nachvollziehbar. [Beta-Audit](BETA_AUDIT.md) · [Installer](INSTALLER.md) · [Offene Abnahme](MANUAL_ACCEPTANCE.md)
 
 ## Erledigt
+
+- Windows-Setup pro Konto, selbstenthaltender x64-Publish, reproduzierbarer Build, Startmenü, Ersteinrichtung, Update-Hinweis und Diagnoseexport. Praktische QA-Installation, Upgrade, Downgrade-Schutz und Deinstallation mit Datenerhalt. [Installer](INSTALLER.md) · [Tests](TESTING.md)
 
 - Ausführbare WPF-Anwendung für Windows 11 x64 mit Dynamic Notch, schwebendem Smart Dock und zentralen Einstellungen. Das Buildziel ist .NET 10 Desktop ab Windows-Build 26100.
 - Instanzschutz mit Wiederöffnen des vorhandenen Settings Centers, Tray, geordnetem Beenden, lokalem Logging und wiederherstellbaren Einstellungen.
@@ -10,7 +12,7 @@
 - Unabhängige Monitorwahl, Positionierung im Arbeitsbereich, Dock-Ausrichtung unten links, mittig oder rechts und bis zu 32 Pins mit Überlauf. Die Windows-Taskleiste bleibt im Koexistenzmodus. [Smart Dock](SMART_DOCK.md)
 - Konfigurierbare systemweite Kürzel mit Konfliktmeldung, expliziter Autostart für den aktuellen Benutzer und Layout-/Gesamtreset. [Customization](CUSTOMIZATION.md)
 - Dateiablage per Windows-Drag-and-drop, optionaler verschlüsselbarer Zwischenablageverlauf, Notizen mit Autosave und Aufgaben mit Notch-Erinnerungen. In 0.5.1 sind die Produktivitätsansichten über die Island, Einstellungen und optionale globale Kürzel erreichbar. [Productivity](PRODUCTIVITY.md)
-- Release-Build mit 0 Warnungen und 0 Fehlern sowie 72 bestandenen Prüfungen, einschließlich der echten Loopback-TLS-Verbindung und beider Transferrichtungen. [Tests und Messungen](TESTING.md)
+- Release-Build mit 0 Warnungen und 0 Fehlern sowie 74 bestandenen Prüfungen, einschließlich der echten Loopback-TLS-Verbindung und beider Transferrichtungen. [Tests und Messungen](TESTING.md)
 - Gaming-Island, lokale Hardware- und Messsitzungen sowie optionale PresentMon-Quelle. [Messquellen](HARDWARE_MONITORING.md)
 - Datenschutzansicht mit Standardmikrofon-Steuerung, lokaler Kameravorschau, OBS-v5-Client und autorisierten Chat-Adaptern. [Datenschutz](PRIVACY.md) · [Streaming](STREAMING.md)
 - Phone Connect mit lokaler WPF-Ansicht, privatem HTTPS, sitzungsgebundenen Transfers und lokal begrenzter Fernsteuerung. [Sicherheitsmodell](PHONE_CONNECT_SECURITY.md)
@@ -27,7 +29,7 @@
 | Bedienbarkeit | Komplettdurchlauf mit Narrator und Windows-Kontrastdesigns. |
 | Medien und Hardware | Spotify, Notebook-Akku und Helligkeit, physisches Bluetooth-Pair und Standby/Wiederaufnahme auf geeigneter Hardware abnehmen. |
 | Windows-Shell | AppBar und Taskleisten-Ersatz sind Untersuchungen. Für eine optionale Änderung fehlen der live geprüfte Rückbau und eine geeignete Testumgebung. |
-| Performance | Phase 6 ergänzt den direkten Vergleich mit 0.5.1, einen Lauf mit 24 Widget-Wechseln, Managed-Heap-Zeitreihe sowie GPU-Engine-Stichproben. Phase 7 ergänzt Windows-Stichproben ohne Listener und einen separaten TLS-Integrationslauf. Phase 8 ergänzt einen zweiminütigen Desktop-Lauf mit 12 Modul- und Sitzungswechseln. 200,0 MiB Working Set bei deaktiviertem Monitoring und 273,5 MiB nach Interaktion und erneuter Deaktivierung. Phase 9 ergänzt eine rund vierminütige Serie und 24 Modulwechsel. Phase 9 misst 200,4 MiB Working Set zu Beginn und 273,8 MiB nach Interaktion und Ruhe. Private Bytes sinken in der Ruhephase um 64,4 MiB. Das Ziel von 150 MiB, mehrstündige Reihen, native Allokationen und DWM-/GPU-Framezeiten bleiben offen. [Messwerte](TESTING.md) |
+| Performance | Phase 6 ergänzt den direkten Vergleich mit 0.5.1, einen Lauf mit 24 Widget-Wechseln, Managed-Heap-Zeitreihe sowie GPU-Engine-Stichproben. Phase 7 ergänzt Windows-Stichproben ohne Listener und einen separaten TLS-Integrationslauf. Phase 8 ergänzt einen zweiminütigen Desktop-Lauf mit 12 Modul- und Sitzungswechseln. 200,0 MiB Working Set bei deaktiviertem Monitoring und 273,5 MiB nach Interaktion und erneuter Deaktivierung. Phase 9 ergänzt eine rund vierminütige Serie und 24 Modulwechsel. Phase 9 misst 200,4 MiB Working Set zu Beginn und 273,8 MiB nach Interaktion und Ruhe. Private Bytes sinken in der Ruhephase um 64,4 MiB. 150 MiB Working Set ist ein historischer Richtwert. Mehrstündige Reihen und native Allokationen bleiben offen. [Beta-Performance](PERFORMANCE_AUDIT.md) [Messwerte](TESTING.md) |
 | Integrationen mit erhöhtem Aufwand | Windows-HUD-Unterdrückung, Taskleisten-Ersatz, systemweite Datenschutzindikatoren gesondert bewerten. Phone Connect benötigt reale Smartphone-Browser- und Fernsteuerungsabnahme. |
 
-Die Nutzerabnahme der Vorschau 0.9.0 steht aus. Phase 10 benötigt einen separaten Entwicklungsauftrag. Die Roadmap und die technische Recherche halten die offenen Arbeiten fest. [Roadmap](ROADMAP.md) · [Technische Recherche](TECHNICAL_RESEARCH.md)
+Die Nutzerabnahme der Beta 0.10.0 und eine Freigabe für Installer-Veröffentlichung stehen aus. Phase 11 benötigt einen separaten Entwicklungsauftrag. Die Roadmap und die technische Recherche halten die offenen Arbeiten fest. [Roadmap](ROADMAP.md) · [Technische Recherche](TECHNICAL_RESEARCH.md)

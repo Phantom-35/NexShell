@@ -10,14 +10,9 @@ namespace NexShell.Desktop;
 
 public partial class App : Application
 {
-    private readonly string _profile = GetProfileDirectory();
+    private string _profile = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "NexShell");
+    private bool _preview;
 
-    private static string GetProfileDirectory()
-    {
-        string? preview = Environment.GetEnvironmentVariable("NEXSHELL_PROFILE_DIRECTORY");
-        return preview is not null && Path.IsPathFullyQualified(preview) ? preview
-            : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "NexShell");
-    }
     private readonly DispatcherTimer _saveTimer = new(DispatcherPriority.Background) { Interval = TimeSpan.FromMilliseconds(350) };
     private AppSettings _settings = new();
     private IReadOnlyList<Display> _displays = [];
@@ -50,6 +45,13 @@ public partial class App : Application
         try
         {
             bool background = e.Args.Contains("--background", StringComparer.OrdinalIgnoreCase);
+            if (Array.IndexOf(e.Args, "--preview-profile") is int index && index >= 0)
+            {
+                if (index + 1 >= e.Args.Length || !Path.IsPathFullyQualified(e.Args[index + 1]))
+                    throw new ArgumentException("Expected an absolute developer profile directory.");
+                _profile = Path.GetFullPath(e.Args[index + 1]);
+                _preview = true;
+            }
             _instance = new SingleInstance();
             if (!_instance.IsOwner)
             {
@@ -100,7 +102,8 @@ public partial class App : Application
             _dock.GameTargetChanged += _gaming.SelectTarget;
             _signals = new DesktopSignals();
             _signals.DisplaysChanged += () => Queue(RefreshDisplays);
-            _signals.AppearanceChanged += () => Queue(() => { GlassTexture.RefreshWallpaper(); Render(); });
+            _signals.AppearanceChanged += () => Queue(Render);
+            _signals.WallpaperChanged += () => Queue(() => { GlassTexture.RefreshWallpaper(); Render(); });
             _signals.Suspending += () => Queue(() => { _gaming.Suspend(true); _privacy.StopPreview(); });
             _signals.SessionLocked += () => Queue(_privacy.StopPreview);
             _signals.Resumed += () => Queue(() =>
@@ -147,7 +150,9 @@ public partial class App : Application
 
     private void RefreshDisplays()
     {
-        _displays = NativeWindows.GetDisplays();
+        var displays = NativeWindows.GetDisplays();
+        if (!_displays.SequenceEqual(displays)) GlassTexture.RefreshWallpaper();
+        _displays = displays;
         Render();
     }
 
@@ -181,7 +186,7 @@ public partial class App : Application
             return;
         if (_settingsWindow is null)
         {
-            var window = new SettingsWindow();
+            var window = new SettingsWindow(_preview);
             window.Changed += Change;
             window.ToggleNotch += () => _notch?.ToggleExpanded();
             window.MediaControl += action => _notch?.Use(action);
@@ -280,6 +285,7 @@ public partial class App : Application
 
     private bool ReadStartup()
     {
+        if (_preview) return false;
         try { return UserStartup.IsEnabled(); }
         catch (Exception ex) when (ex is UnauthorizedAccessException or IOException or InvalidOperationException or System.Security.SecurityException)
         {
@@ -290,6 +296,7 @@ public partial class App : Application
 
     private void ConfigureStartup(bool enabled)
     {
+        if (_preview) return;
         try { UserStartup.SetEnabled(enabled); }
         catch (Exception ex) when (ex is UnauthorizedAccessException or IOException or InvalidOperationException or System.Security.SecurityException)
         {
@@ -320,7 +327,7 @@ public partial class App : Application
             return;
         }
         if (_startupEnabled) ConfigureStartup(false);
-        Change(new AppSettings());
+        Change(new AppSettings { WelcomeDismissed = true });
     }
 
     private void Change(AppSettings settings)

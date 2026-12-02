@@ -9,11 +9,5 @@ if (!(Test-Path -LiteralPath $exe)) {
     throw 'Release-Build fehlt. Im Projektordner dotnet build NexShell.slnx -c Release ausführen.'
 }
 
-$previous = $env:NEXSHELL_PROFILE_DIRECTORY
-try {
-    $env:NEXSHELL_PROFILE_DIRECTORY = Join-Path $env:LOCALAPPDATA 'NexShell-Preview-0.9.0'
-    Start-Process -FilePath $exe
-}
-finally {
-    $env:NEXSHELL_PROFILE_DIRECTORY = $previous
-}
+$profile = Join-Path $env:LOCALAPPDATA 'NexShell-Preview-0.10.0'
+Start-Process -FilePath $exe -ArgumentList @('--preview-profile', ('"' + $profile + '"'))

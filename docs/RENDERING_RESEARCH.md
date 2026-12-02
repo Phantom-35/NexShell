@@ -22,6 +22,10 @@
 
 **Einordnung.** Die Vorschau liefert räumlich variierende Abtastung und eine animierbare optische Kante. Das Ergebnis ist ein eigener Windows/WPF-Materialpfad mit begrenzter Hintergrundquelle. Es nutzt keine Apple-Ressourcen, keine fremden Fensterpuffer und keine Bildschirmaufzeichnung im Produkt. [Visueller Bericht](VISUAL_REDESIGN.md)
 
+## Beta · Windows-Wallpaper
+
+Der reguläre Start kennt keinen Demo-Hintergrund. Die bestehende Glashülle berechnet optische Kanten aus einer lesend erhaltenen Windows-Wallpaper-Quelle pro Monitor. Windows liefert den Layoutmodus. Fremde Fenster bleiben durch die vorhandene Transparenz sichtbar. Dynamische Brechung und Erfassung fremder Fensterinhalte sind außerhalb dieses Pfads. [Beta-Audit](BETA_AUDIT.md)
+
 ## Phase 6 · Widgets in derselben Glashülle
 
 Die Widget-Ansichten verwenden den vorhandenen Island-Host, das vorhandene Material und seine Bewegungsoption. Wechsel und Größenänderungen erzeugen dieselben Glas-Abtastungen wie andere Änderungen der Hülle. Wetterzeilen, Weltzeit und Countdown aktualisieren Text und Daten innerhalb des Layouts. Der sekündliche Countdown animiert die Glasschicht nicht. Rechnerlast und Grenzen der Phase-6-Desktop-Stichprobe stehen im Teststand. [Tests und Messungen](TESTING.md#phase-6--integrated-widgets) · [Widget-Architektur](WIDGETS.md)

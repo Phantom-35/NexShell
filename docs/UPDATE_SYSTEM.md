@@ -1,0 +1,5 @@
+# Update-Hinweis
+
+Stand 2. Dezember 2026. **Settings Center → Allgemein → Updates** fragt GitHub auf ausdrückliche Aktion über HTTPS ab. Ohne Klick gibt es keinen Update-Netzwerkzugriff. Die App verwendet nur die Release-Metadaten von Phantom-35/NexShell, begrenzt Zeit und Datenmenge und rendert Notizen als Text. Entwürfe bleiben unsichtbar. Vorabversionen werden nur für den gewählten Suchlauf einbezogen. Das Ziel des Browsers entsteht aus einem validierten Tag und der fest vorgegebenen Release-Adresse.
+
+**Offizielle Release-Seite öffnen** startet nur den Standardbrowser für die gewählte Seite. Download und Setup erfordern eine eigene Nutzerauswahl. Der Client führt keine heruntergeladenen Dateien aus. Die Integritätsprüfung per SHA-256 wird getrennt von Herkunft und Authenticode betrachtet. Vor automatisierter Installation wären ein vertrauenswürdig signierter Updatepfad, Ablehnung von Downgrades, validierte Artefaktgrenzen und überprüfter Rückbau erforderlich. [GitHub Releases API](https://docs.github.com/rest/releases/releases) · [Installer](INSTALLER.md)

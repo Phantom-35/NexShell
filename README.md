@@ -2,11 +2,15 @@
 
 NexShell erweitert den Windows-11-Desktop um zwei unabhängig nutzbare Oberflächen. Die **Dynamic Notch** zeigt Medien und Systemhinweise und öffnet Dateiablage, Notizen, Aufgaben sowie den optionalen Zwischenablageverlauf. Die erweiterte Island integriert auch Wetter, Kalender, Weltuhren und einen Fokus-Timer. Das **Smart Dock** sucht und startet Windows-Apps und verwaltet Fenster. Im **Settings Center** lassen sich Darstellung, Bildschirmwahl, Tastenkürzel und Module einstellen.
 
-**Stand am 2. Dezember 2026.** Die Vorschau 0.9.0 ergänzt Datenschutz, Streaming und alternative FPS-Quellen auf Basis des auf main gesicherten Stands 0.8.0. Zielsystem ist Windows 11 x64 ab Build 26100. [Öffentliches GitHub-Repository](https://github.com/Phantom-35/NexShell)
+**Stand am 2. Dezember 2026.** Die Beta 0.10.0 ist als selbstenthaltendes Windows-Setup vorbereitet. Produktivstart verwendet den vorhandenen Windows-Desktop. Zielsystem ist Windows 11 x64 ab Build 26100. [Öffentliches GitHub-Repository](https://github.com/Phantom-35/NexShell)
+
+## Beta installieren
+
+Das lokale Setup enthält die .NET-Laufzeiten. Installiere es für dein Windows-Konto und starte anschließend **NexShell** über das Startmenü. Die Beta bleibt bis zur Veröffentlichungsfreigabe ein lokales Artefakt. [Anleitung](docs/USER_GUIDE.md) · [Beta bauen](docs/DEPLOYMENT.md) · [Abnahme](docs/MANUAL_ACCEPTANCE.md)
 
 ## Vorschau mit getrenntem Profil
 
-Beende zuerst eine laufende NexShell-Instanz über das Tray. Der unten beschriebene Release-Build lässt sich anschließend mit `pwsh -File scripts/Start-Preview.ps1` starten. Die Vorschau speichert Einstellungen und Testdaten in einem separaten Profil unter `%LOCALAPPDATA%/NexShell-Preview-0.9.0/`.
+Beende zuerst eine laufende NexShell-Instanz über das Tray. Der unten beschriebene Release-Build lässt sich anschließend mit `pwsh -File scripts/Start-Preview.ps1` starten. Die Vorschau speichert Einstellungen und Testdaten in einem separaten Profil unter `%LOCALAPPDATA%/NexShell-Preview-0.10.0/`.
 
 ## Lokal bauen und starten
 

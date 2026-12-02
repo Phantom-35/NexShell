@@ -443,7 +443,7 @@ public partial class SettingsWindow
     {
         var root = Host(GeneralHost);
         var startup = Card(root, "Startverhalten", "Beim Windows-Start bleiben die Einstellungen geschlossen.");
-        _startup = new CheckBox { Content = Ui.Text("Mit Windows starten"), IsChecked = _startupValue };
+        _startup = new CheckBox { Content = Ui.Text("Mit Windows starten"), IsChecked = _startupValue, IsEnabled = !_preview };
         _startup.Checked += (_, _) => { if (!_refreshing) StartupChanged?.Invoke(true); };
         _startup.Unchecked += (_, _) => { if (!_refreshing) StartupChanged?.Invoke(false); };
         startup.Children.Add(_startup);
@@ -451,6 +451,7 @@ public partial class SettingsWindow
         var language = Card(root, "Sprache");
         Pick(language, "Oberflächensprache", Choices((UiLanguage.System, "Windows übernehmen"), (UiLanguage.German, "Deutsch"), (UiLanguage.English, "Englisch")),
             s => s.Customization.Language, (s, v) => WithVisual(s, s.Customization with { Language = v }));
+        BuildRelease(root);
         var diagnostics = Disclosure(language, "Diagnose");
         var info = new TextBlock { Margin = new Thickness(0, 12, 0, 5) };
         info.SetResourceReference(StyleProperty, "SecondaryText");
@@ -458,6 +459,7 @@ public partial class SettingsWindow
         _readers.Add(_ => info.Text = Ui.Format("NexShell {0} · Windows-Build {1} · .NET {2} · {3} Bildschirm(e)",
             typeof(App).Assembly.GetName().Version?.ToString(3), Environment.OSVersion.Version.Build,
             Environment.Version, _availableTargets.Length));
+        ActionButton(diagnostics, "Diagnosebericht exportieren", ExportDiagnostics);
         ActionButton(diagnostics, "Log-Verzeichnis öffnen", () => OpenLogs?.Invoke());
         ActionButton(diagnostics, "Alle Einstellungen zurücksetzen", () =>
         {

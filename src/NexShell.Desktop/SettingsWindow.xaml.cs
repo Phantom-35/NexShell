@@ -25,6 +25,7 @@ public partial class SettingsWindow : Window
     private InstalledApp[]? _catalog;
     private bool _refreshing = true;
     private bool _darkCaption;
+    private readonly bool _preview;
 
     internal event Action<AppSettings>? Changed;
     internal event Action? ToggleNotch;
@@ -34,13 +35,17 @@ public partial class SettingsWindow : Window
     internal event Action? OpenLibrary;
     internal event Action? ExitRequested;
 
-    public SettingsWindow()
+    public SettingsWindow(bool preview = false)
     {
+        _preview = preview;
         InitializeComponent();
+        Closed += (_, _) => _checkingRelease?.Cancel();
         Navigation.SelectedIndex = 0;
         UpdatePinButtons();
         _refreshing = false;
     }
+
+    private void Welcome_Click(object sender, RoutedEventArgs e) => Submit(_value with { WelcomeDismissed = true });
 
     internal void Update(AppSettings settings, IReadOnlyList<Display> displays, Display? active, Display? dock, bool dark,
         InstalledApp[] catalog)
@@ -49,6 +54,7 @@ public partial class SettingsWindow : Window
         try
         {
             RefreshLanguage();
+            Welcome.Visibility = settings.WelcomeDismissed ? Visibility.Collapsed : Visibility.Visible;
             NotchEnabled.IsChecked = settings.ShowNotch;
             NotchPreview.IsEnabled = settings.ShowNotch && active is not null;
             DockEnabled.IsChecked = settings.ShowDock;

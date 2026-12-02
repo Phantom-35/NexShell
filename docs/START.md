@@ -9,6 +9,15 @@ Das ist der Einstieg in den Obsidian-Vault. [Projektstatus](PROJECT_STATUS.md) z
 
 | Notiz | Inhalt |
 | --- | --- |
+| [Beta-Audit](BETA_AUDIT.md) | Desktop-Integration, Befunde und Entscheidungen |
+| [Installer](INSTALLER.md) | Pro-Benutzer-Setup und Deinstallation |
+| [Deployment](DEPLOYMENT.md) | Self-contained-Publish und lokale Build-Artefakte |
+| [Update-Hinweis](UPDATE_SYSTEM.md) | Offizielle Release-Metadaten und Vertrauensgrenzen |
+| [Sicherheits-Audit](SECURITY_AUDIT.md) | Befunde, Maßnahmen und offene Freigabe |
+| [Performance-Audit](PERFORMANCE_AUDIT.md) | Optimierungen und Messverfahren |
+| [Manuelle Abnahme](MANUAL_ACCEPTANCE.md) | Hardware-, Software- und Installer-Matrix |
+| [Drittanbieter](THIRD_PARTY_LICENSES.md) | Versionen, Weiterverteilung und Lizenzen |
+| [Endnutzer-Anleitung](USER_GUIDE.md) | Installieren, bedienen und entfernen |
 | [Produktspezifikation](PRODUCT_SPEC.md) | Produktziele, Bedienung und erster MVP |
 | [Architektur](ARCHITECTURE.md) | Komponenten, Laufzeit, Zustände, Daten und technische Entscheidungen |
 | [Roadmap](ROADMAP.md) | Phasen, Abnahmekriterien und gelieferter Umfang |

@@ -10,7 +10,10 @@ internal sealed class OverlayChrome : IDisposable
 {
     private (SurfaceStyle Style, bool HighContrast, Color Base, Color Accent, Color Border)? _previous;
 
-    private (PixelRect Screen, PixelRect Area, int Dpi, int Revision)? _sample;
+    private readonly record struct TextureKey(PixelRect Screen, PixelRect Area, int Dpi, int Revision);
+    private readonly Dictionary<TextureKey, ImageBrush> _textures = [];
+    private TextureKey? _sample;
+    private int _textureRevision = -1;
     private CancellationTokenSource? _sampling;
     private RadialGradientBrush? _reflection;
     private bool _renderGlass;
@@ -34,27 +37,44 @@ internal sealed class OverlayChrome : IDisposable
     {
         if (!_renderGlass || _previous is not { } current)
             return;
-        var key = (screen, area, dpi, GlassTexture.Revision);
-        if (_sample == key)
-            return;
+        var key = new TextureKey(screen, area, dpi, GlassTexture.Revision);
+        if (_sample == key) return;
+        if (_textureRevision != key.Revision)
+        {
+            _textureRevision = key.Revision;
+            _textures.Clear();
+        }
         _sample = key;
         _sampling?.Cancel();
+        if (_textures.TryGetValue(key, out var cached))
+        {
+            surface.Background = cached;
+            return;
+        }
         var request = new CancellationTokenSource();
         _sampling = request;
         Color tint = current.Style.Background is { } color ? Theme.Parse(color) : current.Base;
-        _ = ApplyTexture(surface, screen, area, (int)Math.Round(current.Style.Radius * dpi / 96d), current.Style, tint, request);
+        _ = ApplyTexture(surface, key, (int)Math.Round(current.Style.Radius * dpi / 96d), current.Style, tint, request);
     }
 
-    private async Task ApplyTexture(Border surface, PixelRect screen, PixelRect area, int radius, SurfaceStyle style,
+    private async Task ApplyTexture(Border surface, TextureKey key, int radius, SurfaceStyle style,
         Color tint, CancellationTokenSource request)
     {
         try
         {
-            var bitmap = await GlassTexture.Build(tint, screen, area, radius, style.Opacity, request.Token);
-            if (!request.IsCancellationRequested)
-                surface.Background = new ImageBrush(bitmap) { Stretch = Stretch.Fill };
+            var bitmap = await GlassTexture.Build(tint, key.Screen, key.Area, radius, style.Opacity, request.Token);
+            if (request.IsCancellationRequested || _sample != key) return;
+            var brush = new ImageBrush(bitmap) { Stretch = Stretch.Fill };
+            brush.Freeze();
+            if (_textures.Count == 3) _textures.Remove(_textures.Keys.First());
+            _textures[key] = brush;
+            surface.Background = brush;
         }
         catch (OperationCanceledException) when (request.IsCancellationRequested) { }
+        catch (Exception ex) when (ex is InvalidOperationException or ArgumentException or System.Runtime.InteropServices.COMException)
+        {
+            if (_sample == key) _sample = null;
+        }
         finally
         {
             if (_sampling == request) _sampling = null;
@@ -66,6 +86,7 @@ internal sealed class OverlayChrome : IDisposable
     {
         _sampling?.Cancel();
         _sample = null;
+        _textures.Clear();
     }
 
     public static int Margin(SurfaceStyle style) => SystemParameters.HighContrast ? 0 : style.Shadow;
