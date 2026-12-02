@@ -7,7 +7,7 @@ Release-Build und Regressionstests im Checkout von 0.10.1. Die vorhandene Layout
 
 ## 0.10.2 · Update-Suche
 
-Windows 11 x64 Build 26300. Öffentliche HTTPS-Abfrage am 2. Dezember 2026: `/releases?per_page=20` lieferte `[]`, während `/releases/latest` und `/releases/tags/0.10.1` das stabile Release mit Setup und SHA-256-Anhang lieferten. Die stabile Suche wechselt daher auf `/releases/latest`; JSON-Auswahl akzeptiert sowohl ein einzelnes Release-Objekt als auch eine Liste. Modelltests decken gleich-versionige stabile Releases ab, damit NexShell seine eigene installierte Version nicht erneut als Update meldet. Der erneute Release-Build und die automatisierten Prüfungen werden nach dem Patch ausgeführt.
+Windows 11 x64 Build 26300. Öffentliche HTTPS-Abfrage am 2. Dezember 2026: `/releases?per_page=20` lieferte `[]`, während `/releases/latest` und `/releases/tags/0.10.1` das stabile Release mit Setup und SHA-256-Anhang lieferten. Die stabile Suche wechselt daher auf `/releases/latest`; JSON-Auswahl akzeptiert sowohl ein einzelnes Release-Objekt als auch eine Liste. Modelltests decken gleich-versionige stabile Releases ab, damit NexShell seine eigene installierte Version nicht erneut als Update meldet. Danach bestand der Windows-Release-Build mit Warnungen als Fehler mit 0 Warnungen und 0 Fehlern; 74 von 74 automatisierten Prüfungen bestanden. Das selbstenthaltende Setup 0.10.2 wurde gebaut und auf GitHub als stabiles Release mit SHA-256-Datei veröffentlicht. Die GitHub-Action wurde beim Push nicht ausgelöst; die Releaseprüfung lief lokal mit `scripts/Build-Beta.ps1` einschließlich Build, Tests, Publish und Installerkompilierung.
 
 ## Phase 10 · Beta und Installer
 
