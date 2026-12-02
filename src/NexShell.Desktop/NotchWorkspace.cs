@@ -26,6 +26,7 @@ internal sealed class NotchWorkspace : IDisposable
     private readonly NotchState _state = new();
     private AppSettings _settings = new();
     private Display? _display;
+    private Display? _dockDisplay;
     private PixelRect? _fullscreen;
     private InstalledApp[] _catalog = [];
     private NotchWindow? _window;
@@ -73,7 +74,7 @@ internal sealed class NotchWorkspace : IDisposable
         _volumeWrite.Tick += VolumeWriteTick;
     }
 
-    public void Update(AppSettings settings, Display? display, bool animate, PixelRect? fullscreen, InstalledApp[] catalog)
+    public void Update(AppSettings settings, Display? display, Display? dockDisplay, bool animate, PixelRect? fullscreen, InstalledApp[] catalog)
     {
         if (_disposed)
             return;
@@ -86,6 +87,7 @@ internal sealed class NotchWorkspace : IDisposable
             if (_window?.PrivacyOpen == true) _window.DismissModule();
         }
         _display = display;
+        _dockDisplay = dockDisplay;
         _animate = animate;
         _fullscreen = fullscreen;
         _catalog = catalog;
@@ -133,6 +135,8 @@ internal sealed class NotchWorkspace : IDisposable
     }
 
     private bool Enabled => !_disposed && _settings.ShowNotch && _display is not null;
+    private bool DockHasSystemControls => _settings.ShowDock && _settings.Customization.Dock.ShowSystem && _dockDisplay is { } display
+        && !(_settings.DockHideInFullscreen && _fullscreen is { } area && OverlayPlacement.ContainsCenter(area, display.WorkArea));
 
     private NotchWindow CreateWindow()
     {
@@ -157,7 +161,7 @@ internal sealed class NotchWorkspace : IDisposable
         window.MuteCommand += ToggleMute;
         window.BrightnessCommand += value => _ = WriteBrightness(value);
         window.PowerChanged += ReadBattery;
-        window.ProductivityRequested += module => OpenProductivity(module);
+        window.ProductivityRequested += module => OpenProductivity(module, keyboard: false);
         window.PhoneRequested += OpenPhone;
         window.GamingRequested += OpenGaming;
         window.PrivacyRequested += OpenPrivacy;
@@ -605,18 +609,18 @@ internal sealed class NotchWorkspace : IDisposable
 
     public void OpenWidgets(WidgetView view, bool keyboard = false)
     {
-        if (Enabled && !_state.Hidden && !_state.FileDrag && _widgets.Options.Shows(view))
+        if (Enabled && !_state.Hidden && !_state.FileDrag && !(_window?.PhoneOpen == true && _phone.Pairing) && _widgets.Options.Shows(view))
             _window?.ShowWidget(_widgets, _productivity, view, keyboard);
     }
 
-    public void OpenProductivity(ProductivityModule module, bool create = false)
+    public void OpenProductivity(ProductivityModule module, bool create = false, bool keyboard = true)
     {
-        if (!Enabled || _state.Hidden || _window is null || !_productivity.Enabled(module))
+        if (!Enabled || _state.Hidden || _state.FileDrag || _window is null || (_window.PhoneOpen && _phone.Pairing) || !_productivity.Enabled(module))
             return;
         if (_window.ShowModule(_productivity, module, create))
         {
             Render();
-            _window.FocusModule();
+            if (keyboard) _window.FocusModule();
         }
     }
 
@@ -677,12 +681,13 @@ internal sealed class NotchWorkspace : IDisposable
 
     public void FullscreenChanged(PixelRect? area)
     {
+        bool hadDockControls = DockHasSystemControls;
         _fullscreen = area;
-        if (Enabled && UpdateHidden())
-        {
+        if (!Enabled) return;
+        bool visibilityChanged = UpdateHidden();
+        if (visibilityChanged)
             _productivity.CanNotify(!_state.Hidden);
-            Render();
-        }
+        if (visibilityChanged || hadDockControls != DockHasSystemControls) Render();
     }
 
     private bool UpdateHidden()
@@ -723,7 +728,11 @@ internal sealed class NotchWorkspace : IDisposable
         }
         try
         {
-            _window.Update(_display, _settings, _animate, presentation, _state.Sessions, SourceName, _volume, _battery, _brightness, _devices, _gaming, _privacy);
+            bool dockControls = DockHasSystemControls;
+            bool dockSharesDisplay = dockControls && _dockDisplay?.Id == _display.Id;
+            _window.Update(_display, _settings, _animate, presentation, _state.Sessions, SourceName,
+                dockControls ? null : _volume, dockControls ? null : _battery,
+                dockSharesDisplay ? null : _brightness, dockControls ? null : _devices, _gaming, _privacy);
             _window.PaintTimer(_widgets);
             _window.PaintPhone(_phone);
         }

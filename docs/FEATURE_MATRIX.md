@@ -2,6 +2,14 @@
 
 Die Phase gibt den geplanten Lieferzeitpunkt an. **Dokumentiert** bedeutet, dass es eine öffentliche Schnittstelle oder einen etablierten lokalen Ansatz gibt. **Bedingt** markiert ein offenes Geräte-, Rechte-, Datenquellen- oder Plattformproblem. **Offen** erfordert einen Machbarkeitsnachweis vor einer Zusage. Für den geprüften lokalen Umfang siehe [Technische Recherche](TECHNICAL_RESEARCH.md).
 
+## UX Polish 0.10.1
+
+| Bereich | Aktueller Umfang |
+| --- | --- |
+| Modulnavigation | Dieselbe Symbolleiste für Medien, Produktivität und einzelne Widgets. Bearbeitung und Kopplung nutzen die vorhandenen Schutzmechanismen. |
+| App- und Fensterbedienung | Suche, Überlauf, Fenstergruppen und Fensteraktionen im bestehenden Dock. Optionale Fenstertitel ersetzen das separate DWM-Live-Bild. |
+| Schnellsteuerung | Standardausgabe und Mute, lokale Verbindungszustände, Dock-Monitor und verfügbare Helligkeit. Akkustand erscheint auf unterstützter Hardware. Windows bleibt für Netzwerk- und Geräteverwaltung zuständig. |
+
 ## Beta 0.10.0
 
 | Funktion | Stand |
@@ -107,7 +115,7 @@ Die Phase gibt den geplanten Lieferzeitpunkt an. **Dokumentiert** bedeutet, dass
 | Individuelle Größe, Position, Transparenz und Material | 4 | Umgesetzt mit horizontaler unterer Ausrichtung links, mittig oder rechts, frei wählbarem Randabstand und getöntem oder einfarbigem Material. Native Backdrops und vertikale Ausrichtung bleiben Prüfoptionen. |
 | Laufende Programme, Fenstererkennung, Gruppierung und Aktivitätsindikatoren | 2 | Umgesetzt. WinEvents, Window-Filter, AppUserModelID sowie lokaler Pfad als Rückfall. |
 | Kontextmenüs, Fensterwechsel, Minimieren, Wiederherstellen | 2 | Umgesetzt. Windows-Fokus- und Rechtebegrenzungen können eine Aktion ablehnen. Schließen fremder Fenster bleibt eine spätere Option. |
-| Fenstervorschauen | 2 | Umgesetzt. Separate DWM-Live-Vorschau auf Abruf. Standardmäßig aus. |
+| Fenstertitel beim Zeigen | 2 · 0.10.1 | Optionale Kurzvorschau mit Fenstertitel in derselben Dock-Hülle. |
 | App-Katalog und Suche | 2 | Umgesetzt für Windows-Shell-Einträge klassischer und paketierter Apps, mit Cache für Icons. |
 | Uhrzeit, Datum und Windows-Schnellzugriffe | 2 | Umgesetzt für Audio, Netzwerk, Bluetooth, Anzeige und Zeit. Hardware-Status und direkte Lautstärkesteuerung bleiben spätere Funktionen. |
 | Auto-Hide und Vollbild-Erkennung | 2–4 | Umgesetzt je Zielmonitor. Verzögerungen und Hover am Griff sind anpassbar. Parallele Instanzen auf mehreren Displays bleiben eine spätere Option. |

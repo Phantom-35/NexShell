@@ -2,13 +2,12 @@ using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
-using System.Windows.Interop;
 using NexShell.Core;
 using NexShell.Windows;
 
 namespace NexShell.Desktop;
 
-public partial class AppLibrary : Window
+public partial class AppLibrary : UserControl
 {
     private sealed record Row(string Key, string Name, string? Executable, string? Pin, bool CanLaunch, int Windows)
     {
@@ -24,7 +23,6 @@ public partial class AppLibrary : Window
     private Dictionary<string, TrackedWindow[]> _windows = new(StringComparer.OrdinalIgnoreCase);
     private DockIcons? _icons;
     private bool _ready;
-    private bool _dark;
     private string? _loadStatus;
 
     internal event Action? RefreshRequested;
@@ -34,11 +32,9 @@ public partial class AppLibrary : Window
 
     public AppLibrary() => InitializeComponent();
 
-    internal void Update(InstalledApp[] catalog, DockEntry[] entries, DockIcons icons, string status, bool dark)
+    internal void Update(InstalledApp[] catalog, DockEntry[] entries, DockIcons icons, string status)
     {
         _icons = icons;
-        _dark = dark;
-        SetCaption();
         var index = entries.ToDictionary(entry => entry.Key, StringComparer.OrdinalIgnoreCase);
         _windows = entries.Where(entry => entry.Windows.Length > 0)
             .ToDictionary(entry => entry.Key, entry => entry.Windows, StringComparer.OrdinalIgnoreCase);
@@ -75,24 +71,9 @@ public partial class AppLibrary : Window
             RunningOnly.IsChecked = false;
             Query.Clear();
         }
-        if (WindowState == WindowState.Minimized)
-            WindowState = WindowState.Normal;
-        Activate();
+        ClearGroup();
         Query.Focus();
         Query.SelectAll();
-    }
-
-    protected override void OnSourceInitialized(EventArgs e)
-    {
-        base.OnSourceInitialized(e);
-        SetCaption();
-    }
-
-    private void SetCaption()
-    {
-        var handle = new WindowInteropHelper(this).Handle;
-        if (handle != 0)
-            NativeWindows.SetCaptionTheme(handle, _dark);
     }
 
     private static Row FromEntry(DockEntry entry) => new(entry.Key, entry.Name, entry.Executable,
@@ -100,8 +81,11 @@ public partial class AppLibrary : Window
 
     private void FilterChanged(object sender, RoutedEventArgs e)
     {
-        if (Results is not null)
+        if (Results is not null && Group is not null)
+        {
+            ClearGroup();
             Filter();
+        }
     }
 
     private void Filter()
@@ -160,22 +144,15 @@ public partial class AppLibrary : Window
 
     private void ResultsKey(object sender, KeyEventArgs e)
     {
-        if (e.Key == Key.Enter)
-        {
-            OpenSelection();
-            e.Handled = true;
-        }
-        else if (e.Key == Key.Escape)
-        {
-            Close();
-            e.Handled = true;
-        }
+        if (e.Key != Key.Enter) return;
+        OpenSelection();
+        e.Handled = true;
     }
 
     private void OpenSelection()
     {
-        if (Results.SelectedItem is not Row row)
-            return;
+        if (Group.Visibility == Visibility.Visible) { OpenWindow(); return; }
+        if (Results.SelectedItem is not Row row) return;
         if ((RunningOnly.IsChecked == true || !row.CanLaunch) && _windows.TryGetValue(row.Key, out var windows))
         {
             if (windows.Length == 1)
@@ -183,19 +160,38 @@ public partial class AppLibrary : Window
                 WindowAction?.Invoke(windows[0], false);
                 return;
             }
-            var menu = new ContextMenu { PlacementTarget = OpenButton };
-            menu.SetResourceReference(Control.BackgroundProperty, "Surface");
-            foreach (var window in windows)
-            {
-                var item = new MenuItem { Header = window.Title };
-                item.SetResourceReference(Control.ForegroundProperty, "Text");
-                item.Click += (_, _) => WindowAction?.Invoke(window, false);
-                menu.Items.Add(item);
-            }
-            menu.IsOpen = true;
+            Group.ItemsSource = windows.OrderByDescending(window => window.Active).ThenBy(window => window.Minimized);
+            Group.Visibility = Visibility.Visible;
+            Results.Visibility = Visibility.Collapsed;
+            Group.SelectedIndex = 0;
+            Group.Focus();
         }
         else if (row.CanLaunch)
             LaunchProgram?.Invoke(row.Key);
+    }
+
+    private void ClearGroup()
+    {
+        Group.Visibility = Visibility.Collapsed;
+        Group.ItemsSource = null;
+        Results.Visibility = Visibility.Visible;
+    }
+
+    private void GroupKey(object sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Enter) { e.Handled = true; OpenWindow(); }
+        else if (e.Key == Key.Escape) { e.Handled = true; ClearGroup(); Query.Focus(); }
+    }
+
+    private void GroupDoubleClick(object sender, MouseButtonEventArgs e)
+    {
+        if (e.OriginalSource is DependencyObject source && ItemsControl.ContainerFromElement(Group, source) is ListBoxItem)
+            OpenWindow();
+    }
+
+    private void OpenWindow()
+    {
+        if (Group.SelectedItem is TrackedWindow window) WindowAction?.Invoke(window, false);
     }
 
     private void IconReady(object sender, RoutedEventArgs e) => _ = FillIcon((Image)sender);

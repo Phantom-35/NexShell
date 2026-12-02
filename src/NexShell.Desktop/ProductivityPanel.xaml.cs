@@ -19,12 +19,15 @@ public partial class ProductivityPanel : UserControl, IDisposable
     }
 
     private readonly ProductivityWorkspace _work;
+    private readonly Action _keyboard;
+    private bool _lastEditing;
     private readonly Dictionary<string, ShelfFile> _files = new(StringComparer.OrdinalIgnoreCase);
     private CancellationTokenSource? _preview;
     private ProductivityModule _module;
     private QuickNote? _note;
     private QuickTask? _task;
     private bool _changing;
+    private bool _fixedClipboardSelection;
     private bool _taskDirty;
     private bool _newNotePending;
     private bool _focusNewNote;
@@ -34,11 +37,18 @@ public partial class ProductivityPanel : UserControl, IDisposable
     private Point? _dragStart;
     private Action? _confirmAction;
 
-    internal ProductivityPanel(ProductivityWorkspace work)
+    internal ProductivityPanel(ProductivityWorkspace work, Action keyboard)
     {
         _work = work;
+        _keyboard = keyboard;
         InitializeComponent();
         _work.Changed += OnData;
+        AddHandler(PreviewMouseLeftButtonDownEvent, new MouseButtonEventHandler((_, e) =>
+        {
+            for (var node = e.OriginalSource as DependencyObject; node is not null && node != this;
+                 node = node is Visual ? VisualTreeHelper.GetParent(node) : LogicalTreeHelper.GetParent(node))
+                if (node is TextBox) { _keyboard(); break; }
+        }), handledEventsToo: true);
         Items.PreviewMouseLeftButtonDown += StartDrag;
         Items.PreviewMouseMove += DragRow;
         Items.PreviewMouseLeftButtonUp += (_, _) => _dragStart = null;
@@ -46,6 +56,7 @@ public partial class ProductivityPanel : UserControl, IDisposable
     }
 
     internal ProductivityModule Module => _module;
+    internal bool Editing => _note is not null || _task is not null || _confirmAction is not null;
     internal event Action? BackRequested;
     internal event Action? ModuleChanged;
     internal void RequestLeave(Action close) => AfterDiscard(close);
@@ -76,6 +87,7 @@ public partial class ProductivityPanel : UserControl, IDisposable
         if (switching)
         {
             DismissConfirmation();
+            _fixedClipboardSelection = false;
             _note = null;
             _task = null;
             _taskDirty = false;
@@ -122,25 +134,7 @@ public partial class ProductivityPanel : UserControl, IDisposable
         _language = Ui.Revision;
         Heading.Text = Ui.Text(NameOf(_module));
         AutomationProperties.SetName(Search, Ui.Text("Einträge suchen"));
-        Search.ToolTip = Ui.Text("Einträge suchen");
         AutomationProperties.SetName(Items, Ui.Text(NameOf(_module)));
-        Tabs.Children.Clear();
-        var back = Button("Zurück zur Island", () => { BackRequested?.Invoke(); });
-        back.Margin = new Thickness(0, 0, 8, 4);
-        Tabs.Children.Add(back);
-        foreach (var module in Enum.GetValues<ProductivityModule>().Where(_work.Enabled))
-        {
-            var button = Button(NameOf(module), () => { if (Present(module)) ModuleChanged?.Invoke(); });
-            string name = Ui.Text(NameOf(module));
-            string glyph = GlyphFor(module);
-            button.Content = new TextBlock { Text = glyph, FontFamily = new FontFamily("Segoe MDL2 Assets"), FontSize = 14 };
-            button.ToolTip = name;
-            AutomationProperties.SetName(button, name);
-            button.Margin = new Thickness(0, 0, 7, 4);
-            if (_module == module) button.SetResourceReference(StyleProperty, "AccentButton");
-            Tabs.Children.Add(button);
-        }
-
         ListTools.Children.Clear();
         if (_module == ProductivityModule.Notes)
             ListTools.Children.Add(Button("Neue Notiz", () => { _newNotePending = true; ShowModule(); }));
@@ -243,7 +237,8 @@ public partial class ProductivityPanel : UserControl, IDisposable
             || FullTextMatches(row.Key, query)).ToArray();
         _changing = true;
         Items.ItemsSource = matches;
-        Items.SelectedItem = matches.FirstOrDefault(row => Equals(row.Key, selected));
+        Items.SelectedItem = _module == ProductivityModule.Clipboard && !_fixedClipboardSelection
+            ? matches.FirstOrDefault() : matches.FirstOrDefault(row => Equals(row.Key, selected));
         _changing = false;
         if (paint) Paint();
     }
@@ -293,9 +288,9 @@ public partial class ProductivityPanel : UserControl, IDisposable
             + (task.Due is { } date ? " · " + date.ToString("d", CultureInfo.CurrentCulture) : ""), task.Done ? "\uE73E" : "\uE739");
     }
 
-    private static string FirstLine(string value)
+    private static string FirstLine(string value, int maxLength = 90)
     {
-        int limit = Math.Min(90, value.Length);
+        int limit = Math.Min(maxLength, value.Length);
         int newline = value.AsSpan(0, limit).IndexOfAny('\r', '\n');
         return (newline < 0 ? value[..limit] : value[..newline]) + (value.Length > limit || newline >= 0 ? "…" : "");
     }
@@ -308,6 +303,7 @@ public partial class ProductivityPanel : UserControl, IDisposable
         if (_changing || !ReferenceEquals(e.Source, Items))
             return;
         var selection = Items.SelectedItem;
+        if (_module == ProductivityModule.Clipboard) _fixedClipboardSelection = selection is not null;
         if (_taskDirty)
         {
             SetSelection(Items.Items.Cast<Row>().FirstOrDefault(row => Equals(row.Key, _task?.Id)));
@@ -349,6 +345,11 @@ public partial class ProductivityPanel : UserControl, IDisposable
             case ProductivityModule.Clipboard: PaintClipboard(row); break;
             case ProductivityModule.Notes: PaintNote(row); break;
             case ProductivityModule.Tasks: PaintTask(row); break;
+        }
+        if (_lastEditing != Editing)
+        {
+            _lastEditing = Editing;
+            ModuleChanged?.Invoke();
         }
     }
 
@@ -437,9 +438,17 @@ public partial class ProductivityPanel : UserControl, IDisposable
             return;
         }
         if (clip.Text is { } text)
-            Text(text.Length > 1200 ? text[..1200] + "…" : text, translated: true);
-        else if (clip.Pixels is { } pixels)
-            Image(ShelfFiles.ClipboardPreview(pixels));
+        {
+            var preview = new TextBlock
+            {
+                Text = FirstLine(text, 128),
+                TextWrapping = TextWrapping.Wrap, TextTrimming = TextTrimming.CharacterEllipsis,
+                MaxHeight = 42, Margin = new Thickness(0, 0, 0, 6)
+            };
+            Details.Children.Add(preview);
+        }
+        else if (clip.Pixels is { } pixels && ShelfFiles.ClipboardPreview(pixels) is { } image)
+            Details.Children.Add(new Image { Source = image, MaxHeight = 54, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 0, 0, 5) });
         AddButton("In Zwischenablage kopieren", () => Copy(clip.Text, clip.Pixels));
         AddButton(clip.Favorite ? "Favorit entfernen" : "Als Favorit markieren", () => _work.ToggleClipboardFavorite(id));
         AddButton("Entfernen", () => _work.RemoveClipboard(id));
@@ -455,6 +464,7 @@ public partial class ProductivityPanel : UserControl, IDisposable
 
     private void NewNote()
     {
+        _keyboard();
         if (_work.Notes.Length >= QuickNote.Limit)
         {
             Feedback.Text = Ui.Text("Das Limit für Notizen wurde erreicht.");
@@ -548,6 +558,7 @@ public partial class ProductivityPanel : UserControl, IDisposable
 
     private void NewTask()
     {
+        _keyboard();
         if (_work.Tasks.Length >= QuickTask.Limit)
         {
             Feedback.Text = Ui.Text("Das Limit für Aufgaben wurde erreicht.");

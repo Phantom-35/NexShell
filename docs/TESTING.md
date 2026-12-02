@@ -1,6 +1,10 @@
 # Tests und Messungen
 
 
+## 0.10.1 · UX Polish
+
+Release-Build und Regressionstests im Checkout von 0.10.1. Die vorhandene Layoutprüfung deckt zusätzlich kompakte Modulmaße, Wachstum beim Bearbeiten und konfigurierten Medienplatz ab. Den Umfang des Prozessstarts und die offenen Prüfungen am tatsächlichen Desktop dokumentiert der [UX-Polish-Bericht](UX_POLISH.md).
+
 ## Phase 10 · Beta und Installer
 
 - Windows 11 x64 Build 26300. .NET SDK 11.0.100 und Microsoft .NET, Desktop und ASP.NET Core 10.0.15. Windows-Release-Build ohne Warnungen und Fehler. 74 automatisierte Fälle einschließlich Phone-TLS, OBS-Loopback, Onboarding-Migration und Update-Validierung. NuGet Audit sah keine bekannten Paket-Advisories.

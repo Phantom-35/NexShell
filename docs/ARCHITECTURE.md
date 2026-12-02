@@ -20,7 +20,7 @@ flowchart LR
 | --- | --- |
 | `NexShell.Core` | Einstellungsmodell, atomare Dateispeicherung, Notch-Projektion mit Medien und Hinweisen, Geometrie, App-Gruppierung und Pins. |
 | `NexShell.Desktop` | App und Dispatcher, Fenster, UI-Ressourcen, Koordinatoren für Notch und Dock, Icon-Cache, Cover-Dekodierung und Logging. |
-| `NexShell.Windows` | Windows-Systemsignale, WinEvents, Shell-Katalog, App-Start, DWM-Vorschauen sowie Adapter für Medien, Lautstärke, Energie, Helligkeit und Bluetooth. |
+| `NexShell.Windows` | Windows-Systemsignale, WinEvents, Shell-Katalog, App-Start sowie Adapter für Medien, Lautstärke, Energie, Helligkeit und Bluetooth. |
 | `NexShell.Phone` | Kestrel, eingeschränkte HTTPS-Routen, Pairing, Transfer-Streaming und eingebettete mobile Oberfläche. |
 | `NexShell.Tests` | Konsolen-Runner für Core und Phone Connect mit temporären Daten und prozesslokaler TLS-Testkette. |
 
@@ -41,11 +41,11 @@ Seit Phase 5 können reine Geometrieereignisse der Vordergrundanwendung den Voll
 
 Der App-Katalog liefert `InstalledApp`-Einträge. Der Windows-Adapter liefert `TrackedWindow`-Snapshots. `DockModel.Project` führt beides mit der gespeicherten Pin-Reihenfolge zusammen. Unveränderte Fenstersnapshots lösen keinen neuen UI-Aufbau aus. Die UI hält Symbole bei reinen Aktivitäts- oder Titelwechseln stabil. Eine strukturelle Änderung während eines Menüs oder Drag-and-drop wird nach Ende der Interaktion sichtbar. `DockCapacity` begrenzt die angezeigten Symbole nach Bildschirmbreite und Layout. Der Überlauf verwendet die App-Suche mit einem Pin-Filter. Die App-Suche kann auch alle erkannten laufenden Gruppen anzeigen.
 
-Der Vordergrundstatus ermittelt randloses Vollbild im tatsächlichen Monitorrechteck. Auto-Hide wird unabhängig davon über Zeiger und Timer gesteuert. Die optionale DWM-Vorschau ist ein separates passives Fenster mit zeitlich begrenzter Lebensdauer. Die konkreten Entscheidungen und die Untersuchung zur Windows-Arbeitsfläche stehen im Entwicklungsbericht. [Smart Dock](SMART_DOCK.md)
+Der Vordergrundstatus ermittelt randloses Vollbild im tatsächlichen Monitorrechteck. Auto-Hide wird unabhängig davon über Zeiger und Timer gesteuert. Seit 0.10.1 teilen Fenstertitel, Fensteraktionen, App-Suche, Überlauf und Schnellsteuerung den bestehenden Dock-HWND. Die konkreten Entscheidungen und die Untersuchung zur Windows-Arbeitsfläche stehen im Entwicklungsbericht. [Smart Dock](SMART_DOCK.md)
 
 ## Verbindlicher UI-Vertrag
 
-Island First nutzt den vorhandenen `ModuleHost`, die gemeinsame `NotchWorkspace`-Koordination und die animierte Glashülle. Dock Second bindet neue App- und Fensterfunktionen zusammenhängend an das Dock. Sichtbare Modulfenster, unabhängige Pop-ups und zusätzliche Taskleisten- oder Alt-Tab-Einträge brauchen ausdrückliche Freigabe. Settings Center und erforderliche native Windows-Dialoge bleiben zulässig. Technische Hilfs-HWNDs bleiben optisch Teil der Oberfläche. App-Suche und optionale DWM-Vorschau sind bestehende ältere Dock-Pfade. Bei ihrer nächsten UI-Überarbeitung zuerst eine integrierte Darstellung prüfen.
+Island First nutzt den vorhandenen `ModuleHost`, die gemeinsame `NotchWorkspace`-Koordination und die animierte Glashülle. Dock Second bindet neue App- und Fensterfunktionen zusammenhängend an das Dock. Sichtbare Modulfenster, unabhängige Pop-ups und zusätzliche Taskleisten- oder Alt-Tab-Einträge brauchen ausdrückliche Freigabe. Settings Center und erforderliche native Windows-Dialoge bleiben zulässig. Technische Hilfs-HWNDs bleiben optisch Teil der Oberfläche. Der App-Katalog besteht aus einem UserControl im Dock. Nur die ausdrücklich aufgerufene Suche bekommt vorübergehend Tastaturfokus. Die Schnellsteuerung verwaltet Audio, Bluetooth und Netzwerk nur während der jeweiligen sichtbaren Ansicht.
 
 ## Fenster, DPI und Fokus
 
@@ -61,7 +61,7 @@ Die Overlays sind transparente, nicht aktivierende Toolfenster mit deckenden ode
 
 ## Produktivität
 
-`ProductivityWorkspace` hält Modulzustand und Windows-Lebenszyklen auf dem Dispatcher. Ein regulärer WPF-Host in der Island zeigt jeweils eine von vier Ansichten. Das vorhandene Tool-HWND wird bei ausdrücklichem Modulaufruf vorübergehend aktivierbar. Das Windows-Clipboard-Nachrichtenfenster existiert nur bei aktiver und unpausierter Erfassung. Shelf-Metadaten und Vorschaudekodierung laufen beim Öffnen im Hintergrund und werden beim Ansichtswechsel storniert. Nutzerdaten werden in unveränderlichen Snapshots auf den UI-Thread zurückgegeben. `ProductivityData<T>` serialisiert I/O-Aufträge je Moduldatei. Shutdown leert ausstehende Autosave-Aufträge und wartet auf die Schreibaufträge.
+`ProductivityWorkspace` hält Modulzustand und Windows-Lebenszyklen auf dem Dispatcher. Ein regulärer WPF-Host in der Island zeigt jeweils eine von vier Ansichten. Das vorhandene Tool-HWND wird bei ausdrücklich benötigter Texteingabe oder per globalem Modul-Shortcut vorübergehend aktivierbar. Das Windows-Clipboard-Nachrichtenfenster existiert nur bei aktiver und unpausierter Erfassung. Shelf-Metadaten und Vorschaudekodierung laufen beim Öffnen im Hintergrund und werden beim Ansichtswechsel storniert. Nutzerdaten werden in unveränderlichen Snapshots auf den UI-Thread zurückgegeben. `ProductivityData<T>` serialisiert I/O-Aufträge je Moduldatei. Shutdown leert ausstehende Autosave-Aufträge und wartet auf die Schreibaufträge.
 
 `QuickTask` hält lokalen Fälligkeitstag sowie optionalen Erinnerungszeitpunkt als `DateTimeOffset`. Der Koordinator berechnet den nächsten Termin bei Speichern, Wiederaufnahme und Zeitwechsel. Die Notch meldet, ob sie gerade Hinweise anzeigen kann. Offene fällige Zeitpunkte werden vor dem Hinweis verbucht.
 

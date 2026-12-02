@@ -12,6 +12,8 @@ Ein Klick öffnet die Notch. Falls Windows eine Mediensitzung meldet, zeigt die 
 
 Die erweiterte Ansicht enthält die Systemlautstärke des Standard-Ausgabegeräts, sobald dieses verfügbar ist. Änderungen unter Windows erzeugen in der kompakten Notch einen zeitlich begrenzten Hinweis. Im selben Einstellungsbereich lassen sich Medien, Audio, Akku, Helligkeit und Bluetooth einzeln umschalten. Dort befinden sich auch die Hinweiseinstellung von einer bis acht Sekunden, die Vollbildregel sowie Öffnen per Hover und automatisches Einklappen. Notch und Dock folgen der Auswahl unter **Bildschirme**.
 
+Seit 0.10.1 führt die Symbolleiste innerhalb der erweiterten Island direkt zu Dateiablage, Zwischenablage, Notizen, Aufgaben, Widget-Details und Medien. Die Drop-Zone hat Vorrang. Aktive Phone-Connect-Kopplung hält die Navigation gesperrt. [UX-Polish-Bericht](UX_POLISH.md)
+
 ## Zustände und Prioritäten
 
 `NotchState` ist vom Betriebssystem und von WPF unabhängig. Der Zustand hält die verfügbaren Mediensitzungen, eine optionale manuelle Auswahl, den geöffneten Zustand und die Vollbildsichtbarkeit. Die Quellenauswahl ist gültige manuelle Wahl, dann Windows-Standardsitzung, dann erste spielende Sitzung, dann erste verfügbare Sitzung. Eine beendete manuell gewählte Sitzung gibt die automatische Auswahl wieder frei.

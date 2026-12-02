@@ -1,17 +1,15 @@
-<Window x:Class="NexShell.Desktop.AppLibrary"
+<UserControl x:Class="NexShell.Desktop.AppLibrary"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    Title="{DynamicResource Ui.NexShellAppSearch}" Width="615" Height="560" MinWidth="460" MinHeight="385"
-    WindowStartupLocation="CenterScreen" Background="{DynamicResource Canvas}"
-    FontFamily="{StaticResource InterfaceFont}" FontSize="14" UseLayoutRounding="True">
-    <Grid Margin="24,19,24,20">
+    FontFamily="{StaticResource InterfaceFont}" FontSize="13" UseLayoutRounding="True" Width="378">
+    <Grid>
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
         <StackPanel>
-            <TextBlock Text="{DynamicResource Ui.AppSearch}" Style="{StaticResource PageTitle}" />
+            <TextBlock Text="{DynamicResource Ui.AppSearch}" Style="{StaticResource SectionTitle}" />
             <Border CornerRadius="10" Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Outline}"
                     BorderThickness="1" Padding="10,4" Margin="0,8,0,10">
                 <DockPanel>
@@ -30,7 +28,7 @@
                            Style="{StaticResource SecondaryText}" Margin="6,0,10,0" />
             </DockPanel>
         </StackPanel>
-        <ListBox Grid.Row="1" x:Name="Results" Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Outline}"
+        <ListBox Grid.Row="1" x:Name="Results" Height="137" Background="Transparent" BorderBrush="{DynamicResource Outline}" BorderThickness="0,1,0,1"
                  ItemContainerStyle="{StaticResource RailItem}" ScrollViewer.CanContentScroll="True"
                  VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling"
                  AutomationProperties.Name="Apps" SelectionChanged="SelectionChanged" PreviewKeyDown="ResultsKey" MouseDoubleClick="DoubleClickRow">
@@ -51,7 +49,10 @@
                 </DataTemplate>
             </ListBox.ItemTemplate>
         </ListBox>
-        <DockPanel Grid.Row="2" Margin="0,12,0,0">
+        <ListBox Grid.Row="1" x:Name="Group" Height="137" Visibility="Collapsed" Background="Transparent"
+                 BorderBrush="{DynamicResource Outline}" BorderThickness="0,1,0,1" DisplayMemberPath="Title"
+                 ItemContainerStyle="{StaticResource RailItem}" PreviewKeyDown="GroupKey" MouseDoubleClick="GroupDoubleClick" />
+        <DockPanel Grid.Row="2" Margin="0,5,0,0">
             <Button DockPanel.Dock="Right" x:Name="OpenButton" Content="{DynamicResource Ui.LaunchApp}" Click="OpenClicked"
                     Style="{StaticResource AccentButton}" Margin="7,0,0,0" IsEnabled="False" />
             <Button DockPanel.Dock="Right" x:Name="PinButton" Content="{DynamicResource Ui.Pin}" Click="PinClicked" IsEnabled="False" />
@@ -59,4 +60,4 @@
                        AutomationProperties.LiveSetting="Polite" />
         </DockPanel>
     </Grid>
-</Window>
+</UserControl>

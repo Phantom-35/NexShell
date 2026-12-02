@@ -199,20 +199,24 @@ public partial class NotchWindow : OverlayWindow
         ClipboardLink.Visibility = LinkVisibility(settings.Productivity.Clipboard);
         NotesLink.Visibility = LinkVisibility(settings.Productivity.Notes);
         TasksLink.Visibility = LinkVisibility(settings.Productivity.Tasks);
-        bool hasProductivity = settings.Productivity.Shelf || settings.Productivity.Clipboard || settings.Productivity.Notes || settings.Productivity.Tasks;
-        WidgetsLink.Visibility = LinkVisibility(settings.Widgets.Shows(WidgetView.Overview));
-        PhoneLink.Content = Ui.Text("Telefon");
+        foreach (var link in new[] { WidgetsLink, WeatherLink, CalendarLink, WorldClockLink, FocusLink })
+        {
+            var widget = Enum.Parse<WidgetView>((string)link.Tag);
+            link.Visibility = LinkVisibility(settings.Widgets.Shows(widget));
+            AutomationProperties.SetName(link, Ui.Text(WidgetPanel.Title(widget)));
+        }
         PhoneLink.Visibility = LinkVisibility(settings.Phone.Enabled);
         GamingLink.Visibility = LinkVisibility(gaming.Enabled);
-        PrivacyLink.Content = Ui.Text("Privat");
-        AutomationProperties.SetName(PrivacyLink, Ui.Text("Datenschutz"));
         PrivacyLink.Visibility = LinkVisibility(privacy.Enabled);
+        AutomationProperties.SetName(PrivacyLink, Ui.Text("Datenschutz"));
         _privacyStatus = privacy.StatusVisible;
-        ProductivityBar.Visibility = LinkVisibility(hasProductivity || privacy.Enabled || gaming.Enabled || settings.Phone.Enabled || WidgetsLink.Visibility == Visibility.Visible);
+        NavigationStrip.Visibility = LinkVisibility(view.Expanded && !view.FileDrag);
+        ModuleLinks.IsEnabled = !(PhoneOpen && _phonePanel?.Pairing == true);
+        PaintSelectedLink();
         var viewport = Viewport(layout.ExpandedWidth);
         double preferredHeight = !HasModule ? 391 + layout.CompactHeight - 48 : viewport.BodyHeight + layout.CompactHeight;
         Envelope.Width = Math.Max(viewport.Width, Surface.Width) + 2 * shadow;
-        Envelope.Height = Math.Max(preferredHeight, Surface.Height) + 2 * shadow;
+        Envelope.Height = Math.Max(preferredHeight + NavigationHeight, Surface.Height) + 2 * shadow;
         bool moduleVisible = HasModule && !view.FileDrag;
         ModuleHost.Visibility = LinkVisibility(moduleVisible);
         ModuleHost.Height = Math.Max(0, viewport.BodyHeight - 2 * layout.Surface.BorderWidth);
@@ -415,6 +419,8 @@ public partial class NotchWindow : OverlayWindow
             : BluetoothText.Text;
     }
 
+    private double NavigationHeight => NavigationStrip.Visibility == Visibility.Visible ? NavigationStrip.Height : 0;
+
     private void SetShape(bool motionChanged)
     {
         var layout = _settings.Customization.Notch;
@@ -422,11 +428,11 @@ public partial class NotchWindow : OverlayWindow
         var next = (_view.Expanded ? viewport.Width : _view.Notice is not null ? Math.Min(layout.ExpandedWidth - 12, Math.Max(258, layout.CompactWidth + 42))
             : _gamingCompact ? Math.Min(layout.ExpandedWidth - 12, Math.Max(layout.CompactWidth, _privacyStatus ? 373 : 314))
             : _privacyStatus || _view.Media is not null && _settings.NotchCompactMedia ? Math.Min(layout.ExpandedWidth - 12, layout.CompactWidth + 74) : layout.CompactWidth,
-            !_view.Expanded ? layout.CompactHeight : layout.CompactHeight + (_view.FileDrag ? 87 : HasModule ? viewport.BodyHeight : _showSources ? 229 : 1 + (_view.Media is null ? 76 : 157)
+            !_view.Expanded ? layout.CompactHeight : layout.CompactHeight + (int)NavigationHeight + (_view.FileDrag ? 87 : HasModule ? viewport.BodyHeight : _showSources ? 229 : 1 + (_view.Media is null ? 76 : 157)
               + (VolumePanel.Visibility == Visibility.Visible ? 40 : 0)
               + (BrightnessPanel.Visibility == Visibility.Visible ? 36 : 0)
               + (StatusPanel.Visibility == Visibility.Visible ? 29 : 0)
-              + (ProductivityBar.Visibility == Visibility.Visible ? 42 : 0) + 10), _view.Expanded);
+              + 10), _view.Expanded);
         if (_shape == next && !motionChanged)
             return;
 
@@ -463,7 +469,8 @@ public partial class NotchWindow : OverlayWindow
         if (_privacyPanel is { } privacy) return (Math.Max(width, 535), privacy.PreferredHeight);
         if (_gamingPanel is { } gaming) return (Math.Max(width, 535), gaming.PreferredHeight);
         if (_phonePanel is { } phone) return (Math.Max(width, 535), phone.PreferredHeight);
-        if (_widgetPanel is not { } panel) return IslandLayout.For(Module, width);
+        if (_panel is { } productivity) return IslandLayout.For(Module, width, productivity.Editing);
+        if (_widgetPanel is not { } panel) return IslandLayout.For(null, width);
         return (IslandLayout.WidgetWidth(panel.View, width), panel.PreferredHeight());
     }
 
@@ -709,7 +716,45 @@ public partial class NotchWindow : OverlayWindow
         WidgetLayoutChanged();
     }
 
-    private void WidgetsClicked(object sender, RoutedEventArgs e) => WidgetRequested?.Invoke(WidgetView.Overview);
+    private void HomeClicked(object sender, RoutedEventArgs e)
+    {
+        if (HasModule) RequestModuleClose();
+        else if (_showSources) { _showSources = false; ModuleLayoutChanged?.Invoke(); }
+    }
+
+    private void WidgetsClicked(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button { Tag: string target } && Enum.TryParse<WidgetView>(target, out var view))
+            WidgetRequested?.Invoke(view);
+    }
+
+    private void PaintSelectedLink()
+    {
+        Button selected = Module is { } module ? module switch
+        {
+            ProductivityModule.Shelf => ShelfLink, ProductivityModule.Clipboard => ClipboardLink,
+            ProductivityModule.Notes => NotesLink, _ => TasksLink
+        } : Widget is { } widget ? widget switch
+        {
+            WidgetView.Weather => WeatherLink, WidgetView.Calendar => CalendarLink, WidgetView.WorldClock => WorldClockLink,
+            WidgetView.Focus => FocusLink, _ => WidgetsLink
+        } : PhoneOpen ? PhoneLink : GamingOpen ? GamingLink : PrivacyOpen ? PrivacyLink : HomeLink;
+        if (ReferenceEquals(ModuleLinks.Tag, selected)) return;
+        ModuleLinks.Tag = selected;
+        foreach (Button link in ModuleLinks.Children)
+        {
+            if (ReferenceEquals(link, selected))
+            {
+                link.SetResourceReference(Control.BackgroundProperty, "AccentFill");
+                AutomationProperties.SetItemStatus(link, Ui.Text("aktiv"));
+            }
+            else
+            {
+                link.ClearValue(Control.BackgroundProperty);
+                AutomationProperties.SetItemStatus(link, "");
+            }
+        }
+    }
 
     internal void ShowWidget(WidgetWorkspace work, ProductivityWorkspace productivity, WidgetView view, bool keyboard)
     {
@@ -750,7 +795,7 @@ public partial class NotchWindow : OverlayWindow
         if (_widgetPanel is not null || PhoneOpen || GamingOpen || PrivacyOpen) DismissModule();
         if (_panel is null)
         {
-            _panel = new ProductivityPanel(work);
+            _panel = new ProductivityPanel(work, () => SetKeyboardMode(true));
             _panel.BackRequested += RequestModuleClose;
             _panel.ModuleChanged += () => ModuleLayoutChanged?.Invoke();
             ModuleHost.Content = _panel;

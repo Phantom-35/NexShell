@@ -96,7 +96,7 @@ internal sealed class WidgetPanel : UserControl, IDisposable
 
     public void FocusNavigation()
     {
-        if (_root.Children.Count > 1 && _root.Children[1] is Panel navigation && navigation.Children.Count > 0) navigation.Children[0].Focus();
+        MoveFocus(new TraversalRequest(FocusNavigationDirection.First));
     }
 
     public void Show(WidgetView view)
@@ -113,10 +113,7 @@ internal sealed class WidgetPanel : UserControl, IDisposable
         _root.Children.Clear();
         _data.Children.Clear();
         _tools.Children.Clear();
-        Rule(_root);
-        var nav = Horizontal(_root);
-        Button(nav, View == WidgetView.Overview ? "Zurück zu Medien" : "Zur Widget-Übersicht", GoBack);
-        if (View != WidgetView.Overview) Button(nav, "Medien", _back);
+        Text(_root, Ui.Text(Title(View)), 15, strong: true);
         switch (View)
         {
             case WidgetView.Weather: WeatherTools(); break;
@@ -135,11 +132,7 @@ internal sealed class WidgetPanel : UserControl, IDisposable
         ViewChanged?.Invoke();
     }
 
-    private void GoBack()
-    {
-        if (View == WidgetView.Overview) _back();
-        else Show(WidgetView.Overview);
-    }
+    private void GoBack() => _back();
 
     private void ChangedProductivity(ProductivityModule module)
     {
@@ -167,11 +160,11 @@ internal sealed class WidgetPanel : UserControl, IDisposable
 
     public int PreferredHeight() => View switch
     {
-        WidgetView.Overview => 100 + 36 * _work.Options.Order.Count(_work.Options.Shows) + (_work.Options.Shows(WidgetView.Weather) ? 18 : 0),
-        WidgetView.Calendar => Math.Clamp(176 + 43 * (_work.Agenda?.Events.Length ?? 0), 205, 388),
-        WidgetView.WorldClock => Math.Clamp(126 + 36 * _work.Options.Zones.Length, 200, 332),
-        WidgetView.Weather => 448,
-        _ => 252
+        WidgetView.Overview => 82 + 33 * _work.Options.Order.Count(_work.Options.Shows) + (_work.Options.Shows(WidgetView.Weather) ? 18 : 0),
+        WidgetView.Calendar => Math.Clamp(149 + 43 * (_work.Agenda?.Events.Length ?? 0), 205, 388),
+        WidgetView.WorldClock => Math.Clamp(102 + 32 * _work.Options.Zones.Length, 172, 294),
+        WidgetView.Weather => 420,
+        _ => 228
     };
 
     private void PaintOverview()

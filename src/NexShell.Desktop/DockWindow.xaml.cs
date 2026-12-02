@@ -1,9 +1,9 @@
 using System.Globalization;
 using System.Diagnostics;
-using System.Windows.Controls.Primitives;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
@@ -41,8 +41,17 @@ public partial class DockWindow : OverlayWindow
     private bool _suspended = true;
     private bool _reloadAfterInteraction;
     private Point? _dragStart;
-    private ContextMenu? _menu;
-    private DockPreview? _preview;
+    private DockUtilities? _utilities;
+    private AppLibrary? _libraryPanel;
+    private Button? _searchButton;
+    private Button? _overflowButton;
+    private Button? _panelAnchor;
+    private string? _windowGroup;
+    private DockEntry? _windowGroupData;
+    private bool _windowActions;
+    private string? _hoverKey;
+    private Button? _hoverButton;
+    private readonly OverlayChrome _inlineChrome = new();
     private readonly OverlayChrome _chrome = new();
     private Metrics _layout;
     private bool? _wasSmall;
@@ -54,6 +63,7 @@ public partial class DockWindow : OverlayWindow
     private long _lensFrame;
 
     internal event Action<bool>? OpenLibrary;
+    internal event Action<AppLibrary>? LibraryClosed;
     internal event Action? OpenSettings;
     internal event Action<string>? LaunchProgram;
     internal event Action<string>? TogglePin;
@@ -74,7 +84,7 @@ public partial class DockWindow : OverlayWindow
         _collapse.Tick += (_, _) =>
         {
             _collapse.Stop();
-            if (!IsMouseOver && !_dragging && _menu?.IsOpen != true)
+            if (!IsMouseOver && !_dragging && InlinePanel.Visibility != Visibility.Visible)
             {
                 _expanded = false;
                 Position();
@@ -95,17 +105,28 @@ public partial class DockWindow : OverlayWindow
             _lensHasPointer = false;
             StartLens();
         };
-        MouseLeave += (_, _) => QueueCollapse();
+        MouseLeave += (_, _) =>
+        {
+            ClearLabel();
+            if (!IsKeyboardFocusWithin) CloseInline();
+            QueueCollapse();
+        };
+        KeyDown += (_, e) =>
+        {
+            if (e.Key != Key.Escape || InlinePanel.Visibility != Visibility.Visible) return;
+            e.Handled = true;
+            CloseInline();
+        };
+        Deactivated += (_, _) => { if (_libraryPanel is not null) CloseInline(); };
     }
 
     internal void Update(Display display, AppSettings settings, DockEntry[] entries, bool animate,
         bool fullscreen, DockIcons icons, bool reloadIcons)
     {
         bool changeInHideMode = _settings.DockAutoHide != settings.DockAutoHide;
-        if (_display?.Id != display.Id || !settings.DockPreviews
-            || _preview is not null && !entries.SelectMany(entry => entry.Windows)
-                .Any(window => window.Handle == _preview.Source && !window.Minimized))
-            ClosePreview();
+        if (_display?.Id != display.Id || _languageRevision != Ui.Revision && _libraryPanel is null
+            || _utilities is not null && !settings.Customization.Dock.ShowSystem || !settings.ShowDock)
+            CloseInline(reposition: false);
 
         _display = display;
         _settings = settings;
@@ -123,6 +144,7 @@ public partial class DockWindow : OverlayWindow
 
         var dock = settings.Customization.Dock;
         _chrome.Apply(Surface, dock.Surface);
+        if (InlinePanel.Visibility == Visibility.Visible) _inlineChrome.Apply(InlinePanel, dock.Surface);
         if (_collapse.Interval.TotalMilliseconds != dock.CollapseDelay)
             _collapse.Interval = TimeSpan.FromMilliseconds(dock.CollapseDelay);
         var candidates = entries.Where(entry => dock.ShowRunning || entry.Pin is not null || entry.Key == LocalProgram.Explorer).ToArray();
@@ -136,7 +158,7 @@ public partial class DockWindow : OverlayWindow
         var shown = candidates.Take(visible).ToArray();
         if (reloadIcons || _languageRevision != Ui.Revision || _layout != metrics || !_shown.Select(e => (e.Key, e.Name, e.Pin)).SequenceEqual(shown.Select(e => (e.Key, e.Name, e.Pin))))
         {
-            if (_dragging || _menu?.IsOpen == true)
+            if (_dragging || InlinePanel.Visibility == Visibility.Visible)
             {
                 _reloadAfterInteraction |= reloadIcons;
                 shown = _shown;
@@ -159,11 +181,14 @@ public partial class DockWindow : OverlayWindow
             tile.Indicator.Opacity = entry.Active ? 1 : 0.6;
             tile.Count.Text = entry.Windows.Length > 1 ? entry.Windows.Length.ToString(CultureInfo.CurrentCulture) : "";
             string description = entry.Windows.Length == 0 ? entry.Name
-                : Ui.Format("{0} · {1} Fenster", entry.Name, entry.Windows.Length) + (entry.Active ? " · " + Ui.Text("aktiv") : "");
-            tile.Button.ToolTip = description;
+                : entry.Name + " · " + Ui.Format("{0} Fenster", entry.Windows.Length) + (entry.Active ? " · " + Ui.Text("aktiv") : "");
+            if (entry.Active || ReferenceEquals(_panelAnchor, tile.Button)) tile.Button.SetResourceReference(Control.BackgroundProperty, "AccentFill");
+            else tile.Button.ClearValue(Control.BackgroundProperty);
             AutomationProperties.SetName(tile.Button, description);
 
         }
+        RefreshInlineWindows();
+        RefreshLabel();
         if (!_animate) StopLens(reset: true);
         Position();
     }
@@ -176,9 +201,8 @@ public partial class DockWindow : OverlayWindow
         _collapse.Stop();
         _reveal.Stop();
         _clock.Stop();
-        if (_menu is not null)
-            _menu.IsOpen = false;
-        ClosePreview();
+        CloseInline(reposition: false);
+        ClearLabel(reposition: false);
         Hide();
     }
 
@@ -197,8 +221,25 @@ public partial class DockWindow : OverlayWindow
         Reveal.Visibility = small ? Visibility.Visible : Visibility.Collapsed;
         double scale = _settings.DockScale / 100d;
         var shown = small ? (FrameworkElement)Reveal : Surface;
-        shown.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
-        var size = shown.DesiredSize;
+        if (small)
+        {
+            CloseInline(reposition: false);
+            ClearLabel(reposition: false);
+        }
+        var align = layout.Alignment switch
+        {
+            OverlayAlignment.Left => HorizontalAlignment.Left, OverlayAlignment.Right => HorizontalAlignment.Right,
+            _ => HorizontalAlignment.Center
+        };
+        Surface.HorizontalAlignment = InlinePanel.HorizontalAlignment = HoverLabel.HorizontalAlignment = align;
+        var dpiScale = VisualTreeHelper.GetDpi(this).DpiScaleX;
+        double available = _display.WorkArea.Width / (dpiScale * scale);
+        InlinePanel.MaxWidth = Math.Min(420, Math.Max(100, available - 16));
+        InlinePanel.MaxHeight = Math.Max(100, Math.Min(320, _display.WorkArea.Height / (dpiScale * scale) - 115));
+        Surface.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+        HoverLabel.MaxWidth = Math.Max(40, Math.Min(360, Surface.DesiredSize.Width - 16));
+        DockFrame.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+        var size = DockFrame.DesiredSize;
         Present(_display, size.Width * scale, size.Height * scale, OverlayEdge.Bottom,
             small && layout.RevealOnHover ? 0 : layout.EdgeGap, layout.Alignment);
         if (!small)
@@ -207,8 +248,25 @@ public partial class DockWindow : OverlayWindow
             var outer = OverlayPlacement.Calculate(_display.WorkArea, size.Width * scale, size.Height * scale, dpi, OverlayEdge.Bottom, layout.EdgeGap, layout.Alignment);
             int side = (int)Math.Round((shadow + reserve) * scale * dpi / 96);
             int low = (int)Math.Round(shadow * scale * dpi / 96);
-            var area = new PixelRect(outer.X + side, outer.Y + side, Math.Max(2, outer.Width - 2 * side), Math.Max(2, outer.Height - side - low));
+            int dockWidth = (int)Math.Round(Surface.DesiredSize.Width * scale * dpi / 96d);
+            int dockHeight = (int)Math.Round(Surface.DesiredSize.Height * scale * dpi / 96d);
+            var area = new PixelRect(outer.X + Offset(dockWidth) + side,
+                outer.Y + outer.Height - dockHeight + side, Math.Max(2, dockWidth - 2 * side), Math.Max(2, dockHeight - side - low));
             _chrome.PlaceGlass(Surface, _display.WorkArea, area, (int)dpi);
+            if (InlinePanel.Visibility == Visibility.Visible)
+            {
+                int panelWidth = (int)Math.Round((InlinePanel.DesiredSize.Width - InlinePanel.Margin.Left - InlinePanel.Margin.Right) * scale * dpi / 96d);
+                int panelHeight = (int)Math.Round((InlinePanel.DesiredSize.Height - InlinePanel.Margin.Top - InlinePanel.Margin.Bottom) * scale * dpi / 96d);
+                int panelMargin = (int)Math.Round(InlinePanel.Margin.Left * scale * dpi / 96d);
+                var panelArea = new PixelRect(outer.X + Offset(panelWidth + 2 * panelMargin) + panelMargin,
+                    outer.Y + (int)Math.Round(InlinePanel.Margin.Top * scale * dpi / 96d), Math.Max(2, panelWidth), Math.Max(2, panelHeight));
+                _inlineChrome.PlaceGlass(InlinePanel, _display.WorkArea, panelArea, (int)dpi);
+            }
+
+            int Offset(int width) => layout.Alignment switch
+            {
+                OverlayAlignment.Left => 0, OverlayAlignment.Right => outer.Width - width, _ => (outer.Width - width) / 2
+            };
         }
         if (_wasSmall is bool previous && previous != small && _animate)
             shown.BeginAnimation(OpacityProperty, new DoubleAnimation(0.55, 1, TimeSpan.FromMilliseconds(Theme.Motion(_settings, 115)))
@@ -250,7 +308,7 @@ public partial class DockWindow : OverlayWindow
 
     private void QueueCollapse()
     {
-        if (_suspended || !_settings.DockAutoHide || !_expanded || _dragging || _menu?.IsOpen == true)
+        if (_suspended || !_settings.DockAutoHide || !_expanded || _dragging || InlinePanel.Visibility == Visibility.Visible)
             return;
         _collapse.Stop();
         _collapse.Start();
@@ -276,7 +334,6 @@ public partial class DockWindow : OverlayWindow
         {
             if (_time.Parent is StackPanel { Parent: Button clock })
             {
-                clock.ToolTip = value;
                 AutomationProperties.SetName(clock, value + " · " + Ui.Text("Datum und Uhrzeit öffnen"));
             }
         }
@@ -286,13 +343,17 @@ public partial class DockWindow : OverlayWindow
     {
         Surface.Height = double.NaN;
         Surface.Padding = new Thickness(_layout.Padding, Math.Max(5, _layout.Padding - 1), _layout.Padding, Math.Max(5, _layout.Padding - 1));
+        ClearLabel(reposition: false);
         StopLens(reset: true);
         _lens.Clear();
         Items.Children.Clear();
         _tiles.Clear();
         _shown = shown;
         _languageRevision = Ui.Revision;
-        Items.Children.Add(CreateButton(Ui.Text("App-Suche"), "IconSearch", (_, _) => OpenLibrary?.Invoke(false)));
+        _searchButton = CreateButton(Ui.Text("App-Suche"), "IconSearch", (_, _) => OpenLibrary?.Invoke(false));
+        WatchLabel(_searchButton);
+        Items.Children.Add(_searchButton);
+        _overflowButton = null;
         Items.Children.Add(Divider());
         foreach (var entry in shown)
         {
@@ -315,12 +376,18 @@ public partial class DockWindow : OverlayWindow
             var tile = CreateButton(entry.Name, "IconApp", (sender, _) => UseEntry(entry.Key, (Button)sender));
             tile.Content = contents;
             _tiles.Add(entry.Key, new Tile(tile, indicator, count));
-            tile.ContextMenuOpening += (_, e) =>
+            tile.PreviewMouseRightButtonUp += (_, e) =>
             {
                 e.Handled = true;
-                OpenEntryMenu(entry.Key, tile);
+                ShowWindows(entry.Key, tile, actions: true);
             };
-            tile.ContextMenu = new ContextMenu(); // Allows the standard keyboard and pointer context-menu gesture.
+            tile.PreviewKeyDown += (_, e) =>
+            {
+                if (e.Key != Key.Apps && (e.Key != Key.F10 || Keyboard.Modifiers != ModifierKeys.Shift)) return;
+                e.Handled = true;
+                ShowWindows(entry.Key, tile, actions: true);
+            };
+            WatchLabel(tile, entry.Key);
             if (entry.Pin is not null)
                 EnableReorder(tile, entry.Pin);
             Items.Children.Add(tile);
@@ -328,25 +395,31 @@ public partial class DockWindow : OverlayWindow
                 _ = SetIcon(imageArea, _icons.Get(entry.CanLaunch ? entry.Key : entry.Executable!, entry.Executable), _layout.Icon);
         }
         if (_layout.Overflow)
-            Items.Children.Add(CreateButton(Ui.Text("Weitere Apps"), "IconOverview", (_, _) => OpenLibrary?.Invoke(true)));
+        {
+            _overflowButton = CreateButton(Ui.Text("Weitere Apps"), "IconOverview", (_, _) => OpenLibrary?.Invoke(true));
+            WatchLabel(_overflowButton);
+            Items.Children.Add(_overflowButton);
+        }
         if (_layout.System || _layout.Clock)
             Items.Children.Add(Divider());
         if (_layout.System)
         {
-            var quick = CreateButton(Ui.Text("System-Schnellzugriffe"), "IconSettings", (sender, _) => ShowQuickMenu((Button)sender));
+            var quick = CreateButton(Ui.Text("System-Schnellzugriffe"), "IconSettings", (sender, _) => ShowUtilities((Button)sender));
+            WatchLabel(quick);
             Items.Children.Add(quick);
         }
         if (_time.Parent is StackPanel old)
             old.Children.Clear();
         if (_layout.Clock)
         {
-            var clock = new Button { Width = 80, Height = _layout.Height, Padding = new Thickness(0), ToolTip = Ui.Text("Datum und Uhrzeit") };
+            var clock = new Button { Width = 80, Height = _layout.Height, Padding = new Thickness(0), Style = (Style)FindResource("DockIconButton") };
             var clockText = new StackPanel();
             clockText.Children.Add(_time);
             clockText.Children.Add(_date);
             clock.Content = clockText;
             clock.Click += (_, _) => OpenSystemPage?.Invoke(SystemPage.DateTime);
             Items.Children.Add(clock);
+            WatchLabel(clock);
             RefreshClock();
         }
         foreach (FrameworkElement child in Items.Children)
@@ -392,7 +465,7 @@ public partial class DockWindow : OverlayWindow
         {
             Width = _layout.Width, Height = _layout.Height, Padding = new Thickness(0),
             Margin = new Thickness(_layout.Gap / 2d, 0, _layout.Gap / 2d, 0),
-            ToolTip = label, Style = (Style)FindResource("DockIconButton"),
+            Style = (Style)FindResource("DockIconButton"),
             Content = CreateGlyph(geometry), HorizontalContentAlignment = HorizontalAlignment.Stretch,
             VerticalContentAlignment = VerticalAlignment.Stretch
         };
@@ -419,7 +492,7 @@ public partial class DockWindow : OverlayWindow
 
     private void StartLens()
     {
-        if (_lensRunning || !_animate || _lens.Count == 0 || _dragging || _menu?.IsOpen == true)
+        if (_lensRunning || !_animate || _lens.Count == 0 || _dragging || InlinePanel.Visibility == Visibility.Visible)
             return;
         _lensRunning = true;
         _lensFrame = Stopwatch.GetTimestamp();
@@ -429,7 +502,7 @@ public partial class DockWindow : OverlayWindow
     private void LensFrame(object? sender, EventArgs e)
     {
         int count = _lens.Count;
-        if (!IsVisible || count == 0 || _dragging || _menu?.IsOpen == true)
+        if (!IsVisible || count == 0 || _dragging || InlinePanel.Visibility == Visibility.Visible)
         {
             StopLens(reset: false);
             return;
@@ -490,11 +563,15 @@ public partial class DockWindow : OverlayWindow
         if (entry is null)
             return;
         if (entry.Windows.Length > 1)
-            OpenEntryMenu(key, anchor);
+            ShowWindows(key, anchor, actions: false);
         else if (entry.Windows.SingleOrDefault() is { } window)
+        {
+            CloseInline();
             WindowAction?.Invoke(window, window.Active);
+        }
         else if (entry.CanLaunch)
         {
+            CloseInline();
             AnimateLaunch(anchor);
             LaunchProgram?.Invoke(key);
         }
@@ -518,90 +595,187 @@ public partial class DockWindow : OverlayWindow
     private DockEntry? FindEntry(string key) => _entries.FirstOrDefault(entry =>
         StringComparer.OrdinalIgnoreCase.Equals(entry.Key, key));
 
-    private void OpenEntryMenu(string key, Button anchor)
+    private void ShowWindows(string key, Button anchor, bool actions)
     {
-        if (FindEntry(key) is not { } entry)
-            return;
+        if (FindEntry(key) is not { } entry) return;
+        if (_windowGroup == key && _windowActions == actions) { CloseInline(); return; }
+        CloseInline(reposition: false);
+        _windowGroup = key;
+        _windowActions = actions;
+        OpenInline(anchor, WindowGroup(entry));
+    }
 
-        var menu = NewMenu();
-        foreach (var window in entry.Windows)
+    private FrameworkElement WindowGroup(DockEntry entry)
+    {
+        _windowGroupData = entry;
+        var body = new StackPanel { MinWidth = 266 };
+        var title = new TextBlock { Text = entry.Name, FontWeight = FontWeights.SemiBold, FontSize = 14,
+            Margin = new Thickness(0, 0, 0, 5), TextTrimming = TextTrimming.CharacterEllipsis };
+        body.Children.Add(title);
+        if (entry.Windows.Length == 0) body.Children.Add(new TextBlock { Text = Ui.Text("Keine geöffneten Fenster") });
+        foreach (var window in entry.Windows.OrderByDescending(window => window.Active).ThenBy(window => window.Minimized))
         {
-            string caption = window.Title.Length > 56 ? window.Title[..55] + "…" : window.Title;
-            var options = new MenuItem { Header = caption + (window.Active ? "  ·  " + Ui.Text("aktiv") : window.Minimized ? "  ·  " + Ui.Text("minimiert") : "") };
-            options.SetResourceReference(Control.ForegroundProperty, "Text");
-            Option(options.Items, window.Minimized ? "Wiederherstellen" : "Fenster wechseln", () => WindowAction?.Invoke(window, false));
+            var row = new DockPanel { Margin = new Thickness(0, 1, 0, 2) };
             if (!window.Minimized)
-                Option(options.Items, "Minimieren", () => WindowAction?.Invoke(window, true));
-            if (_settings.DockPreviews && !window.Minimized)
-                Option(options.Items, "Vorschau", () => Dispatcher.BeginInvoke(() => ShowPreview(window, anchor)));
-            menu.Items.Add(options);
+            {
+                var minimize = InlineButton("Minimieren", () => Act(window, true), "−");
+                minimize.Margin = new Thickness(4, 0, 0, 0);
+                DockPanel.SetDock(minimize, System.Windows.Controls.Dock.Right);
+                row.Children.Add(minimize);
+            }
+            var state = window.Active ? " · " + Ui.Text("aktiv") : window.Minimized ? " · " + Ui.Text("minimiert") : "";
+            var caption = new TextBlock { Text = window.Title + state, TextTrimming = TextTrimming.CharacterEllipsis, TextWrapping = TextWrapping.NoWrap };
+            var restore = InlineButton(window.Title + state, () => Act(window, false), caption, localized: true);
+            restore.HorizontalContentAlignment = HorizontalAlignment.Left;
+            if (window.Active) restore.SetResourceReference(Control.BackgroundProperty, "AccentFill");
+            row.Children.Add(restore);
+            body.Children.Add(row);
         }
-        if (entry.Windows.Length != 0)
-            menu.Items.Add(new Separator());
-        if (entry.CanLaunch)
-            Option(menu.Items, "App starten", () => LaunchProgram?.Invoke(entry.Key));
-        if (entry.Key != LocalProgram.Explorer && (entry.Pin is not null || entry.CanLaunch))
-            Option(menu.Items, entry.Pin is null ? "Anpinnen" : "Vom Dock lösen", () => TogglePin?.Invoke(entry.Pin ?? entry.Key));
-        OpenMenu(menu, anchor);
-    }
-
-    private void ShowPreview(TrackedWindow window, Button anchor)
-    {
-        ClosePreview();
-        if (_display is null || !anchor.IsVisible)
-            return;
-        _preview = DockPreview.Open(window, anchor, _display);
-        if (_preview is null)
-            Report?.Invoke("Windows konnte keine Fenstervorschau anzeigen.");
-    }
-
-    private void ClosePreview()
-    {
-        _preview?.Dispose();
-        _preview = null;
-    }
-
-    private void ShowQuickMenu(Button anchor)
-    {
-        var menu = NewMenu();
-        Option(menu.Items, "Audio", () => OpenSystemPage?.Invoke(SystemPage.Sound));
-        Option(menu.Items, "Netzwerk", () => OpenSystemPage?.Invoke(SystemPage.Network));
-        Option(menu.Items, "Bluetooth", () => OpenSystemPage?.Invoke(SystemPage.Bluetooth));
-        Option(menu.Items, "Anzeige", () => OpenSystemPage?.Invoke(SystemPage.Display));
-        menu.Items.Add(new Separator());
-        Option(menu.Items, "NexShell-Einstellungen", () => OpenSettings?.Invoke());
-        OpenMenu(menu, anchor);
-    }
-
-    private static ContextMenu NewMenu()
-    {
-        var menu = new ContextMenu { Placement = System.Windows.Controls.Primitives.PlacementMode.Top };
-        menu.SetResourceReference(Control.BackgroundProperty, "Surface");
-        return menu;
-    }
-
-    private static void Option(ItemCollection target, string label, Action action)
-    {
-        var item = new MenuItem { Header = Ui.Text(label) };
-        item.SetResourceReference(Control.ForegroundProperty, "Text");
-        item.Click += (_, _) => action();
-        target.Add(item);
-    }
-
-    private void OpenMenu(ContextMenu menu, Button anchor)
-    {
-        if (_menu is not null)
-            _menu.IsOpen = false;
-        _collapse.Stop();
-        _menu = menu;
-        menu.PlacementTarget = anchor;
-        menu.Closed += (_, _) =>
+        if (_windowActions)
         {
-            _menu = null;
-            Dispatcher.BeginInvoke(DispatcherPriority.Background, RefreshAfterInteraction);
+            var actions = new WrapPanel { Margin = new Thickness(0, 5, 0, 0) };
+            if (entry.CanLaunch)
+                actions.Children.Add(InlineButton("App starten", () => { CloseInline(); LaunchProgram?.Invoke(entry.Key); }));
+            if (entry.Key != LocalProgram.Explorer && (entry.Pin is not null || entry.CanLaunch))
+                actions.Children.Add(InlineButton(entry.Pin is null ? "Anpinnen" : "Vom Dock lösen",
+                    () => { CloseInline(); TogglePin?.Invoke(entry.Pin ?? entry.Key); }));
+            body.Children.Add(actions);
+        }
+        return new ScrollViewer { Content = body, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
+
+        void Act(TrackedWindow window, bool minimize)
+        {
+            var current = FindEntry(entry.Key)?.Windows.FirstOrDefault(candidate => candidate.Handle == window.Handle && candidate.ProcessId == window.ProcessId);
+            CloseInline();
+            if (current is not null) WindowAction?.Invoke(current, minimize && !current.Minimized);
+        }
+    }
+
+    private void RefreshInlineWindows()
+    {
+        if (_windowGroup is not { } key) return;
+        if (FindEntry(key) is not { } current || !_entries.Any(entry => entry.Key == key && (_settings.Customization.Dock.ShowRunning || entry.Pin is not null || entry.Key == LocalProgram.Explorer)))
+        {
+            CloseInline(reposition: false);
+            return;
+        }
+        if (_windowGroupData is { } result && current.Name == result.Name && current.Pin == result.Pin
+            && current.Windows.SequenceEqual(result.Windows)) return;
+        InlineContent.Content = WindowGroup(current);
+    }
+
+    internal bool PresentLibrary(AppLibrary library, bool overflow)
+    {
+        if (_suspended || _searchButton is null) return false;
+        if (_libraryPanel != library)
+        {
+            Expand();
+            CloseInline(reposition: false);
+            _libraryPanel = library;
+            OpenInline(overflow ? _overflowButton ?? _searchButton : _searchButton, library);
+            SetKeyboardMode(true);
+        }
+        library.FocusSearch(overflow);
+        return true;
+    }
+
+    internal void DismissLibrary()
+    {
+        if (_libraryPanel is not null) CloseInline();
+    }
+
+    private void ShowUtilities(Button anchor)
+    {
+        if (_utilities is not null) { CloseInline(); return; }
+        if (_display is null) return;
+        CloseInline(reposition: false);
+        _utilities = new DockUtilities(_display, page => { CloseInline(); OpenSystemPage?.Invoke(page); },
+            () => { CloseInline(); OpenSettings?.Invoke(); }, Position);
+        OpenInline(anchor, _utilities);
+    }
+
+    private void OpenInline(Button anchor, FrameworkElement content)
+    {
+        ClearLabel(reposition: false);
+        _collapse.Stop();
+        _panelAnchor = anchor;
+        anchor.SetResourceReference(Control.BackgroundProperty, "AccentFill");
+        InlineContent.Content = content;
+        _inlineChrome.Apply(InlinePanel, _settings.Customization.Dock.Surface);
+        InlinePanel.Visibility = Visibility.Visible;
+        if (_animate)
+            InlinePanel.BeginAnimation(OpacityProperty, new DoubleAnimation(.68, 1, TimeSpan.FromMilliseconds(Theme.Motion(_settings, 130)))
+            { FillBehavior = FillBehavior.Stop });
+        Position();
+    }
+
+    private void CloseInline(bool reposition = true)
+    {
+        if (InlinePanel.Visibility != Visibility.Visible) return;
+        InlinePanel.Visibility = Visibility.Collapsed;
+        InlinePanel.BeginAnimation(OpacityProperty, null);
+        _panelAnchor?.ClearValue(Control.BackgroundProperty);
+        _panelAnchor = null;
+        _utilities?.Dispose();
+        _utilities = null;
+        _inlineChrome.Dispose();
+        _windowGroup = null;
+        _windowGroupData = null;
+        InlineContent.Content = null;
+        if (_libraryPanel is { } library)
+        {
+            _libraryPanel = null;
+            SetKeyboardMode(false);
+            LibraryClosed?.Invoke(library);
+        }
+        if (reposition)
+        {
+            RefreshAfterInteraction();
             QueueCollapse();
+        }
+    }
+
+    private void WatchLabel(Button button, string? app = null)
+    {
+        button.MouseEnter += (_, _) =>
+        {
+            _hoverButton = button;
+            _hoverKey = app;
+            RefreshLabel();
+            Position();
         };
-        menu.IsOpen = true;
+        button.MouseLeave += (_, _) =>
+        {
+            if (ReferenceEquals(_hoverButton, button)) ClearLabel();
+        };
+    }
+
+    private void RefreshLabel()
+    {
+        if (_hoverButton is null || InlinePanel.Visibility == Visibility.Visible || _dragging) return;
+        var entry = _hoverKey is { } key ? FindEntry(key) : null;
+        var window = _settings.DockPreviews ? entry?.Windows.FirstOrDefault(item => item.Active) ?? entry?.Windows.FirstOrDefault() : null;
+        HoverText.Text = window is null ? AutomationProperties.GetName(_hoverButton)
+            : window.Title + (entry!.Windows.Length > 1 ? " · " + Ui.Format("{0} Fenster", entry.Windows.Length) : "");
+        HoverLabel.Visibility = Visibility.Visible;
+    }
+
+    private void ClearLabel(bool reposition = true)
+    {
+        _hoverButton = null;
+        _hoverKey = null;
+        if (HoverLabel.Visibility != Visibility.Visible) return;
+        HoverLabel.Visibility = Visibility.Collapsed;
+        if (reposition) Position();
+    }
+
+    private static Button InlineButton(string label, Action click, object? content = null, bool localized = false)
+    {
+        string name = localized ? label : Ui.Text(label);
+        var button = new Button { Content = content ?? name, MinHeight = 29, Padding = new Thickness(8, 3, 8, 3), FontSize = 12 };
+        AutomationProperties.SetName(button, name);
+        button.Click += (_, _) => click();
+        return button;
     }
 
     private void EnableReorder(Button button, string pin)
@@ -619,6 +793,8 @@ public partial class DockWindow : OverlayWindow
                 return;
             _dragStart = null;
             _dragging = true;
+            CloseInline(reposition: false);
+            ClearLabel();
             button.ReleaseMouseCapture();
             try { DragDrop.DoDragDrop(button, new DataObject(PinFormat, pin), DragDropEffects.Move); }
             finally
@@ -666,7 +842,7 @@ public partial class DockWindow : OverlayWindow
         _reveal.Stop();
         _collapse.Stop();
         _clock.Stop();
-        ClosePreview();
+        CloseInline(reposition: false);
         base.OnClosed(e);
     }
 }

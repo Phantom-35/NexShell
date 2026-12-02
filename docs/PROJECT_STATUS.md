@@ -1,6 +1,6 @@
 # Projektstatus
 
-**Stand 2026-12-02.** 0.10.0 bereitet eine installierbare Beta vor. Der Ausgangsstand 0.9.0 ist als a57c894 nachvollziehbar. [Beta-Audit](BETA_AUDIT.md) · [Installer](INSTALLER.md) · [Offene Abnahme](MANUAL_ACCEPTANCE.md)
+**Stand 2026-12-02.** 0.10.1 überarbeitet lokal Settings, Island und Dock auf Basis der installierbaren Beta 0.10.0. [UX-Polish-Bericht](UX_POLISH.md) Der Ausgangsstand 0.9.0 ist als a57c894 nachvollziehbar. [Beta-Audit](BETA_AUDIT.md) · [Installer](INSTALLER.md) · [Offene Abnahme](MANUAL_ACCEPTANCE.md)
 
 ## Erledigt
 
@@ -18,7 +18,7 @@
 - Phone Connect mit lokaler WPF-Ansicht, privatem HTTPS, sitzungsgebundenen Transfers und lokal begrenzter Fernsteuerung. [Sicherheitsmodell](PHONE_CONNECT_SECURITY.md)
 - Vier einzeln schaltbare Widgets, Kalenderterminliste mit lokalen Aufgaben, Wetter-Opt-in und Fokus-Timer neben Medien. Island First und Dock Second gelten projektweit. [Widget-Bericht](WIDGETS.md)
 - Obsidian-Notizen an Scope, Entscheidungen und Ergebnisse angepasst. [Vault-Start](START.md)
-- Windows-App-Katalog, Drag-and-drop, laufende Fenster mit Gruppen und aktivem Indikator, Fensterwechsel, Minimize/Restore, Uhr, Schnellzugriffe, Auto-Hide und optionale DWM-Vorschau. [Smart Dock](SMART_DOCK.md)
+- Windows-App-Katalog, Drag-and-drop, laufende Fenster mit Gruppen und aktivem Indikator, Fensterwechsel, Minimieren und Wiederherstellen, Uhr, Auto-Hide und integrierte Fenstertitel. App-Suche, Fenstergruppen und System-Schnellsteuerung befinden sich im Dock selbst. [Smart Dock](SMART_DOCK.md)
 - Ereignisbasierte Dynamic Notch mit echter Mediensteuerung, Core Audio, Energiehinweisen, optionalem Bluetooth-Status und einer Capability-Prüfung für interne Helligkeit. Die priorisierten Hinweise und umschaltbaren Notch-Module bleiben in Einstellungsschema 5 erhalten. [Dynamic Notch](DYNAMIC_NOTCH.md)
 
 ## Offene Entscheidungen und Nachweise
@@ -32,4 +32,4 @@
 | Performance | Phase 6 ergänzt den direkten Vergleich mit 0.5.1, einen Lauf mit 24 Widget-Wechseln, Managed-Heap-Zeitreihe sowie GPU-Engine-Stichproben. Phase 7 ergänzt Windows-Stichproben ohne Listener und einen separaten TLS-Integrationslauf. Phase 8 ergänzt einen zweiminütigen Desktop-Lauf mit 12 Modul- und Sitzungswechseln. 200,0 MiB Working Set bei deaktiviertem Monitoring und 273,5 MiB nach Interaktion und erneuter Deaktivierung. Phase 9 ergänzt eine rund vierminütige Serie und 24 Modulwechsel. Phase 9 misst 200,4 MiB Working Set zu Beginn und 273,8 MiB nach Interaktion und Ruhe. Private Bytes sinken in der Ruhephase um 64,4 MiB. 150 MiB Working Set ist ein historischer Richtwert. Mehrstündige Reihen und native Allokationen bleiben offen. [Beta-Performance](PERFORMANCE_AUDIT.md) [Messwerte](TESTING.md) |
 | Integrationen mit erhöhtem Aufwand | Windows-HUD-Unterdrückung, Taskleisten-Ersatz, systemweite Datenschutzindikatoren gesondert bewerten. Phone Connect benötigt reale Smartphone-Browser- und Fernsteuerungsabnahme. |
 
-Die Nutzerabnahme der Beta 0.10.0 und eine Freigabe für Installer-Veröffentlichung stehen aus. Phase 11 benötigt einen separaten Entwicklungsauftrag. Die Roadmap und die technische Recherche halten die offenen Arbeiten fest. [Roadmap](ROADMAP.md) · [Technische Recherche](TECHNICAL_RESEARCH.md)
+Die visuelle Nutzerabnahme von 0.10.1 und eine Freigabe zur Veröffentlichung stehen aus. Phase 11 benötigt einen separaten Entwicklungsauftrag. Die Roadmap und die technische Recherche halten die offenen Arbeiten fest. [Roadmap](ROADMAP.md) · [Technische Recherche](TECHNICAL_RESEARCH.md)

@@ -3,6 +3,8 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Interop;
+using System.Windows.Media;
+using System.Windows.Media.Animation;
 using Microsoft.Win32;
 using NexShell.Core;
 using NexShell.Windows;
@@ -43,6 +45,31 @@ public partial class SettingsWindow : Window
         Navigation.SelectedIndex = 0;
         UpdatePinButtons();
         _refreshing = false;
+    }
+
+    private void SettingsSwitchState(object sender, RoutedEventArgs e)
+    {
+        if (sender is not CheckBox check || check.Template?.FindName("SettingsThumb", check) is not FrameworkElement
+            { RenderTransform: TranslateTransform thumb })
+            return;
+
+        double target = check.IsChecked == true ? 16 : 0;
+        double previous = thumb.X;
+        thumb.BeginAnimation(TranslateTransform.XProperty, null);
+        thumb.X = target;
+        if (e.RoutedEvent != LoadedEvent && !_refreshing && check != ReduceMotion && Theme.Animate(_value))
+            thumb.BeginAnimation(TranslateTransform.XProperty, new DoubleAnimation(previous, target,
+                TimeSpan.FromMilliseconds(Theme.Motion(_value, 135))) { FillBehavior = FillBehavior.Stop });
+    }
+
+    private void SettingsButtonPress(object sender, MouseButtonEventArgs e) => SettingsButtonMotion(sender, e);
+
+    private void SettingsButtonMotion(object sender, MouseEventArgs e)
+    {
+        if (sender is Button button && Theme.Animate(_value) &&
+            button.Template?.FindName("Pill", button) is FrameworkElement pill)
+            pill.BeginAnimation(OpacityProperty, new DoubleAnimation(e is MouseButtonEventArgs ? .70 : .84, 1,
+                TimeSpan.FromMilliseconds(Theme.Motion(_value, 120))) { FillBehavior = FillBehavior.Stop });
     }
 
     private void Welcome_Click(object sender, RoutedEventArgs e) => Submit(_value with { WelcomeDismissed = true });

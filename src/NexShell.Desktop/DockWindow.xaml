@@ -6,8 +6,17 @@
     ShowActivated="False" ShowInTaskbar="False" AllowsTransparency="True" Background="Transparent"
     Topmost="True" FontFamily="{StaticResource InterfaceFont}" UseLayoutRounding="True">
     <Viewbox VerticalAlignment="Bottom" HorizontalAlignment="Center">
-        <Grid>
-            <Border x:Name="Surface" Background="{DynamicResource Overlay}" BorderBrush="{DynamicResource Outline}" BorderThickness="1"
+        <StackPanel x:Name="DockFrame">
+            <Border x:Name="InlinePanel" Visibility="Collapsed" HorizontalAlignment="Center"
+                    CornerRadius="17" BorderThickness="1" Padding="12,9" Margin="8,4,8,2"
+                    BorderBrush="{DynamicResource Outline}" Background="{DynamicResource Overlay}">
+                <ContentControl x:Name="InlineContent" HorizontalContentAlignment="Stretch" />
+            </Border>
+            <Border x:Name="HoverLabel" Visibility="Collapsed" HorizontalAlignment="Center" IsHitTestVisible="False"
+                    CornerRadius="10" Padding="9,4" Margin="8,2,8,0" Background="{DynamicResource Overlay}">
+                <TextBlock x:Name="HoverText" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" FontSize="12" />
+            </Border>
+            <Border x:Name="Surface" HorizontalAlignment="Center" Background="{DynamicResource Overlay}" BorderBrush="{DynamicResource Outline}" BorderThickness="1"
                     CornerRadius="19" Padding="9,8" Height="65">
                 <StackPanel x:Name="Items" Orientation="Horizontal" VerticalAlignment="Center" />
             </Border>
@@ -16,6 +25,6 @@
                     AutomationProperties.Name="{DynamicResource Ui.RevealSmartDock}" MouseEnter="QueueReveal" MouseLeave="CancelReveal" Click="RevealDock">
                 <Border Height="2" Width="34" CornerRadius="1" Background="{DynamicResource Accent}" />
             </Button>
-        </Grid>
+        </StackPanel>
     </Viewbox>
 </local:OverlayWindow>

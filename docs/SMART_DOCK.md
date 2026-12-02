@@ -1,6 +1,6 @@
 # Smart Dock · Entwicklungsbericht Phase 2
 
-**Stand 2026-12-01 · Windows 11 x64**
+**Stand 2026-12-02 · Windows 11 x64**
 
 Seit 0.5.1 nutzt das Dock eine kontinuierliche Entfernungskurve und eine zusammenhängende Glasfläche. [Redesign](VISUAL_REDESIGN.md)
 
@@ -9,8 +9,8 @@ Seit 0.5.1 nutzt das Dock eine kontinuierliche Entfernungskurve und eine zusamme
 - Die Lupe, der Eintrag **App-Suche öffnen** im Tray und die Smart-Dock-Einstellungen öffnen den App-Katalog. Tippe einen App-Namen ein und drücke Enter zum Starten. **Nur laufende Apps** zeigt die Fenstergruppen, die Windows auf dem aktuellen Desktop meldet. **Aktualisieren** liest Windows-Apps erneut ein.
 - **Anpinnen** und **Vom Dock lösen** sind im Katalog und im Kontextmenü verfügbar. Pins zwischen zwei angehefteten Symbolen ziehen. Ihre Reihenfolge lässt sich auch im Settings Center ändern. **EXE hinzufügen** steht für portable Programme bereit. Seit Phase 4 unterstützt das Dock bis zu 32 Pins und passt die sichtbaren Plätze an die Bildschirmbreite an. **Weitere Apps** öffnet die vollständige Pin-Liste in der App-Suche. [Customization](CUSTOMIZATION.md)
 - Bei einem einzelnen Fenster aktiviert ein Klick das Fenster oder stellt es wieder her. Ein erneuter Klick auf das aktive Einzelfenster minimiert es. Bei mehreren Fenstern öffnet ein Klick die Gruppenliste. Der längere Indikator markiert die aktive Gruppe, die Zahl mehrere Fenster.
-- Uhr und Datum öffnen die Windows-Seite für Datum und Uhrzeit. Das Schnellzugriffsmenü bietet Audio, Netzwerk, Bluetooth, Anzeige und NexShell-Einstellungen.
-- In den Smart-Dock-Einstellungen lassen sich Auto-Hide und die Vollbildregel getrennt steuern. Auto-Hide reduziert das Dock bei inaktivem Zeiger auf einen schmalen Griff im Arbeitsbereich. Fenstervorschauen sind standardmäßig aus. Nach Aktivieren erscheint **Vorschau** bei sichtbaren Fenstern im Kontextmenü und blendet eine Live-Vorschau für vier Sekunden ein.
+- Uhr und Datum öffnen die Windows-Seite für Datum und Uhrzeit. Die Schnellsteuerung bietet nativ Pegel und Mute, WLAN-/Ethernet-Adapterstatus, Bluetooth-Gerätezahl und Anzeigeinformationen. Unterstützte interne Bildschirme bieten einen Helligkeitsregler, Systeme mit Akku einen Ladestand.
+- In den Smart-Dock-Einstellungen lassen sich Auto-Hide und die Vollbildregel getrennt steuern. Auto-Hide reduziert das Dock bei inaktivem Zeiger auf einen schmalen Griff im Arbeitsbereich. **Fenstertitel beim Zeigen einblenden** ergänzt den App-Namen um den Titel des aktiven oder ersten verfolgten Fensters. Ein Rechtsklick öffnet Fenster- und Pin-Aktionen im Dock.
 
 ## Entscheidungen vom 1. Dezember 2026
 
@@ -19,7 +19,7 @@ Seit 0.5.1 nutzt das Dock eine kontinuierliche Entfernungskurve und eine zusamme
 | Umgesetzt | Windows Shell-App-Katalog als Quelle | AppsFolder enthält Startmenü- und paketierte Anwendungen. Die gespeicherte Shell-Identität wird vor Start gegen den aktuellen Katalog geprüft. Ein STA-Hintergrundthread hält Shell-Bindung und Icon-Anfragen vom UI-Dispatcher fern. Portable Programme behalten den lokalen EXE-Pfad. |
 | Umgesetzt | Shell-Bilder mit begrenztem Sitzungscache | Shell-Bilder werden für Windows-Einträge angefragt, lokale EXE-Icons dienen als Rückfall und ein eingebautes Symbol steht sofort bereit. Bis zu 256 Ergebnisse werden im Arbeitsspeicher geteilt. Katalogaktualisierung räumt den Cache. Eine persistente Icon-Dateiablage wäre erst bei konkretem Bedarf sinnvoll. |
 | Umgesetzt | Ereignisbasierte Fensterliste | Ausprozessige WinEvents lösen zusammengefasste Snapshots aus. HWND, Prozess-ID, Fenstertitel und Sichtbarkeit werden geprüft. Die Gruppierung nutzt AppUserModelID, eindeutige Programmzuordnung und lokalen Pfad. Paketierte Frames können die App-ID ihres eingebetteten Fensters liefern. |
-| Umgesetzt | DWM-Live-Vorschau auf Abruf | Ziel ist ein separates passives Fenster. DWM verwaltet das Bild; NexShell speichert weder Fensterbilder noch Fenstertitel. Schließen, Ausblenden und Ablauf geben die DWM-Ressource frei. |
+| Seit 0.10.1 ersetzt | DWM-Live-Vorschau | Integrierte Titel und Fensterzeilen vermeiden den eigenen Vorschau-Host. Live-Bilder erst bei zuverlässiger, praktisch geprüfter Komposition im bestehenden Dock neu bewerten. |
 | Umgesetzt | Schema 2 für Pins und Dock-Verhalten | Vorhandene EXE-Pins bleiben verwendbar. Neue Pins können Shell-Identitäten speichern. Die Einstellungen bleiben atomar gespeichert und neuere Schemata geschützt. |
 | Offen | Optionale Arbeitsflächenreservierung und Taskleisten-Ersatz | Ein isolierter Lesetest bestimmte die vorhandene primäre Windows-Taskleiste bei Pixel `0,1032–1920,1080`. Für eine spätere AppBar sind eigene Fensterregistrierung, Positionsaushandlung, Abmeldung und Rückbau bei Absturz bzw. Explorer-Neustart nachzuweisen. |
 
@@ -35,7 +35,7 @@ Windows Shell Launcher ersetzt die gesamte Explorer-Shell bei der Anmeldung und 
 
 - Portables ohne Startmenü-Eintrag lassen sich manuell als EXE anpinnen. Der Katalog übernimmt die von Windows bereitgestellten Einträge, einschließlich einzelner Hilfe- oder Verwaltungstools.
 - Die Fenstererkennung filtert leere, unsichtbare, durch DWM verdeckte, viele besitzergesteuerte und als Toolfenster markierte Fenster sowie bekannte Shell-Klassen und Systemprozesse. Programme mit eigener Fensteridentität können eine Sonderzuordnung benötigen.
-- Fokus und Fensteraktionen unterliegen den Windows-Berechtigungen. Bei Ablehnung erscheint eine Meldung. Geschützte Inhalte und minimierte Fenster können keine Vorschau liefern.
+- Fokus und Fensteraktionen unterliegen den Windows-Berechtigungen. Bei Ablehnung erscheint eine Meldung. Fenstertitel stammen aus der bestehenden Fensterverfolgung. Minimierte Fenster können über die Gruppenliste wiederhergestellt werden.
 - Die Vollbildregel prüft das Vordergrundfenster und den Bildschirm, den sein Rahmen vollständig abdeckt. Geprüft sind normales Maximieren und randloses Vollbild. Spezialfälle wie exklusives Spielvollbild, erhöht gestartete Ziele, physischer DPI-Wechsel und Hotplug bleiben offene Hardware- und Kompatibilitätsprüfungen.
 
 [Architektur](ARCHITECTURE.md) · [Tests und Messungen](TESTING.md) · [Projektstatus](PROJECT_STATUS.md)

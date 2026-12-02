@@ -9,6 +9,7 @@ Das ist der Einstieg in den Obsidian-Vault. [Projektstatus](PROJECT_STATUS.md) z
 
 | Notiz | Inhalt |
 | --- | --- |
+| [UX Polish 0.10.1](UX_POLISH.md) | Settings Center, direkte Island-Navigation, Dock und Abnahme |
 | [Beta-Audit](BETA_AUDIT.md) | Desktop-Integration, Befunde und Entscheidungen |
 | [Installer](INSTALLER.md) | Pro-Benutzer-Setup und Deinstallation |
 | [Deployment](DEPLOYMENT.md) | Self-contained-Publish und lokale Build-Artefakte |

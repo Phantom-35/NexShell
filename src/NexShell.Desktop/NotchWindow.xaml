@@ -106,7 +106,8 @@
                     PreviewDragOver="FileDragOver" PreviewDragLeave="FileDragLeave" PreviewDrop="FilesDrop">
                 <Grid ClipToBounds="True">
                     <Grid.RowDefinitions>
-                        <RowDefinition x:Name="HeaderRow" Height="46" /><RowDefinition Height="*" />
+                        <RowDefinition x:Name="HeaderRow" Height="46" />
+                        <RowDefinition Height="Auto" /><RowDefinition Height="*" />
                     </Grid.RowDefinitions>
                     <Button x:Name="Toggle" Click="ToggleClicked" Padding="12,0,13,0" Background="Transparent"
                             BorderThickness="0" HorizontalContentAlignment="Stretch"
@@ -151,7 +152,54 @@
                     <Border x:Name="NoticeMeter" Visibility="Collapsed" Grid.Row="0" Height="2" VerticalAlignment="Bottom"
                             Margin="12,0,0,1" HorizontalAlignment="Left" CornerRadius="1" IsHitTestVisible="False"
                             Background="{DynamicResource Accent}" />
-                    <StackPanel Grid.Row="1" x:Name="Details" Width="406" HorizontalAlignment="Center" VerticalAlignment="Top"
+                    <Border Grid.Row="1" x:Name="NavigationStrip" Visibility="Collapsed" Height="42" Margin="15,0"
+                            BorderBrush="{DynamicResource Outline}" BorderThickness="0,1,0,1">
+                        <UniformGrid x:Name="ModuleLinks" Rows="1" VerticalAlignment="Center">
+                            <Button x:Name="HomeLink" Style="{StaticResource DockIconButton}" Height="34" MinHeight="0" Padding="0"
+                                    FontFamily="Segoe MDL2 Assets" FontSize="14" Content="&#xE189;" Click="HomeClicked"
+                                    AutomationProperties.Name="Dynamic Island" />
+                            <Button x:Name="ShelfLink" Style="{StaticResource DockIconButton}" Height="34" MinHeight="0" Padding="0"
+                                    FontFamily="Segoe MDL2 Assets" FontSize="14" Content="&#xE8B7;" Click="ProductivityClicked"
+                                    AutomationProperties.Name="{DynamicResource Ui.FileShelf}" Tag="Shelf" />
+                            <Button x:Name="ClipboardLink" Style="{StaticResource DockIconButton}" Height="34" MinHeight="0" Padding="0"
+                                    FontFamily="Segoe MDL2 Assets" FontSize="14" Content="&#xE77F;" Click="ProductivityClicked"
+                                    AutomationProperties.Name="{DynamicResource Ui.Clipboard}" Tag="Clipboard" />
+                            <Button x:Name="NotesLink" Style="{StaticResource DockIconButton}" Height="34" MinHeight="0" Padding="0"
+                                    FontFamily="Segoe MDL2 Assets" FontSize="14" Content="&#xE70B;" Click="ProductivityClicked"
+                                    AutomationProperties.Name="{DynamicResource Ui.Notes}" Tag="Notes" />
+                            <Button x:Name="TasksLink" Style="{StaticResource DockIconButton}" Height="34" MinHeight="0" Padding="0"
+                                    FontFamily="Segoe MDL2 Assets" FontSize="14" Content="&#xE9D5;" Click="ProductivityClicked"
+                                    AutomationProperties.Name="{DynamicResource Ui.Tasks}" Tag="Tasks" />
+                            <Button x:Name="WidgetsLink" Style="{StaticResource DockIconButton}" Height="34" MinHeight="0" Padding="0"
+                                    FontFamily="Segoe MDL2 Assets" FontSize="14" Content="&#xE80A;" Click="WidgetsClicked"
+                                    AutomationProperties.Name="Widgets" Tag="Overview" />
+                            <Button x:Name="WeatherLink" Style="{StaticResource DockIconButton}" Height="34" MinHeight="0" Padding="0"
+                                    FontFamily="Segoe MDL2 Assets" FontSize="14" Content="&#xE706;" Click="WidgetsClicked"
+                                    AutomationProperties.Name="Weather" Tag="Weather" />
+                            <Button x:Name="CalendarLink" Style="{StaticResource DockIconButton}" Height="34" MinHeight="0" Padding="0"
+                                    FontFamily="Segoe MDL2 Assets" FontSize="14" Content="&#xE787;" Click="WidgetsClicked"
+                                    AutomationProperties.Name="Calendar" Tag="Calendar" />
+                            <Button x:Name="WorldClockLink" Style="{StaticResource DockIconButton}" Height="34" MinHeight="0" Padding="0"
+                                    FontFamily="Segoe MDL2 Assets" FontSize="14" Content="&#xE774;" Click="WidgetsClicked"
+                                    AutomationProperties.Name="World Clock" Tag="WorldClock" />
+                            <Button x:Name="FocusLink" Style="{StaticResource DockIconButton}" Height="34" MinHeight="0" Padding="0"
+                                    FontFamily="Segoe MDL2 Assets" FontSize="14" Content="&#xE916;" Click="WidgetsClicked"
+                                    AutomationProperties.Name="Focus Timer" Tag="Focus" />
+                            <Button x:Name="PhoneLink" Style="{StaticResource DockIconButton}" Height="34" MinHeight="0" Padding="0"
+                                    FontFamily="Segoe MDL2 Assets" FontSize="14" Content="&#xE8EA;" Click="PhoneClicked"
+                                    AutomationProperties.Name="Phone Connect" />
+                            <Button x:Name="GamingLink" Style="{StaticResource DockIconButton}" Height="34" MinHeight="0" Padding="0"
+                                    FontFamily="Segoe MDL2 Assets" FontSize="14" Content="&#xE7FC;" Click="GamingClicked"
+                                    AutomationProperties.Name="Performance" />
+                            <Button x:Name="PrivacyLink" Style="{StaticResource DockIconButton}" Height="34" MinHeight="0" Padding="0"
+                                    FontFamily="Segoe MDL2 Assets" FontSize="14" Content="&#xE72E;" Click="PrivacyClicked"
+                                    AutomationProperties.Name="Privacy" />
+                            <Button x:Name="IslandSettingsLink" Style="{StaticResource DockIconButton}" Height="34" MinHeight="0" Padding="0"
+                                    FontFamily="Segoe MDL2 Assets" FontSize="14" Content="&#xE713;" Click="SettingsClicked"
+                                    AutomationProperties.Name="{DynamicResource Ui.OpenNexShellSettings}" />
+                        </UniformGrid>
+                    </Border>
+                    <StackPanel Grid.Row="2" x:Name="Details" Width="406" HorizontalAlignment="Center" VerticalAlignment="Top"
                                 Visibility="Collapsed" Opacity="0">
                         <Border Height="1" Background="{DynamicResource Outline}" />
                         <Border x:Name="DropZone" Visibility="Collapsed" Height="69" Margin="0,8,0,0" CornerRadius="11"
@@ -161,23 +209,6 @@
                         </Border>
                         <StackPanel x:Name="SourcesPanel" Visibility="Collapsed" />
                         <StackPanel x:Name="NotchContent">
-                        <UniformGrid x:Name="ProductivityBar" Rows="1" Height="39" Margin="0,3,0,0">
-                            <Button x:Name="ShelfLink" Content="{DynamicResource Ui.FileShelf}" Tag="Shelf" Click="ProductivityClicked"
-                                    MinHeight="30" Padding="4,2" Margin="0,2,4,4" FontSize="11" />
-                            <Button x:Name="ClipboardLink" Content="{DynamicResource Ui.Clipboard}" Tag="Clipboard" Click="ProductivityClicked"
-                                    MinHeight="30" Padding="4,2" Margin="0,2,4,4" FontSize="11" />
-                            <Button x:Name="NotesLink" Content="{DynamicResource Ui.Notes}" Tag="Notes" Click="ProductivityClicked"
-                                    MinHeight="30" Padding="4,2" Margin="0,2,4,4" FontSize="11" />
-                            <Button x:Name="TasksLink" Content="{DynamicResource Ui.Tasks}" Tag="Tasks" Click="ProductivityClicked"
-                                    MinHeight="30" Padding="4,2" Margin="0,2,0,4" FontSize="11" />
-                            <Button x:Name="WidgetsLink" Content="Widgets" Click="WidgetsClicked"
-                                    MinHeight="30" Padding="4,2" Margin="0,2,0,4" FontSize="11" />
-                            <Button x:Name="PhoneLink" Click="PhoneClicked" AutomationProperties.Name="Phone Connect"
-                                    MinHeight="30" Padding="4,2" Margin="4,2,0,4" FontSize="11" />
-                            <Button x:Name="GamingLink" Content="Performance" Click="GamingClicked" MinHeight="30"
-                                    Padding="4,2" Margin="4,2,0,4" FontSize="10" />
-                            <Button x:Name="PrivacyLink" Click="PrivacyClicked" MinHeight="30" Padding="4,2" Margin="4,2,0,4" FontSize="11" />
-                        </UniformGrid>
                         <Grid x:Name="ClockPanel" Height="76">
                             <StackPanel VerticalAlignment="Center">
                                 <TextBlock x:Name="ExpandedTime" FontSize="28" FontWeight="SemiBold" Typography.NumeralAlignment="Tabular" />
@@ -256,7 +287,7 @@
                         </Grid>
                         </StackPanel>
                     </StackPanel>
-                    <ContentControl Grid.Row="1" x:Name="ModuleHost" Visibility="Collapsed" VerticalContentAlignment="Stretch" HorizontalContentAlignment="Stretch" />
+                    <ContentControl Grid.Row="2" x:Name="ModuleHost" Visibility="Collapsed" VerticalContentAlignment="Stretch" HorizontalContentAlignment="Stretch" />
                 </Grid>
             </Border>
         </Grid>

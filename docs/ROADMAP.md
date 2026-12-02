@@ -18,6 +18,10 @@ Aufwände sind grobe Planungsgrößen für eine Person in konzentrierten Arbeits
 | **10 · Beta und Installer** | Desktop-Integration, Audit, Ressourcenmessung, Benutzer-Setup und Update-Hinweis | Beta 0.10.0 | Lokales Artefakt und getrennte Hardware-Abnahmen. [Abnahme](MANUAL_ACCEPTANCE.md) |
 | **Später · Veröffentlichung** | Signiertes Paket, Update- und Deinstallationspfad, Leistungs- und Kompatibilitätsabnahme | 8–15 Tage | Installation, Updates, Rückweg und Deinstallation auf einem frischen Testsystem verifizieren. |
 
+## 0.10.1 · UX Polish
+
+Lokal umgesetzt sind die flachen Settings-Abschnitte, direkte Island-Ziele, kompaktere Produktivität und die Dock-Flächen für Apps, Fenster und Schnellsteuerung. Die praktische Freigabe von Eingaben, Fensteraktionen und Darstellungsübergängen steht aus. Die Hardware- und Integrationsprüfungen der Beta bleiben im bestehenden Abnahmeplan. [UX-Polish-Bericht](UX_POLISH.md) · [Manuelle Abnahme](MANUAL_ACCEPTANCE.md)
+
 ## Gelieferte Phase 1
 
 Die Solution enthält Core, Windows-Adapter, WPF-Desktop und einen kleinen Test-Runner. Notch und Dock besitzen getrennte Sichtbarkeit und Größe, nutzen denselben gewählten Monitor und folgen dessen Arbeitsbereich. Der Settings-Prozess bleibt über den Infobereich erreichbar und nimmt Zweitstarts entgegen. Lokale Einstellungen werden atomar ersetzt und bei Bedarf aus der Sicherung gelesen.

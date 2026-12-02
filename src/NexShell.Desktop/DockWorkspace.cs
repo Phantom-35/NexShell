@@ -21,7 +21,6 @@ internal sealed class DockWorkspace(Action openSettings, Action<AppSettings> sav
     private bool _notchOnDisplay;
     private string _status = "";
     private bool _animate;
-    private bool _dark;
     private bool _loaded;
     private bool _loading;
     private bool _disposed;
@@ -38,7 +37,7 @@ internal sealed class DockWorkspace(Action openSettings, Action<AppSettings> sav
     private DockIcons Icons => _icons ??= new DockIcons(Shell);
     private ShellApps Shell => _shell ??= new ShellApps();
 
-    public void Update(AppSettings settings, Display? display, bool notchOnDisplay, bool animate, bool dark)
+    public void Update(AppSettings settings, Display? display, bool notchOnDisplay, bool animate)
     {
         if (_disposed)
             return;
@@ -47,7 +46,6 @@ internal sealed class DockWorkspace(Action openSettings, Action<AppSettings> sav
         _display = display;
         _notchOnDisplay = notchOnDisplay;
         _animate = animate;
-        _dark = dark;
         UpdateTracking();
         WatchGamingTarget();
         if (displayChanged) ReadWindows();
@@ -190,11 +188,12 @@ internal sealed class DockWorkspace(Action openSettings, Action<AppSettings> sav
         }
 
         var entries = DockModel.Project(_settings.Pins, Catalog, _windows, LocalProgram.Explorer);
-        if (_settings.ShowDock && _display is { } display)
+        if ((_settings.ShowDock || _library is not null) && _display is { } display)
         {
             _window ??= CreateDock();
-            bool hide = _settings.DockHideInFullscreen && _fullscreen is { } area && OverlayPlacement.ContainsCenter(area, display.WorkArea);
-            try { _window.Update(display, _settings, entries, _animate, hide, Icons, reloadIcons); }
+            bool hide = _library is null && _settings.DockHideInFullscreen && _fullscreen is { } area && OverlayPlacement.ContainsCenter(area, display.WorkArea);
+            var presentation = _library is not null && !_settings.ShowDock ? _settings with { ShowDock = true } : _settings;
+            try { _window.Update(display, presentation, entries, _animate, hide, Icons, reloadIcons); }
             catch (System.ComponentModel.Win32Exception ex)
             {
                 _window.Suspend();
@@ -204,13 +203,19 @@ internal sealed class DockWorkspace(Action openSettings, Action<AppSettings> sav
         else
             _window?.Suspend();
 
-        _library?.Update(Catalog, entries, Icons, _status, _dark);
+        _library?.Update(Catalog, entries, Icons, _status);
     }
 
     private DockWindow CreateDock()
     {
         var window = new DockWindow();
         window.OpenLibrary += ShowLibrary;
+        window.LibraryClosed += library =>
+        {
+            if (_library != library) return;
+            _library = null;
+            window.Dispatcher.BeginInvoke(DispatcherPriority.Background, () => { UpdateTracking(); Render(); });
+        };
         window.OpenSettings += openSettings;
         window.LaunchProgram += key => _ = Launch(key);
         window.TogglePin += TogglePin;
@@ -223,28 +228,33 @@ internal sealed class DockWorkspace(Action openSettings, Action<AppSettings> sav
 
     public void ShowLibrary(bool overflow = false)
     {
-        if (_disposed)
-            return;
+        if (_disposed || _display is null) return;
         if (_library is null)
         {
             var library = new AppLibrary();
             library.RefreshRequested += () => _ = LoadCatalog();
-            library.LaunchProgram += key => _ = Launch(key);
-            library.TogglePin += TogglePin;
-            library.WindowAction += UseWindow;
-            library.Closed += (_, _) =>
+            library.LaunchProgram += key =>
             {
-                _library = null;
-                UpdateTracking();
+                _window?.DismissLibrary();
+                _ = Launch(key);
+            };
+            library.TogglePin += TogglePin;
+            library.WindowAction += (window, minimize) =>
+            {
+                _window?.DismissLibrary();
+                UseWindow(window, minimize);
             };
             _library = library;
             UpdateTracking();
             Render();
-            library.Show();
         }
-        _library.FocusSearch(overflow);
-        if (!_loaded && !_loading)
-            _ = LoadCatalog();
+        if (_library is { } current && _window?.PresentLibrary(current, overflow) != true)
+        {
+            _library = null;
+            UpdateTracking();
+            return;
+        }
+        if (!_loaded && !_loading) _ = LoadCatalog();
     }
 
     private async Task LoadCatalog()

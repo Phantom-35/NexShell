@@ -6,14 +6,13 @@
     PreviewKeyDown="OnPanelKey">
     <Grid Margin="16,8,16,13">
         <Grid.RowDefinitions>
-            <RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="*" /><RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" /><RowDefinition Height="*" /><RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
-        <WrapPanel x:Name="Tabs" Margin="0,0,0,6" />
-        <DockPanel Grid.Row="1" Margin="0,0,0,10">
+        <DockPanel Grid.Row="0" Margin="0,0,0,8">
             <StackPanel x:Name="ListTools" DockPanel.Dock="Right" Orientation="Horizontal" />
             <TextBlock x:Name="Heading" Style="{StaticResource SectionTitle}" VerticalAlignment="Center" />
         </DockPanel>
-        <Grid Grid.Row="2" x:Name="Main">
+        <Grid Grid.Row="1" x:Name="Main">
             <Grid.ColumnDefinitions><ColumnDefinition Width="3*" /><ColumnDefinition Width="4*" /></Grid.ColumnDefinitions>
             <DockPanel Margin="0,0,13,0">
                 <Grid DockPanel.Dock="Top" Margin="0,0,0,8">
@@ -37,12 +36,12 @@
                     </TextBlock>
                 </Grid>
                 <ListBox x:Name="Items" SelectionChanged="SelectionChanged"
-                         Background="{DynamicResource Raised}" BorderThickness="0"
+                         Background="Transparent" BorderThickness="0"
                          ItemContainerStyle="{StaticResource RailItem}" VirtualizingPanel.IsVirtualizing="True"
                          VirtualizingPanel.VirtualizationMode="Recycling" ScrollViewer.CanContentScroll="True">
                     <ListBox.ItemTemplate>
                         <DataTemplate>
-                            <Grid MinHeight="36">
+                            <Grid MinHeight="32">
                                 <Grid.ColumnDefinitions><ColumnDefinition Width="36" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
                                 <Border Width="28" Height="28" Margin="0,0,5,0" CornerRadius="7" Background="{DynamicResource AccentFill}">
                                     <Grid>
@@ -60,13 +59,13 @@
                     </ListBox.ItemTemplate>
                 </ListBox>
             </DockPanel>
-            <Border Grid.Column="1" Background="{DynamicResource Raised}" CornerRadius="12" Padding="13">
+            <Border Grid.Column="1" BorderBrush="{DynamicResource Outline}" BorderThickness="1,0,0,0" Padding="12,0,1,0">
                 <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                     <StackPanel x:Name="Details" />
                 </ScrollViewer>
             </Border>
         </Grid>
-        <StackPanel Grid.Row="3" Margin="0,6,0,0">
+        <StackPanel Grid.Row="2" Margin="0,4,0,0">
             <Border x:Name="Confirmation" Visibility="Collapsed" CornerRadius="9" Padding="9,4"
                     Background="{DynamicResource AccentFill}">
                 <DockPanel>

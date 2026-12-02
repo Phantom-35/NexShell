@@ -8,6 +8,8 @@ aliases:
 
 **Stand 2026-12-02.** Version 0.6.0 ist für lokale Nutzerabnahme vorbereitet und verwendet das vollständige [Redesign 0.5.1](VISUAL_REDESIGN.md). Die vier Widget-Ansichten teilen die Dynamic Island, ihre Navigation und das neutrale Glasmaterial.
 
+Die Vorschau 0.10.1 gibt Wetter, Kalender, Weltuhr und Fokus-Timer direkte Ziele in der Island-Symbolleiste. Die Widget-Übersicht bleibt als Zusammenfassung erreichbar. [UX-Polish-Bericht](UX_POLISH.md)
+
 ## Bedienung
 
 | Widget | In der Übersicht | In derselben Island |

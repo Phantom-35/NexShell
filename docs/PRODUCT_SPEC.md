@@ -41,7 +41,7 @@ Die Notch sitzt zentriert am oberen Rand des gewählten Monitors. Sie kann schwe
 
 ## Smart Dock
 
-Das Dock ist schwebend, abgerundet und in Größe sowie Position einstellbar. Nutzer können Apps anheften, per Drag-and-drop sortieren und starten. Laufende Apps erhalten Aktivitätsindikatoren. Fenster sollen gruppiert und je nach Verfügbarkeit aktiviert, minimiert, wiederhergestellt, geschlossen und in einer Vorschau gezeigt werden können. Eine durchsuchbare App-Library, Kontextmenüs, Uhrzeit und Datum sowie Windows-Schnellzugriffe auf Lautstärke, WLAN, Bluetooth und Akku ergänzen das Dock.
+Das Dock ist schwebend, abgerundet und in Größe sowie Position einstellbar. Nutzer können Apps anheften, per Drag-and-drop sortieren und starten. Laufende Apps erhalten Aktivitätsindikatoren. Fenster sollen gruppiert und je nach Verfügbarkeit aktiviert, minimiert, wiederhergestellt, geschlossen und in einer Vorschau gezeigt werden können. App-Suche, Überlauf, Fenstergruppen und Kontextaktionen liegen in derselben Dock-Oberfläche. Die Schnellsteuerung bündelt Lautstärke, Adapter- und Bluetooth-Status sowie verfügbare Anzeige-, Akku- und Helligkeitsinformationen. [UX Polish](UX_POLISH.md)
 
 Das Dock koexistiert mit der Windows-Taskleiste. Mehrere Monitore, automatisches Ausblenden und Vollbild-Erkennung sind geplant. Bildschirmflächenreservierung und ein möglicher Taskleisten-Ersatz bleiben von einem sicheren, reproduzierbaren Rückweg abhängig. Die verfügbare Fläche und die tatsächlich unterstützten Fensteraktionen bestimmen den Umfang.
 

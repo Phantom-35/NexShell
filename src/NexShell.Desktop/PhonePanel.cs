@@ -25,6 +25,7 @@ internal sealed class PhonePanel : UserControl, IDisposable
     private bool _offers;
     private bool _disposed;
     public event Action? LayoutChanged;
+    public bool Pairing => _work.Pairing;
     public int PreferredHeight => _work.Device is not null ? 454 : _work.Offer is not null ? 346 : _work.Pending is not null ? 270 : 210;
 
     public PhonePanel(PhoneWorkspace work, ProductivityWorkspace productivity, Action back, Action settings)

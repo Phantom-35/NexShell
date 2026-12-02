@@ -171,8 +171,8 @@ public partial class App : Application
         _tray?.SetLanguage(Ui.German);
 
         _productivity?.Update(_settings);
-        _dock?.Update(_settings, dock, notch is not null, animate, _theme.IsDark);
-        _notch?.Update(_settings, notch, animate, _dock?.Fullscreen, _dock?.Catalog ?? []);
+        _dock?.Update(_settings, dock, notch is not null, animate);
+        _notch?.Update(_settings, notch, dock, animate, _dock?.Fullscreen, _dock?.Catalog ?? []);
         UpdateShortcuts();
         _settingsWindow?.Update(_settings, _displays, notch, dock, _theme.IsDark, _dock?.Catalog ?? []);
         if (_notch?.Selection is { } selection)

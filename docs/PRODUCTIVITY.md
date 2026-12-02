@@ -9,6 +9,8 @@ NexShell 0.5.0 ergänzt die Dynamic Notch um Dateiablage, einen optionalen Zwisc
 
 Seit 0.5.1 erscheinen dieselben Ansichten innerhalb der erweiterten Island. Der nächste Abschnitt dokumentiert die inhaltliche Bedienung. [Redesign](VISUAL_REDESIGN.md)
 
+Die Vorschau 0.10.1 führt die Module in derselben Island-Symbolleiste. Die Zwischenablage öffnet mit einer kurzen Vorschau des jüngsten Eintrags. Eine ausdrücklich gewählte Zeile bleibt beim Eingang neuer Inhalte stabil. Notizen und Aufgaben erhalten Editorhöhe, sobald ein Eintrag erstellt oder ausgewählt wird. [UX-Polish-Bericht](UX_POLISH.md)
+
 ## Bedienung
 
 | Modul | Bedienung |

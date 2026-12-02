@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.10.1 · Lokale UX-Vorschau
+
+- Flache Settings-Abschnitte, animierte Schalter und klarer Tastaturfokus. Suche, Kategorien und **Erweitert** behalten ihre Funktion.
+- Gemeinsame Island-Symbolleiste mit direkten Widget-Zielen, kompakte Produktivitätsansichten und kurze Clipboard-Vorschau innerhalb des Verlaufs.
+- App-Suche, Pin-Überlauf, Fenstergruppen, Fenstertitel und System-Schnellsteuerung in derselben Dock-Oberfläche. [UX-Polish-Bericht](docs/UX_POLISH.md)
+
 ## 0.10.0 · Beta
 
 - Selbstenthaltendes Windows-x64-Setup für das aktuelle Konto, optionale Verknüpfung und datenerhaltende Deinstallation.

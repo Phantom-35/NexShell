@@ -2,6 +2,12 @@
 
 Notch und Dock teilen eine ruhige, kompakte Formensprache. Die Notch hebt einen Inhalt hervor, das Dock stellt viele gleichrangige Ziele bereit. Das Settings Center nutzt lesbare Beschriftungen, konsistente Abstände und Statusmeldungen direkt an der jeweiligen Einstellung.
 
+## UX Polish 0.10.1
+
+Settings arbeiten mit flachen Abschnitten, leichten Trennlinien, kompakten Zeilen und gut erkennbarem Tastaturfokus. Runde Aktionen und Schalter reagieren auf Hover, Klick und den aktiven Zustand. Überschriften und Status direkt an der Einstellung übernehmen die Gliederung.
+
+Eine gemeinsame Symbolleiste führt von jeder erweiterten Island-Ansicht direkt zu Medien, Produktivität und den einzelnen Widgets. Echte Editoraufgaben erhalten mehr Raum. Die Dock-Zone bündelt App-Suche, Fensterbedienung und allgemeine System-Schnellsteuerung. Geräteverwaltung bleibt bei Windows. [UX-Polish-Bericht](UX_POLISH.md)
+
 ## 0.5.1 · Graphit und Silber
 
 Neutral ist der Standardakzent. Graphit, gebrochenes Weiß und leichte Silbertöne dominieren Flächen und Bedienelemente. App-Icons und Cover behalten ihre Farben. Die Island bildet eine durchgehende optische Hülle. Ein Radius mit beleuchtetem Rand und unterschiedlicher Materialstärke fasst die App-Module zusammen. Am Dock liegen Symbole frei auf einer gemeinsamen Fläche. Selten benötigte Regler werden aufgeklappt. [Redesign](VISUAL_REDESIGN.md) · [Rendering](RENDERING_RESEARCH.md)
@@ -49,7 +55,7 @@ WPF-Ressourcen teilen die Rollen zwischen Settings Center, Dynamic Notch und Sma
 ## Interaktion
 
 - Die kompakte Notch nutzt eine runde Karte für Uhr, Medien oder einen aktuellen Systemhinweis. Die erweiterte Karte ordnet Cover, Metadaten, Zeitleiste und Medienaktionen vor den verfügbaren Systemreglern. Die obere Kante bleibt beim Wechsel an derselben Stelle.
-- Dock-Icons zeigen App-Name, Fensterzahl und Aktivstatus im Tooltip und über UI Automation. Laufende Programme haben wahlweise einen Strich oder Punkt. Aktive Gruppen werden deutlicher markiert. Pins lassen sich im Dock ziehen oder im Settings Center über Schaltflächen umsortieren.
+- Dock-Icons zeigen App-Name, Fensterzahl und Aktivstatus in einer im Dock gezeichneten Kurzzeile und über UI Automation. Laufende Programme haben wahlweise einen Strich oder Punkt. Aktive Gruppen werden deutlicher markiert. Pins lassen sich im Dock ziehen oder im Settings Center über Schaltflächen umsortieren.
 - Die Overlays nehmen beim Zeigerklick keinen Vordergrundfokus an. Einstellungen und Tastaturalternativen laufen im aktivierbaren Fenster.
 - Die Notch beginnt einen neuen Größenübergang am sichtbaren Zwischenwert. Dock-Hover vergrößert das Symbol und seine unmittelbaren Nachbarn. Auto-Hide blendet den Wechsel zwischen Griff und Dock ein. Windows-Clientanimationen, Kontrastdesign, reduzierte Bewegung und die NexShell-Bewegungsoption bestimmen, ob Übergänge laufen. Die Geschwindigkeit skaliert die Dauer. Menüs und Vorschauen öffnen unmittelbar.
 - Bei deaktivierten oder nicht verfügbaren Aktionen erscheinen Ursache und gegebenenfalls ein verständlicher nächster Schritt. Fehler werden durch Text oder Symbol und Text erkennbar.
@@ -57,7 +63,7 @@ WPF-Ressourcen teilen die Rollen zwischen Settings Center, Dynamic Notch und Sma
 ## Produktivitätsansichten aus Phase 5
 
 - Die erweiterte Notch führt aktive Module in einer schmalen Aktionsreihe. Beim Dateidrag übernimmt die Drop-Zone temporär den Innenbereich. Der kompakte Kopf zeigt eine kleine Ablagezahl nur bei abgelegten Dateien und ohne konkurrierenden Hinweis.
-- Das aktivierbare Fenster verwendet dieselben Rollen für Oberfläche, Akzent, Fokus, Typografie und Textgröße. Liste und Detailansicht teilen den Platz. Eine Textsuche filtert die Liste. Tastaturnutzer können Einträge auswählen, Aktionen auslösen und mit Esc schließen. Der Notizeditor erhält bei einer bewusst neu erstellten Notiz den Fokus.
-- Systemhinweise bleiben in der Notch. Aufgabenhinweise zeigen eine Zahl. Die Titel stehen im Produktivitätsfenster. Beim Datei-Drop aus Explorer ändert NexShell den Vordergrundfokus nicht.
+- Der bei Eingabe aktivierbare Island-Host verwendet dieselben Rollen für Oberfläche, Akzent, Fokus, Typografie und Textgröße. Liste und Detailansicht teilen den Platz. Eine Textsuche filtert die Liste. Tastaturnutzer können Einträge auswählen, Aktionen auslösen und mit Esc schließen. Der Notizeditor erhält bei einer bewusst neu erstellten Notiz den Fokus.
+- Systemhinweise bleiben in der Notch. Aufgabenhinweise zeigen eine Zahl. Die Titel stehen in der integrierten Produktivitätsansicht. Beim Datei-Drop aus Explorer ändert NexShell den Vordergrundfokus nicht.
 
 [Produktspezifikation](PRODUCT_SPEC.md) · [Phase 4](CUSTOMIZATION.md) · [Phase 5](PRODUCTIVITY.md) · [Abnahmetests](TESTING.md)
