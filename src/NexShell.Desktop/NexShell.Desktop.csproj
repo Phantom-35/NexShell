@@ -8,12 +8,14 @@
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
     <SelfContained>false</SelfContained>
     <AssemblyName>NexShell</AssemblyName>
-    <Version>0.5.0</Version>
+    <Version>0.8.0</Version>
     <ApplicationManifest>app.manifest</ApplicationManifest>
   </PropertyGroup>
   <ItemGroup>
     <EmbeddedResource Include="Texts.json" LogicalName="NexShell.Desktop.Texts.json" />
     <ProjectReference Include="../NexShell.Core/NexShell.Core.csproj" />
     <ProjectReference Include="../NexShell.Windows/NexShell.Windows.csproj" />
+    <ProjectReference Include="../NexShell.Phone/NexShell.Phone.csproj" />
+    <PackageReference Include="QRCoder" Version="1.9.0" />
   </ItemGroup>
 </Project>

@@ -3,7 +3,7 @@ namespace NexShell.Core;
 public enum Playback { Unknown, Stopped, Paused, Playing }
 [Flags]
 public enum MediaControls { None = 0, Play = 1, Pause = 2, Previous = 4, Next = 8, Seek = 16 }
-public enum MediaAction { Toggle, Previous, Next, Seek }
+public enum MediaAction { Toggle, Previous, Next, Seek, Play, Pause }
 
 public sealed record MediaTimeline(TimeSpan Start, TimeSpan End, TimeSpan Position, TimeSpan SeekMin,
     TimeSpan SeekMax, DateTimeOffset Updated, double Rate)
@@ -43,7 +43,7 @@ public sealed record BatteryStatus(int? Percent, bool? PluggedIn, bool Charging,
     public bool Critical => PluggedIn == false && Percent is >= 0 and <= 10;
 }
 
-public enum NotchNoticeKind { Bluetooth, Power, Shelf, Reminder, Volume, LowBattery, CriticalBattery }
+public enum NotchNoticeKind { Performance, Bluetooth, Power, Shelf, Focus, Reminder, Phone, Volume, LowBattery, CriticalBattery }
 public sealed record NotchNotice(NotchNoticeKind Kind, string Label, string Detail, long Occurred, long Expires);
 public sealed record NotchPresentation(bool Expanded, bool Hidden, MediaItem? Media, NotchNotice? Notice, bool FileDrag = false, int ShelfCount = 0);
 
@@ -100,7 +100,7 @@ public sealed class NotchState
             _notices.Remove(notice.Kind);
 
         var noticeToShow = Hidden || FileDrag ? null : _notices.Values
-            .Where(notice => !Expanded || notice.Kind is NotchNoticeKind.CriticalBattery or NotchNoticeKind.Reminder or NotchNoticeKind.Shelf)
+            .Where(notice => !Expanded || notice.Kind is NotchNoticeKind.CriticalBattery or NotchNoticeKind.Reminder or NotchNoticeKind.Focus or NotchNoticeKind.Shelf or NotchNoticeKind.Phone)
             .OrderByDescending(notice => notice.Kind).ThenByDescending(notice => notice.Occurred).FirstOrDefault();
 
         var media = Hidden ? null : Selected;

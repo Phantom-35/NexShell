@@ -1,4 +1,3 @@
-
 ---
 aliases:
   - NexShell Phase 5
@@ -7,6 +6,8 @@ aliases:
 # Productivity · Phase 5
 
 NexShell 0.5.0 ergänzt die Dynamic Notch um Dateiablage, einen optionalen Zwischenablageverlauf, Notizen und Aufgaben. Die erweiterte Notch zeigt Schaltflächen für aktivierte Module. Sie öffnen ein gemeinsames Tastatur- und Mausfenster am Zielbildschirm der Notch. Dieses Fenster übernimmt den Fokus beim ausdrücklichen Öffnen. Dateidrops, Hinweise und Erinnerungen übernehmen keinen Fokus. Mit Esc oder über das Fensterkreuz geht es zurück zum vorherigen Fenster. Mediensteuerung und Systemanzeigen bleiben Teil der Notch.
+
+Seit 0.5.1 erscheinen dieselben Ansichten innerhalb der erweiterten Island. Der nächste Abschnitt dokumentiert die inhaltliche Bedienung. [Redesign](VISUAL_REDESIGN.md)
 
 ## Bedienung
 
@@ -51,3 +52,7 @@ Erinnerungszeitpunkte werden mit Zeitzonenoffset gespeichert. Bei einer doppelt 
 | Umgesetzt | Erinnerungen über den vorhandenen Notch-Zustand | Zeitabhängige Einmalereignisse laufen bei sichtbarer Notch und werden vor Zustellung verbucht. Ein Programmende zwischen Verbuchung und Anzeige kann den temporären Hinweis kosten. Die fällige Aufgabe bleibt sichtbar. Eine Windows-Benachrichtigungsintegration erfordert eine getrennte Abnahme. |
 
 [Architektur](ARCHITECTURE.md) · [Designsystem](DESIGN_SYSTEM.md) · [Tests und Messungen](TESTING.md)
+
+## Phone Connect ab 0.7.0
+
+Bestätigte Uploads werden im lokalen Empfangsordner mit Windows-Zonenmarkierung gespeichert und als Referenz ins aktive File Shelf übernommen. Beim Senden wird eine ausdrücklich gewählte Shelf-Datei für genau eine Sitzung angeboten. Transfers, Auswahl und Entscheidungen bleiben in der Dynamic Island. [Phone Connect](PHONE_CONNECT.md)

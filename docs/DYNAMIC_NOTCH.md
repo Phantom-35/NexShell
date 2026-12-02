@@ -4,6 +4,8 @@ Phase 5 ergänzt die erweiterte Notch um Produktivitätsaktionen und den Notch-Z
 
 **Stand 2026-12-01 · Windows 11 x64**
 
+0.5.1 stellt Medienquellen und Produktivitätsmodule in derselben Island dar. Hover beginnt beide Richtungswechsel sofort. [Redesign](VISUAL_REDESIGN.md)
+
 ## Bedienung
 
 Ein Klick öffnet die Notch. Falls Windows eine Mediensitzung meldet, zeigt die kompakte Ansicht deren Wiedergabestatus und je nach Einstellung Titel und Cover. Die erweiterte Ansicht bietet Titel, Interpret, Album, Quelle, Dauer, Fortschritt, die von der Quelle freigegebenen Befehle und bei mehreren Sitzungen die Auswahl **Quellen**. Ohne Mediensitzung zeigt die Notch Uhr und Datum. In den Einstellungen unter **Dynamic Notch** sind alternative tastaturbedienbare Medienbefehle verfügbar.
@@ -46,3 +48,7 @@ Hinweise derselben Art ersetzen sich, und ältere Werte können einen bereits ne
 - Offen bleiben Spotify-Wiedergabe, ein Notebook mit echtem Akku und WMI-Helligkeit, Bluetooth-Anschluss und -Trennung eines physischen Geräts, Standby mit Wiederaufnahme, physischer Misch-DPI-Wechsel und exklusives Spielvollbild. Die Browser und der native Testplayer wurden mit lokalen QA-Mediendaten betrieben. Geräteabhängige Grenzen und das vollständige Testprotokoll stehen im Vault. [Tests](TESTING.md)
 
 [Architektur](ARCHITECTURE.md) · [Projektstatus](PROJECT_STATUS.md) · [Designsystem](DESIGN_SYSTEM.md)
+
+## Widgets und Fokus-Hinweis ab 0.6.0
+
+Die Widget-Ansichten verwenden den normalen Island-Host. Der kompakte Header kann eine Timerrestzeit neben dem Medieninhalt zeigen. Nach der Fokusphase wird der Abschluss im vorhandenen Hinweiszustand projiziert. Aktives Drag-and-drop unterdrückt Hinweise. Eine offene Notiz bleibt während des Fokus-Hinweises editierbar. [Ereignisprioritäten](WIDGETS.md#prioritäten-und-lebenszyklus)

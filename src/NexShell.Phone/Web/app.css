@@ -1,0 +1,50 @@
+:root {
+  color-scheme: light dark;
+  --bg: #e7e9ef; --shade: #cfd7e5; --plane: #edf0f7b0; --line: #68708043;
+  --ink: #171d26; --soft: #444e61; --button: #f0f3f9ca; --accent: #263d5a; --inverse: #fff;
+  font: 16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #151821; --shade: #252d3b; --plane: #171d28dc; --line: #b7c8e54a;
+    --ink: #eef0f7; --soft: #b7c1d3; --button: #28313f; --accent: #d3deef; --inverse: #15202f; }
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; min-height: 100dvh; color: var(--ink);
+  background: radial-gradient(ellipse at 60% 0, var(--shade), var(--bg) 67%); }
+main { width: min(100%, 34rem); margin: 0 auto; padding: max(1.25rem, env(safe-area-inset-top)) max(1.25rem, env(safe-area-inset-right)) max(2rem, env(safe-area-inset-bottom)) max(1.25rem, env(safe-area-inset-left)); }
+header { display: flex; justify-content: space-between; align-items: center; margin: 0 0 1.15rem; }
+.brand { display: flex; align-items: center; gap: .65rem; font-size: 1.12rem; font-weight: 720; line-height: 1.18; letter-spacing: -.025em; }
+.brand small { display: block; font-size: .73rem; font-weight: 570; color: var(--soft); margin-top: .2rem; }
+svg { inline-size: 2.45rem; block-size: 2.45rem; border-radius: .83rem; padding: .3rem; background: var(--plane); border: 1px solid var(--line); stroke: currentColor; fill: none; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+#pairing, #session { padding: clamp(1rem, 4vw, 1.7rem); border-radius: 1.65rem; background: var(--plane); border: 1px solid var(--line);
+  box-shadow: inset 0 1px 0 #ffffff28, 0 1rem 2.5rem #0d142218; backdrop-filter: blur(20px); }
+h1 { margin: .15rem 0 .45rem; font-size: clamp(1.65rem, 8vw, 2.4rem); line-height: 1.13; letter-spacing: -.047em; text-wrap: balance; }
+h2 { margin: 0; line-height: 1.26; font-size: 1.1rem; overflow-wrap: anywhere; }
+p { color: var(--soft); margin: .55rem 0 1rem; overflow-wrap: anywhere; }
+button, .pick, .download { min-height: 2.8rem; padding: .55rem .85rem; border: 1px solid var(--line); border-radius: .8rem; color: var(--ink); background: var(--button); font: inherit; font-weight: 635; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+button.primary, .pick, .download, nav button[aria-current] { color: var(--inverse); background: var(--accent); border-color: transparent; }
+button:disabled, input:disabled { opacity: .48; cursor: default; }
+button:focus-visible, input:focus-visible, a:focus-visible, #touchArea:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+nav { display: flex; flex-wrap: wrap; gap: .38rem; margin: 0 0 1rem; }
+nav button { min-height: 2.75rem; font-size: .8rem; padding-inline: .62rem; }
+label { display: block; font-size: .87rem; font-weight: 600; margin-bottom: .28rem; }
+form input { border: 1px solid var(--line); border-radius: .75rem; background: var(--button); color: var(--ink); font: inherit; padding: .65rem; display: block; width: 100%; margin-bottom: .7rem; }
+.actions { display: flex; flex-wrap: wrap; gap: .4rem; margin: .7rem 0; }
+.code { font: 700 2.15rem/1.3 ui-monospace, monospace; letter-spacing: .13em; }
+#touchArea { touch-action: none; user-select: none; min-height: 38dvh; border-radius: 1.15rem; display: grid; place-items: center;
+  border: 1px solid var(--line); background: var(--button); text-align: center; color: var(--soft); padding: 1.1rem; }
+#touchArea:active { box-shadow: inset 0 0 0 1px var(--accent); }
+#upload { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); overflow: hidden; }
+#uploadPanel:focus-within .pick { outline: 2px solid var(--accent); outline-offset: 2px; }
+.pick { display: inline-flex; align-items: center; margin: .4rem 0 .6rem; }
+progress, input[type=range] { width: 100%; accent-color: var(--accent); min-height: 1.4rem; }
+ul { padding: 0; list-style: none; margin: 0; }
+li { padding: .7rem 0; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
+li > small { display: block; color: var(--soft); }
+li .download { display: inline-flex; align-items: center; text-decoration: none; }
+.now { display: flex; gap: .8rem; padding: .55rem 0; }
+.now img { width: 4.3rem; height: 4.3rem; border-radius: .8rem; object-fit: cover; background: var(--button); }
+.now p, .now small { color: var(--soft); margin: .2rem 0; }
+#status { min-height: 1.5rem; font-size: .87rem; padding-inline: .3rem; }
+@media (prefers-reduced-motion: no-preference) { button, .pick { transition: background-color .15s, box-shadow .15s; } }

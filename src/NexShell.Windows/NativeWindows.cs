@@ -6,6 +6,11 @@ namespace NexShell.Windows;
 
 public static class NativeWindows
 {
+    // This Windows timebase continues through sleep and is independent of wall-clock changes.
+    public static long ElapsedMilliseconds => (long)GetTickCount64();
+
+    [DllImport("kernel32.dll")]
+    private static extern ulong GetTickCount64();
     private const uint NoActivate = 0x0010;
     private const uint NoOwnerZOrder = 0x0200;
 
@@ -33,14 +38,34 @@ public static class NativeWindows
         return displays.OrderByDescending(display => display.Primary).ThenBy(display => display.Name).ToArray();
     }
 
-    public static void SetPassive(nint window)
+    public static nint ForegroundWindow => GetForegroundWindow();
+
+    public static void RestoreForeground(nint overlay, nint previous)
+    {
+        if (GetForegroundWindow() != overlay)
+            return;
+
+        if (CanActivate(previous) && SetForegroundWindow(previous))
+            return;
+
+        // A previous owner may have closed while the Island was active.
+        const uint nextWindow = 2;
+        for (nint candidate = GetWindow(overlay, nextWindow); candidate != 0; candidate = GetWindow(candidate, nextWindow))
+            if (CanActivate(candidate) && SetForegroundWindow(candidate))
+                return;
+
+        bool CanActivate(nint window) => window != 0 && window != overlay && IsWindowVisible(window)
+            && !IsIconic(window) && (GetWindowLongPtrW(window, -20) & 0x08000080) == 0;
+    }
+
+    public static void SetPassive(nint window, bool allowActivation = false)
     {
         const int extendedStyle = -20;
         const int toolWindow = 0x80;
         const int noActivate = 0x08000000;
         nint style = GetWindowLongPtrW(window, extendedStyle);
         Marshal.SetLastPInvokeError(0);
-        nint previous = SetWindowLongPtrW(window, extendedStyle, style | toolWindow | noActivate);
+        nint previous = SetWindowLongPtrW(window, extendedStyle, allowActivation ? (style | toolWindow) & ~noActivate : style | toolWindow | noActivate);
         if (previous == 0 && Marshal.GetLastPInvokeError() != 0)
             throw new Win32Exception();
     }
@@ -109,6 +134,11 @@ public static class NativeWindows
     private static extern bool GetMonitorInfoW(nint monitor, ref MonitorInfo info);
     [DllImport("user32.dll", CharSet = CharSet.Unicode, ExactSpelling = true)]
     private static extern bool EnumDisplayDevicesW(string name, uint index, ref DisplayDevice device, uint flags);
+    [DllImport("user32.dll")] private static extern nint GetWindow(nint window, uint command);
+    [DllImport("user32.dll")] private static extern bool IsIconic(nint window);
+    [DllImport("user32.dll")] private static extern bool IsWindowVisible(nint window);
+    [DllImport("user32.dll")] private static extern nint GetForegroundWindow();
+    [DllImport("user32.dll")] private static extern bool SetForegroundWindow(nint window);
     [DllImport("user32.dll")] private static extern uint GetDpiForWindow(nint window);
     [DllImport("user32.dll")] private static extern nint MonitorFromWindow(nint window, uint flags);
     [DllImport("user32.dll")] private static extern nint GetWindowLongPtrW(nint window, int index);

@@ -10,6 +10,10 @@ Aufwände sind grobe Planungsgrößen für eine Person in konzentrierten Arbeits
 | **3 · Intelligent Dynamic Notch** | Windows-Medien, priorisierte Notch-Hinweise, Core Audio, Energie, optionale Bluetooth-Anzeige und Helligkeitsprüfung | Umgesetzt | Echte Browser- und native Mediensitzungen, HDMI-Endpunkte und Monitorverhalten lokal geprüft. Notebook und weitere Hardware stehen zur Abnahme aus. |
 | **4 · Customization und User Experience** | Themes, Presets und Profile, unabhängige Bildschirmwahl, Dock-Layout, Live-Einstellungen, Tastenkürzel, Sprache und Diagnose | Umgesetzt | Release-Build, 35 Modelltests, Windows-Desktop- und Ressourcenstichproben. [Entwicklungsbericht](CUSTOMIZATION.md) |
 | **5 · Productivity** | Dateiablage, lokaler Zwischenablageverlauf, Notizen, Aufgaben und Erinnerungen, Einstellungen und Kurzbefehle | Umgesetzt | Windows-Dateidrop, Clipboard-Opt-in und DPAPI, Autosave, Neustart und echte Erinnerung geprüft. [Entwicklungsbericht](PRODUCTIVITY.md) |
+| **0.5.1 · Visual & UX Redesign** | Integrierte Island, sofortiges Hover, eigenes Glasmaterial, Dock-Magnification und vereinfachte Einstellungen | Lokale Vorschau | Persönliche visuelle Abnahme steht aus. [Redesign](VISUAL_REDESIGN.md) |
+| **6 · Integrated Widgets** | Wetter, ICS-Agenda, Weltuhren und Fokus-Timer in der Island | Lokale Vorschau 0.6.0 | Release und Desktop-Nachweise im [Widget-Bericht](WIDGETS.md). |
+| **7 · Phone Connect** | Privates lokales HTTPS, Kopplung, Dateitransfer und begrenzte Steuerung | Lokale Vorschau 0.7.0 | Echte Smartphone- und PowerPoint-Abnahme offen. [Phone Connect](PHONE_CONNECT.md) |
+| **8 · Gaming und Performance** | Hardware, Gaming-Island, optionale Present-Daten, Verlauf und Sitzungen | Lokale Vorschau 0.8.0 | Live-ETW, tatsächlicher Frame-Einfluss und Hardware-Matrix bleiben offen. [Gaming](GAMING.md) |
 | **Später · Veröffentlichung** | Signiertes Paket, Update- und Deinstallationspfad, Leistungs- und Kompatibilitätsabnahme | 8–15 Tage | Installation, Updates, Rückweg und Deinstallation auf einem frischen Testsystem verifizieren. |
 
 ## Gelieferte Phase 1
@@ -24,6 +28,6 @@ Phase 2 erweitert das bestehende Dock zu App-Launcher und Fensterverwaltung. Die
 
 ## Nächste Freigabe
 
-Phase 6 wartet auf einen separaten Entwicklungsauftrag. Phone Connect, OBS, Kalender, Wetter, Gaming, ein signiertes Paket und weitere Integrationen werden separat eingeplant und freigegeben. Spotify, Notebook-Hardware, Standby, reale Misch-DPI-Wechsel, Monitor-Hotplug, Narrator und Sonderfälle von Vollbild bleiben für die erweiterte Desktop-Abnahme offen. [Projektstatus](PROJECT_STATUS.md)
+Die Nutzerabnahme von 0.8.0 und eine mögliche Freigabe zur Veröffentlichung stehen aus. Phone Connect benötigt weiterhin iPhone/Safari, Android/Chrome, PowerPoint und Tests zu Netz- und Sitzungswechseln. Phase 9, OBS, ein signiertes Paket und weitere Integrationen werden separat freigegeben. Island First und Dock Second gelten auch für Folgeschritte. Spotify, Notebook-Hardware, Standby, reale Misch-DPI-Wechsel, Monitor-Hotplug, Narrator und Sonderfälle von Vollbild bleiben für die erweiterte Desktop-Abnahme offen. [Projektstatus](PROJECT_STATUS.md)
 
 [Feature-Matrix](FEATURE_MATRIX.md) · [Technische Recherche](TECHNICAL_RESEARCH.md)

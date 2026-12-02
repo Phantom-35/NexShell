@@ -152,6 +152,28 @@ public sealed class WindowTracker : IDisposable
         return pid == (uint)Environment.ProcessId ? null : InspectFullscreen(foreground);
     }
 
+    public GameTarget? CaptureGameTarget(out PixelRect? fullscreen)
+    {
+        fullscreen = null;
+        nint foreground = GetForegroundWindow();
+        if (foreground == 0 || foreground == GetShellWindow() || !IsWindowVisible(foreground) || IsIconic(foreground)
+            || GetWindowTextLengthW(foreground) == 0 || SystemClasses.Contains(ClassName(foreground))
+            || (GetWindowLongPtrW(foreground, -20) & 0x08000080) != 0) return null;
+        GetWindowThreadProcessId(foreground, out uint pid);
+        if (pid == 0 || pid == (uint)Environment.ProcessId) return null;
+        try
+        {
+            using var process = System.Diagnostics.Process.GetProcessById((int)pid);
+            string name = process.ProcessName;
+            if (string.IsNullOrWhiteSpace(name) || SystemPrograms.Contains(name) || name.Equals("explorer", StringComparison.OrdinalIgnoreCase))
+                return null;
+            fullscreen = InspectFullscreen(foreground);
+            return new((int)pid, name + ".exe", fullscreen is not null);
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or ArgumentException or System.ComponentModel.Win32Exception)
+        { return null; }
+    }
+
     private static PixelRect? InspectFullscreen(nint foreground)
     {
         if (DwmGetWindowAttribute(foreground, 9, out Rect bounds, Marshal.SizeOf<Rect>()) < 0

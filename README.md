@@ -1,12 +1,16 @@
 # NexShell
 
-NexShell erweitert den Windows-11-Desktop um zwei unabhängig nutzbare Oberflächen. Die **Dynamic Notch** zeigt Medien und Systemhinweise und öffnet Dateiablage, Notizen, Aufgaben sowie den optionalen Zwischenablageverlauf. Das **Smart Dock** sucht und startet Windows-Apps und verwaltet Fenster. Im **Settings Center** lassen sich Darstellung, Bildschirmwahl, Tastenkürzel und Module einstellen.
+NexShell erweitert den Windows-11-Desktop um zwei unabhängig nutzbare Oberflächen. Die **Dynamic Notch** zeigt Medien und Systemhinweise und öffnet Dateiablage, Notizen, Aufgaben sowie den optionalen Zwischenablageverlauf. Die erweiterte Island integriert auch Wetter, Kalender, Weltuhren und einen Fokus-Timer. Das **Smart Dock** sucht und startet Windows-Apps und verwaltet Fenster. Im **Settings Center** lassen sich Darstellung, Bildschirmwahl, Tastenkürzel und Module einstellen.
 
-**Stand am 1. Dezember 2026.** Version 0.5.0 enthält Phase 5 Productivity. Zielsystem ist Windows 11 x64 ab Build 26100. [Öffentliches GitHub-Repository](https://github.com/Phantom-35/NexShell)
+**Stand am 2. Dezember 2026.** Die lokale Vorschau 0.8.0 ergänzt Gaming und Performance auf Basis von Phone Connect, Widgets und Redesign. Der veröffentlichte Stand bleibt 0.5.0. Zielsystem ist Windows 11 x64 ab Build 26100. [Öffentliches GitHub-Repository](https://github.com/Phantom-35/NexShell)
+
+## Vorschau mit getrenntem Profil
+
+Beende zuerst eine laufende NexShell-Instanz über das Tray. Der unten beschriebene Release-Build lässt sich anschließend mit `pwsh -File scripts/Start-Preview.ps1` starten. Die Vorschau speichert Einstellungen und Testdaten in einem separaten Profil unter `%LOCALAPPDATA%/NexShell-Preview-0.8.0/`.
 
 ## Lokal bauen und starten
 
-Voraussetzungen sind ein x64 .NET-SDK der in `global.json` festgelegten Reihe 11.0.100 oder neuer innerhalb 11.0 sowie die **.NET 10 Desktop Runtime (x64)**. Führe die Befehle in PowerShell im Projektordner aus.
+Voraussetzungen sind ein x64 .NET-SDK der in `global.json` festgelegten Reihe 11.0.100 oder neuer innerhalb 11.0 sowie die **.NET 10 Desktop Runtime (x64)** und **ASP.NET Core Runtime 10 (x64)**. Führe die Befehle in PowerShell im Projektordner aus.
 
 ```powershell
 dotnet build NexShell.slnx -c Release
@@ -21,6 +25,24 @@ dotnet run --project tests/NexShell.Tests/NexShell.Tests.csproj -c Release
 
 Die Tests geben eine Ergebnisliste und einen entsprechenden Exitcode aus. Einstellungen und größenbegrenzte Logs liegen unter `%LOCALAPPDATA%/NexShell/`. Produktivitätsdaten nutzen den separaten Unterordner `productivity/`. Der Zwischenablageverlauf ist standardmäßig aus. [Teststand](docs/TESTING.md)
 
+## Widgets öffnen
+
+Fahre mit dem Zeiger über die Island und wähle **Widgets**. Wetter aktivierst du bewusst im Settings Center unter **Produktivität → Widgets**. Dort stehen der Datenschutzhinweis, die lokale Quellenauswahl, Timer-Vorgaben und die Reihenfolge. Eine ICS-Datei wählst du im Kalender-Widget. Normale Bedienung findet innerhalb der Island oder des Docks statt. [Widgets](docs/WIDGETS.md)
+
+## Phone Connect öffnen
+
+Aktiviere das Modul unter **Produktivität → Phone Connect** und konfiguriere unter **HTTPS und Netzwerk** ein bereits vertrauenswürdiges Serverzertifikat sowie die lokale private IPv4-Schnittstelle. Öffne in der Island **Telefon**, erzeuge den QR-Code und bestätige am PC den Vergleichscode. Beide Dateirichtungen und die Fernsteuerung werden getrennt für die Sitzung freigegeben. Die vollständige Einrichtung und die Browsergrenzen stehen im Entwicklungsbericht. [Phone Connect](docs/PHONE_CONNECT.md)
+
+Ein selbstenthaltender lokaler Build bündelt beide .NET-Laufzeiten.
+
+```powershell
+dotnet publish src/NexShell.Desktop/NexShell.Desktop.csproj -c Release -r win-x64 --self-contained true
+```
+
+## Gaming und Performance öffnen
+
+Aktiviere die Funktion unter **Produktivität → Gaming und Performance**. Öffne anschließend **Performance** in der erweiterten Island. Die Hardwaremessung benötigt keine separate Installation. Für FPS kannst du die offizielle PresentMon-Konsolenfassung 2.6.0 auswählen. Der Live-Pfad verwendet nur vorhandene Windows-ETW-Rechte. [Gaming](docs/GAMING.md) · [Messquellen](docs/HARDWARE_MONITORING.md)
+
 ## Projektdokumentation
 
 - [Start und Obsidian](docs/START.md)
@@ -34,6 +56,13 @@ Die Tests geben eine Ergebnisliste und einen entsprechenden Exitcode aus. Einste
 - [Dynamic Notch · Bedienung und Entwicklungsbericht](docs/DYNAMIC_NOTCH.md)
 - [Customization · Presets, Profile, Tastenkürzel und Monitore](docs/CUSTOMIZATION.md)
 - [Productivity · Dateiablage, Zwischenablage, Notizen und Aufgaben](docs/PRODUCTIVITY.md)
+- [Integrated Widgets · Phase 6](docs/WIDGETS.md)
+- [Visual & UX Redesign · Lokale Vorschau](docs/VISUAL_REDESIGN.md)
+- [Gaming und Performance · Phase 8](docs/GAMING.md)
+- [Hardware-Monitoring](docs/HARDWARE_MONITORING.md)
+- [Phone Connect · Phase 7](docs/PHONE_CONNECT.md)
+- [Phone Connect · Threat Model](docs/PHONE_CONNECT_SECURITY.md)
+- [Changelog](CHANGELOG.md)
 - [Anweisungen für die Projektarbeit](AGENTS.md)
 
 In Obsidian den Ordner `docs/` über **Ordner als Vault öffnen** auswählen und die Notiz **START** öffnen. Obsidian und der Projektordner verwenden dieselben Markdown-Dateien. Die internen Links sind auch in GitHub lesbar. [Obsidian-Hilfe zu Vaults und Ordnern](https://obsidian.md/help/manage-vaults)

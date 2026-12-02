@@ -10,6 +10,7 @@ public sealed class DesktopSignals : IDisposable
     public event Action? AppearanceChanged;
     public event Action? TimeChanged;
     public event Action? Resumed;
+    public event Action? Suspending;
 
     public DesktopSignals()
     {
@@ -43,6 +44,7 @@ public sealed class DesktopSignals : IDisposable
     private void PowerModeChanged(object? sender, PowerModeChangedEventArgs e)
     {
         if (e.Mode == PowerModes.Resume) Resumed?.Invoke();
+        else if (e.Mode == PowerModes.Suspend) Suspending?.Invoke();
     }
     private void ColorsChanged(UISettings sender, object args) => AppearanceChanged?.Invoke();
 

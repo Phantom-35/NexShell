@@ -92,6 +92,11 @@ internal sealed class Hotkeys(Action<ShortcutAction> invoke) : IDisposable
         ShortcutAction.Clipboard => settings.ShowNotch && settings.Productivity.Clipboard,
         ShortcutAction.Notes or ShortcutAction.NewNote => settings.ShowNotch && settings.Productivity.Notes,
         ShortcutAction.Tasks => settings.ShowNotch && settings.Productivity.Tasks,
+        ShortcutAction.Performance or ShortcutAction.Measure => settings.ShowNotch && (settings.Gaming.Monitor || settings.Gaming.Gaming),
+        ShortcutAction.Gaming => settings.ShowNotch && settings.Gaming.Gaming,
+        ShortcutAction.Widgets => settings.ShowNotch && settings.Widgets.Shows(WidgetView.Overview),
+        ShortcutAction.WidgetCalendar => settings.ShowNotch && settings.Widgets.Shows(WidgetView.Calendar),
+        ShortcutAction.WidgetFocus or ShortcutAction.ToggleFocus => settings.ShowNotch && settings.Widgets.Shows(WidgetView.Focus),
         _ => true
     };
 

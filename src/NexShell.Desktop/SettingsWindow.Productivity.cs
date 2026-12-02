@@ -1,4 +1,3 @@
-
 using System.Windows;
 using System.Windows.Controls;
 using NexShell.Core;
@@ -13,28 +12,33 @@ public partial class SettingsWindow
     private void BuildProductivity()
     {
         var root = Host(ProductivityHost);
+        BuildWidgets(root);
+        BuildPhone(root);
+        BuildGaming(root);
         var shelf = Card(root, "Dateiablage", "Dateien und Ordner auf die erweiterbare Notch ziehen. Die Ablage speichert Verweise auf lokale Originale.");
         ModuleCheck(shelf, "Dateiablage aktivieren", p => p.Shelf, (p, value) => p with { Shelf = value });
         ModuleCheck(shelf, "Dateidrops auf der Notch erlauben", p => p.ShelfDrop, (p, value) => p with { ShelfDrop = value });
         ModuleCheck(shelf, "Dateireferenzen über Neustarts behalten", p => p.KeepShelf, (p, value) => p with { KeepShelf = value });
-        ModuleCheck(shelf, "Bildvorschauen in der Dateiablage", p => p.ShelfPreviews, (p, value) => p with { ShelfPreviews = value });
-        ModuleNumber(shelf, "Maximale Anzahl Dateien", 4, ShelfModel.Maximum, 1, "", p => p.ShelfLimit, (p, value) => p with { ShelfLimit = value });
+        var shelfOptions = Disclosure(shelf, "Ablageoptionen");
+        ModuleCheck(shelfOptions, "Bildvorschauen in der Dateiablage", p => p.ShelfPreviews, (p, value) => p with { ShelfPreviews = value });
+        ModuleNumber(shelfOptions, "Maximale Anzahl Dateien", 4, ShelfModel.Maximum, 1, "", p => p.ShelfLimit, (p, value) => p with { ShelfLimit = value });
         ModuleActions(shelf, ProductivityModule.Shelf, "Dateiablage öffnen", "Dateiablage leeren", "Alle Dateireferenzen entfernen?");
 
         var clipboard = Card(root, "Zwischenablage",
             "Der Verlauf kann kopierte Inhalte speichern. Ausschlusskennzeichen von Windows werden beachtet. Sensible Inhalte ohne Kennzeichen können erfasst werden.");
         ModuleCheck(clipboard, "Zwischenablageverlauf aktivieren", p => p.Clipboard, (p, value) => p with { Clipboard = value });
         ModuleCheck(clipboard, "Zwischenablageverlauf pausieren", p => p.ClipboardPaused, (p, value) => p with { ClipboardPaused = value });
-        ModuleCheck(clipboard, "Text erfassen", p => p.ClipboardText, (p, value) => p with { ClipboardText = value });
-        ModuleCheck(clipboard, "Kompatible Bilder erfassen", p => p.ClipboardImages, (p, value) => p with { ClipboardImages = value });
         ModuleCheck(clipboard, "Verlauf verschlüsselt über Neustarts behalten", p => p.KeepClipboard, (p, value) => p with { KeepClipboard = value });
         var retention = new TextBlock { Text = Ui.Text("Beim Ausschalten der Persistenz bleibt die vorhandene Datei bis zur ausdrücklichen Löschung erhalten.") };
         retention.SetResourceReference(StyleProperty, "SecondaryText");
         clipboard.Children.Add(retention);
-        ModuleNumber(clipboard, "Maximale Einträge im Verlauf", 5, ClipboardHistory.Maximum, 1, "",
+        var historyOptions = Disclosure(clipboard, "Formate und Speichergrenzen");
+        ModuleCheck(historyOptions, "Text erfassen", p => p.ClipboardText, (p, value) => p with { ClipboardText = value });
+        ModuleCheck(historyOptions, "Kompatible Bilder erfassen", p => p.ClipboardImages, (p, value) => p with { ClipboardImages = value });
+        ModuleNumber(historyOptions, "Maximale Einträge im Verlauf", 5, ClipboardHistory.Maximum, 1, "",
             p => p.ClipboardLimit, (p, value) => p with { ClipboardLimit = value });
-        ModuleNumber(clipboard, "Aufbewahrung in Stunden", 1, 168, 1, " h", p => p.ClipboardHours, (p, value) => p with { ClipboardHours = value });
-        ModuleNumber(clipboard, "Maximale Größe pro Zwischenablagebild", 1, 4, 1, " MiB",
+        ModuleNumber(historyOptions, "Aufbewahrung in Stunden", 1, 168, 1, " h", p => p.ClipboardHours, (p, value) => p with { ClipboardHours = value });
+        ModuleNumber(historyOptions, "Maximale Größe pro Zwischenablagebild", 1, 4, 1, " MiB",
             p => p.ClipboardImageMiB, (p, value) => p with { ClipboardImageMiB = value });
         ModuleActions(clipboard, ProductivityModule.Clipboard, "Zwischenablageverlauf öffnen", "Verlauf löschen", "Den gesamten Zwischenablageverlauf löschen?");
 
@@ -45,8 +49,9 @@ public partial class SettingsWindow
         var tasks = Card(root, "Aufgaben", "Erinnerungen erscheinen in der Notch, während NexShell läuft. Offene Fälligkeiten sind in der Aufgabenliste sichtbar.");
         ModuleCheck(tasks, "Aufgaben aktivieren", p => p.Tasks, (p, value) => p with { Tasks = value });
         ModuleCheck(tasks, "Notch-Erinnerungen anzeigen", p => p.Reminders, (p, value) => p with { Reminders = value });
-        ModuleNumber(tasks, "Anzeigedauer einer Erinnerung", 4, 20, 1, " s", p => p.ReminderSeconds, (p, value) => p with { ReminderSeconds = value });
-        ModuleNumber(tasks, "Standardvorlauf für neue Erinnerungen in Minuten (0 = aus)", 0, 1440, 1, " min",
+        var reminderOptions = Disclosure(tasks, "Erinnerungsoptionen");
+        ModuleNumber(reminderOptions, "Anzeigedauer einer Erinnerung", 4, 20, 1, " s", p => p.ReminderSeconds, (p, value) => p with { ReminderSeconds = value });
+        ModuleNumber(reminderOptions, "Standardvorlauf für neue Erinnerungen in Minuten (0 = aus)", 0, 1440, 1, " min",
             p => p.DefaultReminderMinutes, (p, value) => p with { DefaultReminderMinutes = value });
         ModuleActions(tasks, ProductivityModule.Tasks, "Aufgaben öffnen", "Alle Aufgaben löschen", "Alle lokalen Aufgaben löschen?");
     }

@@ -1,4 +1,6 @@
 using System.Globalization;
+using System.Diagnostics;
+using System.Windows.Controls.Primitives;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
@@ -44,6 +46,12 @@ public partial class DockWindow : OverlayWindow
     private readonly OverlayChrome _chrome = new();
     private Metrics _layout;
     private bool? _wasSmall;
+    private readonly List<LensItem> _lens = [];
+    private sealed record LensItem(FrameworkElement Element, ScaleTransform Scale, TranslateTransform Offset, bool Magnifies);
+    private bool _lensRunning;
+    private bool _lensHasPointer;
+    private double _lensPointer;
+    private long _lensFrame;
 
     internal event Action<bool>? OpenLibrary;
     internal event Action? OpenSettings;
@@ -74,6 +82,19 @@ public partial class DockWindow : OverlayWindow
         };
         _clock.Tick += (_, _) => RefreshClock();
         MouseEnter += (_, _) => _collapse.Stop();
+        Surface.MouseMove += (_, e) =>
+        {
+            _chrome.Light(Surface, e.GetPosition(Surface));
+            _lensHasPointer = true;
+            _lensPointer = e.GetPosition(Items).X;
+            StartLens();
+        };
+        Surface.MouseLeave += (_, _) =>
+        {
+            _chrome.ResetLight();
+            _lensHasPointer = false;
+            StartLens();
+        };
         MouseLeave += (_, _) => QueueCollapse();
     }
 
@@ -110,7 +131,7 @@ public partial class DockWindow : OverlayWindow
         int visible = DockCapacity.Fit(width, candidates.Length, metrics.Width + metrics.Gap,
             (dock.ShowClock ? 80 : 0) + (dock.ShowSystem ? metrics.Width + metrics.Gap : 0)
             + metrics.Padding * 2 + metrics.Width + metrics.Gap + (dock.ShowSystem || dock.ShowClock ? 22 : 11)
-            + OverlayChrome.Margin(dock.Surface) * 2 + dock.Surface.BorderWidth * 2 + 20);
+            + OverlayChrome.Margin(dock.Surface) * 2 + dock.Surface.BorderWidth * 2 + MotionReserve(dock) * 2 + 20);
         metrics = metrics with { Overflow = visible < candidates.Length };
         var shown = candidates.Take(visible).ToArray();
         if (reloadIcons || _languageRevision != Ui.Revision || _layout != metrics || !_shown.Select(e => (e.Key, e.Name, e.Pin)).SequenceEqual(shown.Select(e => (e.Key, e.Name, e.Pin))))
@@ -141,15 +162,17 @@ public partial class DockWindow : OverlayWindow
                 : Ui.Format("{0} · {1} Fenster", entry.Name, entry.Windows.Length) + (entry.Active ? " · " + Ui.Text("aktiv") : "");
             tile.Button.ToolTip = description;
             AutomationProperties.SetName(tile.Button, description);
-            if (!_animate)
-                SetHover(tile.Button, false);
+
         }
+        if (!_animate) StopLens(reset: true);
         Position();
     }
 
     internal void Suspend()
     {
         _suspended = true;
+        _chrome.Dispose();
+        StopLens(reset: true);
         _collapse.Stop();
         _reveal.Stop();
         _clock.Stop();
@@ -167,7 +190,9 @@ public partial class DockWindow : OverlayWindow
         bool small = _settings.DockAutoHide && !_expanded;
         var layout = _settings.Customization.Dock;
         int shadow = OverlayChrome.Margin(layout.Surface);
-        Surface.Margin = new Thickness(shadow);
+        int reserve = MotionReserve(layout);
+        Surface.Margin = new Thickness(shadow + reserve, shadow + reserve, shadow + reserve, shadow);
+        if (small) StopLens(reset: true);
         Surface.Visibility = small ? Visibility.Collapsed : Visibility.Visible;
         Reveal.Visibility = small ? Visibility.Visible : Visibility.Collapsed;
         double scale = _settings.DockScale / 100d;
@@ -176,6 +201,15 @@ public partial class DockWindow : OverlayWindow
         var size = shown.DesiredSize;
         Present(_display, size.Width * scale, size.Height * scale, OverlayEdge.Bottom,
             small && layout.RevealOnHover ? 0 : layout.EdgeGap, layout.Alignment);
+        if (!small)
+        {
+            uint dpi = (uint)Math.Round(VisualTreeHelper.GetDpi(this).PixelsPerInchX);
+            var outer = OverlayPlacement.Calculate(_display.WorkArea, size.Width * scale, size.Height * scale, dpi, OverlayEdge.Bottom, layout.EdgeGap, layout.Alignment);
+            int side = (int)Math.Round((shadow + reserve) * scale * dpi / 96);
+            int low = (int)Math.Round(shadow * scale * dpi / 96);
+            var area = new PixelRect(outer.X + side, outer.Y + side, Math.Max(2, outer.Width - 2 * side), Math.Max(2, outer.Height - side - low));
+            _chrome.PlaceGlass(Surface, _display.WorkArea, area, (int)dpi);
+        }
         if (_wasSmall is bool previous && previous != small && _animate)
             shown.BeginAnimation(OpacityProperty, new DoubleAnimation(0.55, 1, TimeSpan.FromMilliseconds(Theme.Motion(_settings, 115)))
                 { FillBehavior = FillBehavior.Stop });
@@ -252,6 +286,8 @@ public partial class DockWindow : OverlayWindow
     {
         Surface.Height = double.NaN;
         Surface.Padding = new Thickness(_layout.Padding, Math.Max(5, _layout.Padding - 1), _layout.Padding, Math.Max(5, _layout.Padding - 1));
+        StopLens(reset: true);
+        _lens.Clear();
         Items.Children.Clear();
         _tiles.Clear();
         _shown = shown;
@@ -288,7 +324,7 @@ public partial class DockWindow : OverlayWindow
             if (entry.Pin is not null)
                 EnableReorder(tile, entry.Pin);
             Items.Children.Add(tile);
-            if (_icons is not null && entry.Key != LocalProgram.Explorer && (entry.CanLaunch || entry.Executable is not null))
+            if (_icons is not null && (entry.CanLaunch || entry.Executable is not null))
                 _ = SetIcon(imageArea, _icons.Get(entry.CanLaunch ? entry.Key : entry.Executable!, entry.Executable), _layout.Icon);
         }
         if (_layout.Overflow)
@@ -302,16 +338,28 @@ public partial class DockWindow : OverlayWindow
         }
         if (_time.Parent is StackPanel old)
             old.Children.Clear();
-        if (!_layout.Clock)
-            return;
-        var clock = new Button { Width = 80, Height = _layout.Height, Padding = new Thickness(0), ToolTip = Ui.Text("Datum und Uhrzeit") };
-        var clockText = new StackPanel();
-        clockText.Children.Add(_time);
-        clockText.Children.Add(_date);
-        clock.Content = clockText;
-        clock.Click += (_, _) => OpenSystemPage?.Invoke(SystemPage.DateTime);
-        Items.Children.Add(clock);
-        RefreshClock();
+        if (_layout.Clock)
+        {
+            var clock = new Button { Width = 80, Height = _layout.Height, Padding = new Thickness(0), ToolTip = Ui.Text("Datum und Uhrzeit") };
+            var clockText = new StackPanel();
+            clockText.Children.Add(_time);
+            clockText.Children.Add(_date);
+            clock.Content = clockText;
+            clock.Click += (_, _) => OpenSystemPage?.Invoke(SystemPage.DateTime);
+            Items.Children.Add(clock);
+            RefreshClock();
+        }
+        foreach (FrameworkElement child in Items.Children)
+        {
+            var scale = new ScaleTransform(1, 1);
+            var offset = new TranslateTransform();
+            var transform = new TransformGroup();
+            transform.Children.Add(scale);
+            transform.Children.Add(offset);
+            child.RenderTransformOrigin = new Point(.5, 1);
+            child.RenderTransform = transform;
+            _lens.Add(new(child, scale, offset, _tiles.Values.Any(tile => ReferenceEquals(tile.Button, child))));
+        }
     }
 
     private static async Task SetIcon(Grid host, Task<ImageSource?> iconTask, int size)
@@ -344,13 +392,11 @@ public partial class DockWindow : OverlayWindow
         {
             Width = _layout.Width, Height = _layout.Height, Padding = new Thickness(0),
             Margin = new Thickness(_layout.Gap / 2d, 0, _layout.Gap / 2d, 0),
-            ToolTip = label, RenderTransformOrigin = new Point(0.5, 0.6), RenderTransform = new ScaleTransform(1, 1),
+            ToolTip = label, Style = (Style)FindResource("DockIconButton"),
             Content = CreateGlyph(geometry), HorizontalContentAlignment = HorizontalAlignment.Stretch,
             VerticalContentAlignment = VerticalAlignment.Stretch
         };
         AutomationProperties.SetName(button, label);
-        button.MouseEnter += (_, _) => HoverGroup(button, true);
-        button.MouseLeave += (_, _) => HoverGroup(button, false);
         button.Click += action;
         return button;
     }
@@ -369,38 +415,73 @@ public partial class DockWindow : OverlayWindow
         return path;
     }
 
-    private void HoverGroup(Button button, bool hovered)
+    private int MotionReserve(DockLayout dock) => _animate ? (int)Math.Ceiling((dock.IconSize + 22) * dock.HoverZoom / 100d) : 0;
+
+    private void StartLens()
     {
-        SetHover(button, hovered);
-        int index = Items.Children.IndexOf(button);
-        for (int step = -1; step <= 1; step += 2)
+        if (_lensRunning || !_animate || _lens.Count == 0 || _dragging || _menu?.IsOpen == true)
+            return;
+        _lensRunning = true;
+        _lensFrame = Stopwatch.GetTimestamp();
+        CompositionTarget.Rendering += LensFrame;
+    }
+
+    private void LensFrame(object? sender, EventArgs e)
+    {
+        int count = _lens.Count;
+        if (!IsVisible || count == 0 || _dragging || _menu?.IsOpen == true)
         {
-            int adjacent = index + step;
-            if (index >= 0 && adjacent >= 0 && adjacent < Items.Children.Count
-                && Items.Children[adjacent] is Button { RenderTransform: ScaleTransform } neighbor)
-                SetHover(neighbor, hovered, .28);
+            StopLens(reset: false);
+            return;
+        }
+        double pitch = _layout.Width + _layout.Gap;
+        Span<double> growth = stackalloc double[count];
+        Span<double> targets = stackalloc double[count];
+        Span<double> offsets = stackalloc double[count];
+        for (int i = 0; i < count; i++)
+        {
+            var item = _lens[i];
+            var slot = LayoutInformation.GetLayoutSlot(item.Element);
+            targets[i] = _lensHasPointer && item.Magnifies
+                ? DockMagnification.Scale(slot.X + slot.Width / 2 - _lensPointer, pitch, _settings.Customization.Dock.HoverZoom / 100d)
+                : 1;
+            growth[i] = (targets[i] - 1) * item.Element.ActualWidth;
+        }
+        DockMagnification.Pack(growth, offsets);
+        long now = Stopwatch.GetTimestamp();
+        double blend = 1 - Math.Exp(-Math.Clamp(Stopwatch.GetElapsedTime(_lensFrame, now).TotalMilliseconds, 1, 40)
+            / Theme.Motion(_settings, 37));
+        _lensFrame = now;
+        bool inFlight = false;
+        for (int i = 0; i < count; i++)
+        {
+            var item = _lens[i];
+            double scale = Step(item.Scale.ScaleX, targets[i], .001);
+            item.Scale.ScaleX = item.Scale.ScaleY = scale;
+            item.Offset.X = Step(item.Offset.X, offsets[i], .08);
+        }
+        if (!inFlight) StopLens(reset: false);
+
+        double Step(double current, double target, double tolerance)
+        {
+            if (Math.Abs(current - target) <= tolerance) return target;
+            inFlight = true;
+            return current + (target - current) * blend;
         }
     }
 
-    private void SetHover(Button button, bool hovered, double influence = 1)
+    private void StopLens(bool reset)
     {
-        var transform = (ScaleTransform)button.RenderTransform;
-        double target = hovered && _animate ? 1 + _settings.Customization.Dock.HoverZoom / 100d * influence : 1;
-        double start = transform.ScaleX;
-        if (Math.Abs(start - target) < 0.0001)
-            return;
-        Panel.SetZIndex(button, hovered ? 1 : 0);
-        transform.BeginAnimation(ScaleTransform.ScaleXProperty, null);
-        transform.BeginAnimation(ScaleTransform.ScaleYProperty, null);
-        transform.ScaleX = transform.ScaleY = target;
-        if (!_animate)
-            return;
-        var tween = new DoubleAnimation(start, target, TimeSpan.FromMilliseconds(Theme.Motion(_settings, 125)))
+        if (_lensRunning) CompositionTarget.Rendering -= LensFrame;
+        _lensRunning = false;
+        if (!reset) return;
+        _lensHasPointer = false;
+        foreach (var item in _lens)
         {
-            EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }, FillBehavior = FillBehavior.Stop
-        };
-        transform.BeginAnimation(ScaleTransform.ScaleXProperty, tween);
-        transform.BeginAnimation(ScaleTransform.ScaleYProperty, tween);
+            item.Scale.ScaleX = item.Scale.ScaleY = 1;
+            item.Offset.X = 0;
+            item.Offset.BeginAnimation(TranslateTransform.YProperty, null);
+        }
     }
 
     private void UseEntry(string key, Button anchor)
@@ -413,9 +494,25 @@ public partial class DockWindow : OverlayWindow
         else if (entry.Windows.SingleOrDefault() is { } window)
             WindowAction?.Invoke(window, window.Active);
         else if (entry.CanLaunch)
+        {
+            AnimateLaunch(anchor);
             LaunchProgram?.Invoke(key);
+        }
         else
             Report?.Invoke("Die angeheftete App ist in Windows nicht verfügbar.");
+    }
+
+    private void AnimateLaunch(Button anchor)
+    {
+        if (!_animate || _lens.FirstOrDefault(item => ReferenceEquals(item.Element, anchor)) is not { } item)
+            return;
+        var motion = new DoubleAnimationUsingKeyFrames { FillBehavior = FillBehavior.Stop };
+        motion.KeyFrames.Add(new LinearDoubleKeyFrame(0, KeyTime.FromTimeSpan(TimeSpan.Zero)));
+        motion.KeyFrames.Add(new EasingDoubleKeyFrame(-5, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(Theme.Motion(_settings, 85))),
+            new QuadraticEase { EasingMode = EasingMode.EaseOut }));
+        motion.KeyFrames.Add(new EasingDoubleKeyFrame(0, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(Theme.Motion(_settings, 210))),
+            new QuadraticEase { EasingMode = EasingMode.EaseInOut }));
+        item.Offset.BeginAnimation(TranslateTransform.YProperty, motion);
     }
 
     private DockEntry? FindEntry(string key) => _entries.FirstOrDefault(entry =>
@@ -564,6 +661,8 @@ public partial class DockWindow : OverlayWindow
 
     protected override void OnClosed(EventArgs e)
     {
+        StopLens(reset: true);
+        _chrome.Dispose();
         _reveal.Stop();
         _collapse.Stop();
         _clock.Stop();

@@ -1,0 +1,71 @@
+using Ical.Net;
+using Ical.Net.CalendarComponents;
+using Ical.Net.DataTypes;
+using Ical.Net.Evaluation;
+
+namespace NexShell.Core;
+
+public sealed record AgendaEvent(string Title, DateTimeOffset Start, DateTimeOffset End, bool AllDay, string? Location);
+public sealed record Agenda(AgendaEvent[] Events, bool Limited);
+
+public static class WidgetCalendar
+{
+    public const int Limit = 1024 * 1024;
+
+    public static Agenda Parse(string text, DateTimeOffset now, CancellationToken token = default)
+    {
+        if (text.Length > Limit || !text.TrimStart().StartsWith("BEGIN:VCALENDAR", StringComparison.OrdinalIgnoreCase))
+            throw new InvalidDataException("Invalid local calendar.");
+        token.ThrowIfCancellationRequested();
+        var calendar = Calendar.Load(text) ?? throw new InvalidDataException("Invalid local calendar.");
+        if (calendar.Events.Count > 500) throw new InvalidDataException("Calendar contains too many events.");
+
+        if (calendar.Events.Any(item => item.RecurrenceRule is { } rule
+            && (rule.Frequency == FrequencyType.Secondly || rule.Count > 5000)))
+            throw new InvalidDataException("Recurrence interval or count outside limits.");
+
+        var local = now.ToLocalTime();
+        var today = local.Date;
+        var until = today.AddDays(14);
+        var lower = new CalDateTime(today.AddDays(-7));
+        var upper = new CalDateTime(until.AddDays(1));
+        var options = new EvaluationOptions { MaxUnmatchedIncrementsLimit = 200 };
+        var rows = new List<AgendaEvent>();
+        var seen = new HashSet<(string?, DateTimeOffset, string, DateTimeOffset)>();
+        bool limited = false;
+        int examined = 0;
+
+        // Calendar-level enumeration applies RECURRENCE-ID modifications together with EXDATEs.
+        foreach (var item in calendar.GetOccurrences(lower, options).TakeWhileBefore(upper))
+        {
+            token.ThrowIfCancellationRequested();
+            if (++examined > 2000)
+            {
+                limited = true;
+                break;
+            }
+            if (item.Source is not CalendarEvent source || string.Equals(source.Status, "CANCELLED", StringComparison.OrdinalIgnoreCase))
+                continue;
+            var periodStart = item.Period.StartTime;
+            var start = Instant(periodStart);
+            var end = item.Period.EffectiveEndTime is { } finish ? Instant(finish) : start;
+            if (end < start || start.LocalDateTime >= until || (end == start ? end.LocalDateTime < today : end.LocalDateTime <= today))
+                continue;
+            string title = Label(source.Summary, 180) ?? "";
+            if (seen.Add((source.Uid, start, title, end)))
+                rows.Add(new(title, start, end, !periodStart.HasTime, Label(source.Location, 180)));
+            if (rows.Count >= 250)
+            {
+                limited = true;
+                break;
+            }
+        }
+        return new(rows.OrderBy(e => e.Start).ToArray(), limited);
+    }
+
+    private static DateTimeOffset Instant(CalDateTime date) => date.IsFloating
+        ? new DateTimeOffset(date.Value, TimeZoneInfo.Local.GetUtcOffset(date.Value)) : new DateTimeOffset(date.AsUtc);
+
+    private static string? Label(string? value, int max) => string.IsNullOrWhiteSpace(value)
+        ? null : new string(value.Where(c => !char.IsControl(c)).Take(max).ToArray());
+}

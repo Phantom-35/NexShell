@@ -39,7 +39,7 @@ public partial class SettingsWindow
             (AppearanceMode.System, "Windows übernehmen"), (AppearanceMode.Dark, "Dunkel"),
             (AppearanceMode.Light, "Hell"), (AppearanceMode.Custom, "Benutzerdefiniert"));
         AccentPicker.ItemsSource = Choices(
-            (AccentTone.Jade, "Jade"), (AccentTone.Blue, "Blau"), (AccentTone.Lilac, "Flieder"),
+            (AccentTone.Neutral, "Neutral"), (AccentTone.Jade, "Jade"), (AccentTone.Blue, "Blau"), (AccentTone.Lilac, "Flieder"),
             (AccentTone.Coral, "Koralle"), (AccentTone.Amber, "Bernstein"));
         _displays = null;
         _searchLabels = null;
@@ -54,6 +54,7 @@ public partial class SettingsWindow
         _readers.Clear();
         _shortcutLabels.Clear();
         BuildAppearance();
+        BuildQuickDesign();
         BuildNotch();
         BuildDock();
         BuildDisplays();
@@ -108,6 +109,22 @@ public partial class SettingsWindow
         finally { _refreshing = refreshing; }
     }
 
+    private void BuildQuickDesign()
+    {
+        var root = Host(QuickDesignHost);
+        var pane = Card(root, "Erscheinungsbilder");
+        var chooser = ChoiceBox("Erscheinungsbilder");
+        chooser.ItemsSource = Choices((ProfilePreset.Standard, "Standard"), (ProfilePreset.Glass, "Lichtbrechendes Glas"),
+            (ProfilePreset.Light, "Hell"), (ProfilePreset.Midnight, "Midnight"), (ProfilePreset.Compact, "Compact"));
+        chooser.SelectedIndex = 0;
+        pane.Children.Add(chooser);
+        ActionButton(pane, "Preset anwenden", () =>
+        {
+            if (chooser.SelectedItem is Choice<ProfilePreset> selection)
+                Submit(Customization.ApplyPreset(_value, selection.Value));
+        });
+    }
+
     private void BuildAppearance()
     {
         var root = Host(AppearanceHost);
@@ -144,10 +161,6 @@ public partial class SettingsWindow
         var behavior = Card(host, "Feinsteuerung der Notch");
         Check(behavior, "Im Ruhezustand anzeigen", s => s.Customization.Notch.ShowIdle,
             (s, v) => WithNotch(s, s.Customization.Notch with { ShowIdle = v }));
-        Number(behavior, "Hover-Verzögerung", 80, 1200, 10, " ms", s => s.Customization.Notch.HoverDelay,
-            (s, v) => WithNotch(s, s.Customization.Notch with { HoverDelay = v }));
-        Number(behavior, "Verzögerung bis zum Einklappen", 250, 4000, 50, " ms", s => s.Customization.Notch.CollapseDelay,
-            (s, v) => WithNotch(s, s.Customization.Notch with { CollapseDelay = v }));
         Surface(host, s => s.Customization.Notch.Surface, (s, v) => WithNotch(s, s.Customization.Notch with { Surface = v }));
         ActionButton(behavior, "Notch-Layout zurücksetzen", () => Submit(WithNotch(_value, new())));
     }
@@ -177,7 +190,7 @@ public partial class SettingsWindow
             s => s.Customization.Dock.Indicator, (s, v) => WithDock(s, s.Customization.Dock with { Indicator = v }));
         Number(content, "Größe des Aktivitätsindikators", 2, 6, 1, " DIP", s => s.Customization.Dock.IndicatorSize,
             (s, v) => WithDock(s, s.Customization.Dock with { IndicatorSize = v }));
-        Number(content, "Hover-Vergrößerung", 0, 28, 1, " %", s => s.Customization.Dock.HoverZoom,
+        Number(content, "Hover-Vergrößerung", 0, 60, 1, " %", s => s.Customization.Dock.HoverZoom,
             (s, v) => WithDock(s, s.Customization.Dock with { HoverZoom = v }));
         Check(content, "Automatisch am Rand einblenden", s => s.Customization.Dock.RevealOnHover,
             (s, v) => WithDock(s, s.Customization.Dock with { RevealOnHover = v }));
@@ -192,7 +205,7 @@ public partial class SettingsWindow
     private void Surface(Panel host, Func<AppSettings, SurfaceStyle> read, Func<AppSettings, SurfaceStyle, AppSettings> write)
     {
         var block = Card(host, "Fläche und Rahmen", "Getönt verwendet einen Farbverlauf. Leere Farbfelder übernehmen das Theme.");
-        Pick(block, "Material", Choices((SurfaceMaterial.Solid, "Einfarbig"), (SurfaceMaterial.Tinted, "Getönt")),
+        Pick(block, "Material", Choices((SurfaceMaterial.Glass, "Lichtbrechendes Glas"), (SurfaceMaterial.Solid, "Einfarbig"), (SurfaceMaterial.Tinted, "Getönt")),
             s => read(s).Material, (s, v) => write(s, read(s) with { Material = v }));
         ColorBox(block, "Hintergrundfarbe", s => read(s).Background, (s, v) => write(s, read(s) with { Background = v }), optional: true);
         ColorBox(block, "Rahmenfarbe", s => read(s).Border, (s, v) => write(s, read(s) with { Border = v }), optional: true);
@@ -301,7 +314,10 @@ public partial class SettingsWindow
         ShortcutAction.PlayPause => "Wiedergabe umschalten", ShortcutAction.Next => "Nächster Titel",
         ShortcutAction.Previous => "Vorheriger Titel", ShortcutAction.Shelf => "Dateiablage öffnen",
         ShortcutAction.Clipboard => "Zwischenablageverlauf öffnen", ShortcutAction.Notes => "Notizen öffnen",
-        ShortcutAction.NewNote => "Neue Notiz", _ => "Aufgaben öffnen"
+        ShortcutAction.NewNote => "Neue Notiz", ShortcutAction.Tasks => "Aufgaben öffnen",
+        ShortcutAction.Widgets => "Widgets öffnen", ShortcutAction.WidgetCalendar => "Kalender öffnen",
+        ShortcutAction.WidgetFocus => "Fokus-Timer öffnen", ShortcutAction.ToggleFocus => "Fokus-Timer starten oder pausieren",
+        ShortcutAction.Performance => "Performance öffnen", ShortcutAction.Gaming => "Gaming umschalten", _ => "Messung starten oder beenden"
     };
 
     private static string FormatShortcut(Shortcut shortcut)
@@ -432,17 +448,18 @@ public partial class SettingsWindow
         _startup.Unchecked += (_, _) => { if (!_refreshing) StartupChanged?.Invoke(false); };
         startup.Children.Add(_startup);
         Check(startup, "Auch beim manuellen Start im Hintergrund bleiben", s => s.StartInBackground, (s, v) => s with { StartInBackground = v });
-        var language = Card(root, "Sprache und Diagnose");
+        var language = Card(root, "Sprache");
         Pick(language, "Oberflächensprache", Choices((UiLanguage.System, "Windows übernehmen"), (UiLanguage.German, "Deutsch"), (UiLanguage.English, "Englisch")),
             s => s.Customization.Language, (s, v) => WithVisual(s, s.Customization with { Language = v }));
+        var diagnostics = Disclosure(language, "Diagnose");
         var info = new TextBlock { Margin = new Thickness(0, 12, 0, 5) };
         info.SetResourceReference(StyleProperty, "SecondaryText");
-        language.Children.Add(info);
+        diagnostics.Children.Add(info);
         _readers.Add(_ => info.Text = Ui.Format("NexShell {0} · Windows-Build {1} · .NET {2} · {3} Bildschirm(e)",
             typeof(App).Assembly.GetName().Version?.ToString(3), Environment.OSVersion.Version.Build,
             Environment.Version, _availableTargets.Length));
-        ActionButton(language, "Log-Verzeichnis öffnen", () => OpenLogs?.Invoke());
-        ActionButton(language, "Alle Einstellungen zurücksetzen", () =>
+        ActionButton(diagnostics, "Log-Verzeichnis öffnen", () => OpenLogs?.Invoke());
+        ActionButton(diagnostics, "Alle Einstellungen zurücksetzen", () =>
         {
             if (MessageBox.Show(this, Ui.Text("Alle Einstellungen, Pins und gespeicherten Profile zurücksetzen?"), "NexShell",
                                 MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) == MessageBoxResult.Yes)
@@ -450,7 +467,7 @@ public partial class SettingsWindow
         });
     }
 
-    private void Search_Settings(object sender, TextChangedEventArgs e) => ApplySettingsSearch();
+    private void Search_Settings(object sender, RoutedEventArgs e) => ApplySettingsSearch();
 
     private void ApplySettingsSearch()
     {
@@ -459,20 +476,20 @@ public partial class SettingsWindow
         string query = SettingsSearch.Text.Trim();
         string[] keywords =
         [
-            "Übersicht", "Dynamic Notch Medien Lautstärke Bluetooth Helligkeit Hover", "Smart Dock Pins Reihenfolge Uhr Vollbild",
+            "Übersicht", "Dynamic Island Notch Medien Lautstärke Bluetooth Helligkeit Hover", "Smart Dock Pins Reihenfolge Uhr Vollbild",
             "Darstellung Farbe Akzent Animation Barrierefreiheit", "Bildschirme Monitor Anzeige", "Tastenkürzel Shortcut Hotkey",
             "Profile Presets Import Export", "Allgemein Autostart Diagnose Sprache Version", "Produktivität Dateiablage Zwischenablage Notizen Aufgaben"
         ];
         string[] english =
         [
-            "Overview", "Dynamic Notch media audio volume Bluetooth brightness hover",
+            "Overview", "Dynamic Island Notch media audio volume Bluetooth brightness hover",
             "Smart Dock pins reorder date time fullscreen", "Appearance theme color accent animation accessibility",
             "Displays monitor screens", "Shortcuts hotkeys keyboard", "Profiles presets import export",
             "General startup diagnostics language version", "Productivity file shelf clipboard notes tasks reminders"
         ];
         var search = CultureInfo.CurrentCulture.CompareInfo;
-        _searchLabels ??= new FrameworkElement[] { OverviewPage, NotchPage, DockPage, ThemePage, DisplayPage, ShortcutPage, ProfilesPage, GeneralPage, ProductivityPage }
-            .Select(page => string.Join(' ', SearchLabels(page))).ToArray();
+        FrameworkElement[] pagesForSearch = [OverviewPage, NotchPage, DockPage, ThemePage, DisplayPage, ShortcutPage, ProfilesPage, GeneralPage, ProductivityPage];
+        _searchLabels ??= pagesForSearch.Select(page => string.Join(' ', SearchLabels(page))).ToArray();
         var terms = query.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
         int first = -1;
         for (int i = 0; i < Navigation.Items.Count; i++)
@@ -481,12 +498,24 @@ public partial class SettingsWindow
             string labels = (Ui.German ? keywords[i] : english[i]) + " " + _searchLabels[i];
             bool visible = terms.All(term => search.IndexOf(labels, term,
                 CompareOptions.IgnoreCase | CompareOptions.IgnoreNonSpace) >= 0);
+            if (query.Length == 0 && AdvancedNavigation?.IsChecked != true && (i is 4 or 6))
+                visible = false;
             item.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
             if (visible && first < 0) first = i;
         }
         if (Navigation.SelectedItem is not ListBoxItem { Visibility: Visibility.Visible })
             Navigation.SelectedIndex = first;
+        if (query.Length > 0 && Navigation.SelectedIndex >= 0)
+            foreach (var section in SearchSections(pagesForSearch[Navigation.SelectedIndex]))
+                section.IsExpanded = true;
         NoPage.Visibility = first < 0 ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private static IEnumerable<Expander> SearchSections(DependencyObject element)
+    {
+        if (element is Expander section) yield return section;
+        foreach (var child in LogicalTreeHelper.GetChildren(element).OfType<FrameworkElement>())
+            foreach (var nested in SearchSections(child)) yield return nested;
     }
 
     private static IEnumerable<string> SearchLabels(DependencyObject element)
@@ -506,6 +535,15 @@ public partial class SettingsWindow
         WithVisual(settings, settings.Customization with { Notch = value });
     private static AppSettings WithDock(AppSettings settings, DockLayout value) =>
         WithVisual(settings, settings.Customization with { Dock = value });
+
+    private static StackPanel Disclosure(Panel parent, string label)
+    {
+        var items = new StackPanel();
+        var group = new Expander { Header = Ui.Text(label), Content = items };
+        group.SetResourceReference(StyleProperty, "SettingsDisclosure");
+        parent.Children.Add(group);
+        return items;
+    }
 
     private static StackPanel Host(ContentControl control)
     {

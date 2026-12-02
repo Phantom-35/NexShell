@@ -1,0 +1,238 @@
+using System.Windows.Threading;
+using NexShell.Core;
+using NexShell.Windows;
+
+namespace NexShell.Desktop;
+
+internal sealed record GamingPoint(double? Cpu, double? Gpu, double? Ram, double? Vram, double? Temperature, double? Fps, string? Adapter);
+
+internal sealed class GamingWorkspace(Dispatcher dispatcher, Action<GamingOptions> save) : IDisposable
+{
+    private CancellationTokenSource? _sampling;
+    private FrameCapture? _capture;
+    private bool _captureAccessDenied;
+    private (int Pid, string Path)? _captureTarget;
+    private Task _closingCapture = Task.CompletedTask;
+    private Task _closingSamples = Task.CompletedTask;
+    private SampleRing<GamingPoint> _history = new(90);
+    private PerformanceWarning _warning = new();
+    private PerformanceSession? _session;
+    private int? _sessionTarget;
+    private string? _sessionAdapter;
+    private bool _visible, _manual, _autoPaused, _island, _disposed, _suspended;
+    private (bool Active, GamingPlacement Placement) _activity;
+    private int _pid, _interval = 1000;
+    private GameTarget? _target;
+    public event Action? Changed;
+    public event Action? ActivityChanged;
+    public event Action<string>? Warning;
+    public GamingOptions Options { get; private set; } = new();
+    public bool Enabled => _island && (Options.Gaming || Options.Monitor);
+    public bool Active => Enabled && !_suspended && Options.IsGaming(_manual, _autoPaused ? null : _target);
+    public bool Measuring => _session is not null;
+    public HardwareSample? Latest { get; private set; }
+    public GpuSample? Gpu => Latest is { } sample ? HardwareSample.ChooseGpu(sample.Gpus, _sessionAdapter ?? Options.Adapter) : null;
+    public FrameView Frames { get; private set; } = new(null, []);
+    public GameTarget? Target => _target;
+    public SessionSummary? Summary { get; private set; }
+    public GamingPoint[] History => _history.Read();
+    public string CaptureLabel => Options.CaptureTool is null ? "PresentMon 2.6.0 in den Einstellungen auswählen"
+        : _target is null ? "Keine Desktop-Anwendung im Vordergrund"
+        : _captureAccessDenied ? FrameCapture.AccessDenied
+        : _capture?.Error ?? (Frames.Statistics is null ? "Warte auf gemessene Present-Ereignisse" : "PresentMon · Present-Abstände");
+
+    public void Update(GamingOptions options, bool island)
+    {
+        if (ReferenceEquals(Options, options) && _island == island) return;
+        if (Options.HistoryPoints != options.HistoryPoints) _history = new(options.HistoryPoints);
+        if (Options.Adapter != options.Adapter) _history.Clear();
+        if (Options.Warnings != options.Warnings) _warning = new();
+        if (Options.CaptureTool != options.CaptureTool) _captureAccessDenied = false;
+        Options = options;
+        _island = island;
+        if (!Options.Gaming) _manual = _autoPaused = false;
+        if (!Enabled) { StopSession(); _visible = false; Latest = null; _history.Clear(); }
+        Reconcile();
+    }
+
+    public void SelectTarget(GameTarget? target)
+    {
+        if (_target == target) return;
+        if (_target?.Pid != target?.Pid)
+        {
+            StopSession();
+            _autoPaused = false;
+            Frames = new(null, []);
+            _history.Clear();
+        }
+        _target = target;
+        Volatile.Write(ref _pid, target?.Pid ?? 0);
+        Reconcile();
+    }
+
+    public void ToggleGaming()
+    {
+        if (!Enabled || !Options.Gaming) return;
+        _autoPaused = Active;
+        _manual = !Active;
+        Reconcile();
+    }
+
+    public void ToggleSession()
+    {
+        if (!Enabled) return;
+        if (_session is not null) StopSession();
+        else
+        {
+            Summary = null;
+            _sessionTarget = _target?.Pid;
+            _sessionAdapter = Gpu?.Id;
+            _session = new(_target?.Name, Environment.TickCount64);
+            _capture?.Observe(_session);
+        }
+        Reconcile();
+    }
+
+    private void StopSession()
+    {
+        if (_session is not { } recording) return;
+        _capture?.Observe(null);
+        Summary = recording.Finish(Environment.TickCount64);
+        _session = null;
+        _sessionTarget = null;
+        _sessionAdapter = null;
+    }
+
+    public void SetAdapter(string? id) => save(Options with { Adapter = id });
+
+    public void TogglePreferred()
+    {
+        if (_target is not { } app) return;
+        bool existing = Options.Preferred.Contains(app.Name, StringComparer.OrdinalIgnoreCase);
+        var preferred = existing ? Options.Preferred.Where(name => !name.Equals(app.Name, StringComparison.OrdinalIgnoreCase)).ToArray()
+            : Options.Preferred.Append(app.Name).Take(20).ToArray();
+        save(Options with { Preferred = preferred });
+    }
+
+    public void SetVisible(bool visible)
+    {
+        if (_disposed || _visible == visible) return;
+        _visible = visible;
+        Reconcile();
+    }
+
+    public void Suspend(bool value)
+    {
+        if (_suspended == value) return;
+        _suspended = value;
+        if (value) StopSession();
+        Reconcile();
+    }
+
+    private void Reconcile()
+    {
+        if (_disposed) return;
+        bool active = Active, sample = Enabled && !_suspended && (_visible || active || Measuring);
+        Volatile.Write(ref _interval, _visible || Measuring ? Math.Min(Options.IntervalMilliseconds, 1500) : Options.IntervalMilliseconds);
+        if (sample && _sampling is null)
+        {
+            var owner = new CancellationTokenSource();
+            _sampling = owner;
+            var previous = _closingSamples;
+            _closingSamples = Task.Run(async () =>
+            {
+                await previous.ConfigureAwait(false);
+                await SampleLoop(owner).ConfigureAwait(false);
+            });
+        }
+        else if (!sample && _sampling is { } stop)
+        {
+            _sampling = null;
+            stop.Cancel();
+        }
+
+        (int Pid, string Path)? wanted = sample && !_captureAccessDenied && Options.CaptureTool is { } tool && _target is { } target ? (target.Pid, tool) : null;
+        if (_captureTarget != wanted)
+        {
+            if (_capture is { } source) _closingCapture = source.End();
+            _capture = null;
+            _captureTarget = wanted;
+            Frames = new(null, []);
+            if (wanted is { } next) _ = OpenCapture(next, _closingCapture);
+        }
+        var state = (active, Options.Placement);
+        if (_activity != state)
+        {
+            _activity = state;
+            ActivityChanged?.Invoke();
+        }
+        Changed?.Invoke();
+    }
+
+    private async Task OpenCapture((int Pid, string Path) next, Task previous)
+    {
+        await previous;
+        if (_disposed || _captureTarget != next || _capture is not null) return;
+        _capture = new(next.Path, next.Pid);
+        _capture.Observe(_session);
+    }
+
+    private async Task SampleLoop(CancellationTokenSource owner)
+    {
+        var token = owner.Token;
+        try
+        {
+            using var source = new HardwareMonitor();
+            while (!token.IsCancellationRequested)
+            {
+                var sample = await source.Read(Volatile.Read(ref _pid), token).ConfigureAwait(false);
+                await dispatcher.InvokeAsync(() => Accept(owner, sample), DispatcherPriority.Background, token).Task.ConfigureAwait(false);
+                await Task.Delay(Volatile.Read(ref _interval), token).ConfigureAwait(false);
+            }
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested || dispatcher.HasShutdownStarted) { }
+        catch (Exception ex) when (ex is InvalidOperationException or UnauthorizedAccessException or System.ComponentModel.Win32Exception)
+        {
+            if (!dispatcher.HasShutdownStarted && !token.IsCancellationRequested)
+                await dispatcher.InvokeAsync(() => { if (_sampling == owner) { Latest = null; Changed?.Invoke(); } }, DispatcherPriority.Background).Task.ConfigureAwait(false);
+        }
+        finally
+        {
+            if (!dispatcher.HasShutdownStarted)
+                try { await dispatcher.InvokeAsync(() => { if (_sampling == owner) _sampling = null; }, DispatcherPriority.Background, token).Task.ConfigureAwait(false); }
+                catch (OperationCanceledException) { }
+            owner.Dispose();
+        }
+    }
+
+    private void Accept(CancellationTokenSource owner, HardwareSample sample)
+    {
+        if (_disposed || _sampling != owner) return;
+        Latest = sample;
+        Frames = _capture?.Read() ?? new(null, []);
+        if (_capture?.Error == FrameCapture.AccessDenied) _captureAccessDenied = true;
+        var gpu = Gpu;
+        if (_session is { } session)
+        {
+            if (_sessionTarget == _target?.Pid) session.Sample(sample, gpu);
+            if (_sessionAdapter is null) _sessionAdapter = gpu?.Id;
+        }
+        _history.Add(new(sample.Cpu.Usage, gpu?.Busy, sample.Ram?.Usage, gpu?.DedicatedPercent, gpu?.Temperature, Frames.Statistics?.AverageFps, gpu?.Id));
+        if (Options.Warnings && _warning.Check(Environment.TickCount64, sample.Ram?.Usage, gpu?.DedicatedPercent) is { } warning)
+            Warning?.Invoke(warning);
+        Changed?.Invoke();
+    }
+
+    public void Dispose()
+    {
+        if (_disposed) return;
+        _disposed = true;
+        StopSession();
+        _sampling?.Cancel();
+        _sampling = null;
+        var ending = _capture?.End() ?? _closingCapture;
+        _capture = null;
+        try { Task.WaitAll([ending, _closingSamples], TimeSpan.FromSeconds(4)); }
+        catch (AggregateException ex) when (ex.InnerExceptions.All(error => error is OperationCanceledException or InvalidOperationException)) { }
+    }
+}

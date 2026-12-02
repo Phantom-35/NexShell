@@ -1,6 +1,7 @@
 using System.Runtime.InteropServices;
 using System.Windows.Threading;
 using NexShell.Core;
+using NexShell.Phone;
 using NexShell.Windows;
 
 namespace NexShell.Desktop;
@@ -12,6 +13,12 @@ internal sealed class NotchWorkspace : IDisposable
     private readonly Action _openSettings;
     private readonly Action<string, Exception?> _report;
     private readonly ProductivityWorkspace _productivity;
+    private readonly WidgetWorkspace _widgets;
+    private readonly PhoneWorkspace _phone;
+    private readonly GamingWorkspace _gaming;
+    private bool _phoneActive;
+    private bool _phonePairing;
+    private bool _timerActive;
     private readonly DispatcherTimer _expiry = new(DispatcherPriority.Background);
     private readonly DispatcherTimer _volumeWrite = new(DispatcherPriority.Input) { Interval = TimeSpan.FromMilliseconds(55) };
     private readonly NotchState _state = new();
@@ -36,15 +43,25 @@ internal sealed class NotchWorkspace : IDisposable
     private bool _brightnessBusy;
 
     public event Action<MediaItem?, int>? ControlsChanged;
-    public event Action<ProductivityModule>? ProductivityRequested;
+    private bool _hovered;
+    private bool _pinned;
     public (MediaItem? Item, int Count) Selection => (_state.Selected, _state.Sessions.Count);
 
-    public NotchWorkspace(Dispatcher dispatcher, Action openSettings, Action<string, Exception?> report, ProductivityWorkspace productivity)
+    public NotchWorkspace(Dispatcher dispatcher, Action openSettings, Action<string, Exception?> report, ProductivityWorkspace productivity, WidgetWorkspace widgets, PhoneWorkspace phone, GamingWorkspace gaming)
     {
         _dispatcher = dispatcher;
         _openSettings = openSettings;
         _report = report;
         _productivity = productivity;
+        _widgets = widgets;
+        _phone = phone;
+        _gaming = gaming;
+        _gaming.Changed += GamingValues;
+        _gaming.Warning += GamingWarning;
+        _phone.Changed += PhoneChanged;
+        _phone.RequestArrived += PhoneRequest;
+        _widgets.TimerChanged += OnTimerChanged;
+        _widgets.Finished += OnFocusFinished;
         _productivity.Changed += OnProductivityChanged;
         _productivity.ReminderDue += OnReminder;
         _expiry.Tick += ExpiryTick;
@@ -65,10 +82,21 @@ internal sealed class NotchWorkspace : IDisposable
         if (!settings.Productivity.Shelf || !settings.Productivity.ShelfDrop) _state.FileDrag = false;
         if (!settings.Productivity.Shelf) _state.Clear(NotchNoticeKind.Shelf);
         if (!settings.Productivity.Tasks || !settings.Productivity.Reminders) _state.Clear(NotchNoticeKind.Reminder);
+        if (!settings.Widgets.Shows(WidgetView.Focus)) _state.Clear(NotchNoticeKind.Focus);
+        _widgets.Update(settings.Widgets, settings.ShowNotch);
+        _timerActive = _widgets.TimerActive;
+        _phone.Update(settings.Phone, settings.ShowNotch);
+        if (!settings.Phone.Enabled)
+        {
+            _state.Clear(NotchNoticeKind.Phone);
+            if (_window?.PhoneOpen == true) _window.DismissModule();
+        }
         if (!Enabled)
         {
             _productivity.CanNotify(false);
             _state.FileDrag = false;
+            _hovered = _pinned = false;
+            _window?.DismissModule();
             StopModules();
             _window?.Suspend();
             Render();
@@ -76,6 +104,15 @@ internal sealed class NotchWorkspace : IDisposable
         }
 
         _window ??= CreateWindow();
+        if (_window.Module is { } module && !_productivity.Enabled(module))
+            _window.DismissModule();
+        if (!_gaming.Enabled)
+        {
+            _state.Clear(NotchNoticeKind.Performance);
+            if (_window.GamingOpen) _window.DismissModule();
+        }
+        if (_window.Widget is { } widget && !settings.Widgets.Shows(widget))
+            _window.DismissModule();
         UpdateHidden();
         _productivity.CanNotify(!_state.Hidden && !_state.FileDrag);
         ReconcileModules();
@@ -90,14 +127,29 @@ internal sealed class NotchWorkspace : IDisposable
     {
         var window = new NotchWindow();
         window.OpenSettings += _openSettings;
-        window.ExpansionChanged += SetExpanded;
+        window.ToggleRequested += ToggleExpanded;
+        window.HoverChanged += hovered =>
+        {
+            if (!hovered && _hovered && !_settings.NotchAutoCollapse) _pinned = true;
+            _hovered = hovered;
+            if (hovered && _settings.NotchOpenOnHover && _gaming.Active && !window.HasModule && !_state.FileDrag)
+                OpenGaming();
+            if (!hovered && window.GamingOpen && !_state.FileDrag) window.DismissModule();
+            if (!hovered && window.PhoneOpen && !_phone.Pairing && !window.IsKeyboardFocusWithin) window.DismissModule();
+            Render();
+        };
+        window.ModuleLayoutChanged += Render;
+        window.ModuleClosed += () => { _pinned = false; Render(); };
         window.MediaCommand += (id, action, position) => _ = SendMedia(id, action, position);
         window.SourceChanged += Select;
         window.VolumeCommand += RequestVolume;
         window.MuteCommand += ToggleMute;
         window.BrightnessCommand += value => _ = WriteBrightness(value);
         window.PowerChanged += ReadBattery;
-        window.ProductivityRequested += module => ProductivityRequested?.Invoke(module);
+        window.ProductivityRequested += module => OpenProductivity(module);
+        window.PhoneRequested += OpenPhone;
+        window.GamingRequested += OpenGaming;
+        window.WidgetRequested += view => OpenWidgets(view);
         window.FileDragChanged += dragging =>
         {
             _state.FileDrag = dragging && Enabled && _settings.Productivity.Shelf && _settings.Productivity.ShelfDrop;
@@ -121,6 +173,90 @@ internal sealed class NotchWorkspace : IDisposable
         if (module != ProductivityModule.Shelf) return;
         _state.ShelfCount = _settings.Productivity.Shelf ? _productivity.Shelf.Length : 0;
         Render();
+    }
+
+    public void OpenGaming()
+    {
+        if (Enabled && !_state.Hidden && !_state.FileDrag && _gaming.Enabled && !(_window?.PhoneOpen == true && _phone.Pairing))
+            _window?.ShowGaming(_gaming);
+    }
+
+    private void GamingValues() => _window?.PaintGaming(_gaming);
+
+    private void GamingWarning(string label)
+    {
+        if (_state.Hidden || !_gaming.Enabled) return;
+        _state.Notify(NotchNoticeKind.Performance, label, Ui.Text("Richtwert"), Environment.TickCount64, 5000);
+        Render();
+    }
+
+    private void PhoneRequest()
+    {
+        if (!Enabled || _state.Hidden) return;
+        _state.Notify(NotchNoticeKind.Phone, "Phone Connect", Ui.Text("Verbindungsanfrage"), Environment.TickCount64, 8000);
+        Render();
+    }
+
+    private void PhoneChanged()
+    {
+        bool active = _phone.Device is not null || _phone.Pairing;
+        bool pairing = _phone.Pairing;
+        if (_phonePairing && !pairing && !_hovered && _window?.PhoneOpen == true) _window.DismissModule();
+        _phonePairing = pairing;
+        if (_phone.Pending is null && _state.NextExpiry is not null) _state.Clear(NotchNoticeKind.Phone);
+        bool visibilityChanged = Enabled && UpdateHidden();
+        if (visibilityChanged) _productivity.CanNotify(!_state.Hidden && !_state.FileDrag);
+        if (_phoneActive != active || visibilityChanged)
+        {
+            _phoneActive = active;
+            Render();
+        }
+        else _window?.PaintPhone(_phone);
+    }
+
+    public void OpenPhone()
+    {
+        if (Enabled && !_state.Hidden && !_state.FileDrag && _phone.Enabled)
+            _window?.ShowPhone(_phone, _productivity, _openSettings);
+    }
+
+    internal PhoneMedia? PhoneMedia()
+    {
+        if (_state.Selected is not { } item) return null;
+        return new(item.Title ?? SourceName(item), item.Artist, item.Album, SourceName(item),
+            item.Status.ToString().ToLowerInvariant(), item.Timeline?.Elapsed(DateTimeOffset.UtcNow, item.Status == Playback.Playing).TotalSeconds ?? 0,
+            item.Timeline?.Duration?.TotalSeconds ?? 0,
+            item.Controls.HasFlag(MediaControls.Play), item.Controls.HasFlag(MediaControls.Pause), item.Controls.HasFlag(MediaControls.Next),
+            item.Controls.HasFlag(MediaControls.Previous), item.CanSeek, item.Cover is not null);
+    }
+
+    internal Task<bool> UsePhoneMedia(PhoneCommand command)
+    {
+        if (_state.Selected is not { } item || _media is not { } service) return Task.FromResult(false);
+        var action = command.Action switch
+        {
+            "play" => MediaAction.Play, "pause" => MediaAction.Pause, "next" => MediaAction.Next,
+            "previous" => MediaAction.Previous, "seek" => MediaAction.Seek, _ => (MediaAction?)null
+        };
+        return action is { } value ? service.SendAsync(item.Id, value, command.X) : Task.FromResult(false);
+    }
+
+    private void OnFocusFinished(FocusPhase phase)
+    {
+        if (!Enabled || _state.Hidden) return;
+        _state.Notify(NotchNoticeKind.Focus, "Timer beendet", Ui.Text(WidgetPanel.PhaseName(phase)),
+            Environment.TickCount64, 8000);
+        Render();
+    }
+
+    private void OnTimerChanged()
+    {
+        if (_timerActive == _widgets.TimerActive) _window?.PaintTimer(_widgets);
+        else
+        {
+            _timerActive = _widgets.TimerActive;
+            Render();
+        }
     }
 
     private void OnReminder(int count, int seconds)
@@ -422,14 +558,43 @@ internal sealed class NotchWorkspace : IDisposable
         Render();
     }
 
-    public void ToggleExpanded() => SetExpanded(!_state.Expanded);
-
-    private void SetExpanded(bool expanded)
+    public void ToggleExpanded()
     {
-        if (_state.Hidden || _state.FileDrag || !Enabled)
+        if (_state.Hidden || !Enabled)
             return;
-        _state.Expanded = expanded;
+        if (_window?.HasModule == true)
+        {
+            _window.RequestModuleClose();
+            return;
+        }
+        _pinned = !_pinned;
         Render();
+    }
+
+    public void OpenWidgets(WidgetView view, bool keyboard = false)
+    {
+        if (Enabled && !_state.Hidden && !_state.FileDrag && _widgets.Options.Shows(view))
+            _window?.ShowWidget(_widgets, _productivity, view, keyboard);
+    }
+
+    public void OpenProductivity(ProductivityModule module, bool create = false)
+    {
+        if (!Enabled || _state.Hidden || _window is null || !_productivity.Enabled(module))
+            return;
+        if (_window.ShowModule(_productivity, module, create))
+        {
+            Render();
+            _window.FocusModule();
+        }
+    }
+
+    public void CloseProductivity(ProductivityModule module)
+    {
+        if (_window?.Module == module)
+        {
+            _window.DismissModule();
+            Render();
+        }
     }
 
     private void Select(long? id)
@@ -462,6 +627,7 @@ internal sealed class NotchWorkspace : IDisposable
 
     public void RefreshClock()
     {
+        _widgets.RefreshTime();
         if (_window is { IsVisible: true } window) window.RefreshClock();
     }
 
@@ -489,7 +655,8 @@ internal sealed class NotchWorkspace : IDisposable
 
     private bool UpdateHidden()
     {
-        bool hidden = _settings.NotchHideFullscreen && _fullscreen is { } area
+        bool allowGaming = _gaming.Active && _gaming.Options.Placement == GamingPlacement.VisibleOnTarget;
+        bool hidden = !_phone.InputArmed && !allowGaming && _settings.NotchHideFullscreen && _fullscreen is { } area
             && _display is { } display && OverlayPlacement.ContainsCenter(area, display.WorkArea);
         if (hidden == _state.Hidden)
             return false;
@@ -498,7 +665,9 @@ internal sealed class NotchWorkspace : IDisposable
         {
             _state.ClearNotices();
             _state.Expanded = false;
+            _hovered = _pinned = false;
             _state.FileDrag = false;
+            _window?.DismissModule();
         }
         return true;
     }
@@ -507,18 +676,25 @@ internal sealed class NotchWorkspace : IDisposable
     {
         _expiry.Stop();
         ControlsChanged?.Invoke(_state.Selected, _state.Sessions.Count);
-        if (!Enabled || _window is null || _display is null)
+        if (!Enabled || _window is null || _window.IsClosing || _display is null)
             return;
 
         long now = Environment.TickCount64;
+        _state.Expanded = IslandLayout.IsExpanded(_hovered, _pinned, _window.HasModule,
+            _settings.NotchOpenOnHover);
         var presentation = _state.Present(now, _settings.NotchAutomaticMedia);
         if (!_settings.Customization.Notch.ShowIdle && !presentation.Hidden && !presentation.Expanded
-            && presentation.Media is null && presentation.Notice is null && presentation.ShelfCount == 0)
+            && presentation.Media is null && presentation.Notice is null && presentation.ShelfCount == 0 && !_widgets.TimerActive && !_phoneActive && !_gaming.Active)
         {
             _window.Suspend();
             return;
         }
-        try { _window.Update(_display, _settings, _animate, presentation, _state.Sessions, SourceName, _volume, _battery, _brightness, _devices); }
+        try
+        {
+            _window.Update(_display, _settings, _animate, presentation, _state.Sessions, SourceName, _volume, _battery, _brightness, _devices, _gaming);
+            _window.PaintTimer(_widgets);
+            _window.PaintPhone(_phone);
+        }
         catch (System.ComponentModel.Win32Exception ex)
         {
             _window.Suspend();
@@ -543,6 +719,13 @@ internal sealed class NotchWorkspace : IDisposable
 
     public void Dispose()
     {
+        _gaming.Changed -= GamingValues;
+        _gaming.Warning -= GamingWarning;
+        _phone.Changed -= PhoneChanged;
+        _phone.RequestArrived -= PhoneRequest;
+        _widgets.TimerChanged -= OnTimerChanged;
+        _widgets.Finished -= OnFocusFinished;
+        _window?.DismissModule();
         _productivity.Changed -= OnProductivityChanged;
         _productivity.ReminderDue -= OnReminder;
         if (_disposed)

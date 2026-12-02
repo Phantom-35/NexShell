@@ -1,7 +1,6 @@
 using System.IO;
 using System.Diagnostics;
 using System.Windows;
-using System.Windows.Interop;
 using System.Windows.Markup;
 using System.Windows.Threading;
 using NexShell.Core;
@@ -11,7 +10,14 @@ namespace NexShell.Desktop;
 
 public partial class App : Application
 {
-    private readonly string _profile = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "NexShell");
+    private readonly string _profile = GetProfileDirectory();
+
+    private static string GetProfileDirectory()
+    {
+        string? preview = Environment.GetEnvironmentVariable("NEXSHELL_PROFILE_DIRECTORY");
+        return preview is not null && Path.IsPathFullyQualified(preview) ? preview
+            : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "NexShell");
+    }
     private readonly DispatcherTimer _saveTimer = new(DispatcherPriority.Background) { Interval = TimeSpan.FromMilliseconds(350) };
     private AppSettings _settings = new();
     private IReadOnlyList<Display> _displays = [];
@@ -22,12 +28,13 @@ public partial class App : Application
     private Theme? _theme;
     private TrayControl? _tray;
     private NotchWorkspace? _notch;
+    private WidgetWorkspace? _widgets;
+    private PhoneWorkspace? _phone;
+    private GamingWorkspace? _gaming;
     private DockWorkspace? _dock;
     private SettingsWindow? _settingsWindow;
     private Hotkeys? _hotkeys;
     private ProductivityWorkspace? _productivity;
-    private ProductivityPanel? _productivityPanel;
-    private Display? _productivityDisplay;
     private bool _editingShortcut;
     private bool _startupEnabled;
     private string? _storageMessage;
@@ -46,7 +53,7 @@ public partial class App : Application
             if (!_instance.IsOwner)
             {
                 if (!background) _instance.SignalOwner();
-                Shutdown();
+                ExitApplication();
                 return;
             }
 
@@ -75,17 +82,27 @@ public partial class App : Application
             _hotkeys = new Hotkeys(InvokeShortcut);
             _startupEnabled = ReadStartup();
             _productivity = new ProductivityWorkspace(_profile, ReportAction);
-            _notch = new NotchWorkspace(Dispatcher, OpenSettings, ReportAction, _productivity);
-            _notch.ProductivityRequested += module => OpenProductivity(module);
+            _widgets = new WidgetWorkspace(_profile, options => Change(_settings with { Widgets = options }), ReportAction);
+            _phone = new PhoneWorkspace(Dispatcher, _profile, _productivity, () => _notch);
+            _gaming = new GamingWorkspace(Dispatcher, options => Change(_settings with { Gaming = options }));
+            _gaming.ActivityChanged += () => Queue(Render);
+            _notch = new NotchWorkspace(Dispatcher, OpenSettings, ReportAction, _productivity, _widgets, _phone, _gaming);
             _notch.ControlsChanged += (media, count) => _settingsWindow?.UpdateMediaControls(media, count);
             _dock = new DockWorkspace(OpenSettings, Change, ReportAction);
             _dock.CatalogChanged += Render;
             _dock.FullscreenChanged += _notch.FullscreenChanged;
+            _dock.FullscreenChanged += _ =>
+            {
+                if (_gaming is { Active: true, Options.Placement: GamingPlacement.PreferSecondDisplay }) Queue(Render);
+            };
+            _dock.GameTargetChanged += _gaming.SelectTarget;
             _signals = new DesktopSignals();
             _signals.DisplaysChanged += () => Queue(RefreshDisplays);
-            _signals.AppearanceChanged += () => Queue(Render);
+            _signals.AppearanceChanged += () => Queue(() => { GlassTexture.RefreshWallpaper(); Render(); });
+            _signals.Suspending += () => Queue(() => _gaming.Suspend(true));
             _signals.Resumed += () => Queue(() =>
             {
+                _gaming.Suspend(false);
                 RefreshDisplays();
                 _notch.Resume();
                 _productivity.Recheck();
@@ -100,7 +117,7 @@ public partial class App : Application
             _tray = new TrayControl(() => Queue(OpenSettings),
                 () => Queue(() => Change(_settings with { ShowNotch = !_settings.ShowNotch })),
                 () => Queue(() => Change(_settings with { ShowDock = !_settings.ShowDock })),
-                () => Queue(() => Shutdown()),
+                () => Queue(() => ExitApplication()),
                 () => Queue(() => _dock.ShowLibrary()));
             _instance.Listen(() => Queue(OpenSettings));
             RefreshDisplays();
@@ -112,7 +129,7 @@ public partial class App : Application
         {
             _log?.Write("Start fehlgeschlagen.", ex);
             MessageBox.Show(Ui.Text("NexShell konnte nicht gestartet werden."), "NexShell", MessageBoxButton.OK, MessageBoxImage.Error);
-            Shutdown(1);
+            ExitApplication(1);
         }
     }
 
@@ -138,6 +155,7 @@ public partial class App : Application
         Ui.Apply(Resources, _settings.Customization.Language);
         _theme.Apply(_settings, _settings.Theme == AppearanceMode.System && _signals.IsDark,
             _settings.Customization.AccentSource == AccentSource.Windows ? _signals.AccentColor : _settings.Customization.CustomAccent);
+        _gaming?.Update(_settings.Gaming, _settings.ShowNotch);
         var (notch, dock) = Targets();
         bool animate = Theme.Animate(_settings);
         _tray?.Update(_settings.ShowNotch, _settings.ShowDock);
@@ -146,16 +164,6 @@ public partial class App : Application
         _productivity?.Update(_settings);
         _dock?.Update(_settings, dock, notch is not null, animate, _theme.IsDark);
         _notch?.Update(_settings, notch, animate, _dock?.Fullscreen, _dock?.Catalog ?? []);
-        if (_productivityPanel is { } panel && _productivity is { } productivity)
-        {
-            if (notch is null || !productivity.Enabled(panel.Module))
-                panel.CloseForLifecycle();
-            else
-            {
-                panel.RefreshAppearance(_theme.IsDark, _settings.Customization.TextPercent);
-                PlaceProductivity(notch);
-            }
-        }
         UpdateShortcuts();
         _settingsWindow?.Update(_settings, _displays, notch, dock, _theme.IsDark, _dock?.Catalog ?? []);
         if (_notch?.Selection is { } selection)
@@ -181,13 +189,22 @@ public partial class App : Application
             window.StartupChanged += ConfigureStartup;
             window.OpenLogs += OpenLogs;
             window.ResetAll += ResetAll;
+            window.OpenPhone += () => _notch?.OpenPhone();
+            window.ClearPhone += () =>
+            {
+                _phone?.Clear();
+                Change(_settings with { Phone = new() });
+            };
+            window.OpenGaming += () => _notch?.OpenGaming();
+            window.OpenWidget += view => _notch?.OpenWidgets(view);
+            window.ClearWeather += () => _widgets?.ClearWeather();
             window.OpenProductivity += module => OpenProductivity(module);
             window.ClearProductivity += module =>
             {
-                if (_productivityPanel?.Module == module) _productivityPanel.CloseForLifecycle();
+                _notch?.CloseProductivity(module);
                 _productivity?.Clear(module);
             };
-            window.ExitRequested += () => Shutdown();
+            window.ExitRequested += () => ExitApplication();
             window.Closed += (_, _) =>
             {
                 _settingsWindow = null;
@@ -208,41 +225,17 @@ public partial class App : Application
         _settingsWindow.Activate();
     }
 
-    private void OpenProductivity(ProductivityModule module, bool create = false)
-    {
-        if (_ending || _productivity is not { } productivity || !productivity.Enabled(module) || Targets().Notch is not { } display)
-            return;
-        if (_productivityPanel is null)
-        {
-            var panel = new ProductivityPanel(productivity);
-            panel.Closed += (_, _) => { _productivityPanel = null; _productivityDisplay = null; };
-            _productivityPanel = panel;
-            panel.Present(module, create);
-            panel.Show();
-        }
-        else
-            _productivityPanel.Present(module, create);
-        _productivityPanel.RefreshAppearance(_theme?.IsDark == true, _settings.Customization.TextPercent);
-        PlaceProductivity(display);
-        if (_productivityPanel.WindowState == WindowState.Minimized)
-            _productivityPanel.WindowState = WindowState.Normal;
-        _productivityPanel.Activate();
-    }
+    private void OpenProductivity(ProductivityModule module, bool create = false) =>
+        _notch?.OpenProductivity(module, create);
 
-    private void PlaceProductivity(Display display)
+    private (Display? Notch, Display? Dock) Targets()
     {
-        if (_productivityDisplay == display || _productivityPanel is not { } panel)
-            return;
-        _productivityDisplay = display;
-        var layout = _settings.Customization.Notch;
-        int gap = layout.EdgeGap + (int)(layout.CompactHeight * _settings.NotchScale / 100d) + 15;
-        try { NativeWindows.PlaceOverlay(new WindowInteropHelper(panel).Handle, display, panel.Width, panel.Height, OverlayEdge.Top, gap, OverlayAlignment.Center); }
-        catch (System.ComponentModel.Win32Exception ex) { ReportAction("Das Produktivitätsfenster konnte nicht positioniert werden.", ex); }
+        var notch = OverlayPlacement.ResolveTarget(_displays, _settings.NotchMonitorId, _settings.MonitorId);
+        if (_gaming is { Active: true, Options.Placement: GamingPlacement.PreferSecondDisplay } && _dock?.Fullscreen is { } area
+            && notch is not null && OverlayPlacement.ContainsCenter(area, notch.WorkArea))
+            notch = _displays.FirstOrDefault(display => !OverlayPlacement.ContainsCenter(area, display.WorkArea)) ?? notch;
+        return (notch, OverlayPlacement.ResolveTarget(_displays, _settings.DockMonitorId, _settings.MonitorId));
     }
-
-    private (Display? Notch, Display? Dock) Targets() =>
-        (OverlayPlacement.ResolveTarget(_displays, _settings.NotchMonitorId, _settings.MonitorId),
-         OverlayPlacement.ResolveTarget(_displays, _settings.DockMonitorId, _settings.MonitorId));
 
     private void UpdateShortcuts(bool retry = false)
     {
@@ -267,6 +260,13 @@ public partial class App : Application
             case ShortcutAction.Notes: OpenProductivity(ProductivityModule.Notes); break;
             case ShortcutAction.NewNote: OpenProductivity(ProductivityModule.Notes, create: true); break;
             case ShortcutAction.Tasks: OpenProductivity(ProductivityModule.Tasks); break;
+            case ShortcutAction.Widgets: _notch?.OpenWidgets(WidgetView.Overview, keyboard: true); break;
+            case ShortcutAction.WidgetCalendar: _notch?.OpenWidgets(WidgetView.Calendar, keyboard: true); break;
+            case ShortcutAction.WidgetFocus: _notch?.OpenWidgets(WidgetView.Focus, keyboard: true); break;
+            case ShortcutAction.ToggleFocus: _widgets?.Toggle(); break;
+            case ShortcutAction.Performance: _notch?.OpenGaming(); break;
+            case ShortcutAction.Gaming: _gaming?.ToggleGaming(); break;
+            case ShortcutAction.Measure: _gaming?.ToggleSession(); break;
         }
     }
 
@@ -368,8 +368,15 @@ public partial class App : Application
         if (!_ending)
         {
             MessageBox.Show(Ui.Text("NexShell wird nach einem unerwarteten Fehler beendet."), "NexShell", MessageBoxButton.OK, MessageBoxImage.Error);
-            Shutdown(1);
+            ExitApplication(1);
         }
+    }
+
+    private void ExitApplication(int exitCode = 0)
+    {
+        if (_ending) return;
+        _ending = true;
+        Shutdown(exitCode);
     }
 
     protected override void OnExit(ExitEventArgs e)
@@ -380,6 +387,9 @@ public partial class App : Application
         Persist();
         _dock?.Dispose();
         _notch?.Dispose();
+        _widgets?.Dispose();
+        _phone?.Dispose();
+        _gaming?.Dispose();
         _productivity?.Dispose();
         _hotkeys?.Dispose();
         _signals?.Dispose();

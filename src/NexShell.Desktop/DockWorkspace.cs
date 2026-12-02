@@ -8,6 +8,7 @@ namespace NexShell.Desktop;
 internal sealed class DockWorkspace(Action openSettings, Action<AppSettings> save, Action<string, Exception?> report) : IDisposable
 {
     private readonly DispatcherTimer _settle = new(DispatcherPriority.Background) { Interval = TimeSpan.FromMilliseconds(110) };
+    private readonly DispatcherTimer _gameWatch = new(DispatcherPriority.Background) { Interval = TimeSpan.FromSeconds(1) };
     private WindowTracker? _tracker;
     private ShellApps? _shell;
     private DockIcons? _icons;
@@ -31,6 +32,8 @@ internal sealed class DockWorkspace(Action openSettings, Action<AppSettings> sav
     public event Action? CatalogChanged;
     public event Action<PixelRect?>? FullscreenChanged;
     public PixelRect? Fullscreen => _fullscreen;
+    public event Action<GameTarget?>? GameTargetChanged;
+    private GameTarget? _gameTarget;
 
     private DockIcons Icons => _icons ??= new DockIcons(Shell);
     private ShellApps Shell => _shell ??= new ShellApps();
@@ -46,8 +49,9 @@ internal sealed class DockWorkspace(Action openSettings, Action<AppSettings> sav
         _animate = animate;
         _dark = dark;
         UpdateTracking();
-        if (displayChanged)
-            ReadWindows();
+        WatchGamingTarget();
+        if (displayChanged) ReadWindows();
+        ReadGameTarget();
         Render();
         if (settings.ShowDock && display is not null && !_loaded && !_loading)
             _ = LoadCatalog();
@@ -56,7 +60,7 @@ internal sealed class DockWorkspace(Action openSettings, Action<AppSettings> sav
     private void UpdateTracking()
     {
         bool apps = _settings.ShowDock && _display is not null || _library is not null;
-        bool notch = _settings.ShowNotch && _settings.NotchHideFullscreen && _notchOnDisplay;
+        bool notch = _settings.ShowNotch && (_settings.NotchHideFullscreen || _settings.Gaming.Gaming || _settings.Gaming.Monitor) && _notchOnDisplay;
         bool required = !_disposed && (apps || notch);
         if (_tracker is not null && (!required || _tracksApps != apps))
         {
@@ -132,8 +136,47 @@ internal sealed class DockWorkspace(Action openSettings, Action<AppSettings> sav
         }
         else
             ApplyFullscreen(_tracker?.CaptureFullscreen());
+        ReadGameTarget();
         if (fullscreen != _fullscreen || !previous.SequenceEqual(_windows))
             Render();
+    }
+
+    private void WatchGamingTarget()
+    {
+        bool needsWatch = _settings.ShowNotch && _notchOnDisplay && _settings.Gaming.Gaming
+            && (_settings.Gaming.Auto != GamingAuto.Off || _settings.Gaming.Placement == GamingPlacement.PreferSecondDisplay);
+        if (_gameWatch.IsEnabled == needsWatch) return;
+        if (needsWatch)
+        {
+            _gameWatch.Tick += CheckGameTarget;
+            _gameWatch.Start();
+        }
+        else
+        {
+            _gameWatch.Stop();
+            _gameWatch.Tick -= CheckGameTarget;
+        }
+    }
+
+    private void CheckGameTarget(object? sender, EventArgs e)
+    {
+        var before = _fullscreen;
+        ReadGameTarget();
+        if (before != _fullscreen) Render();
+    }
+
+    private void ReadGameTarget()
+    {
+        if (!_settings.ShowNotch || (!_settings.Gaming.Gaming && !_settings.Gaming.Monitor)) return;
+        if (_tracker is null) return;
+        var target = _tracker.CaptureGameTarget(out var gameArea);
+        // Keep the existing Dock geometry for windows without a suitable process.
+        if (target is not null) ApplyFullscreen(gameArea);
+        if (_gameTarget != target)
+        {
+            _gameTarget = target;
+            GameTargetChanged?.Invoke(target);
+        }
     }
 
     private void Render(bool reloadIcons = false)
@@ -308,6 +351,8 @@ internal sealed class DockWorkspace(Action openSettings, Action<AppSettings> sav
         if (_disposed)
             return;
         _disposed = true;
+        _gameWatch.Stop();
+        _gameWatch.Tick -= CheckGameTarget;
         UpdateTracking();
         _shell?.Dispose();
     }

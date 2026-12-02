@@ -52,3 +52,7 @@ Die Notch bleibt horizontal oben, das Dock horizontal unten. Je Overlay erschein
 Windows-Kennungen für Monitore können sich bei Verbindung über einen anderen Adapter oder Anschluss ändern. Die Laufzeit fällt dann auf das Hauptdisplay zurück. Reale Misch-DPI-Wechsel, Hochformat, Hotplug, Standby, Narrator und kontrastbezogene Desktop-Abnahme bleiben zu prüfen. Dokumentierte simulierte und praktische Tests sowie die Speichermessungen stehen im Testprotokoll. [Tests und Messungen](TESTING.md)
 
 [Architektur](ARCHITECTURE.md) · [Designsystem](DESIGN_SYSTEM.md) · [Projektstatus](PROJECT_STATUS.md)
+
+## Widget-Aktionen ab 0.6.0
+
+Optionale globale Kürzel öffnen Widget-Übersicht, Kalender oder Fokus-Timer und starten beziehungsweise pausieren die aktive Fokusphase. Sie verwenden die vorhandene Registrierung und Konfliktanzeige. Es werden keine neuen Standardkürzel registriert. Widget-Standort und Quellen bleiben außerhalb visueller Profile. [Integrated Widgets](WIDGETS.md)

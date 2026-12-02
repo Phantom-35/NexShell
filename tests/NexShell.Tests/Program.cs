@@ -1,3 +1,5 @@
+using System.Net;
+using System.Text.Json;
 using NexShell.Core;
 
 (string Name, Action Run)[] tests =
@@ -44,7 +46,31 @@ using NexShell.Core;
     ("Atomic data files round-trip revisions, reject future schema and clear only owned files", ProductivityFiles),
     ("Reminder batches are ordered and delivered occurrences do not replay", ReminderSchedule),
     ("Local reminder input rejects spring DST gap and resolves autumn overlap", ReminderDaylightSaving),
-    ("File drag protects Notch state and resumes the current media and alerts", ProductivityNotch)
+    ("File drag protects Notch state and resumes the current media and alerts", ProductivityNotch),
+    ("Island hover immediately reverses and explicit views stay open", IslandInteraction),
+    ("Dock distance magnification is smooth and packs without overlap", DockLens),
+    ("Glass bevel bends light at edges and retains a calm center", GlassBevel),
+    ("Version 5 receives neutral defaults while custom data and profiles survive", RedesignMigration),
+    ("Schema 6 keeps glass settings and local widget options stay outside profiles", WidgetMigration),
+    ("Weather parses temperatures, forecast intervals and optional rain", WeatherForecast),
+    ("Weather guards disabled operation and honours cancellation and network errors", WeatherNetworking),
+    ("ICS merges recurrence overrides and exclusions with localized all-day dates", CalendarRecurrence),
+    ("ICS validates input, bounds recurring events and accepts cancellation", CalendarLimits),
+    ("World clock applies DST, date rollover and quarter-hour offsets", WorldClocks),
+    ("Focus actions and delayed completion use monotonic deadlines exactly once", FocusTiming),
+    ("Focus restart restores remaining time and handles clock skew and phase changes", FocusRecovery),
+    ("Focus completion and media share the Island without disrupting drag or hiding", WidgetNotch),
+    ("Phone setup defaults to disabled and stays outside design profiles", PhoneTests.Options),
+    ("Pairing approval, rejection, expiry, replay, permissions and revocation", PhoneTests.Pairing),
+    ("Transfer names, no overwriting, staged data, stream bounds and cancellation", PhoneTests.Transfers),
+    ("Phone Windows commands have fixed actions and finite, bounded arguments", PhoneTests.Commands),
+    ("Real Kestrel TLS handles paired upload, download, host/origin checks and disconnect", PhoneTests.Https),
+    ("Gaming options normalize and only opt-in activates an application", GamingTests.Options),
+    ("RAM and VRAM use physical capacity and keep unknown measurements distinct", GamingTests.Hardware),
+    ("PresentMon rows isolate process, track swapchain, and reject malformed values", GamingTests.Rows),
+    ("Frame averages and slowest percentile require sufficient samples", GamingTests.Frames),
+    ("Bounded histories, benchmark summary, and warning hysteresis", GamingTests.Session),
+    ("Gaming alerts preserve higher-priority requests and file drops", GamingTests.Priority)
 ];
 
 int failures = 0;
@@ -75,7 +101,7 @@ static void NormalizeSettings()
     Equal(AppSettings.MinScale, settings.NotchScale);
     Equal(AppSettings.MaxScale, settings.DockScale);
     Equal(AppearanceMode.Dark, settings.Theme);
-    Equal(AccentTone.Jade, settings.Accent);
+    Equal(AccentTone.Neutral, settings.Accent);
     Equal<string?>(null, settings.MonitorId);
     Equal(AppSettings.MaxPins, settings.Pins.Length);
     Equal(@"C:\Apps\Tool.exe", settings.Pins[0]);
@@ -515,7 +541,7 @@ static void NormalizeAppearance()
     }.Normalize();
     var visual = settings.Customization;
     Equal(UiLanguage.System, visual.Language);
-    Equal("#151B22", visual.CustomCanvas);
+    Equal("#17191F", visual.CustomCanvas);
     Equal("#04F5AB", visual.CustomAccent);
     Equal(50, visual.MotionPercent);
     Equal(130, visual.TextPercent);
@@ -530,7 +556,7 @@ static void NormalizeAppearance()
     var preset = Customization.ApplyPreset(settings with { DockMonitorId = "external", StartInBackground = true }, ProfilePreset.Glass);
     Equal("external", preset.DockMonitorId);
     Equal(true, preset.StartInBackground);
-    Equal(SurfaceMaterial.Tinted, preset.Customization.Dock.Surface.Material);
+    Equal(SurfaceMaterial.Glass, preset.Customization.Dock.Surface.Material);
     Equal(130, preset.Customization.TextPercent);
 }
 
@@ -756,6 +782,298 @@ static void ProductivityNotch()
     Equal(0, state.Present(9050, true).ShelfCount);
 }
 
+static void IslandInteraction()
+{
+    Equal(false, IslandLayout.IsExpanded(false, false, false, true));
+    Equal(true, IslandLayout.IsExpanded(true, false, false, true));
+    Equal(false, IslandLayout.IsExpanded(false, false, false, true));
+    Equal(true, IslandLayout.IsExpanded(true, false, false, true));
+    Equal(true, IslandLayout.IsExpanded(false, false, true, true));
+    Equal(true, IslandLayout.IsExpanded(false, true, false, false));
+    Equal(false, IslandLayout.IsExpanded(true, false, false, false));
+    Equal(true, IslandLayout.For(ProductivityModule.Notes, 430).BodyHeight > IslandLayout.For(ProductivityModule.Shelf, 430).BodyHeight);
+}
+
+static void DockLens()
+{
+    double strength = .46;
+    double near = DockMagnification.Scale(0, 50, strength);
+    double middle = DockMagnification.Scale(50, 50, strength);
+    double farther = DockMagnification.Scale(100, 50, strength);
+    Equal(true, near > middle && middle > farther && farther > 1);
+    Equal(1d, DockMagnification.Scale(150, 50, strength));
+    Equal(1d, DockMagnification.Scale(0, 50, 0));
+    Equal(middle, DockMagnification.Scale(-50, 50, strength));
+    Span<double> offsets = stackalloc double[3];
+    DockMagnification.Pack([8, 24, 0], offsets);
+    Equal(-12d, offsets[0]);
+    Equal(4d, offsets[1]);
+    Equal(16d, offsets[2]);
+}
+
+static void GlassBevel()
+{
+    var edge = GlassOptics.Bevel(100, 1, 200, 80, 19);
+    var bottom = GlassOptics.Bevel(100, 79, 200, 80, 19);
+    var inside = GlassOptics.Bevel(100, 40, 200, 80, 19);
+    Equal(true, edge.Rim > inside.Rim && edge.Y < 0 && bottom.Y > 0);
+    Equal(true, edge.Light > 0 && bottom.Light < 0);
+    Equal(true, GlassOptics.Distance(0, 0, 200, 80, 19) > 0);
+}
+
+static void RedesignMigration() => WithStore((folder, store) =>
+{
+    File.WriteAllText(Path.Combine(folder, "settings.json"), """
+        {"version":5,"accent":"Jade","notchOpenOnHover":false,"pins":["app:demo"],
+         "customization":{"notch":{"hoverDelay":260,"surface":{"radius":23}},"dock":{"hoverZoom":13,"surface":{"background":"#0E3342"}}},
+         "productivity":{"keepShelf":true}}
+        """);
+    var s = store.Load().Value;
+    Equal(AppSettings.CurrentVersion, s.Version);
+    Equal(true, s.NotchOpenOnHover && s.Productivity.KeepShelf);
+    Equal(0, s.Customization.Notch.HoverDelay);
+    Equal(46, s.Customization.Dock.HoverZoom);
+    Equal(AccentTone.Neutral, s.Accent);
+    Equal("#0E3342", s.Customization.Dock.Surface.Background);
+    Equal(SurfaceMaterial.Glass, s.Customization.Notch.Surface.Material);
+    Equal("app:demo", s.Pins.Single());
+    var old = AppearanceProfile.Capture("Solid", new AppSettings { Accent = AccentTone.Jade,
+        Customization = new() { Dock = new() { Surface = new() { Material = SurfaceMaterial.Tinted } } } });
+    Equal(true, old.IsValid());
+    Equal(AccentTone.Jade, old.Apply(s).Accent);
+});
+
+
+static void WidgetMigration() => WithStore((folder, store) =>
+{
+    File.WriteAllText(Path.Combine(folder, "settings.json"), """
+        {"version":6,"notchOpenOnHover":false,"pins":["app:demo"],"customization":{"notch":{"surface":{"radius":27}}}}
+        """);
+    var legacy = store.Load().Value;
+    Equal(false, legacy.NotchOpenOnHover);
+    Equal(27, legacy.Customization.Notch.Surface.Radius);
+    Equal(false, legacy.Widgets.Weather);
+    Equal("app:demo", legacy.Pins.Single());
+    var options = new WidgetOptions { Weather = true, Location = new("Synthetic place", 20, 10),
+        CalendarPath = @"C:\Test\calendar.ics", Zones = ["bad-zone", "Asia/Kathmandu", "Asia/Kathmandu", "Europe/Berlin"],
+        FocusMinutes = -1, Order = [WidgetView.Focus, WidgetView.Overview, WidgetView.Focus] };
+    store.Save(legacy with { Widgets = options });
+    var restored = store.Load().Value;
+    Equal(true, restored.Widgets.Weather);
+    Equal(options.Location, restored.Widgets.Location);
+    Equal(options.CalendarPath, restored.Widgets.CalendarPath);
+    Equal(2, restored.Widgets.Zones.Length);
+    Equal(1, restored.Widgets.FocusMinutes);
+    Equal(WidgetView.Focus, restored.Widgets.Order[0]);
+    Equal(false, (restored.Widgets with { Enabled = false }).Shows(WidgetView.Focus));
+    var profile = Path.Combine(folder, "widget-profile.json");
+    using (var stream = File.Create(profile)) ProfileFiles.Export(stream, AppearanceProfile.Capture("Profile", restored));
+    var contents = File.ReadAllText(profile);
+    Equal(false, contents.Contains("calendar.ics", StringComparison.OrdinalIgnoreCase));
+    Equal(false, contents.Contains("Synthetic place", StringComparison.OrdinalIgnoreCase));
+    Equal(options.Location, AppearanceProfile.Capture("Profile", legacy).Apply(restored).Widgets.Location);
+});
+
+static void WeatherForecast()
+{
+    var location = new WeatherPlace("Neutral", 52.52, 13.40);
+    var when = DateTimeOffset.FromUnixTimeSeconds(1764580800);
+    using var json = JsonDocument.Parse("""
+        {"timezone":"Europe/Berlin","current":{"temperature_2m":5.5,"apparent_temperature":2.5,"weather_code":61,
+        "wind_speed_10m":14.3,"wind_direction_10m":120},
+        "hourly":{"time":[1764580800,1764584400],"temperature_2m":[5.5,6],"weather_code":[61,3],"precipitation_probability":[45,null]},
+        "daily":{"time":[1764543600],"temperature_2m_max":[7],"temperature_2m_min":[1],"weather_code":[61],"precipitation_probability_max":[75]}}
+        """);
+    var forecast = WidgetWeather.Parse(json.RootElement, location, when);
+    Equal(5.5, forecast.Celsius);
+    Equal(2.5, forecast.Feels);
+    Equal(120, forecast.Direction);
+    Equal(45, forecast.Hours[0].Rain);
+    Equal<int?>(null, forecast.Hours[1].Rain);
+    Equal(new DateOnly(2025,12,1), forecast.Days.Single().Date);
+    Equal(false, forecast.Stale(when.AddMinutes(44)));
+    Equal(true, forecast.Stale(when.AddMinutes(45)));
+    Equal(false, forecast.Matches(location with { Longitude = 15 }, when));
+    Equal(false, forecast.Matches(location, when.AddDays(3)));
+    using var invalid = JsonDocument.Parse("""{"timezone":"not-a-real-timezone"}""");
+    Expect<InvalidDataException>(() => WidgetWeather.Parse(invalid.RootElement, location, when));
+}
+
+static void WeatherNetworking()
+{
+    using var handler = new WeatherFixture();
+    using var http = new HttpClient(handler);
+    var service = new WidgetWeather(http);
+    var loc = new WeatherPlace("Somewhere", 10, 10);
+    Equal(0, service.Search(false, "Neutral place", "de", default).GetAwaiter().GetResult().Length);
+    Equal<WeatherReport?>(null, service.Forecast(false, loc, DateTimeOffset.UtcNow, default).GetAwaiter().GetResult());
+    Equal(0, handler.Requests);
+    Equal("Synthetic City", service.Search(true, "Neutral place", "en", default).GetAwaiter().GetResult().Single().Name);
+    Equal("geocoding-api.open-meteo.com", handler.Address!.Host);
+    Equal(true, handler.Address.Query.Contains("Neutral%20place", StringComparison.Ordinal));
+    handler.Status = HttpStatusCode.ServiceUnavailable;
+    Expect<HttpRequestException>(() => service.Forecast(true, loc, DateTimeOffset.UtcNow, default).GetAwaiter().GetResult());
+    handler.Status = HttpStatusCode.OK;
+    handler.Body = new string('x', 193 * 1024);
+    Expect<InvalidDataException>(() => service.Search(true, "Neutral place", "en", default).GetAwaiter().GetResult());
+    handler.Block = true;
+    var shortTimeout = new WidgetWeather(http, TimeSpan.FromMilliseconds(50));
+    Expect<OperationCanceledException>(() => shortTimeout.Search(true, "Neutral place", "en", default).GetAwaiter().GetResult());
+    using var cancel = new CancellationTokenSource(50);
+    Expect<OperationCanceledException>(() => service.Search(true, "Neutral place", "en", cancel.Token).GetAwaiter().GetResult());
+}
+
+static void CalendarRecurrence()
+{
+    const string fixture = """
+        BEGIN:VCALENDAR
+        VERSION:2.0
+        PRODID:-//NexShell//Synthetic test//EN
+        BEGIN:VEVENT
+        UID:weekly-fixture
+        DTSTAMP:20261001T120000Z
+        DTSTART;TZID=Europe/Berlin:20261022T110000
+        DTEND;TZID=Europe/Berlin:20261022T120000
+        RRULE:FREQ=DAILY;COUNT=4
+        EXDATE;TZID=Europe/Berlin:20261024T110000
+        SUMMARY:Neutral recurrence
+        END:VEVENT
+        BEGIN:VEVENT
+        UID:weekly-fixture
+        DTSTAMP:20261001T120000Z
+        RECURRENCE-ID;TZID=Europe/Berlin:20261023T110000
+        DTSTART;TZID=Europe/Berlin:20261023T130000
+        DTEND;TZID=Europe/Berlin:20261023T140000
+        SUMMARY:Moved appointment
+        END:VEVENT
+        BEGIN:VEVENT
+        UID:day-fixture
+        DTSTAMP:20261001T120000Z
+        DTSTART;VALUE=DATE:20261026
+        DTEND;VALUE=DATE:20261027
+        SUMMARY:All-day fixture
+        END:VEVENT
+        END:VCALENDAR
+        """;
+    var result = WidgetCalendar.Parse(fixture, new DateTimeOffset(2026,10,22,12,0,0,TimeSpan.Zero));
+    Equal(4, result.Events.Length);
+    Equal(9, result.Events[0].Start.UtcDateTime.Hour);
+    Equal("Moved appointment", result.Events[1].Title);
+    Equal(11, result.Events[1].Start.UtcDateTime.Hour);
+    Equal(10, result.Events[2].Start.UtcDateTime.Hour);
+    Equal(true, result.Events[3].AllDay);
+    Equal(new DateTime(2026,10,26), result.Events[3].Start.LocalDateTime.Date);
+    Equal(false, result.Limited);
+}
+
+static void CalendarLimits()
+{
+    Expect<InvalidDataException>(() => WidgetCalendar.Parse("invalid content", DateTimeOffset.Now));
+    Expect<InvalidDataException>(() => WidgetCalendar.Parse(new string('x', WidgetCalendar.Limit + 1), DateTimeOffset.Now));
+    const string many = """
+        BEGIN:VCALENDAR
+        VERSION:2.0
+        PRODID:-//NexShell//Synthetic test//EN
+        BEGIN:VEVENT
+        UID:limit-fixture
+        DTSTAMP:20260310T091000Z
+        DTSTART:20260310T094000
+        DURATION:PT1M
+        RRULE:FREQ=MINUTELY;COUNT=1500
+        SUMMARY:Bounded fixture
+        END:VEVENT
+        END:VCALENDAR
+        """;
+    var now = new DateTimeOffset(2026,3,10,12,0,0,TimeSpan.Zero);
+    var result = WidgetCalendar.Parse(many, now);
+    Equal(250, result.Events.Length);
+    Equal(true, result.Limited);
+    using var cancel = new CancellationTokenSource();
+    cancel.Cancel();
+    Expect<OperationCanceledException>(() => WidgetCalendar.Parse(many, now, cancel.Token));
+}
+
+static void WorldClocks()
+{
+    var spring = new DateTimeOffset(2026,3,15,23,30,0,TimeSpan.Zero);
+    var winter = new DateTimeOffset(2026,1,1,0,5,0,TimeSpan.Zero);
+    var berlin = WidgetClock.FindZone("Europe/Berlin")!;
+    var ny = WidgetClock.FindZone("America/New_York")!;
+    var ktm = WidgetClock.FindZone("Asia/Kathmandu")!;
+    Equal(TimeSpan.FromHours(-5), WidgetClock.Read(spring, berlin, ny).Difference);
+    Equal(TimeSpan.FromHours(-6), WidgetClock.Read(winter, berlin, ny).Difference);
+    Equal(true, WidgetClock.Read(spring, berlin, ny).DifferentDay);
+    Equal(TimeSpan.FromMinutes(345), WidgetClock.Read(winter, TimeZoneInfo.Utc, ktm).Difference);
+    Equal("05:50", WidgetClock.Read(winter, TimeZoneInfo.Utc, ktm).Format(ClockFormat.TwentyFour, System.Globalization.CultureInfo.InvariantCulture));
+}
+
+static void FocusTiming()
+{
+    var timer = new FocusSession();
+    timer.Start(FocusPhase.Focus, 120, 1000);
+    Equal(90, timer.Remaining(31000));
+    timer.Pause(31000);
+    Equal(false, timer.Running);
+    Equal(90, timer.Remaining(100000));
+    timer.Resume(100000);
+    Equal<FocusPhase?>(null, timer.Advance(189999, new()));
+    Equal<FocusPhase?>(FocusPhase.Focus, timer.Advance(190500, new()));
+    Equal<FocusPhase?>(null, timer.Advance(195000, new()));
+    Equal(false, timer.Active);
+    timer.Start(FocusPhase.LongBreak, 10, 250000);
+    timer.Stop();
+    Equal(false, timer.Active);
+}
+
+static void FocusRecovery()
+{
+    var t = new FocusSession();
+    var utc = DateTimeOffset.Parse("2026-03-29T00:45:00Z");
+    t.Start(FocusPhase.ShortBreak, 180, 0);
+    var state = t.Capture(20000, utc);
+    var next = new FocusSession();
+    next.Restore(state, 300, utc.AddMinutes(-60));
+    Equal(160, next.Remaining(300));
+    next.Restore(state, 700, utc.AddMinutes(60));
+    Equal<FocusPhase?>(FocusPhase.ShortBreak, next.Advance(700, new() { AutoAdvance = true }));
+    Equal(1500, next.Remaining(700));
+    Equal<FocusPhase?>(null, next.Advance(700, new() { AutoAdvance = true }));
+    next.Restore(new(FocusPhase.Focus, 10, 10, null, 3), 800, utc);
+    next.Resume(800);
+    Equal<FocusPhase?>(FocusPhase.Focus, next.Advance(10801, new() { AutoAdvance = true }));
+    Equal(FocusPhase.LongBreak, next.Phase);
+    Equal(900, next.Remaining(10801));
+}
+
+static void WidgetNotch()
+{
+    var notch = new NotchState { Expanded = true };
+    var media = ExampleTrack(6, title: "Synthetic media");
+    notch.SetMedia(new([media], media.Id));
+    notch.Notify(NotchNoticeKind.Focus, "Timer complete", "Focus", 0, 8000);
+    notch.Notify(NotchNoticeKind.Volume, "Volume", "40 %", 10, 1000);
+    Equal(NotchNoticeKind.Focus, notch.Present(15, true).Notice?.Kind);
+    Equal(media, notch.Present(15, true).Media);
+    notch.FileDrag = true;
+    Equal<NotchNotice?>(null, notch.Present(16, true).Notice);
+    notch.FileDrag = false;
+    Equal(NotchNoticeKind.Focus, notch.Present(17, true).Notice?.Kind);
+    notch.Hidden = true;
+    Equal<NotchNotice?>(null, notch.Present(18, true).Notice);
+    notch.Hidden = false;
+    Equal<NotchNotice?>(null, notch.Present(8001, true).Notice);
+    Equal(media, notch.Present(8001, true).Media);
+    Equal(true, IslandLayout.IsExpanded(false, false, true, true));
+    Equal(true, IslandLayout.WidgetWidth(WidgetView.Weather, 422) > IslandLayout.WidgetWidth(WidgetView.Focus, 422));
+}
+
+static void Expect<T>(Action action) where T : Exception
+{
+    try { action(); }
+    catch (T) { return; }
+    throw new Exception($"Expected {typeof(T).Name}.");
+}
+
 static void WithStore(Action<string, SettingsStore> test)
 {
     const string prefix = "nexshell-tests-";
@@ -773,4 +1091,21 @@ static void Equal<T>(T expected, T actual)
 {
     if (!EqualityComparer<T>.Default.Equals(expected, actual))
         throw new Exception($"Expected {expected}, got {actual}.");
+}
+
+sealed class WeatherFixture : HttpMessageHandler
+{
+    public int Requests { get; private set; }
+    public Uri? Address { get; private set; }
+    public HttpStatusCode Status { get; set; } = HttpStatusCode.OK;
+    public string Body { get; set; } = """{"results":[{"name":"Synthetic City","latitude":12,"longitude":34}]}""";
+    public bool Block { get; set; }
+
+    protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+    {
+        Requests++;
+        Address = request.RequestUri;
+        if (Block) await Task.Delay(TimeSpan.FromMinutes(1), cancellationToken);
+        return new(Status) { Content = new StringContent(Body) };
+    }
 }

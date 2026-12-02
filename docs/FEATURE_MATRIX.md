@@ -2,6 +2,50 @@
 
 Die Phase gibt den geplanten Lieferzeitpunkt an. **Dokumentiert** bedeutet, dass es eine öffentliche Schnittstelle oder einen etablierten lokalen Ansatz gibt. **Bedingt** markiert ein offenes Geräte-, Rechte-, Datenquellen- oder Plattformproblem. **Offen** erfordert einen Machbarkeitsnachweis vor einer Zusage. Für den geprüften lokalen Umfang siehe [Technische Recherche](TECHNICAL_RESEARCH.md).
 
+## Phase 8 · Gaming und Performance
+
+| Funktion | Stand und Grenzen |
+| --- | --- |
+| CPU, RAM, GPU und VRAM | Native Windows-/PDH-/DXGI-Messung, Mehr-GPU-Auswahl, getrennte Kapazität und Nutzung. |
+| Temperatur und GPU-Zusatzsensoren | Optionale NVIDIA-Systemquelle. Nicht unterstützte Herstellerdaten werden als fehlend behandelt. |
+| FPS und Frametime | Optionaler, versionsgeprüfter PresentMon-Adapter. Live-Zugriff hängt von bestehenden ETW-Rechten ab. |
+| Gaming | Manuell, bevorzugter Vordergrund oder Vollbildheuristik. Dieselbe Island, drei kompakte Werte, Kompatibilitätsgrenzen bei exklusivem Vollbild. |
+| Verlauf und Sitzung | Begrenzter RAM-Verlauf und lokale Zusammenfassung. Optionale Hinweise für anhaltenden RAM-/VRAM-Druck. |
+
+## Phase 7 · Phone Connect
+
+| Funktion | Stand und Grenzen |
+| --- | --- |
+| HTTPS und Kopplung | Expliziter Start auf privater IPv4, zertifikatsgebunden, QR-Einmaltoken und PC-Freigabe. Ein aktives Gerät. |
+| Dateien und Shelf | Upload mit Freigabe am PC, Dateiangebot und Attachment-Download, lokale Staging-Grenzen. |
+| Medien | Ausgewählte GSMTC-Sitzung mit bestehenden Aktionen und PNG-/JPEG-Cover. |
+| Eingabe | Trackpad und ausgewählte PowerPoint-Bildschirmpräsentation, jeweils getrennte Freigabe und Windows-Grenzen. |
+| Smartphone-Browser | Appfreie, responsive lokale Seite. Geräteprüfung mit Safari und Chrome steht aus. |
+
+[Phone Connect](PHONE_CONNECT.md) · [Threat Model](PHONE_CONNECT_SECURITY.md)
+
+## Phase 6 · Integrated Widgets
+
+| Funktion | Stand und Grenzen |
+| --- | --- |
+| Widget-Navigation | Übersicht und vier Details im vorhandenen Island-Host. Modulreihenfolge und Aktivierung im Settings Center. |
+| Wetter | Opt-in für Suche und Forecast über Open-Meteo, eine gespeicherte Stadt, sechs Stunden und fünf Tage, alter Cache gekennzeichnet. Öffentlicher API-Tarif mit Einschränkung auf nichtkommerzielle Nutzung. |
+| Kalender | Eine lokale UTF-8-ICS-Datei. Zwei Wochen, heutige und laufende Termine, Ganztag, TZID und begrenzte Wiederholungen. Lokale Aufgaben in derselben Liste mit eigener Kennzeichnung. |
+| Weltuhr | Bis zu acht sortierbare Zonen, Windows-Zeitzonenregeln, 12-/24-Stunden- und Systemformat, Datum bei Tagesabweichung. |
+| Fokus | Fokus, kurze und lange Pause, Start, Pause, Fortsetzen, Neustart, Stopp, Fortschritt, optionale Phasenwechsel und lokaler Neustartzustand. |
+| Globale Kürzel | Vier optionale Aktionen über das bestehende Register und dessen Konflikterkennung. |
+
+[Widget-Bericht und Nachweise](WIDGETS.md)
+
+## Zwischenphase 0.5.1
+
+| Funktion | Stand |
+| --- | --- |
+| Integrierte Island | Gleiches HWND für Medien, Quellenwahl und vier Produktivitätsmodule. |
+| Optisches Material | Hintergrundbild-Abtastung mit Kantenverzerrung, Reflex und Fallback. |
+| Dock-Vergrößerung | Kontinuierliche Entfernungskurve und seitliches Packen der Symbole. |
+| Settings | Progressive Offenlegung und direkter Einstieg zu Presets. |
+
 ## Dynamic Notch
 
 | Funktion | Phase | Machbarkeit und Abhängigkeit |
@@ -20,15 +64,15 @@ Die Phase gibt den geplanten Lieferzeitpunkt an. **Dokumentiert** bedeutet, dass
 | Redundante Windows-HUDs unterdrücken | Prüfoption | Offen. Geeigneter öffentlicher und zuverlässiger Mechanismus fehlt als Nachweis. |
 | File Shelf, Dateidrop in beide Richtungen und Bildvorschau | 5 | Umgesetzt für lokale Referenzen und unterstützte Explorer-/App-Drops. Kleine Bildvorschauen für PNG/JPEG, generische Symbole für weitere Typen. |
 | Zwischenablage für Text und Bilder, Suche und Favoriten | 5 | Standardmäßig aus. Opt-in, Windows-Ausschlusskennzeichen, Pause, Grenzen, lokale DPAPI-Persistenz und Löschen. Begrenztes DIB-Format bei Bildern. |
-| Notizen, Aufgaben und Erinnerungen | 5 | Lokale Notizen mit Autosave und Export, Aufgaben mit Fälligkeit, Filtern und Erinnerung in der laufenden Notch. Kalender und Wiederholungen bleiben spätere Optionen. |
-| Weltuhr, Wetter und Fokus-Timer | Später | Dokumentiert für Zeitzonen und Timer. Wetter abhängig von Datenquelle und Netzwerk-Opt-in. |
+| Notizen, Aufgaben und Erinnerungen | 5 | Lokale Notizen mit Autosave und Export, Aufgaben mit Fälligkeit, Filtern und Erinnerung in der laufenden Notch. Phase 6 zeigt fällige Aufgaben zusätzlich in der ICS-Agenda. Wiederkehrende Aufgaben bleiben eine spätere Option. |
+| Weltuhr, Wetter und Fokus-Timer | 6 | Integrierte Widget-Ansichten mit lokalen Zeitzonenregeln, Wetter-Opt-in und nicht blockierender Fokussteuerung. |
 | Phone Connect, QR, Browser-Transfer, Fortschritt, Status und Trennung | Später | Bedingt. Gerätezustimmung, Transportvertrauen, lokale Erreichbarkeit und sichere Dateipfade zuerst nachweisen. |
 | Phone Connect Mediencontroller und Clicker | Später | Bedingt. Fest definierte Aktionen, bestätigtes Ziel und getrennte Laufzeitfreigabe. |
 | Phone Connect Trackpad | Option | Offen. Eingabegrenzen und sichere Bedienung im Zielprogramm prüfen. |
 | Mikrofon-Mute und tatsächlicher Status | Später | Bedingt. Hotkey-Konflikt und gewähltes Core-Audio-Aufnahmegerät behandeln. |
 | Datenschutzindikatoren für Kamera, Mikrofon und Aufnahme | Prüfoption | Offen. Öffentliche APIs für verlässlich erkennbare Teilfälle suchen. Keine Entwarnung bei unbekanntem Zustand. |
 | Webcam-Vorschau | Später | Bedingt. Ausdrücklicher Start, Windows-Berechtigung, sichtbarer Stopp und Freigabe der Kamera. |
-| Kompakter Gaming-Modus, Vollbild und randlose Fenster | 2–3 / Später | Monitorbezogene Vollbildregel für beide Overlays umgesetzt. Gaming-Ansicht und exklusives Spielvollbild bleiben offen. |
+| Kompakter Gaming-Modus, Vollbild und randlose Fenster | 2–3 / Später | Monitorbezogene Vollbildregel für beide Overlays umgesetzt. Gaming-Ansicht ist in Phase 8 integriert. Exklusives Spielvollbild bleibt eine Kompatibilitätsgrenze. |
 | CPU-, GPU- und RAM-Daten, Temperaturen und FPS | Später | Bedingt. CPU/RAM und verfügbare GPU-Zähler zuerst. Temperatur und FPS bleiben nach Geräte- und Berechtigungsprobe optional. |
 | OBS, Twitch- und YouTube-Chat | Später / Option | Bedingt. Authentifiziertes OBS-Modul nach Freigabe. Chats optional mit autorisierter API, Limits und Opt-in. |
 

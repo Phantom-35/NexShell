@@ -1,6 +1,7 @@
 <Solution>
   <Project Path="src/NexShell.Core/NexShell.Core.csproj" />
   <Project Path="src/NexShell.Windows/NexShell.Windows.csproj" />
+  <Project Path="src/NexShell.Phone/NexShell.Phone.csproj" />
   <Project Path="src/NexShell.Desktop/NexShell.Desktop.csproj" />
   <Project Path="tests/NexShell.Tests/NexShell.Tests.csproj" />
 </Solution>

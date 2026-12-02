@@ -18,7 +18,7 @@ internal sealed class SessionLog(string folder)
                 if (new FileInfo(_file) is { Exists: true, Length: > 128 * 1024 })
                     File.Move(_file, _file + ".old", overwrite: true);
                 string details = error is null ? "" : $" [{error.GetType().Name} 0x{error.HResult:X8}]";
-                if (error is not null && entry == "Unerwarteter Anwendungsfehler.")
+                if (error is not null && entry is "Unerwarteter Anwendungsfehler." or "Start fehlgeschlagen." or "Windows-Mediensitzungen sind derzeit nicht verfügbar." or "Windows-Apps konnten nicht geladen werden. Aktualisieren versucht es erneut.")
                 {
                     var methodNames = new System.Diagnostics.StackTrace(error, fNeedFileInfo: false).GetFrames()
                         .Take(8).Select(frame => frame.GetMethod()?.DeclaringType?.Name + "." + frame.GetMethod()?.Name);

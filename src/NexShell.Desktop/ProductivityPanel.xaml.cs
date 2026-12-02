@@ -5,15 +5,13 @@ using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Input;
-using System.Windows.Interop;
 using System.Windows.Media;
 using Microsoft.Win32;
 using NexShell.Core;
-using NexShell.Windows;
 
 namespace NexShell.Desktop;
 
-public partial class ProductivityPanel : Window
+public partial class ProductivityPanel : UserControl, IDisposable
 {
     private sealed record Row(object Key, string Title, string Detail, string Glyph, ImageSource? Preview = null)
     {
@@ -32,7 +30,9 @@ public partial class ProductivityPanel : Window
     private bool _focusNewNote;
     private int _taskFilter;
     private int _language = -1;
+    private int _textScale;
     private Point? _dragStart;
+    private Action? _confirmAction;
 
     internal ProductivityPanel(ProductivityWorkspace work)
     {
@@ -46,6 +46,10 @@ public partial class ProductivityPanel : Window
     }
 
     internal ProductivityModule Module => _module;
+    internal event Action? BackRequested;
+    internal event Action? ModuleChanged;
+    internal void RequestLeave(Action close) => AfterDiscard(close);
+    internal void FocusEntry() => Search.Focus();
 
     internal static string NameOf(ProductivityModule module) => module switch
     {
@@ -53,13 +57,25 @@ public partial class ProductivityPanel : Window
         ProductivityModule.Notes => "Notizen", _ => "Aufgaben"
     };
 
-    internal void Present(ProductivityModule module, bool create = false)
+    internal static string GlyphFor(ProductivityModule module) => module switch
     {
-        if (!_work.Enabled(module) || module != _module && !ConfirmTaskDiscard())
-            return;
+        ProductivityModule.Shelf => "\uE8B7", ProductivityModule.Clipboard => "\uE77F",
+        ProductivityModule.Notes => "\uE70B", _ => "\uE9D5"
+    };
+
+    internal bool Present(ProductivityModule module, bool create = false)
+    {
+        if (!_work.Enabled(module))
+            return false;
+        if (module != _module && _taskDirty)
+        {
+            AfterDiscard(() => { if (Present(module, create)) ModuleChanged?.Invoke(); });
+            return false;
+        }
         bool switching = module != _module || _language < 0;
         if (switching)
         {
+            DismissConfirmation();
             _note = null;
             _task = null;
             _taskDirty = false;
@@ -81,16 +97,18 @@ public partial class ProductivityPanel : Window
         }
         RefreshChrome();
         ShowModule();
+        return true;
     }
 
-    internal void RefreshAppearance(bool dark, int scale)
+    internal void RefreshAppearance(int scale)
     {
-        FontSize = 14 * scale / 100d;
-        Resources["SecondaryTextSize"] = 13 * scale / 100d;
-        Resources["SectionTitleSize"] = 16 * scale / 100d;
-        Resources["PageTitleSize"] = 29 * scale / 100d;
-        if (new WindowInteropHelper(this).Handle is nint handle && handle != 0)
-            NativeWindows.SetCaptionTheme(handle, dark);
+        if (_textScale != scale)
+        {
+            _textScale = scale;
+            FontSize = 14 * scale / 100d;
+            Resources["SecondaryTextSize"] = 13 * scale / 100d;
+            Resources["SectionTitleSize"] = 16 * scale / 100d;
+        }
         if (_language != Ui.Revision)
         {
             RefreshChrome();
@@ -102,15 +120,22 @@ public partial class ProductivityPanel : Window
     private void RefreshChrome()
     {
         _language = Ui.Revision;
-        Title = Ui.Text("NexShell Produktivität");
         Heading.Text = Ui.Text(NameOf(_module));
         AutomationProperties.SetName(Search, Ui.Text("Einträge suchen"));
         Search.ToolTip = Ui.Text("Einträge suchen");
         AutomationProperties.SetName(Items, Ui.Text(NameOf(_module)));
         Tabs.Children.Clear();
+        var back = Button("Zurück zur Island", () => { BackRequested?.Invoke(); });
+        back.Margin = new Thickness(0, 0, 8, 4);
+        Tabs.Children.Add(back);
         foreach (var module in Enum.GetValues<ProductivityModule>().Where(_work.Enabled))
         {
-            var button = Button(NameOf(module), () => Present(module));
+            var button = Button(NameOf(module), () => { if (Present(module)) ModuleChanged?.Invoke(); });
+            string name = Ui.Text(NameOf(module));
+            string glyph = GlyphFor(module);
+            button.Content = new TextBlock { Text = glyph, FontFamily = new FontFamily("Segoe MDL2 Assets"), FontSize = 14 };
+            button.ToolTip = name;
+            AutomationProperties.SetName(button, name);
             button.Margin = new Thickness(0, 0, 7, 4);
             if (_module == module) button.SetResourceReference(StyleProperty, "AccentButton");
             Tabs.Children.Add(button);
@@ -120,7 +145,7 @@ public partial class ProductivityPanel : Window
         if (_module == ProductivityModule.Notes)
             ListTools.Children.Add(Button("Neue Notiz", () => { _newNotePending = true; ShowModule(); }));
         else if (_module == ProductivityModule.Tasks)
-            ListTools.Children.Add(Button("Neue Aufgabe", () => { if (ConfirmTaskDiscard()) NewTask(); }));
+            ListTools.Children.Add(Button("Neue Aufgabe", () => AfterDiscard(NewTask)));
         else
             ListTools.Children.Add(Button("Liste leeren", Clear));
     }
@@ -282,13 +307,25 @@ public partial class ProductivityPanel : Window
     {
         if (_changing || !ReferenceEquals(e.Source, Items))
             return;
-        if (!ConfirmTaskDiscard())
+        var selection = Items.SelectedItem;
+        if (_taskDirty)
         {
-            _changing = true;
-            Items.SelectedItem = Items.Items.Cast<Row>().FirstOrDefault(row => Equals(row.Key, _task?.Id));
-            _changing = false;
+            SetSelection(Items.Items.Cast<Row>().FirstOrDefault(row => Equals(row.Key, _task?.Id)));
+            AfterDiscard(() => { SetSelection(selection); LoadSelection(); });
             return;
         }
+        LoadSelection();
+    }
+
+    private void SetSelection(object? selection)
+    {
+        _changing = true;
+        Items.SelectedItem = selection;
+        _changing = false;
+    }
+
+    private void LoadSelection()
+    {
         _note = null;
         _task = null;
         Paint();
@@ -340,7 +377,7 @@ public partial class ProductivityPanel : Window
     private void PickFiles()
     {
         var picker = new OpenFileDialog { Multiselect = true, CheckFileExists = true, Title = Ui.Text("Dateien auswählen") };
-        if (picker.ShowDialog(this) == true)
+        if (picker.ShowDialog(Window.GetWindow(this)) == true)
             Feedback.Text = Ui.Format("{0} hinzugefügt", _work.AddFiles(picker.FileNames.Where(ShelfFiles.LocalDrive).ToArray()));
     }
 
@@ -456,13 +493,11 @@ public partial class ProductivityPanel : Window
         });
         AddButton("In Zwischenablage kopieren", () => Copy(body.Text));
         AddButton("Als Text exportieren", () => ExportNote(body.Text));
-        AddButton("Notiz löschen", () =>
+        AddButton("Notiz löschen", () => Confirm("Diese Notiz löschen?", () =>
         {
-            if (!Confirm("Diese Notiz löschen?")) return;
-            Guid key = _note!.Id;
-            _note = null;
-            _work.RemoveNote(key);
-        });
+            if (_note?.Id == note.Id) _note = null;
+            _work.RemoveNote(note.Id);
+        }));
         if (_focusNewNote)
         {
             _focusNewNote = false;
@@ -473,7 +508,7 @@ public partial class ProductivityPanel : Window
     private async void ExportNote(string contents)
     {
         var dialog = new SaveFileDialog { Filter = Ui.Text("Textdatei") + " (*.txt)|*.txt", FileName = "nexshell-note.txt" };
-        if (dialog.ShowDialog(this) != true) return;
+        if (dialog.ShowDialog(Window.GetWindow(this)) != true) return;
         try { await File.WriteAllTextAsync(dialog.FileName, contents); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { Feedback.Text = Ui.Text("Die Notiz konnte nicht exportiert werden."); }
     }
@@ -497,13 +532,12 @@ public partial class ProductivityPanel : Window
         for (int i = 0; i < names.Length; i++)
         {
             int filter = i;
-            var button = Button(names[i], () =>
+            var button = Button(names[i], () => AfterDiscard(() =>
             {
-                if (!ConfirmTaskDiscard()) return;
                 _taskFilter = filter;
                 _task = null;
                 RefreshRows();
-            });
+            }));
             button.Padding = new Thickness(6, 3, 6, 3);
             button.Margin = new Thickness(0, 0, 4, 3);
             if (filter == _taskFilter) button.SetResourceReference(StyleProperty, "AccentButton");
@@ -572,22 +606,20 @@ public partial class ProductivityPanel : Window
                 AddButton("Erinnerung schließen", () => UpdateTask(task with { Dismissed = true }));
                 AddButton("In 10 Minuten erinnern", () => UpdateTask(task.Reschedule(DateTimeOffset.UtcNow.AddMinutes(10))));
             }
-            AddButton("Aufgabe löschen", () =>
+            AddButton("Aufgabe löschen", () => Confirm("Diese Aufgabe löschen?", () =>
             {
-                if (!Confirm("Diese Aufgabe löschen?")) return;
                 _taskDirty = false;
                 _task = null;
                 _work.RemoveTask(task.Id);
-            });
+            }));
         }
     }
 
-    private void UpdateTask(QuickTask value)
+    private void UpdateTask(QuickTask value) => AfterDiscard(() =>
     {
-        if (!ConfirmTaskDiscard()) return;
         _task = value;
         _work.SaveTask(value);
-    }
+    });
 
     private bool ReadDates(string due, string reminder, QuickTask original, out DateOnly? day, out DateTimeOffset? instant)
     {
@@ -619,26 +651,51 @@ public partial class ProductivityPanel : Window
         return false;
     }
 
-    private bool ConfirmTaskDiscard()
+    private void AfterDiscard(Action then)
     {
-        if (!_taskDirty) return true;
-        if (!Confirm("Ungespeicherte Aufgabenänderungen verwerfen?")) return false;
-        _taskDirty = false;
-        return true;
+        if (!_taskDirty)
+        {
+            then();
+            return;
+        }
+        Confirm("Ungespeicherte Aufgabenänderungen verwerfen?", () =>
+        {
+            _taskDirty = false;
+            then();
+        });
     }
 
     private void Clear()
     {
-        string prompt = _module == ProductivityModule.Shelf ? "Alle Dateireferenzen entfernen?" : "Den gesamten Zwischenablageverlauf löschen?";
-        if (Confirm(prompt))
-            _work.Clear(_module);
+        var module = _module;
+        string prompt = module == ProductivityModule.Shelf ? "Alle Dateireferenzen entfernen?" : "Den gesamten Zwischenablageverlauf löschen?";
+        Confirm(prompt, () => _work.Clear(module));
     }
 
     private void Copy(string? text, byte[]? pixels = null) =>
         Feedback.Text = Ui.Text(_work.Copy(text, pixels) ? "Kopiert." : "Die Windows-Zwischenablage ist gerade nicht verfügbar.");
 
-    private bool Confirm(string message) => MessageBox.Show(this, Ui.Text(message), Title, MessageBoxButton.YesNo,
-        MessageBoxImage.Question, MessageBoxResult.No) == MessageBoxResult.Yes;
+    private void Confirm(string message, Action action)
+    {
+        _confirmAction = action;
+        ConfirmationText.Text = Ui.Text(message);
+        Confirmation.Visibility = Visibility.Visible;
+        AutomationProperties.SetLiveSetting(ConfirmationText, AutomationLiveSetting.Polite);
+        CancelConfirm.Focus();
+    }
+
+    private void FinishConfirmation(object sender, RoutedEventArgs e)
+    {
+        var action = ReferenceEquals(sender, ApplyConfirm) ? _confirmAction : null;
+        DismissConfirmation();
+        action?.Invoke();
+    }
+
+    private void DismissConfirmation()
+    {
+        _confirmAction = null;
+        Confirmation.Visibility = Visibility.Collapsed;
+    }
 
     private void TitleText(string title)
     {
@@ -690,27 +747,15 @@ public partial class ProductivityPanel : Window
     private void OnPanelKey(object sender, KeyEventArgs e)
     {
         if (e.Key != Key.Escape) return;
-        Close();
+        if (_confirmAction is not null) DismissConfirmation();
+        else BackRequested?.Invoke();
         e.Handled = true;
     }
 
-    protected override void OnClosing(System.ComponentModel.CancelEventArgs e)
-    {
-        base.OnClosing(e);
-        if (!ConfirmTaskDiscard()) e.Cancel = true;
-    }
-
-    internal void CloseForLifecycle()
-    {
-        _taskDirty = false;
-        Close();
-    }
-
-    protected override void OnClosed(EventArgs e)
+    public void Dispose()
     {
         _work.Changed -= OnData;
         CancelPreview();
         _files.Clear();
-        base.OnClosed(e);
     }
 }

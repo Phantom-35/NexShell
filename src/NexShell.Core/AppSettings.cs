@@ -1,11 +1,11 @@
 namespace NexShell.Core;
 
 public enum AppearanceMode { System, Dark, Light, Custom }
-public enum AccentTone { Jade, Blue, Lilac, Coral, Amber }
+public enum AccentTone { Jade, Blue, Lilac, Coral, Amber, Neutral }
 
 public sealed record AppSettings
 {
-    public const int CurrentVersion = 5;
+    public const int CurrentVersion = 9;
     public const int MinScale = 80;
     public const int MaxScale = 140;
     public const int MaxPins = 32;
@@ -26,17 +26,20 @@ public sealed record AppSettings
     public bool NotchBrightness { get; init; }
     public bool NotchBluetooth { get; init; }
     public bool NotchAutoCollapse { get; init; } = true;
-    public bool NotchOpenOnHover { get; init; }
+    public bool NotchOpenOnHover { get; init; } = true;
     public bool NotchHideFullscreen { get; init; } = true;
     public int NotchNoticeSeconds { get; init; } = 3;
     public AppearanceMode Theme { get; init; } = AppearanceMode.Dark;
-    public AccentTone Accent { get; init; } = AccentTone.Jade;
+    public AccentTone Accent { get; init; } = AccentTone.Neutral;
     public int NotchScale { get; init; } = 100;
     public int DockScale { get; init; } = 100;
     public string? MonitorId { get; init; }
     public string? NotchMonitorId { get; init; }
     public string? DockMonitorId { get; init; }
     public Customization Customization { get; init; } = new();
+    public GamingOptions Gaming { get; init; } = new();
+    public PhoneOptions Phone { get; init; } = new();
+    public WidgetOptions Widgets { get; init; } = new();
     public ProductivitySettings Productivity { get; init; } = new();
     public AppearanceProfile[] Profiles { get; init; } = [];
     public Shortcut[] Shortcuts { get; init; } = Shortcut.Defaults();
@@ -57,7 +60,7 @@ public sealed record AppSettings
     {
         Version = CurrentVersion,
         Theme = Enum.IsDefined(Theme) ? Theme : AppearanceMode.Dark,
-        Accent = Enum.IsDefined(Accent) ? Accent : AccentTone.Jade,
+        Accent = Enum.IsDefined(Accent) ? Accent : AccentTone.Neutral,
         NotchScale = Math.Clamp(NotchScale, MinScale, MaxScale),
         DockScale = Math.Clamp(DockScale, MinScale, MaxScale),
         NotchNoticeSeconds = Math.Clamp(NotchNoticeSeconds, 1, 8),
@@ -65,6 +68,9 @@ public sealed record AppSettings
         NotchMonitorId = OverlayPlacement.NormalizeMonitor(NotchMonitorId),
         DockMonitorId = OverlayPlacement.NormalizeMonitor(DockMonitorId),
         Customization = (Customization ?? new()).Normalize(),
+        Gaming = (Gaming ?? new()).Normalize(),
+        Phone = (Phone ?? new()).Normalize(),
+        Widgets = (Widgets ?? new()).Normalize(),
         Productivity = (Productivity ?? new()).Normalize(),
         Profiles = (Profiles ?? []).Where(profile => profile?.IsValid() == true)
             .DistinctBy(profile => profile.Name, StringComparer.OrdinalIgnoreCase).Take(MaxProfiles).ToArray(),

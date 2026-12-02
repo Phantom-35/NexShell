@@ -83,6 +83,29 @@ public sealed class SettingsStore(string folder)
             }
 
             var settings = document.RootElement.Deserialize<AppSettings>(JsonOptions);
+            if (settings is { Version: < 6 } legacy)
+            {
+                var defaults = new Customization();
+                var visuals = legacy.Customization ?? defaults;
+                SurfaceStyle Upgrade(SurfaceStyle? old, SurfaceStyle standard) =>
+                    old is { Background: null, Border: null, Opacity: 100, Shadow: 0, Material: SurfaceMaterial.Solid }
+                        ? standard with { Radius = old.Radius, BorderWidth = old.BorderWidth } : old ?? standard;
+
+                var notch = visuals.Notch ?? defaults.Notch;
+                var dock = visuals.Dock ?? defaults.Dock;
+                settings = legacy with
+                {
+                    NotchOpenOnHover = true,
+                    Accent = legacy.Accent == AccentTone.Jade && visuals.AccentSource == AccentSource.Palette ? AccentTone.Neutral : legacy.Accent,
+                    Customization = visuals with
+                    {
+                        Notch = notch with { HoverDelay = 0, CollapseDelay = 0, Surface = Upgrade(notch.Surface, defaults.Notch.Surface) },
+                        Dock = dock with { HoverZoom = dock.HoverZoom == 13 ? defaults.Dock.HoverZoom : dock.HoverZoom,
+                            IconSize = dock.IconSize == 24 ? defaults.Dock.IconSize : dock.IconSize,
+                            Surface = Upgrade(dock.Surface, defaults.Dock.Surface) }
+                    }
+                };
+            }
             return (settings?.Normalize(), SettingsLoadStatus.Ready);
         }
         catch (FileNotFoundException) { return (null, SettingsLoadStatus.Ready); }

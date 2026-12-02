@@ -5,5 +5,6 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../../src/NexShell.Core/NexShell.Core.csproj" />
+    <ProjectReference Include="../../src/NexShell.Phone/NexShell.Phone.csproj" />
   </ItemGroup>
 </Project>

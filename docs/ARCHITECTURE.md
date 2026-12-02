@@ -2,7 +2,7 @@
 
 ## Laufzeit und Abhängigkeiten
 
-NexShell verwendet C#/.NET 10 mit WPF für die Fenster. Der Prozess läuft einmal pro Windows-Benutzer und interaktiver Sitzung und besitzt einen WPF-Dispatcher. Notch, Dock, Settings, Produktivität und App-Suche sind eigene Top-Level-Fenster. Ein integrierter WinForms-`NotifyIcon` hält Einstellungen, App-Suche und Beenden aufrufbar. Die Solution verwendet das .NET-11-SDK für den Build von .NET-10-Artefakten.
+NexShell verwendet C#/.NET 10 mit WPF für die Fenster. Der Prozess läuft einmal pro Windows-Benutzer und interaktiver Sitzung und besitzt einen WPF-Dispatcher. Island, Dock, Settings und App-Suche sind eigene Top-Level-Fenster. Produktivitätsmodule und Widgets sind WPF-Inhalte innerhalb der Island. Ein integrierter WinForms-`NotifyIcon` hält Einstellungen, App-Suche und Beenden aufrufbar. Die Solution verwendet das .NET-11-SDK für den Build von .NET-10-Artefakten.
 
 ```mermaid
 flowchart LR
@@ -21,7 +21,8 @@ flowchart LR
 | `NexShell.Core` | Einstellungsmodell, atomare Dateispeicherung, Notch-Projektion mit Medien und Hinweisen, Geometrie, App-Gruppierung und Pins. |
 | `NexShell.Desktop` | App und Dispatcher, Fenster, UI-Ressourcen, Koordinatoren für Notch und Dock, Icon-Cache, Cover-Dekodierung und Logging. |
 | `NexShell.Windows` | Windows-Systemsignale, WinEvents, Shell-Katalog, App-Start, DWM-Vorschauen sowie Adapter für Medien, Lautstärke, Energie, Helligkeit und Bluetooth. |
-| `NexShell.Tests` | Paketfreier Konsolen-Runner für das Core-Projekt. Tests verwenden ein eigenes temporäres Verzeichnis. |
+| `NexShell.Phone` | Kestrel, eingeschränkte HTTPS-Routen, Pairing, Transfer-Streaming und eingebettete mobile Oberfläche. |
+| `NexShell.Tests` | Konsolen-Runner für Core und Phone Connect mit temporären Daten und prozesslokaler TLS-Testkette. |
 
 Die Ansichten führen UI-Ereignisse an App-Controller und Koordinatoren weiter. WPF und die Windows-Interop verwenden gemeinsame Modelltypen aus Core. Einstellungen werden als unveränderliche Snapshots weitergereicht.
 
@@ -42,6 +43,10 @@ Der App-Katalog liefert `InstalledApp`-Einträge. Der Windows-Adapter liefert `T
 
 Der Vordergrundstatus ermittelt randloses Vollbild im tatsächlichen Monitorrechteck. Auto-Hide wird unabhängig davon über Zeiger und Timer gesteuert. Die optionale DWM-Vorschau ist ein separates passives Fenster mit zeitlich begrenzter Lebensdauer. Die konkreten Entscheidungen und die Untersuchung zur Windows-Arbeitsfläche stehen im Entwicklungsbericht. [Smart Dock](SMART_DOCK.md)
 
+## Verbindlicher UI-Vertrag
+
+Island First nutzt den vorhandenen `ModuleHost`, die gemeinsame `NotchWorkspace`-Koordination und die animierte Glashülle. Dock Second bindet neue App- und Fensterfunktionen zusammenhängend an das Dock. Sichtbare Modulfenster, unabhängige Pop-ups und zusätzliche Taskleisten- oder Alt-Tab-Einträge brauchen ausdrückliche Freigabe. Settings Center und erforderliche native Windows-Dialoge bleiben zulässig. Technische Hilfs-HWNDs bleiben optisch Teil der Oberfläche. App-Suche und optionale DWM-Vorschau sind bestehende ältere Dock-Pfade. Bei ihrer nächsten UI-Überarbeitung zuerst eine integrierte Darstellung prüfen.
+
 ## Fenster, DPI und Fokus
 
 WPF rechnet das Layout in DIPs. Win32 liefert Arbeitsbereiche in Pixeln. Das Manifest aktiviert Per-Monitor-V2. Der Adapter verwendet die effektive HWND-DPI und berechnet die Position bei einem DPI-Wechsel erneut. Die Notch liegt oben mittig. Das Dock richtet sich unten links, mittig oder rechts aus. Beide haben standardmäßig 8 DIP Randabstand. Monitore werden unabhängig je Overlay über die verfügbare Geräteidentität gespeichert. Bei einem fehlenden Zielmonitor fällt das betreffende Overlay auf den Primärmonitor zurück und behält die Präferenz bei.
@@ -56,17 +61,31 @@ Die Overlays sind transparente, nicht aktivierende Toolfenster mit deckenden ode
 
 ## Produktivität
 
-`ProductivityWorkspace` hält Modulzustand und Windows-Lebenszyklen auf dem Dispatcher. Die App öffnet ein regulär fokussierbares WPF-Fenster mit vier Ansichten. Das Windows-Clipboard-Nachrichtenfenster existiert nur bei aktiver und unpausierter Erfassung. Shelf-Metadaten und Vorschaudekodierung laufen beim Öffnen im Hintergrund und werden beim Ansichtswechsel storniert. Nutzerdaten werden in unveränderlichen Snapshots auf den UI-Thread zurückgegeben. `ProductivityData<T>` serialisiert I/O-Aufträge je Moduldatei. Shutdown leert ausstehende Autosave-Aufträge und wartet auf die Schreibaufträge.
+`ProductivityWorkspace` hält Modulzustand und Windows-Lebenszyklen auf dem Dispatcher. Ein regulärer WPF-Host in der Island zeigt jeweils eine von vier Ansichten. Das vorhandene Tool-HWND wird bei ausdrücklichem Modulaufruf vorübergehend aktivierbar. Das Windows-Clipboard-Nachrichtenfenster existiert nur bei aktiver und unpausierter Erfassung. Shelf-Metadaten und Vorschaudekodierung laufen beim Öffnen im Hintergrund und werden beim Ansichtswechsel storniert. Nutzerdaten werden in unveränderlichen Snapshots auf den UI-Thread zurückgegeben. `ProductivityData<T>` serialisiert I/O-Aufträge je Moduldatei. Shutdown leert ausstehende Autosave-Aufträge und wartet auf die Schreibaufträge.
 
 `QuickTask` hält lokalen Fälligkeitstag sowie optionalen Erinnerungszeitpunkt als `DateTimeOffset`. Der Koordinator berechnet den nächsten Termin bei Speichern, Wiederaufnahme und Zeitwechsel. Die Notch meldet, ob sie gerade Hinweise anzeigen kann. Offene fällige Zeitpunkte werden vor dem Hinweis verbucht.
+
+## Widget-Laufzeit
+
+`WidgetWorkspace` besitzt Konfiguration, Ergebnisse, Abbruchtoken, einen gemeinsamen Dispatcher-Timer und bei Bedarf den Open-Meteo-Client. `WidgetPanel` verwendet den normalen Island-Host und meldet Größenwechsel an `NotchWorkspace`. Es abonniert Änderungen beim Öffnen und meldet sie beim Schließen ab. Der Timer aktualisiert Text und Fortschritt direkt. Wetter, Weltzeit und Agenda erzeugen keine Notch-Ereignisse. Fokus-Abschlüsse verwenden `NotchState`. Parser, Zeitzonen und Zustandsmodell liegen in Core. `Ical.Net` ist der ICS-Parser. [Widget-Laufzeit und Entscheidungen](WIDGETS.md)
+
+## Phone Connect
+
+`PhoneWorkspace` steuert die aktive Serverlaufzeit und bindet sich für Sitzungsende, Strom- und Netzwerkereignisse an Windows an. `PhonePanel` verwendet den vorhandenen Island-Host. `PhoneServer` besitzt die kurzlebige Paarung, Zertifikat, Staging, Berechtigungsprüfung und die HTML-Antworten. Die UI autorisiert Datei-, Medien- und Eingabeoperationen. Nach dem Dispatch der Steueraktion wird nochmals auf dem WPF-Dispatcher geprüft. Empfangene Dateien werden erst durch lokale Bestätigung publiziert und als File-Shelf-Referenz übergeben. [Phone Connect](PHONE_CONNECT.md) · [Threat Model](PHONE_CONNECT_SECURITY.md)
+
+## Gaming und Performance
+
+`GamingWorkspace` hält Sitzung, begrenzte Ringpuffer, Warnungen und die Lebensdauer der Hardwarequelle. `DockWorkspace` liefert den Vordergrund aus vorhandenen Fensterereignissen. `HardwareMonitor` erfasst PDH, DXGI, Systemzeiten und optionale NVIDIA-Sensoren abseits des Dispatchers. `FrameCapture` besitzt ausschließlich den eigenen PresentMon-Prozess und die eigene ETW-Sitzung. `GamingPanel` aktualisiert Graph und Text im vorhandenen Island-Host. [Hardware-Monitoring](HARDWARE_MONITORING.md)
 
 ## Einstellungen und Daten
 
 Versioniertes JSON in `%LOCALAPPDATA%/NexShell/` speichert Präferenzen und Pins. Der Settings-Dienst validiert die Werte. Der Dispatcher fasst Änderungen für 350 ms zusammen und schreibt eine kleine temporäre Datei am selben Ort. Der Speichervorgang ersetzt die Hauptdatei erst nach erfolgreichem Schreiben. Bei Lesefehlern verwendet die App eine gültige Sicherung oder Standardwerte. Neuere Schema-Versionen bleiben erhalten und die Sitzung bleibt bedienbar.
 
-Schema 5 übernimmt die Anpassungswerte, Ziel-IDs, Kürzel und Profile aus Schema 4 und ergänzt Produktivitätsoptionen. Die separate Profildatei nutzt Schema 1 für visuelle und verhaltensbezogene Felder. Produktivitätsinhalte haben separate, begrenzte Moduldateien in `productivity/`. `Hotkeys` meldet die Kombinationen an ein Win32-Nachrichtenfenster. `UserStartup` schreibt bei ausdrücklicher Freigabe den Autostart für das aktuelle Windows-Konto.
+Schema 9 ergänzt standardmäßig deaktivierte Gaming-Einstellungen. Schema 8 übernimmt den Stand von 0.6.0 und ergänzt standardmäßig deaktivierte Phone-Einstellungen. Schema 7 fügt validierte Widget-Optionen hinzu. Timer und Wettercache verwenden eigene atomare Datendateien. Schema 6 migriert Standardmaterial und Hover-Vorgaben. Schema 5 übernimmt die Anpassungswerte, Ziel-IDs, Kürzel und Profile aus Schema 4 und ergänzt Produktivitätsoptionen. Die separate Profildatei nutzt Schema 1 für visuelle und verhaltensbezogene Felder. Produktivitätsinhalte haben separate, begrenzte Moduldateien in `productivity/`. `Hotkeys` meldet die Kombinationen an ein Win32-Nachrichtenfenster. `UserStartup` schreibt bei ausdrücklicher Freigabe den Autostart für das aktuelle Windows-Konto.
 
 Lokale Logs rotieren ab rund 128 KiB und enthalten Zeitpunkte, Aktionsnamen und Fehlercodes. Ein eingebetteter Textkatalog versorgt XAML und dynamische UI-Texte auf Deutsch und Englisch. Uhr und Datum folgen der Windows-Benutzerkultur oder der manuell gewählten Sprache. [Entscheidungen für Phase 4](CUSTOMIZATION.md)
+
+Das Material wird je Platzierung über einen abbrechbaren Bitmap-Job erzeugt. Das Dock interpoliert Rendertransforms nur bei Zeigerbewegung und bis zum Erreichen seines Ziels. [Rendering](RENDERING_RESEARCH.md) · [Redesign](VISUAL_REDESIGN.md)
 
 ## Architekturentscheidungen
 

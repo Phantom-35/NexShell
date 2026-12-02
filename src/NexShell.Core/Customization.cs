@@ -2,7 +2,7 @@ namespace NexShell.Core;
 
 public enum UiLanguage { System, German, English }
 public enum AccentSource { Palette, Windows, Custom }
-public enum SurfaceMaterial { Solid, Tinted }
+public enum SurfaceMaterial { Solid, Tinted, Glass }
 public enum DockIndicator { Bar, Dot }
 public enum ProfilePreset { Standard, Midnight, Glass, Light, Compact }
 
@@ -27,28 +27,28 @@ public sealed record SurfaceStyle
 
 public sealed record NotchLayout
 {
-    public SurfaceStyle Surface { get; init; } = new() { Radius = 23 };
+    public SurfaceStyle Surface { get; init; } = new() { Radius = 23, Opacity = 88, Material = SurfaceMaterial.Glass };
     public int CompactWidth { get; init; } = 244;
     public int CompactHeight { get; init; } = 48;
     public int ExpandedWidth { get; init; } = 444;
     public int EdgeGap { get; init; } = 8;
-    public int HoverDelay { get; init; } = 260;
-    public int CollapseDelay { get; init; } = 1050;
+    public int HoverDelay { get; init; }
+    public int CollapseDelay { get; init; }
     public bool ShowIdle { get; init; } = true;
 
     public NotchLayout Normalize() => this with
     {
-        Surface = (Surface ?? new() { Radius = 23 }).Normalize(),
+        Surface = (Surface ?? new() { Radius = 23, Opacity = 88, Material = SurfaceMaterial.Glass }).Normalize(),
         CompactWidth = Math.Clamp(CompactWidth, 200, 400), CompactHeight = Math.Clamp(CompactHeight, 42, 64),
         ExpandedWidth = Math.Clamp(ExpandedWidth, 420, 560), EdgeGap = Math.Clamp(EdgeGap, 0, 36),
-        HoverDelay = Math.Clamp(HoverDelay, 80, 1200), CollapseDelay = Math.Clamp(CollapseDelay, 250, 4000)
+        HoverDelay = Math.Clamp(HoverDelay, 0, 1200), CollapseDelay = Math.Clamp(CollapseDelay, 0, 4000)
     };
 }
 
 public sealed record DockLayout
 {
-    public SurfaceStyle Surface { get; init; } = new() { Radius = 19 };
-    public int IconSize { get; init; } = 24;
+    public SurfaceStyle Surface { get; init; } = new() { Radius = 23, Opacity = 90, Material = SurfaceMaterial.Glass };
+    public int IconSize { get; init; } = 32;
     public int ItemSpacing { get; init; } = 6;
     public int Padding { get; init; } = 9;
     public int EdgeGap { get; init; } = 8;
@@ -56,21 +56,21 @@ public sealed record DockLayout
     public int RevealDelay { get; init; } = 120;
     public int CollapseDelay { get; init; } = 650;
     public bool RevealOnHover { get; init; } = true;
-    public bool ShowClock { get; init; } = true;
+    public bool ShowClock { get; init; }
     public bool ShowSystem { get; init; } = true;
     public bool ShowRunning { get; init; } = true;
-    public int HoverZoom { get; init; } = 13;
+    public int HoverZoom { get; init; } = 46;
     public DockIndicator Indicator { get; init; }
     public int IndicatorSize { get; init; } = 2;
 
     public DockLayout Normalize() => this with
     {
-        Surface = (Surface ?? new() { Radius = 19 }).Normalize(),
+        Surface = (Surface ?? new() { Radius = 23, Opacity = 90, Material = SurfaceMaterial.Glass }).Normalize(),
         IconSize = Math.Clamp(IconSize, 18, 40), ItemSpacing = Math.Clamp(ItemSpacing, 2, 14),
         Padding = Math.Clamp(Padding, 5, 20), EdgeGap = Math.Clamp(EdgeGap, 0, 40),
         Alignment = Enum.IsDefined(Alignment) ? Alignment : OverlayAlignment.Center,
         RevealDelay = Math.Clamp(RevealDelay, 0, 1400), CollapseDelay = Math.Clamp(CollapseDelay, 200, 4000),
-        HoverZoom = Math.Clamp(HoverZoom, 0, 28), IndicatorSize = Math.Clamp(IndicatorSize, 2, 6),
+        HoverZoom = Math.Clamp(HoverZoom, 0, 60), IndicatorSize = Math.Clamp(IndicatorSize, 2, 6),
         Indicator = Enum.IsDefined(Indicator) ? Indicator : DockIndicator.Bar
     };
 }
@@ -80,8 +80,8 @@ public sealed record Customization
     public NotchLayout Notch { get; init; } = new();
     public DockLayout Dock { get; init; } = new();
     public AccentSource AccentSource { get; init; }
-    public string CustomAccent { get; init; } = "#83E9C0";
-    public string CustomCanvas { get; init; } = "#151B22";
+    public string CustomAccent { get; init; } = "#BEC9DC";
+    public string CustomCanvas { get; init; } = "#17191F";
     public UiLanguage Language { get; init; }
     public bool Animations { get; init; } = true;
     public int MotionPercent { get; init; } = 100;
@@ -91,8 +91,8 @@ public sealed record Customization
     {
         Notch = (Notch ?? new()).Normalize(), Dock = (Dock ?? new()).Normalize(),
         AccentSource = Enum.IsDefined(AccentSource) ? AccentSource : AccentSource.Palette,
-        CustomAccent = Hex(CustomAccent) ?? "#83E9C0",
-        CustomCanvas = Hex(CustomCanvas) ?? "#151B22",
+        CustomAccent = Hex(CustomAccent) ?? "#BEC9DC",
+        CustomCanvas = Hex(CustomCanvas) ?? "#17191F",
         Language = Enum.IsDefined(Language) ? Language : UiLanguage.System,
         MotionPercent = Math.Clamp(MotionPercent, 50, 180), TextPercent = Math.Clamp(TextPercent, 90, 130)
     };
@@ -123,11 +123,11 @@ public sealed record Customization
                 Accent = AccentTone.Blue,
                 Customization = defaults with
                 {
-                    Notch = new() { Surface = new() { Opacity = 84, Material = SurfaceMaterial.Tinted, Radius = 25, Shadow = 5 } },
-                    Dock = new() { Surface = new() { Opacity = 85, Material = SurfaceMaterial.Tinted, Radius = 21, Shadow = 5 } }
+                    Notch = new() { Surface = new() { Opacity = 84, Material = SurfaceMaterial.Glass, Radius = 25, Shadow = 5 } },
+                    Dock = new() { Surface = new() { Opacity = 85, Material = SurfaceMaterial.Glass, Radius = 21, Shadow = 5 } }
                 }
             },
-            ProfilePreset.Light => settings with { Theme = AppearanceMode.Light, Accent = AccentTone.Jade, Customization = defaults },
+            ProfilePreset.Light => settings with { Theme = AppearanceMode.Light, Accent = AccentTone.Neutral, Customization = defaults },
             ProfilePreset.Compact => settings with
             {
                 Theme = AppearanceMode.System, NotchScale = 85, DockScale = 85,
@@ -137,12 +137,12 @@ public sealed record Customization
                     Dock = new() { IconSize = 20, ItemSpacing = 3, Padding = 5, ShowClock = false, HoverZoom = 6 }
                 }
             },
-            _ => settings with { Theme = AppearanceMode.Dark, Accent = AccentTone.Jade, NotchScale = 100, DockScale = 100, Customization = defaults }
+            _ => settings with { Theme = AppearanceMode.Dark, Accent = AccentTone.Neutral, NotchScale = 100, DockScale = 100, Customization = defaults }
         };
     }
 }
 
-public enum ShortcutAction { Notch, Dock, Search, Settings, PlayPause, Next, Previous, Shelf, Clipboard, Notes, NewNote, Tasks }
+public enum ShortcutAction { Notch, Dock, Search, Settings, PlayPause, Next, Previous, Shelf, Clipboard, Notes, NewNote, Tasks, Widgets, WidgetCalendar, WidgetFocus, ToggleFocus, Performance, Gaming, Measure }
 
 [Flags]
 public enum ShortcutModifiers : uint { None = 0, Alt = 1, Control = 2, Shift = 4 }

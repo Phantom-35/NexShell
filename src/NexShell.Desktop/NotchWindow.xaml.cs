@@ -10,6 +10,7 @@ using System.Windows.Media.Animation;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using NexShell.Core;
+using NexShell.Phone;
 using NexShell.Windows;
 
 namespace NexShell.Desktop;
@@ -18,14 +19,19 @@ public partial class NotchWindow : OverlayWindow
 {
     private readonly DispatcherTimer _clock = new(DispatcherPriority.Background);
     private readonly DispatcherTimer _progress = new(DispatcherPriority.Background) { Interval = TimeSpan.FromMilliseconds(450) };
-    private readonly DispatcherTimer _hover = new() { Interval = TimeSpan.FromMilliseconds(260) };
-    private readonly DispatcherTimer _collapse = new() { Interval = TimeSpan.FromMilliseconds(1050) };
     private readonly DispatcherTimer _dragLeave = new() { Interval = TimeSpan.FromMilliseconds(100) };
     private AppSettings _settings = new();
     private NotchPresentation _view = new(false, false, null, null);
     private IReadOnlyList<MediaItem> _sources = [];
     private Func<MediaItem, string> _sourceName = _ => "";
-    private ContextMenu? _sourceMenu;
+    private ProductivityPanel? _panel;
+    private WidgetPanel? _widgetPanel;
+    private PhonePanel? _phonePanel;
+    private GamingPanel? _gamingPanel;
+    private GamingWorkspace? _gamingWork;
+    private bool _gamingCompact;
+    private bool _showSources;
+    private IReadOnlyList<MediaItem>? _listedSources;
     private bool _animate = true;
     private bool _painting;
     private bool _seekPointer;
@@ -42,7 +48,18 @@ public partial class NotchWindow : OverlayWindow
     private readonly OverlayChrome _chrome = new();
 
     internal event Action? OpenSettings;
-    internal event Action<bool>? ExpansionChanged;
+    internal event Action? ToggleRequested;
+    internal event Action<bool>? HoverChanged;
+    internal event Action? ModuleClosed;
+    internal event Action? ModuleLayoutChanged;
+    internal ProductivityModule? Module => _panel?.Module;
+    internal WidgetView? Widget => _widgetPanel?.View;
+    internal bool PhoneOpen => _phonePanel is not null;
+    internal bool GamingOpen => _gamingPanel is not null;
+    internal bool HasModule => _panel is not null || _widgetPanel is not null || PhoneOpen || GamingOpen;
+    internal event Action? GamingRequested;
+    internal event Action? PhoneRequested;
+    internal event Action<WidgetView>? WidgetRequested;
     internal event Action<long?, MediaAction, double>? MediaCommand;
     internal event Action<long?>? SourceChanged;
     internal event Action<int>? VolumeCommand;
@@ -63,32 +80,13 @@ public partial class NotchWindow : OverlayWindow
             _dragLeave.Stop();
             if (_view.FileDrag) FileDragChanged?.Invoke(false);
         };
-        _hover.Tick += (_, _) =>
+        Surface.MouseMove += (_, e) => _chrome.Light(Surface, e.GetPosition(Surface));
+        Surface.MouseEnter += (_, _) => HoverChanged?.Invoke(true);
+        Surface.MouseLeave += (_, _) =>
         {
-            _hover.Stop();
-            if (IsMouseOver && !_view.Expanded && _settings.NotchOpenOnHover)
-                ExpansionChanged?.Invoke(true);
-        };
-        _collapse.Tick += (_, _) =>
-        {
-            _collapse.Stop();
-            if (!_settings.NotchAutoCollapse || !_view.Expanded || _view.FileDrag)
-                return;
-            if (!_seekPointer && !_brightnessPointer && !IsMouseOver && _sourceMenu?.IsOpen != true)
-                ExpansionChanged?.Invoke(false);
-            else if (!IsMouseOver)
-                _collapse.Start();
-        };
-        MouseEnter += (_, _) =>
-        {
-            _collapse.Stop();
-            if (_settings.NotchOpenOnHover && !_view.Expanded)
-                _hover.Start();
-        };
-        MouseLeave += (_, _) =>
-        {
-            _hover.Stop();
-            QueueCollapse();
+            _showSources = false;
+            _chrome.ResetLight();
+            HoverChanged?.Invoke(false);
         };
 
         Timeline.AddHandler(PreviewMouseLeftButtonDownEvent, new MouseButtonEventHandler((_, _) =>
@@ -103,7 +101,6 @@ public partial class NotchWindow : OverlayWindow
             if (_seekValue is double value && _seekSession is long session && _view.Media?.Id == session)
                 MediaCommand?.Invoke(session, MediaAction.Seek, value);
             _seekValue = null;
-            QueueCollapse();
         }), true);
         Timeline.LostMouseCapture += (_, _) =>
         {
@@ -125,7 +122,6 @@ public partial class NotchWindow : OverlayWindow
             if (_brightnessValue is double value)
                 BrightnessCommand?.Invoke(value);
             _brightnessValue = null;
-            QueueCollapse();
         }), true);
         Brightness.LostMouseCapture += (_, _) =>
         {
@@ -171,7 +167,7 @@ public partial class NotchWindow : OverlayWindow
 
     internal void Update(Display display, AppSettings settings, bool animate, NotchPresentation view,
         IReadOnlyList<MediaItem> sources, Func<MediaItem, string> sourceName, OutputVolume? volume,
-        BatteryStatus? battery, BrightnessStatus? brightness, BluetoothSnapshot? bluetooth)
+        BatteryStatus? battery, BrightnessStatus? brightness, BluetoothSnapshot? bluetooth, GamingWorkspace gaming)
     {
         if (view.Hidden)
         {
@@ -188,33 +184,49 @@ public partial class NotchWindow : OverlayWindow
         bool motionChanged = _animate != animate || settings.Customization.MotionPercent != _settings.Customization.MotionPercent;
         _settings = settings;
         _view = view;
+        _gamingCompact = gaming.Active && !view.Expanded && view.Notice is null && !view.FileDrag;
         _sources = sources;
         _sourceName = sourceName;
         _animate = animate;
         _chrome.Apply(Surface, layout.Surface);
         int shadow = OverlayChrome.Margin(layout.Surface);
-        Envelope.Width = layout.ExpandedWidth + 2 * shadow;
         AllowDrop = Surface.AllowDrop = settings.Productivity.Shelf && settings.Productivity.ShelfDrop;
         ShelfLink.Visibility = LinkVisibility(settings.Productivity.Shelf);
         ClipboardLink.Visibility = LinkVisibility(settings.Productivity.Clipboard);
         NotesLink.Visibility = LinkVisibility(settings.Productivity.Notes);
         TasksLink.Visibility = LinkVisibility(settings.Productivity.Tasks);
         bool hasProductivity = settings.Productivity.Shelf || settings.Productivity.Clipboard || settings.Productivity.Notes || settings.Productivity.Tasks;
-        ProductivityBar.Visibility = LinkVisibility(hasProductivity);
-        Envelope.Height = (hasProductivity ? 391 : 349) + layout.CompactHeight - 48 + 2 * shadow;
+        WidgetsLink.Visibility = LinkVisibility(settings.Widgets.Shows(WidgetView.Overview));
+        PhoneLink.Content = Ui.Text("Telefon");
+        PhoneLink.Visibility = LinkVisibility(settings.Phone.Enabled);
+        GamingLink.Visibility = LinkVisibility(gaming.Enabled);
+        ProductivityBar.Visibility = LinkVisibility(hasProductivity || gaming.Enabled || settings.Phone.Enabled || WidgetsLink.Visibility == Visibility.Visible);
+        var viewport = Viewport(layout.ExpandedWidth);
+        double preferredHeight = !HasModule ? 391 + layout.CompactHeight - 48 : viewport.BodyHeight + layout.CompactHeight;
+        Envelope.Width = Math.Max(viewport.Width, Surface.Width) + 2 * shadow;
+        Envelope.Height = Math.Max(preferredHeight, Surface.Height) + 2 * shadow;
+        bool moduleVisible = HasModule && !view.FileDrag;
+        ModuleHost.Visibility = LinkVisibility(moduleVisible);
+        ModuleHost.Height = Math.Max(0, viewport.BodyHeight - 2 * layout.Surface.BorderWidth);
+        if (!moduleVisible && !HasModule) ModuleHost.BeginAnimation(OpacityProperty, null);
+        _panel?.RefreshAppearance(settings.Customization.TextPercent);
+        _widgetPanel?.RefreshAppearance(settings.Customization.TextPercent);
+        _phonePanel?.SetTextScale(settings.Customization.TextPercent);
+        _gamingPanel?.TextScale(settings.Customization.TextPercent);
         DropZone.Visibility = LinkVisibility(view.FileDrag);
-        NotchContent.Visibility = LinkVisibility(!view.FileDrag);
+        SourcesPanel.Visibility = LinkVisibility(_showSources && !view.FileDrag && !moduleVisible);
+        NotchContent.Visibility = LinkVisibility(!view.FileDrag && !_showSources && !moduleVisible);
         Surface.Margin = new Thickness(shadow, shadow, shadow, 0);
         HeaderRow.Height = new GridLength(layout.CompactHeight - 2 * layout.Surface.BorderWidth);
         Details.Width = layout.ExpandedWidth - 38;
-        SetInterval(_hover, layout.HoverDelay);
-        SetInterval(_collapse, layout.CollapseDelay);
+        if (_showSources && !ReferenceEquals(_listedSources, sources)) PaintSources();
 
         _painting = true;
         try
         {
             PaintCover(view.Media?.Cover);
             PaintHeader();
+            PaintGaming(gaming);
             PaintMedia();
             PaintSystem(volume, battery, brightness, bluetooth);
             SetShape(motionChanged);
@@ -225,14 +237,14 @@ public partial class NotchWindow : OverlayWindow
 
         double ratio = settings.NotchScale / 100d;
         Present(display, Envelope.Width * ratio, Envelope.Height * ratio, OverlayEdge.Top, layout.EdgeGap);
-        bool liveProgress = view.Expanded && !view.FileDrag && view.Media is { Status: Playback.Playing, Timeline: not null };
+        uint dpi = (uint)Math.Round(VisualTreeHelper.GetDpi(this).PixelsPerInchX);
+        var area = OverlayPlacement.Calculate(display.WorkArea, _shape.Width * ratio, _shape.Height * ratio, dpi, OverlayEdge.Top, layout.EdgeGap + (int)(shadow * ratio));
+        _chrome.PlaceGlass(Surface, display.WorkArea, area, (int)dpi);
+
+        bool liveProgress = view.Expanded && !view.FileDrag && !moduleVisible && !_showSources && view.Media is { Status: Playback.Playing, Timeline: not null };
         if (liveProgress && !_progress.IsEnabled) _progress.Start();
         else if (!liveProgress) _progress.Stop();
 
-        if (!view.Expanded)
-            _collapse.Stop();
-        else if (_settings.NotchAutoCollapse && !IsMouseOver && !_collapse.IsEnabled)
-            QueueCollapse();
     }
 
     private void PaintHeader()
@@ -240,19 +252,44 @@ public partial class NotchWindow : OverlayWindow
         var media = _view.Media;
         var notice = _view.Notice;
         bool titleInHeader = media is not null && _settings.NotchCompactMedia && !_view.Expanded && notice is null;
-        bool art = titleInHeader && _cover is not null;
+        bool art = titleInHeader && !_gamingCompact && _cover is not null;
         Cover(HeaderCover, HeaderGlyph, art ? _cover : null);
         HeaderGlyph.Text = _view.FileDrag ? "\uE8B7" : notice?.Kind switch
         {
             NotchNoticeKind.Volume => notice.Detail == "Stumm" ? "\uE74F" : "\uE767",
             NotchNoticeKind.CriticalBattery or NotchNoticeKind.LowBattery or NotchNoticeKind.Power => "\uE850",
             NotchNoticeKind.Bluetooth => "\uE702",
+            NotchNoticeKind.Focus => "",
+            NotchNoticeKind.Phone => "\uE8EA",
             NotchNoticeKind.Reminder => "\uE739",
             NotchNoticeKind.Shelf => "\uE8B7",
             _ => media is null ? "\uE823" : "\uE189"
         };
         HeaderTitle.Text = _view.FileDrag ? Ui.Text("Dateiablage") : notice is not null ? Ui.Text(notice.Label) : media is null ? "NexShell"
             : titleInHeader ? media.Title ?? _sourceName(media) : _view.Expanded ? Ui.Text("Medien") : "NexShell";
+        if (_panel is not null && !_view.FileDrag && notice is null)
+        {
+            HeaderTitle.Text = Ui.Text(ProductivityPanel.NameOf(_panel.Module));
+            HeaderGlyph.Text = ProductivityPanel.GlyphFor(_panel.Module);
+        }
+        if (Widget is { } widget && !_view.FileDrag && notice is null)
+        {
+            HeaderTitle.Text = Ui.Text(WidgetPanel.Title(widget));
+            HeaderGlyph.Text = WidgetPanel.Glyph(widget);
+        }
+        if (PhoneOpen && !_view.FileDrag && notice is null)
+        {
+            HeaderTitle.Text = "Phone Connect";
+            HeaderGlyph.Text = "\uE8EA";
+        }
+        if (GamingOpen && !_view.FileDrag && notice is null)
+        {
+            HeaderTitle.Text = "Performance";
+            HeaderGlyph.Text = "\uE9D9";
+        }
+        if (_gamingCompact) HeaderGlyph.Text = "\uE7FC";
+        HeaderTitle.Visibility = HeaderValue.Visibility = LinkVisibility(!_gamingCompact);
+        GamingValues.Visibility = LinkVisibility(_gamingCompact);
         HeaderTitle.ToolTip = HeaderTitle.Text;
         HeaderValue.Text = _view.FileDrag ? "" : notice is null ? (media is null ? LocalTime() : PlaybackLabel(media.Status))
             : notice.Kind == NotchNoticeKind.Volume ? Ui.Text(notice.Detail) : notice.Detail;
@@ -366,9 +403,11 @@ public partial class NotchWindow : OverlayWindow
     private void SetShape(bool motionChanged)
     {
         var layout = _settings.Customization.Notch;
-        var next = (_view.Expanded ? layout.ExpandedWidth : _view.Notice is not null ? Math.Min(layout.ExpandedWidth - 12, Math.Max(258, layout.CompactWidth + 42))
+        var viewport = _view.FileDrag ? IslandLayout.For(null, layout.ExpandedWidth) : Viewport(layout.ExpandedWidth);
+        var next = (_view.Expanded ? viewport.Width : _view.Notice is not null ? Math.Min(layout.ExpandedWidth - 12, Math.Max(258, layout.CompactWidth + 42))
+            : _gamingCompact ? Math.Min(layout.ExpandedWidth - 12, Math.Max(layout.CompactWidth, 314))
             : _view.Media is not null && _settings.NotchCompactMedia ? Math.Min(layout.ExpandedWidth - 12, layout.CompactWidth + 74) : layout.CompactWidth,
-            !_view.Expanded ? layout.CompactHeight : layout.CompactHeight + (_view.FileDrag ? 87 : 1 + (_view.Media is null ? 76 : 157)
+            !_view.Expanded ? layout.CompactHeight : layout.CompactHeight + (_view.FileDrag ? 87 : HasModule ? viewport.BodyHeight : _showSources ? 229 : 1 + (_view.Media is null ? 76 : 157)
               + (VolumePanel.Visibility == Visibility.Visible ? 40 : 0)
               + (BrightnessPanel.Visibility == Visibility.Visible ? 36 : 0)
               + (StatusPanel.Visibility == Visibility.Visible ? 29 : 0)
@@ -381,11 +420,15 @@ public partial class NotchWindow : OverlayWindow
         double milliseconds = IsVisible && _animate ? Theme.Motion(_settings, 195) : 0;
         if (_view.Expanded)
             Details.Visibility = Visibility.Visible;
-        Details.IsHitTestVisible = _view.Expanded;
-        Details.IsEnabled = _view.Expanded;
+        Details.IsHitTestVisible = _view.Expanded && ModuleHost.Visibility != Visibility.Visible;
+        Details.IsEnabled = Details.IsHitTestVisible;
 
         Animate(Surface, WidthProperty, next.Item1, milliseconds);
-        Animate(Surface, HeightProperty, next.Item2, milliseconds);
+        Animate(Surface, HeightProperty, next.Item2, milliseconds, () =>
+        {
+            if (version == _animationVersion)
+                Dispatcher.BeginInvoke(() => { if (IsVisible && version == _animationVersion) ModuleLayoutChanged?.Invoke(); });
+        });
         var rotate = (RotateTransform)Chevron.RenderTransform;
         double oldAngle = rotate.Angle;
         rotate.BeginAnimation(RotateTransform.AngleProperty, null);
@@ -398,6 +441,67 @@ public partial class NotchWindow : OverlayWindow
             if (version == _animationVersion && !_view.Expanded)
                 Details.Visibility = Visibility.Collapsed;
         });
+    }
+
+    private (int Width, int BodyHeight) Viewport(int width)
+    {
+        if (_gamingPanel is { } gaming) return (Math.Max(width, 535), gaming.PreferredHeight);
+        if (_phonePanel is { } phone) return (Math.Max(width, 535), phone.PreferredHeight);
+        if (_widgetPanel is not { } panel) return IslandLayout.For(Module, width);
+        return (IslandLayout.WidgetWidth(panel.View, width), panel.PreferredHeight());
+    }
+
+    internal void PaintGaming(GamingWorkspace work)
+    {
+        if (!_gamingCompact || !work.Active) return;
+        var metrics = Enum.GetValues<GamingMetric>().Where(bit => work.Options.Compact.HasFlag(bit)).ToArray();
+        if (GamingValues.Tag is not GamingMetric shown || shown != work.Options.Compact)
+        {
+            GamingValues.Tag = work.Options.Compact;
+            GamingValues.Children.Clear();
+            foreach (var _ in metrics)
+            {
+                var cell = new TextBlock { Width = 62, FontSize = 10.5, FontWeight = FontWeights.SemiBold,
+                    TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center };
+                cell.Typography.NumeralAlignment = FontNumeralAlignment.Tabular;
+                GamingValues.Children.Add(cell);
+            }
+        }
+        for (int i = 0; i < metrics.Length; i++)
+        {
+            var cell = (TextBlock)GamingValues.Children[i];
+            cell.Text = metrics[i] switch
+            {
+                GamingMetric.Fps => $"FPS {GamingPanel.Numeric(work.Frames.Statistics?.AverageFps)}",
+                GamingMetric.Gpu => $"GPU {GamingPanel.Percent(work.Gpu?.Busy)}",
+                GamingMetric.Vram => $"VRAM {GamingPanel.Percent(work.Gpu?.DedicatedPercent)}",
+                GamingMetric.Cpu => $"CPU {GamingPanel.Percent(work.Latest?.Cpu.Usage)}",
+                GamingMetric.Ram => $"RAM {GamingPanel.Percent(work.Latest?.Ram?.Usage)}",
+                _ => GamingPanel.Numeric(work.Gpu?.Temperature, " °C")
+            };
+        }
+    }
+
+    internal void PaintPhone(PhoneWorkspace work)
+    {
+        var device = work.Device;
+        bool pending = work.Pending is not null;
+        bool remote = device is not null && (device.Permissions & (PhonePermission.Trackpad | PhonePermission.Slides | PhonePermission.Media)) != 0;
+        var active = work.Items.FirstOrDefault(x => x.State == TransferState.Active);
+        PhoneBadge.Visibility = LinkVisibility(!_view.Hidden && !_view.FileDrag && (device is not null || pending));
+        PhoneBadge.Text = active is { Size: > 0 } ? $"{100 * active.Sent / active.Size}%"
+            : pending ? "↗" : remote ? Ui.Text("Fernsteuerung") : "↔";
+        PhoneBadge.ToolTip = pending ? Ui.Text("Verbindungsanfrage") : remote
+            ? Ui.Format("Fernsteuerung · {0}", device?.Name) : device?.Name;
+    }
+
+    internal void PaintTimer(WidgetWorkspace widgets)
+    {
+        bool visible = widgets.TimerActive && !_view.FileDrag && !_view.Hidden;
+        FocusBadge.Visibility = LinkVisibility(visible);
+        if (!visible) return;
+        FocusBadge.Text = (widgets.TimerRunning ? "◷ " : "Ⅱ ") + WidgetPanel.Duration(widgets.TimerSeconds);
+        FocusBadge.ToolTip = Ui.Text("Fokus-Timer");
     }
 
     private static void Animate(UIElement target, DependencyProperty property, double value, double milliseconds, Action? complete = null)
@@ -517,23 +621,152 @@ public partial class NotchWindow : OverlayWindow
         _clock.Start();
     }
 
-    private void QueueCollapse()
+    private void ToggleClicked(object sender, RoutedEventArgs e) => ToggleRequested?.Invoke();
+
+    private void GamingClicked(object sender, RoutedEventArgs e) => GamingRequested?.Invoke();
+
+    internal void ShowGaming(GamingWorkspace work)
     {
-        if (_settings.NotchAutoCollapse && _view.Expanded && !_view.FileDrag && _sourceMenu?.IsOpen != true)
+        if (GamingOpen) return;
+        if (_panel is { } current)
         {
-            _collapse.Stop();
-            _collapse.Start();
+            current.RequestLeave(() => { DismissModule(); ShowGaming(work); });
+            return;
+        }
+        if (HasModule) DismissModule();
+        _showSources = false;
+        _gamingWork = work;
+        _gamingPanel = new GamingPanel(work, RequestModuleClose);
+        _gamingPanel.TextScale(_settings.Customization.TextPercent);
+        _gamingPanel.LayoutChanged += WidgetLayoutChanged;
+        ModuleHost.Content = _gamingPanel;
+        work.SetVisible(true);
+        WidgetLayoutChanged();
+    }
+
+    private void PhoneClicked(object sender, RoutedEventArgs e) => PhoneRequested?.Invoke();
+
+    internal void ShowPhone(PhoneWorkspace work, ProductivityWorkspace productivity, Action settings)
+    {
+        if (PhoneOpen) return;
+        if (_panel is { } current)
+        {
+            current.RequestLeave(() => { DismissModule(); ShowPhone(work, productivity, settings); });
+            return;
+        }
+        if (_widgetPanel is not null || GamingOpen) DismissModule();
+        _showSources = false;
+        _phonePanel = new PhonePanel(work, productivity, RequestModuleClose, settings);
+        _phonePanel.LayoutChanged += WidgetLayoutChanged;
+        ModuleHost.Content = _phonePanel;
+        WidgetLayoutChanged();
+    }
+
+    private void WidgetsClicked(object sender, RoutedEventArgs e) => WidgetRequested?.Invoke(WidgetView.Overview);
+
+    internal void ShowWidget(WidgetWorkspace work, ProductivityWorkspace productivity, WidgetView view, bool keyboard)
+    {
+        if (PhoneOpen || GamingOpen) DismissModule();
+        if (_panel is { } current)
+        {
+            current.RequestLeave(() =>
+            {
+                DismissModule();
+                ShowWidget(work, productivity, view, keyboard);
+            });
+            return;
+        }
+        if (_widgetPanel is null)
+        {
+            _widgetPanel = new WidgetPanel(work, productivity, RequestModuleClose, () => SetKeyboardMode(true));
+            _widgetPanel.ViewChanged += WidgetLayoutChanged;
+            ModuleHost.Content = _widgetPanel;
+        }
+        _showSources = false;
+        _widgetPanel.Show(view);
+        if (keyboard)
+        {
+            SetKeyboardMode(true);
+            _widgetPanel?.FocusNavigation();
         }
     }
 
-    private static void SetInterval(DispatcherTimer timer, int milliseconds)
+    private void WidgetLayoutChanged()
     {
-        var interval = TimeSpan.FromMilliseconds(milliseconds);
-        if (timer.Interval != interval)
-            timer.Interval = interval;
+        ModuleLayoutChanged?.Invoke();
+        if (_animate)
+            ModuleHost.BeginAnimation(OpacityProperty, Transition(.72, 1, Theme.Motion(_settings, 145)));
     }
 
-    private void ToggleClicked(object sender, RoutedEventArgs e) => ExpansionChanged?.Invoke(!_view.Expanded);
+    internal bool ShowModule(ProductivityWorkspace work, ProductivityModule target, bool create)
+    {
+        if (_widgetPanel is not null || PhoneOpen || GamingOpen) DismissModule();
+        if (_panel is null)
+        {
+            _panel = new ProductivityPanel(work);
+            _panel.BackRequested += RequestModuleClose;
+            _panel.ModuleChanged += () => ModuleLayoutChanged?.Invoke();
+            ModuleHost.Content = _panel;
+        }
+        _showSources = false;
+        bool shown = _panel.Present(target, create);
+        if (shown && _animate)
+            ModuleHost.BeginAnimation(OpacityProperty, Transition(.62, 1, Theme.Motion(_settings, 145)));
+        return shown;
+    }
+
+    internal void FocusModule()
+    {
+        SetKeyboardMode(true);
+        if (_panel is { IsKeyboardFocusWithin: false } panel) panel.FocusEntry();
+    }
+
+    internal void RequestModuleClose()
+    {
+        if (_panel is { } panel) panel.RequestLeave(Close);
+        else if (HasModule) Close();
+
+        void Close()
+        {
+            DismissModule();
+            ModuleClosed?.Invoke();
+        }
+    }
+
+    internal void DismissModule(bool restoreFocus = true)
+    {
+        if (!HasModule) return;
+        var panel = _panel;
+        var widget = _widgetPanel;
+        var phone = _phonePanel;
+        var gaming = _gamingPanel;
+        var gamingWork = _gamingWork;
+        _gamingPanel = null;
+        _gamingWork = null;
+        _phonePanel = null;
+        _panel = null;
+        _widgetPanel = null;
+        ModuleHost.Content = null;
+        panel?.Dispose();
+        if (widget is not null)
+        {
+            widget.ViewChanged -= WidgetLayoutChanged;
+            widget.Dispose();
+        }
+        if (phone is not null)
+        {
+            phone.LayoutChanged -= WidgetLayoutChanged;
+            phone.Dispose();
+        }
+        if (gaming is not null)
+        {
+            gaming.LayoutChanged -= WidgetLayoutChanged;
+            gaming.Dispose();
+        }
+        gamingWork?.SetVisible(false);
+        if (restoreFocus) SetKeyboardMode(false);
+    }
+
     private static Visibility LinkVisibility(bool visible) => visible ? Visibility.Visible : Visibility.Collapsed;
 
     private void ProductivityClicked(object sender, RoutedEventArgs e)
@@ -610,34 +843,48 @@ public partial class NotchWindow : OverlayWindow
 
     private void SourceClicked(object sender, RoutedEventArgs e)
     {
-        var menu = new ContextMenu { PlacementTarget = SourcePicker };
-        menu.SetResourceReference(Control.BackgroundProperty, "Surface");
-        AddChoice(Ui.Text("Automatisch auswählen"), null);
+        _showSources = true;
+        PaintSources();
+        ModuleLayoutChanged?.Invoke();
+    }
+
+    private void PaintSources()
+    {
+        _listedSources = _sources;
+        SourcesPanel.Children.Clear();
+        var back = new Button { Content = Ui.Text("Zurück zu Medien"), HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 7, 0, 5) };
+        back.Click += (_, _) => Finish();
+        SourcesPanel.Children.Add(back);
+        var list = new StackPanel();
+        SourcesPanel.Children.Add(new ScrollViewer { MaxHeight = 166, Content = list, VerticalScrollBarVisibility = ScrollBarVisibility.Auto });
+        Add(Ui.Text("Automatisch auswählen"), null);
         foreach (var source in _sources)
-            AddChoice(source.Title is { } title ? $"{_sourceName(source)} · {title}" : _sourceName(source), source.Id);
+            Add(source.Title is { } title ? $"{_sourceName(source)} · {title}" : _sourceName(source), source.Id);
 
-        _sourceMenu = menu;
-        _collapse.Stop();
-        menu.Closed += (_, _) => { _sourceMenu = null; QueueCollapse(); };
-        menu.IsOpen = true;
-
-        void AddChoice(string title, long? id)
+        void Finish()
         {
-            var item = new MenuItem { Header = title.Length > 72 ? title[..69] + "…" : title };
-            item.SetResourceReference(Control.ForegroundProperty, "Text");
-            item.Click += (_, _) => SourceChanged?.Invoke(id);
-            menu.Items.Add(item);
+            _showSources = false;
+            ModuleLayoutChanged?.Invoke();
+        }
+
+        void Add(string label, long? id)
+        {
+            var choice = new Button { HorizontalContentAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 0, 5, 3) };
+            choice.Content = new TextBlock { Text = label, TextWrapping = TextWrapping.NoWrap, TextTrimming = TextTrimming.CharacterEllipsis };
+            AutomationProperties.SetName(choice, label);
+            choice.Click += (_, _) => { Finish(); SourceChanged?.Invoke(id); };
+            list.Children.Add(choice);
         }
     }
 
     internal void Suspend()
     {
-        if (_sourceMenu is not null) _sourceMenu.IsOpen = false;
+        DismissModule();
+        _chrome.Dispose();
+        _showSources = false;
         _clock.Stop();
         _progress.Stop();
-        _hover.Stop();
         _dragLeave.Stop();
-        _collapse.Stop();
         _view = new(false, true, null, null);
         _sources = [];
         PaintCover(null);
@@ -648,12 +895,13 @@ public partial class NotchWindow : OverlayWindow
 
     protected override void OnClosed(EventArgs e)
     {
+        // WPF raises Closed while the native window is being destroyed.
+        DismissModule(restoreFocus: false);
+        _chrome.Dispose();
         DetachPower();
         _clock.Stop();
         _progress.Stop();
-        _hover.Stop();
         _dragLeave.Stop();
-        _collapse.Stop();
         _decoding?.Cancel();
         base.OnClosed(e);
     }

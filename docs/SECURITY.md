@@ -4,6 +4,8 @@ NexShell läuft als Standardbenutzer und bleibt innerhalb dokumentierter Windows
 
 ## Lokale Anwendung
 
+Der Glaseffekt der Vorschau 0.5.1 verwendet das lokale Hintergrundbild. Er liest keine Fenster- oder Bildschirminhalte von anderen Apps. QA-Screenshots stammen von einem eigens erzeugten lokal sichtbaren Testhintergrund. [Rendering](RENDERING_RESEARCH.md)
+
 | Bereich | Vorgabe |
 | --- | --- |
 | Windows-Shell | Windows-Taskleiste, Systemdateien und `explorer.exe` bleiben im regulären Betrieb unverändert. Kein Code-Injection-Pfad und keine Umgehung von Windows-Sicherheitsgrenzen. Optionale AppBar zuerst isoliert prüfen. |
@@ -19,7 +21,20 @@ NexShell läuft als Standardbenutzer und bleibt innerhalb dokumentierter Windows
 | File Shelf | Hier bleiben nur geprüfte lokale Referenzen. Größe, Dateityp und Dekodierung werden begrenzt. Netzwerk- und Gerätepfade sowie Reparse Points sind vom Vorschaupfad ausgeschlossen. Ausgehende Drops bieten Kopieren an. Entfernen und Leeren berühren keine Originaldateien. |
 | Notizen und Aufgaben | Lokale Dateien im Benutzerprofil, getrennt von Einstellungen, Logs und Profil-Export. Notizen werden nur auf ausdrückliche Aktion als Text exportiert. Notch-Erinnerungen zeigen eine Anzahl. Löschaktionen sind ausdrücklich und auf die jeweiligen Moduldateien begrenzt. |
 
+## Integrierte Widgets
+
+- Wetter startet deaktiviert. Aktivierung und ausdrückliche Städtesuche sind getrennte Schritte. Die Suche sendet den Suchtext und die Sprachkennung. Eine Vorhersage sendet Koordinaten mit vier Nachkommastellen an Open-Meteo. Beim Anbieter sind die üblichen Verbindungsdaten wie die IP-Adresse sichtbar. Laut Anbieter können Serverlogs Koordinaten enthalten und werden nach 90 Tagen gelöscht. Die Datenschutzhinweise stehen vor der Aktivierung im Settings Center. [Open-Meteo](https://open-meteo.com/en/terms) Es gibt keine automatische Standortbestimmung, Cookies, App-Gerätekennungen oder Telemetrie.
+- Beide Wetterendpunkte sind fest auf HTTPS gesetzt. Weiterleitungen sind gesperrt. Abbruch, acht Sekunden Frist, strukturierte Validierung und maximal 192 KiB Antwortgröße gelten je Abruf. Deaktivieren storniert laufende Anforderungen und gibt den Client frei.
+- Der Kalender liest auf ausdrückliche Auswahl eine einzelne UTF-8-ICS-Datei von einem lokalen Laufwerk. UNC, Gerätepfade und Reparse Points werden abgelehnt. Anhänge, URLs, Konten und Einladungsaktionen werden nicht verarbeitet. Dateigröße, Anzahl, Vorschaufenster und Wiederholungen sind begrenzt.
+- Ortsname, Koordinaten und ICS-Pfad gehören zu lokalen Einstellungen. Das Wettercache- und Timer-JSON liegen im lokalen Benutzerprofil. Kalendertermine bleiben im Arbeitsspeicher. Gewöhnliche Logs, Diagnosedarstellung und Designprofile enthalten weder Kalenderdaten noch Wetterabfragen oder Widget-Quellen. Der Cache kann im Settings Center gelöscht, Standort und ICS-Quelle können im jeweiligen Widget entfernt werden. Die Einstellungs-Sicherungsdatei kann die unmittelbar vorherige Konfiguration enthalten. [Daten und Grenzen](WIDGETS.md)
+
+## Gaming und Performance
+
+Passive lokale Windows-Abfragen für CPU, GPU und RAM. Die optionale Messung liest Present-Ereignisse über eine geprüfte Intel-Konsolenfassung. NexShell prüft die EXE mit SHA-256 und startet die Kopie aus einem eigenen temporären Verzeichnis ohne benachbarte Nutzerdateien. Beim Beenden entfernt es nur die eigene Kopie und das leere Verzeichnis. NexShell verändert keine Spieldateien, Treiber, Energieeinstellungen, Anti-Cheat-Schutzmechanismen oder Berechtigungen. Die Daten bleiben im Arbeitsspeicher. Designprofile, gewöhnliche Logs und Netzwerkübertragungen enthalten keine Zielprozesse oder Messverläufe. Bevorzugte ausführbare Namen und der gewählte PresentMon-Pfad liegen in lokalen Einstellungen. [Hardware-Monitoring](HARDWARE_MONITORING.md)
+
 ## Phone Connect und externe Dienste
+
+Phase 7 konkretisiert die bisherige Netzwerkplanung. Die Anwendung verlangt vorhandenes TLS-Vertrauen und hält Daten, Pairing und Rechte lokal. Die Bedrohungen und verbleibenden Browsergrenzen sind im [Phone-Connect-Sicherheitsmodell](PHONE_CONNECT_SECURITY.md) dokumentiert.
 
 - Netzwerkfunktionen bleiben standardmäßig aus. Eine Phone-Connect-Sitzung wird ausdrücklich gestartet, ist auf die beabsichtigte lokale Schnittstelle begrenzt und zeigt Verbindungsstatus und Abbruch an. Browservertrauen auf Android und iOS ist eine Freigabebedingung für private Übertragungen.
 - Die Kopplung verwendet ein kurzlebiges, einmaliges Geheimnis, separate Bestätigung am PC und anschließend widerrufbare Gerätesitzungen. Kopplungsversuche sind begrenzt. Sitzung beenden, Modul abschalten oder Prozess beenden widerruft Zugriffe und beendet den Listener.

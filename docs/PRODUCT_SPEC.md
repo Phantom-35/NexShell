@@ -2,13 +2,31 @@
 
 NexShell ist eine Windows-Desktop-Anwendung mit Dynamic Notch, Smart Dock und Settings Center. Notch und Dock lassen sich unabhängig ein- und ausschalten. Windows 11 x64 ist das erste Ziel. Die genaue unterstützte Build-Matrix wird vor der MVP-Abnahme bestätigt. Windows 10 und Arm64 sind optionale spätere Prüfungen.
 
+## Verbindliche Oberflächenregeln
+
+**Island First.** Die Dynamic Island ist der primäre Ort für neue Funktionen und Module. Sie passt sich dem Inhalt an und nutzt gemeinsame Navigation, Zustandsverwaltung und neutrales Glasmaterial. Die Ruheansicht bleibt kompakt. Hover-Expansion und -Kollaps beginnen sofort, sofern die Interaktion weder aktiv noch bewusst fixiert ist.
+
+**Dock Second.** App-, Fenster- und Dock-Aktionen erscheinen innerhalb derselben Dock-Oberfläche. Neue Module erhalten keine sichtbaren Einzel- oder Pop-up-Fenster und keine eigenen Taskleisten- und Alt-Tab-Einträge. Interne Fenster- oder Composition-Elemente sind bei durchgehendem visuellen Zusammenhang zulässig. Das Settings Center und erforderliche native Windows-Dialoge bilden die Ausnahmen. Jede darüber hinausgehende Abweichung braucht ausdrückliche Zustimmung.
+
+## Phase 8 · Gaming und Performance
+
+Die bestehende Island ist das einzige sichtbare Performance-Overlay. Ein kompakter Gaming-Kopf und die erweiterte Performance-Ansicht teilen Navigation, Glasmaterial, Hover, Fokus- und Vollbildregeln. Lokale Hardwarewerte, begrenzte Messsitzungen und optionale reale Present-Messungen ergänzen die Medienoberfläche. [Gaming](GAMING.md)
+
+## Phase 7 · Phone Connect
+
+Die Island verbindet ein Telefon im ausgewählten privaten Netz mit NexShell. Die Browseroberfläche nutzt vertrauenswürdiges HTTPS. Der PC bestätigt jede neue Sitzung per Vergleichscode und erteilt File-Shelf-Transfers, Medien, Maus und Folien getrennt. Das Telefon zeigt seinen Verbindungsstatus und kann die Sitzung jederzeit beenden. [Phone Connect](PHONE_CONNECT.md) · [Sicherheitsmodell](PHONE_CONNECT_SECURITY.md)
+
+## Phase 6 · Integrierte Widgets
+
+Die erweiterte Island zeigt eine sortierbare Übersicht für Wetter, Kalender, Weltuhr und Fokus-Timer. Detailansichten und Rückwege verwenden dieselbe Hülle. Wetter ist ein ausdrückliches Opt-in. Eine lokale ICS-Agenda kann fällige Aufgaben ergänzen. Weltuhren und Timer sind offline nutzbar. Die laufende Phase bleibt dezent neben Medien erreichbar. [Widget-Bericht](WIDGETS.md)
+
 ## Dynamic Notch
 
-Die Notch sitzt zentriert am oberen Rand des gewählten Monitors. Sie kann schweben oder bündig am Arbeitsbereich liegen. Die kompakte Oberfläche zeigt den aktuellen Kontext. Hover oder Klick kann Details aufklappen. Das File Shelf nimmt lokale Dateien und Ordner per Drag-and-drop entgegen. Nach einem vorübergehenden Ereignis wird der weiterhin gültige Inhalt sichtbar. Nutzereinstellungen können in späteren Phasen die Ereignispriorität verändern.
+Die Notch sitzt zentriert am oberen Rand des gewählten Monitors. Sie kann schweben oder bündig am Arbeitsbereich liegen. Die kompakte Oberfläche zeigt den aktuellen Kontext. Hover ändert das Animationsziel ohne Wartezeit. Ein Klick kann die Ansicht fixieren. Integrierte Module nutzen die Größe und den Fokus derselben Island. [Redesign](VISUAL_REDESIGN.md) Das File Shelf nimmt lokale Dateien und Ordner per Drag-and-drop entgegen. Nach einem vorübergehenden Ereignis wird der weiterhin gültige Inhalt sichtbar. Nutzereinstellungen können in späteren Phasen die Ereignispriorität verändern.
 
 - **Medien** umfassen Titel, Interpret, Album, Cover, Wiedergabestatus, Play/Pause, Vor und Zurück, Fortschritt, unterstütztes Seeking und die Auswahl unter mehreren Sitzungen. Spotify und Browser hängen von der jeweiligen Windows-Mediensitzung ab. Songtexte sind optional und an eine zulässige Datenquelle gebunden.
 - **System-HUD** umfasst Lautstärke und Stummschaltung, ggf. Helligkeit sowie Ladezustand, Akkustand und unterstützte Bluetooth-Geräte. Eigene Anzeigen ergänzen Windows. Eine Unterdrückung redundanter Systemanzeigen setzt eine dokumentierte und zuverlässige Möglichkeit voraus.
-- **Produktivität** umfasst seit Phase 5 File Shelf mit Vorschau und Dateiübertrag per Drag-and-drop, einen optionalen löschbaren Zwischenablageverlauf für Text und kompatible Bilder mit Suche und Favoriten, Notizen, Aufgaben und Erinnerungen. Kalender, Weltuhr, Wetter und Fokus-Timer sind spätere Optionen. [Productivity](PRODUCTIVITY.md)
+- **Produktivität** umfasst seit Phase 5 File Shelf mit Vorschau und Dateiübertrag per Drag-and-drop, einen optionalen löschbaren Zwischenablageverlauf für Text und kompatible Bilder mit Suche und Favoriten, Notizen, Aufgaben und Erinnerungen. Kalender, Weltuhr, Wetter und Fokus-Timer gehören zur Phase 6. [Productivity](PRODUCTIVITY.md)
 - **Phone Connect** soll temporären Browserzugriff im lokalen Netz ermöglichen. Der Benutzer startet die Funktion, koppelt per QR-Code und bestätigt das Gerät am PC. Geplant sind Datei-Upload und -Download mit Fortschritt, Mediensteuerung und Präsentations-Clicker. Trackpad bleibt optional. Status und Trennung bleiben jederzeit erreichbar.
 - **Meetings** umfassen einen konfigurierbaren Mikrofon-Mute-Shortcut, den Status des ausgewählten Aufnahmegeräts und eine ausdrücklich gestartete Webcam-Vorschau. Datenschutzindikatoren für fremde Kamera-, Mikrofon- oder Bildschirmaufnahmeaktivität hängen von verlässlichen öffentlichen Schnittstellen ab.
 - **Gaming und Streaming** umfassen einen kompakten Modus, Vollbild- und Randlos-Erkennung, CPU/GPU/RAM-Daten sowie gegebenenfalls Temperaturen und FPS. OBS und autorisierte Twitch-/YouTube-Chat-Schnittstellen sind optionale Module.

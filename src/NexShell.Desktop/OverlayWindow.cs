@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.Windows;
 using System.Windows.Interop;
 using NexShell.Core;
@@ -15,19 +16,22 @@ public class OverlayWindow : Window
     private OverlayAlignment _alignment;
     private bool _placing;
     private nint _handle;
+    private nint _previousFocus;
+    private bool _keyboard;
+    internal bool IsClosing { get; private set; }
 
     protected override void OnSourceInitialized(EventArgs e)
     {
         base.OnSourceInitialized(e);
-        var source = (HwndSource)PresentationSource.FromVisual(this);
-        _handle = source.Handle;
+        _handle = new WindowInteropHelper(this).Handle;
         NativeWindows.SetPassive(_handle);
-        source.AddHook(WindowMessage);
+        HwndSource.FromHwnd(_handle)?.AddHook(WindowMessage);
     }
 
     internal void Present(Display display, double width, double height, OverlayEdge edge, int gap = 8,
         OverlayAlignment alignment = OverlayAlignment.Center)
     {
+        if (IsClosing || Dispatcher.HasShutdownStarted) return;
         if (IsVisible && (_display, _width, _height, _edge, _gap, _alignment) == (display, width, height, edge, gap, alignment))
             return;
         _display = display;
@@ -58,7 +62,7 @@ public class OverlayWindow : Window
     {
         const int MouseActivate = 0x0021;
         const int DpiChanged = 0x02E0;
-        if (message == MouseActivate)
+        if (message == MouseActivate && !_keyboard)
         {
             handled = true;
             return 3; // MA_NOACTIVATE keeps the mouse click while the current app keeps focus.
@@ -72,10 +76,39 @@ public class OverlayWindow : Window
         return 0;
     }
 
+    protected void SetKeyboardMode(bool enabled)
+    {
+        if (IsClosing || _keyboard == enabled || _handle == 0)
+            return;
+        _keyboard = enabled;
+        if (enabled)
+        {
+            _previousFocus = NativeWindows.ForegroundWindow;
+            NativeWindows.SetPassive(_handle, allowActivation: true);
+            Activate();
+        }
+        else
+        {
+            if (IsKeyboardFocusWithin)
+                System.Windows.Input.Keyboard.ClearFocus();
+            NativeWindows.SetPassive(_handle);
+            NativeWindows.RestoreForeground(_handle, _previousFocus);
+            _previousFocus = 0;
+        }
+    }
+
     protected virtual void OnEffectiveDpiChanged() { }
+
+    protected override void OnClosing(CancelEventArgs e)
+    {
+        IsClosing = true;
+        base.OnClosing(e);
+        if (e.Cancel) IsClosing = false;
+    }
 
     protected override void OnClosed(EventArgs e)
     {
+        IsClosing = true;
         if (_handle != 0 && HwndSource.FromHwnd(_handle) is { IsDisposed: false } source)
             source.RemoveHook(WindowMessage);
         _handle = 0;

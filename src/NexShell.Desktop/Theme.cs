@@ -28,29 +28,30 @@ internal sealed class Theme(ResourceDictionary resources)
             AccentTone.Lilac => ("#61449C", "#D1BCFF"),
             AccentTone.Coral => ("#9D3A39", "#FFB2A6"),
             AccentTone.Amber => ("#7C4E0C", "#FFD190"),
-            _ => ("#13604C", "#80EDC6")
+            AccentTone.Jade => ("#13604C", "#80EDC6"),
+            _ => ("#3B4D69", "#CFD9EC")
         };
-        var canvas = Parse(customCanvas ?? (dark ? "#111616" : "#F2F5F3"));
+        var canvas = Parse(customCanvas ?? (dark ? "#101115" : "#F1F2F6"));
         var surface = customCanvas is not null ? Mix(canvas, dark ? Colors.White : Colors.Black, 0.06)
-            : Parse(dark ? "#1A2322" : "#FFFFFF");
-        var text = customCanvas is not null ? Readable(surface) : Parse(dark ? "#EFF5F2" : "#17241F");
+            : Parse(dark ? "#1A1C22" : "#FFFFFF");
+        var text = customCanvas is not null ? Readable(surface) : Parse(dark ? "#F2F3F7" : "#191C26");
         var accent = Parse(choice.AccentSource == AccentSource.Palette ? dark ? darkAccent : lightAccent : accentColor);
         accent = WithContrast(accent, surface, 4.5);
-        var raised = customCanvas is not null ? Mix(surface, text, .10) : Parse(dark ? "#222D2C" : "#EAF0ED");
+        var raised = customCanvas is not null ? Mix(surface, text, .10) : Parse(dark ? "#282B34" : "#E7EAF1");
 
         Set("Canvas", canvas, SystemColors.WindowColor);
-        Set("Rail", customCanvas is not null ? Mix(canvas, text, .035) : Parse(dark ? "#151D1C" : "#E7EEEA"), SystemColors.WindowColor);
+        Set("Rail", customCanvas is not null ? Mix(canvas, text, .035) : Parse(dark ? "#15171D" : "#E7E9F0"), SystemColors.WindowColor);
         Set("Surface", surface, SystemColors.WindowColor);
         Set("Raised", raised, SystemColors.WindowColor);
-        Set("Hover", customCanvas is not null ? Mix(raised, text, .11) : Parse(dark ? "#2E3D3A" : "#DAE9E1"), SystemColors.ControlColor);
-        Set("Outline", customCanvas is not null ? Mix(surface, text, .24) : Parse(dark ? "#364542" : "#BCCBC3"), SystemColors.WindowTextColor);
+        Set("Hover", customCanvas is not null ? Mix(raised, text, .11) : Parse(dark ? "#333844" : "#DEE2EB"), SystemColors.ControlColor);
+        Set("Outline", customCanvas is not null ? Mix(surface, text, .24) : Parse(dark ? "#3B3E49" : "#C5CAD6"), SystemColors.WindowTextColor);
         Set("Text", text, SystemColors.WindowTextColor);
         Set("Muted", customCanvas is not null ? WithContrast(Mix(text, surface, .24), surface, 4.5)
-            : Parse(dark ? "#B0C2BC" : "#4D6259"), SystemColors.WindowTextColor);
+            : Parse(dark ? "#B4BAC9" : "#535B6C"), SystemColors.WindowTextColor);
         Set("Accent", accent, SystemColors.HighlightColor);
         Set("AccentFill", choice.AccentSource == AccentSource.Palette && customCanvas is null
-            ? Parse(dark ? "#263F37" : "#DEEEE6") : Mix(surface, accent, .14), SystemColors.ControlColor);
-        Set("Overlay", customCanvas is not null ? surface : Parse(dark ? "#172120" : "#F9FDFB"), SystemColors.WindowColor);
+            ? Parse(dark ? "#343E51" : "#DFE5F0") : Mix(surface, accent, .14), SystemColors.ControlColor);
+        Set("Overlay", customCanvas is not null ? surface : Parse(dark ? "#171920" : "#F7F9FD"), SystemColors.WindowColor);
         Set("Warning", WithContrast(Parse(dark ? "#FFD190" : "#7C4E0C"), surface, 4.5), SystemColors.WindowTextColor);
 
         void Set(string key, Color value, Color highContrastValue) => resources[key] = Brush(highContrast ? highContrastValue : value);

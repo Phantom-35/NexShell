@@ -1,5 +1,175 @@
 # Tests und Messungen
 
+
+## Phase 8 · Gaming und Performance
+
+### Release-Build und automatisierte Prüfungen
+
+Windows 11 x64, ungepackter Release, .NET SDK 11.0.100 und Windows-Desktop-Runtime 10.0.15. Der mit Warnungen als Fehler konfigurierte Build meldete 0 Warnungen und 0 Fehler. Der Runner bestand 67 von 67 Prüfungen. Die sechs neuen Prüfungen decken Aktivierung und Einstellungen, RAM-/VRAM-Semantik und Mehradapterwahl, PresentMon-CSV und Prozessfilter, FPS und 1 % Low, begrenzte Historien und Sitzungen, Warnhysterese sowie die Priorität von Kopplungsanfragen und Datei-Drops ab.
+
+Zusätzlich lieferte das offizielle, aufgezeichnete PresentMon-2.6.0-Referenz-CSV 43 auswertbare Intervalle für den ausgewählten Prozess. Die lokalen Modellfälle verwenden kontrollierte Testwerte. Der Referenz-Replay prüft Datenformat und Berechnung. Für Live-Presents ist die ETW-Aufzeichnung separat erforderlich. [PresentMon-Referenzdatei](https://github.com/GameTechDev/PresentMon/blob/v2.6.0/Tests/Gold/test_case_1_v1.csv)
+
+### Windows-Desktop und Spiele
+
+Das isolierte Desktop-Profil lief auf Windows 11 mit RTX 4060. In einem Testfenster wurden CPU, GPU, RAM, dedizierte VRAM-Nutzung und NVIDIA-Temperatur in der laufenden Island abgelesen. Eine Beispielprobe zeigte CPU 5 %, GPU 1 %, RAM 10,6 von 31,8 GiB, VRAM 0,6 von 7,8 GiB und 49 °C. Windows verweigerte dem Standardkonto die ETW-Live-Aufzeichnung. Der direkte PresentMon-Start und die Island meldeten dies. FPS und Frametime blieben unverfügbar. Die Windows-Lautstärke des aktiven Multimedia-Endpunkts wurde für die Tests auf 0 % gesetzt und geprüft.
+
+Die praktische Prüfung bestätigte, dass die Einstellungssuche das Modul findet, dass der neue Inhalt im vorhandenen Island-HWND bleibt und dass der physische Klick zum Aktivieren des Gaming-Modus dem neutralen Vordergrundfenster den Fokus lässt. Die kompakte Anzeige zeigte gemessene GPU-/VRAM-Werte, Hover öffnete die Details und Verlassen klappte sie ein. Eine lokale Messung ließ sich starten und beenden. Neutrale Screenshots wurden für die dunkle Detailansicht, den CPU-Verlauf, die Sitzungszusammenfassung und den Kompaktmodus geprüft. Nach zwölf Hover- und Sitzungswechseln sowie Deaktivierung war kein PresentMon-Hilfsprozess mehr vorhanden. Die isolierte Anwendung beendete sich regulär.
+
+Ein randloses Windows-Testfenster füllte den primären Bildschirm mit 1920 × 1080 Pixeln. Nach Aktivierung durch die Vollbild-Automatik wanderte dasselbe Island-HWND auf den physischen Zweitmonitor mit 1920 × 1200 Pixeln. Nach Verkleinerung des Testfensters auf 800 × 540 Pixel kehrte die Island zurück, und der Gaming-Modus endete. Der Test bestätigt randlose Fenstergeometrie unter DWM.
+
+Euro Truck Simulator 2 wurde zweimal mit separatem Testverzeichnis gestartet und erzeugte vorübergehend ein Fenster. Dieses ließ sich in der Testumgebung nicht stabil als aktives Spielfenster verwenden. Eine belastbare Vergleichsfahrt für ETS2 und ein Lauf mit Microsoft Flight Simulator 2024 sind offen. Aus dem Spielstart und dem Referenz-Replay lassen sich keine Aussagen über Spiel-FPS, Frame Generation oder Anti-Cheat-Kompatibilität ableiten.
+
+### Ressourcen und offene Abnahme
+
+Desktop-Lauf mit getrenntem Profil, neutralem Grafik-Hintergrund und lokalen .NET-Laufzeitzählern im 5-Sekunden-Takt. Die Prozess-CPU-Zeit ist kumuliert. GPU-Werte sind Einzelproben der höchsten NexShell-Engine aus Windows-Leistungszählern.
+
+| Zustand | Working Set | Private Bytes | Prozess-CPU | GDI / USER / Handles | GPU-Engine |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Monitoring deaktiviert, 24 s | 200,0 MiB | 111,7 MiB | 1,42 s | 82 / 49 / 980 | 0 % |
+| Geöffnete Performance-Ansicht, 24 s | 250,5 MiB | 188,6 MiB | 6,48 s | 89 / 57 / 1123 | 0,009 % |
+| Kompakter Gaming-Modus, 24 s | 252,9 MiB | 157,8 MiB | 8,05 s | 86 / 57 / 1104 | 0 % |
+| Nach zwölf Panel- und Sitzungswechseln | 265,4 MiB | 200,8 MiB | 11,63 s | 86 / 60 / 1104 | 0,006 % |
+| Wieder deaktiviert, 24 s | 273,5 MiB | 211,4 MiB | 12,67 s | 86 / 50 / 1079 | 0 % |
+
+In den rund zwei Minuten lag der Managed Heap nach der jeweils letzten GC anfangs bei 2,8 MiB, zwischenzeitlich bei 17,3 MiB und im letzten Abschnitt bei 16,6 MiB. Der GC-Commit ging von 8,0 auf 39,5 MiB. Settings Center, UI Automation, WPF-Erstnutzung und wiederholte Modulwechsel liegen im selben Lauf. Der Anstieg lässt sich damit nicht allein dem Monitoring zuordnen. USER- und allgemeine Handles gingen nach Deaktivierung zurück. Der Working Set blieb erhöht. Die kurze Reihe weist kein bestimmtes Leck nach und erreicht das Ziel von 150 MiB nicht. Es wurden weder GC noch Working-Set-Trims erzwungen.
+
+### Animierter Windows-Vergleich
+
+Die gleiche neutral animierte WinForms-Szene lief je 16 Sekunden bei ausgeschaltetem, eingeschaltetem und wieder ausgeschaltetem Monitoring. Die beobachteten Abstände stammen von Zeichenaufrufen der Testszene. Sie beschreiben weder Frames eines Spiels noch tatsächlich dargestellte Frames.
+
+| Reihenfolge | Zeichenintervalle | Mittel | P95 | NexShell-CPU pro logischem Kern | Working Set / Private Bytes |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Aus vor Gaming | 279 | 57,23 ms | 58,49 ms | 0,39 % | 197,4 / 112,7 MiB |
+| Gaming an | 280 | 57,01 ms | 58,13 ms | 1,76 % | 246,6 / 146,1 MiB |
+| Wieder aus | 280 | 57,01 ms | 58,07 ms | 0,10 % | 257,4 / 157,5 MiB |
+
+Die drei GPU-Engine-Einzelproben für NexShell lagen bei 0 %. Der Vergleich dokumentiert den Aufwand der App in dieser Testszene. Für den Einfluss auf Spiel-FPS und DWM-Framezeiten fehlt eine Live-Aufzeichnung. Die helle kompakte Island und die ETW-Fehleranzeige mit isolierter PresentMon-Kopie wurden am finalen Windows-Build bestätigt.
+
+Längere isolierte Reihen, DWM-Kosten, native Allokations-Traces, vergleichbare Spielszenen mit Live-ETW, exklusives Vollbild, unterschiedliche DPI, Monitor-Hotplug, Standby, Narrator, Spotify, DWM-Vorschauen, gleichzeitiger Fokus-Timer mit Spiel und die separate Alt-Tab-/Taskleistenabnahme bleiben offen. Die Smartphone- und PowerPoint-Abnahme aus Phase 7 bleibt ebenfalls offen.
+
+[Gaming-Ansicht und Bedienung](GAMING.md) · [Datenquellen und Berechnungen](HARDWARE_MONITORING.md)
+
+## Phase 7 · Phone Connect
+
+### Release-Build und automatisierte Prüfungen
+
+Ungepackter Windows-x64-Release mit .NET SDK 11.0.100, Desktop- und ASP.NET-Core-Runtime 10.0.15. Der mit Warnungen als Fehler konfigurierte Build endete ohne Warnungen oder Fehler. Der Runner bestand 61 von 61 Prüfungen einschließlich aller 56 bisherigen Regressionen. Ein separater selbstenthaltender Windows-x64-Publish wurde ebenfalls erzeugt. Phase 7 prüft Konfigurationsmigration und Profiltrennung, Pairinglaufzeit, Einmalverwendung, Widerruf, individuelle Berechtigungen, Pfadvalidierung, Größen- und Parallelitätsgrenzen, Abbrechen und Staging-Bereinigung.
+
+Der Integrationstest verwendet einen echten Kestrel-HTTPS-Listener mit prozesslokaler Test-CA und einem passenden Zertifikat. Ein Client ohne CA-Vertrauen scheitert. Ein separat vertrauender Client prüft Host, Origin, Cookie, PC-Bestätigung, Upload mit expliziter lokaler Annahme und Zonenmarkierung, bytegenauen Download und Sitzungsabbruch. Nach Disposal ist der Socket geschlossen. Der native Windows-Steueradapter wird dabei durch einen Testadapter vertreten. Der Test installiert kein Root-Zertifikat und deaktiviert die normale TLS-Host-Prüfung nicht.
+
+### Windows-Desktop und Smartphone
+
+- Windows-Desktop mit isoliertem Profil. Phone Connect war nach Installation beziehungsweise Migration ausgeschaltet. Die Einstellungssuche fand das Modul. Nach dem Opt-in zeigte dasselbe Island-HWND den Phone-Connect-Bereich. Ein Startversuch ohne Zertifikats- und Netzkonfiguration wurde angezeigt und öffnete keinen Listener. Die Testinstanz ließ sich regulär beenden.
+- Windows zeigte ein öffentliches physisches Ethernet-Netz und ein privates virtuelles Profil ohne passende RFC1918-Adresse. Die Anwendung meldete daher keine geeignete private Schnittstelle. Netzwerkprofile, Firewall und Zertifikatsspeicher wurden nicht verändert.
+- Die mobile Oberfläche wurde als statische Vorschau in Desktop-Edge mit emulierten Touch-Viewports in Dunkel (390 CSS-Pixel) und Hell (360 CSS-Pixel) dargestellt. Beide Ansichten blieben ohne horizontalen Überlauf. Die tatsächliche QR-Aufnahme, eine LAN-Sitzung, die vollständige Shelf-Bedienkette mit einem Telefon, Dateiauswahl und Downloadverhalten auf iPhone/Safari und Android/Chrome, GSMTC über das Telefon, Mausgesten, PowerPoint sowie reale Netzwerk-, Sperr- und Standby-Wechsel bleiben zur Abnahme offen. Die Testumgebung hatte keine verbundenen physischen Smartphones.
+- Ein isolierter Test des nativen Windows-Adapters bestätigte eine reale relative Cursorbewegung und die Ablehnung ungültiger Aktionen. Der PowerPoint-Test erzeugte eine leere Bildschirmpräsentation. Da das Fenster im Test nicht zuverlässig den Vordergrund hielt, wurde keine Foliensteuerung bestätigt.
+- Die Vorphasenprüfungen für gemischte DPI, Monitor-Hotplug, Narrator, Spotify, DWM-Vorschauen und die separate Alt-Tab-/Taskleistenabnahme sind weiterhin offen. Die Phase erzeugt kein neues Modul-HWND.
+
+### Ressourcenstichproben
+
+| Windows-Desktop, 15 Sekunden | Working Set | Private Bytes | GDI / USER / Handles |
+| --- | ---: | ---: | ---: |
+| Standard, Phone Connect ausgeschaltet | 204,4 MiB | 131,6 MiB | 82 / 53 / 959 |
+| Nach Einstellungen und geöffneter Island, Phone Connect eingeschaltet ohne Listener | 238,0 MiB | 188,7 MiB | 86 / 57 / 983 |
+
+Ein Kontrolllauf aus dem tatsächlichen Repository lieferte nach zehn Sekunden 200,5 MiB Working Set und 111,7 MiB private Bytes bei ausgeschaltetem Modul sowie 235,6 und 178,0 MiB nach derselben Interaktion ohne Listener. Der zweite Desktop-Messpunkt folgt auf Settings Center und Island-Interaktionen. Er eignet sich nicht zur Isolation des Modulverbrauchs. Im ausgeschalteten Zustand und nach einem abgewiesenen Startversuch wurde kein Listener beobachtet. Lastmessungen mit eingeschalteter Fernsteuerung, wiederholten realen Kopplungen und DWM-/GPU-Animationen stehen aus. Das Ziel von 150 MiB bleibt offen.
+
+| Separater TLS-Konsolenrunner | Working Set | Private Bytes | Prozess-CPU kumuliert |
+| --- | ---: | ---: | ---: |
+| Listener ohne Client | 78,1 MiB | 31,2 MiB | 688 ms |
+| Authentifizierter Client | 83,3 MiB | 32,3 MiB | 750 ms |
+| Nach Transfer und Test-Steuerbefehlen | 84,8 MiB | 33,7 MiB | 766 ms |
+| Direkt nach Listener-Disposal | 86,1 MiB | 34,3 MiB | 781 ms |
+
+Die Konsolenwerte stammen aus dem gesamten Testprozess einschließlich der zuvor ausgeführten Modelle und Kryptografie. Der Heap-Indikator war vor einer erfassten Collection in allen vier kurzen Stichproben bei null. Diese Werte zeigen die Lebenszyklusstationen und lassen keine Leckdiagnose zu. Der Code erzwingt keine Collection und trimmt den Speicher nicht. Mit dem Umgebungswert NEXSHELL_PHONE_TEST_METRICS=1 zeigt der reguläre Runner diese Stichproben an. [Threat Model](PHONE_CONNECT_SECURITY.md) · [Phone Connect](PHONE_CONNECT.md)
+
+
+## Phase 6 · Integrated Widgets
+
+Geprüft wurde der ungepackte WPF-Release x64 auf Windows 11 Home Build 26300 mit .NET SDK 11.0.100 und .NET Desktop Runtime 10.0.15. Die Läufe verwendeten getrennte Profile, einen neutralen Hintergrund, eine synthetische lokale ICS-Datei und für den Wetterabruf die explizite Teststadt Berlin.
+
+### Automatisierte Modelltests
+
+Mit `-warnaserror` ergab der Release-Build 0 Warnungen und 0 Fehler. Der Konsolen-Runner bestand 56 von 56 Prüfungen. Die neun neuen Fälle prüfen die Migration, Opt-in, Trennung von Designprofilen und Nutzerdaten, ungültige und große Antworten, Timeout und Cancellation, Cache-Alter und Standortbezug, ICS-Wiederholungen, Ausnahmen und Grenzen, Zeitumstellungen und Viertelstunden, Timerfristen, Neustart und Hinweispriorität. HTTP-Verbindungsfehler und Zeit-/Standby-Sprünge sind dort simuliert.
+
+### Tatsächliche Desktop- und Sichtprüfung
+
+| Szenario | Beobachtung |
+| --- | --- |
+| Aufruf und Navigation | Eintritt über Desktop-Hover. Übersicht, Wetter, Agenda, Weltuhren und Timer teilen dasselbe UIA-HWND. In der Stichprobe meldete UI Automation genau die sichtbaren Hauptoberflächen Island und Dock. |
+| Wetter | Echte Stadtsuche und HTTPS-Vorhersage für Berlin. Zustand, Wind, stündliche Zeile und Tagesvorhersage ergaben eine echte Datenansicht. Ein isolierter ungültiger Proxy erzwang einen Verbindungsfehler. Der echte lokale Forecast blieb sichtbar und trug Veraltet- und Fehlerhinweis. |
+| Kalender und Weltuhr | Der laufende Prozess las lokale Termine aus einer neutralen ICS-Datei, einschließlich Ganztag. Die vorkonfigurierten Weltuhren waren ohne externe Datenquelle sichtbar. Die Suche ergänzte die Windows-Zeitzone für Nepal mit Viertelstundenversatz. |
+| Timer | Ein echter Ein-Minuten-Zyklus durchlief Start, Pause, Fortsetzen und Abschluss, während eine Notizansicht geöffnet blieb. Der kompakte Header zeigte den laufenden Countdown zusammen mit Titel und Status einer nativen GSMTC-Testsitzung mit lokalem Audio. Die Mediensteuerung blieb per Hover erreichbar. |
+| Eingabe und Neustart | Beim Ablauf einer laufenden, in einem isolierten Profil wiederhergestellten Phase behielt der offene Notizeditor Vordergrund und Text. Ein pausierter Timer wurde nach regulärem Neustart mit Fortsetzen angeboten. |
+| Tastenkürzel und Quellenlinks | Ein lokal belegter Windows-Akkord öffnete die Widget-Übersicht beziehungsweise den Fokus-Timer. Open-Meteo und die CC-BY-Lizenz wurden als Links in derselben Island angezeigt. |
+| Fenster- und Medien-Lebenszyklus | Die Desktop-Abnahme fand Randfälle bei WPF-Fokusfreigabe beim Schließen und bei fehlenden Metadaten einer beendeten GSMTC-Sitzung. Der Fensterschluss blockiert neue Layoutanforderungen, der Medienadapter akzeptiert vorübergehend fehlende WinRT-Daten. |
+| Sichtprüfung | Lokale Ausschnitte von Übersicht, Wetter, Kalender, Weltuhr, Timer, kompaktem Countdown und Abschluss in der Notiz. Helle Ansicht, englische Navigation und die Suche nach Wetterstandort im Settings Center wurden zusätzlich geprüft. |
+
+Die Vollständigkeitsprüfung für Alt-Tab und Taskleiste mit physischer Tastatur, gemischte DPI, Monitor-Hotplug, Standby, Narrator, Spotify, DWM-Vorschauen und die langfristige GPU-Spur bleiben offen. Die integrierte Implementierung erzeugt kein neues Widget-HWND. Die Browser- und Hardwaregrenzen früherer Phasen bleiben in ihren Abschnitten erhalten.
+
+### Leistung und Ressourcen
+
+Gleiche Profile bis auf Widget-Optionen und Schema. Nach Prozessstart wurde das Settings Center geschlossen. Verglichen wurden 30 Sekunden Leerlauf sowie 16 Durchläufe mit Übersicht, Weltuhr, Kalender und Rückweg. Der aktive Lauf enthielt zusätzlich echte Wetterabfragen, Temperaturdaten, einen Ein-Minuten-Timer und die Notizansicht. Idle-Samples mit `Get-Counter` meldeten für die gefundenen GPU-Engine-Instanzen des NexShell-Prozesses jeweils 0 %. Der Desktop Window Manager ist ein separater Prozess und die kurze Probe erfasst weder seine Kosten noch Spitzen bei Animationen.
+
+| Szenario | Working Set | Private Bytes | GDI / USER / Handles |
+| --- | ---: | ---: | ---: |
+| 0.5.1 nach 30 s Leerlauf | 195,4 MiB | 109,4 MiB | 82 / 50 / 968 |
+| 0.6.0 mit deaktivierten Widgets nach 30 s | 196,6 MiB | 110,1 MiB | 82 / 49 / 964 |
+| 0.6.0 mit aktivierten Widgets nach 30 s | 201,8 MiB | 120,8 MiB | 82 / 49 / 971 |
+| Nach Erstnutzung der vier Module | 253,9 MiB | 147,5 MiB | 85 / 55 / 1153 |
+| Nach 16 Modulwechsel-Zyklen | 269,2 MiB | 208,0 MiB | 83 / 55 / 1137 |
+| Nach weiteren 30 s Ruhe | 268,9 MiB | 164,2 MiB | 83 / 50 / 1114 |
+
+Der Idle-Lauf mit aktivierten Widgets verbrauchte zwischen den zwei Stichpunkten rund 63 ms Prozess-CPU. Die 16 Modulwechsel verbrauchten rund 6,5 s CPU-Zeit. Der Prozess hält weiter rund 54 MiB mehr privaten Commit als im Leerlauf mit aktivierten Widgets. GDI blieb nahe dem Startwert, USER und allgemeine Handles gingen nach Ende der Interaktionen zurück. Für eine Leckdiagnose fehlen längere Reihen, Vergleich anhand verwalteter und nativer Allokationen und DWM-/GPU-Framezeiten. Das Ziel von 150 MiB Working Set bleibt offen. Der Lauf erzwingt keine Collection und trimmt den Speicher nicht.
+
+Ein zweiter Lauf startete mit 30 Sekunden Leerlauf, schaltete 24-mal zwischen Widget-Übersicht, Weltuhr, Kalender und Medien und beobachtete 45 Sekunden Ruhe. Eine bestehende `dotnet-counters`-Installation erfasste den Managed Heap und den von der GC zugesicherten Speicher mit fünf Sekunden Auflösung. Der Heap nach letzter Collection lag im Anfangsbereich bei 2,5 MiB, stieg in der aktiven Serie kurz auf 18,0 MiB und lag in den letzten vier Proben bei 12,5 MiB. Der GC-Commit ging im gleichen Lauf von 7,1 auf zuletzt 32,5 MiB. Heap-Größe und private Bytes messen unterschiedliche Speicherbereiche.
+
+| Messpunkt des zweiten Laufs | Working Set | Private Bytes | GDI / USER / Handles |
+| --- | ---: | ---: | ---: |
+| 30 s Leerlauf | 203,5 MiB | 118,3 MiB | 82 / 47 / 967 |
+| 8 Zyklen | 246,6 MiB | 192,5 MiB | 84 / 56 / 1024 |
+| 16 Zyklen | 255,0 MiB | 200,1 MiB | 84 / 55 / 1019 |
+| 24 Zyklen | 248,0 MiB | 192,6 MiB | 82 / 57 / 1023 |
+| Weitere 45 s Ruhe | 247,7 MiB | 176,9 MiB | 82 / 49 / 1000 |
+
+Die maximal gemeldete Auslastung einer der 14 gefundenen GPU-Engine-Instanzen des Prozesses lag in den einzelnen Messfenstern zwischen 0 % und 0,004 %. Die Proben lagen zwischen den Zyklen und während der Ruhephase. Die GPU-Arbeit beim eigentlichen Übergang und im DWM bleibt damit offen. Der Prozess beendete sich am Ende dieser Messung regulär.
+
+Der Code verwendet einen Dispatcher-Impuls für alle Widgets. Solange weder eine Widget-Ansicht offen ist noch ein Fokus-Timer läuft, stoppt er. Der deaktivierte Wetterdienst verwendet keinen HTTP-Client. Der cachegestützte Forecast hält bis zu 48 Stundenwerte, sieben Tageszeilen und höchstens eine versionierte Datei von 192 KiB. Der ICS-Pfad besitzt eine feste Obergrenze von 1 MiB, die eigentlichen Kalenderdaten bleiben im Arbeitsspeicher. [Widget-Bericht](WIDGETS.md) · [Glas-Rendering](RENDERING_RESEARCH.md)
+
+## Lokale Vorschau 0.5.1 · Visual & UX Redesign
+
+Geprüft wurde der ungepackte WPF-Release auf Windows 11 Home Build 26300 mit .NET SDK 11.0.100 und .NET Desktop Runtime 10.0.15. Die Abnahme verwendet isolierte Profilordner und selbst erzeugte helle und dunkle Testhintergründe. Die Hintergrundbilder wurden in einem lokalen Testfenster dargestellt. Das Windows-Hintergrundbild wurde dabei nicht umgestellt.
+
+### Automatisierte Modelltests
+
+Der Release-Build mit `-warnaserror` lieferte 0 Warnungen und 0 Fehler. Der Runner bestand 47 von 47 Prüfungen. Vier neue Fälle prüfen den Hover-Zustandswechsel und das fixierte Modul, Abstandskurve und seitliches Packen, optische Kantenablenkung, Anpassung des alten Standardprofils und Erhalt persönlicher Werte. Plattformtests aus der Phase-5-Abnahme gelten weiterhin als historische Ergebnisse.
+
+### Tatsächliche Desktop-Prüfung
+
+| Szenario | Beobachtung |
+| --- | --- |
+| Sofortiges Hover | Expandiert bei der ersten Abfrage nach 60 ms. Eine Messung einschließlich UI Automation lag bei 67 ms. Verlassen änderte den Zielzustand innerhalb der Messprobe unter 100 ms. Erneutes Betreten während der Rückbewegung kehrte den Zustand um. |
+| Integrierte Module und Fokus | Ein unverändertes Island-HWND zeigte Notizen, Dateiablage, Zwischenablage und Aufgaben. Eine neue Notiz erhielt Windows-Tastaturfokus. Der Editor blieb beim Verlassen offen und speicherte den Testtext. **Zurück zur Island** gab den Vordergrundfokus ab. Bei einer ungespeicherten Aufgabe erschienen Abbrechen und Bestätigen innerhalb der Island. Abbrechen behielt den Editor und Bestätigen führte zurück. |
+| Dateiablage | Ein Testfenster stellte tatsächlich einen Windows-FileDrop bereit. Der Zug auf die Island öffnete ihre integrierte Drop-Zone. Die neue Referenz wurde gespeichert. |
+| Dock | UI Automation meldete vergrößerte Icon-Grenzen beim Hover. Die Bildschirmbilder zeigen die seitlichen Abstände und freien Windows-Symbole. |
+| Settings und Auto-Hide | Die Standardnavigation blendete Bildschirmdetails aus. Der Schalter für erweiterte Einstellungen machte die individuellen Bildschirmziele sichtbar. Das Einschalten von Auto-Hide zeigte den Dock-Griff. |
+| Hülle | Kompakte und erweiterte Geometrie, Notiztext, Dateiablage, Zwischenablage, Aufgaben, Einstellungen sowie Dock wurden für den direkten Vorher-Nachher-Vergleich aufgenommen. Die DWM-Probe ergab einen sichtbaren rechteckigen Ausschnitt. [Rendering-Untersuchung](RENDERING_RESEARCH.md) |
+
+Praktisch offen bleiben die vollständige erneute Abnahme mit aktiver Medienwiedergabe und System-HUD während der Texteingabe, Clipboard-Wiederherstellung mit echten Daten, Dock-DWM-Vorschau, Multi-Monitor-Misch-DPI, Hotplug und Narrator. Die Einstellungen und Datenmodelle dieser Funktionen werden durch den Runner abgedeckt, soweit sie Windows-unabhängig sind.
+
+### Ressourcenvergleich
+
+Werte am selben Desktop nach 30 Sekunden mit geschlossenem Settings Center. Der frühere Prozess war ein 0.5.0-Referenzbuild mit ausschließlich auf den isolierten Testprofilpfad angepasster Startkonfiguration. Der Redesign-Prozess durchlief danach 12 Zyklen mit Island öffnen, drei Modulen, Zurück und Settings öffnen bzw. schließen. Die Wiedergabe- und GPU-Frames wurden nicht instrumentiert. Working Set beinhaltet gemeinsam genutzte Seiten.
+
+| Szenario | Working Set | Private Bytes | GDI / USER / Handles |
+| --- | ---: | ---: | ---: |
+| 0.5.0, 30 Sekunden Leerlauf | 196,0 MiB | 109,5 MiB | 86 / 50 / 964 |
+| 0.5.1, 30 Sekunden Leerlauf | 198,6 MiB | 110,0 MiB | 86 / 51 / 964 |
+| Nach 12 Zyklen | 247,9 MiB | 203,4 MiB | 86 / 64 / 1002 |
+| Nach 20 Sekunden Abkühlzeit | 247,5 MiB | 126,4 MiB | 86 / 52 / 986 |
+
+Die zusätzliche Leerlauf-CPU-Zeit betrug in der Stichprobe rund 78 ms. Während der 12 Zyklen vergingen 18,2 Sekunden und der Prozess verbrauchte rund 7,8 Sekunden CPU-Zeit. Bei unveränderter Geometrie produziert das Material keine neuen Abtastungen. Die Dock-Animation meldet sich nach Beruhigung ab. GDI blieb stabil. Private Bytes sanken in der Ruhephase, der Working Set blieb erhöht. Die Stichproben zeigen keine belastbare Langzeitaussage zur GPU-Last oder zu Lecks. Das ursprüngliche Ziel von 150 MiB Working Set bleibt offen.
+
 ## Phase 5 · Productivity am 1. Dezember 2026
 
 Geprüft wurde der ungepackte Release-x64-Build auf Windows 11 Home Build 26300 mit .NET SDK 11.0.100 und .NET Desktop Runtime 10.0.15. Die zwei physischen Bildschirme liefen mit 1920 × 1080 und 1920 × 1200 Pixeln, beide bei 96 DPI.

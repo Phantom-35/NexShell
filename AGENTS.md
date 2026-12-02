@@ -1,8 +1,19 @@
 # Arbeit an NexShell
 
 - Lies vor Änderungen `docs/START.md`, `docs/PROJECT_STATUS.md` und die zur Aufgabe gehörenden Fachnotizen. Die Projektunterlagen enthalten die Entscheidungen und den Arbeitsstand für weitere Sitzungen.
-- Foundation bis Phase 5 sind umgesetzt. Beginne weitere Phasen nach ausdrücklicher Freigabe. Eigenständig getroffene technische Entscheidungen müssen begründet, überprüfbar und reversibel sein.
+- Foundation bis Phase 7 einschließlich Redesign 0.5.1 sowie die Phase-8-Vorschau sind lokal umgesetzt. Beginne weitere Phasen nach ausdrücklicher Freigabe. Eigenständig getroffene technische Entscheidungen müssen begründet, überprüfbar und reversibel sein.
 - Pflege die Markdown-Dateien in `docs/` zusammen mit den jeweiligen Projektänderungen. Bei Änderungen an Verhalten, Machbarkeit, Schnittstellen, Risiken oder Meilensteinen aktualisiere die betroffenen Fachnotizen und bei einem geänderten Arbeitsstand `docs/PROJECT_STATUS.md`. Neue dauerhafte Projektnotizen gehören in den Index `docs/START.md`. Verwende relative Markdown-Links und prüfe sie bei Umbenennungen.
 - Halte Entscheidungen mit Datum, Status, Gründen, Alternativen und Bedingungen für eine Neubewertung fest. Unterscheide dokumentierte API-Eigenschaften, lokale Beobachtungen und offene Annahmen. Verweise bei Testergebnissen auf Umgebung, Szenario und Ergebnis.
 - Bevorzuge projektlokale Werkzeuge. Hole vor systemweiten Installationen und vor irreversiblen, sicherheitskritischen oder weitreichenden Systemänderungen Zustimmung ein.
 - Verwende für Windows-Integration dokumentierte APIs, respektiere Rechte- und Fokusgrenzen und stelle Ressourcen bei Modulstopp oder Programmende frei. Halte die Produktgrenzen aus `docs/SECURITY.md` ein.
+
+## Verbindliche Oberflächenregeln
+
+- **Island First.** Neue Module und gewöhnliche Interaktionen nutzen die zusammenhängende Dynamic Island mit ihrer Navigation, Zustandsverwaltung, Materialdarstellung und größenabhängigen Ansichten.
+- **Dock Second.** App-Suche, laufende Fenster, Vorschauen, Overflow und appbezogene Aktionen gehören zur zusammenhängenden Dock-Oberfläche.
+- Neue Module erhalten keine sichtbaren Einzel-, Dialog- oder Pop-up-Fenster und keine eigenen Taskleisten- oder Alt-Tab-Einträge. Interne HWNDs und Composition-Elemente dürfen die gemeinsame Oberfläche unterstützen. Das Settings Center und technisch notwendige native Windows-Dialoge sind zulässige Ausnahmen. Weitere Abweichungen brauchen ausdrückliche Nutzerfreigabe.
+- Neutrales Liquid Glass, kompakte Informationshierarchie und sofortiger Beginn beider Hover-Übergänge gelten phasenübergreifend. Aktive Eingabe, Datei-Drops und absichtlich fixierte Ansichten bleiben geschützt. [Produktspezifikation](docs/PRODUCT_SPEC.md) · [Designsystem](docs/DESIGN_SYSTEM.md)
+
+- Phone Connect verwendet die bestehende Island-Hülle. Die Browseransicht auf dem Smartphone ist der ausdrücklich vorgesehene zweite Endpunkt. TLS-Vertrauen, Windows-Freigabe und einzeln bestätigte Sitzungsrechte sind Voraussetzungen für Transfers und Fernsteuerung. [Sicherheitsmodell](docs/PHONE_CONNECT_SECURITY.md)
+
+- Gaming- und Performance-Ansichten bleiben in der bestehenden Dynamic Island. Messungen sind passiv, lokal, zeitlich begrenzt und respektieren vorhandene Windows-Rechte. [Messquellen](docs/HARDWARE_MONITORING.md)

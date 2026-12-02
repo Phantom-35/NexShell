@@ -1,6 +1,27 @@
 # Technische Recherche
 
-Stand 2026-12-01. API-Dokumentation belegt die Schnittstellen. Beobachtungen aus lokalen Proben gelten für die hier genannte Umgebung.
+Stand 2026-12-02. API-Dokumentation belegt die Schnittstellen. Beobachtungen aus lokalen Proben gelten für die hier genannte Umgebung.
+
+## Erkenntnisse aus Phase 8
+
+- Gemeinsame PDH-Abfrage und DXGI-Adapter-LUID verbinden Windows-GPU-Engine und Speicherzähler mit der ausgewählten Hardware. DXGI-Prozessbudget und physische Kapazität sind eigenständige Größen.
+- Der optionale NVIDIA-Abfragepfad wurde auf einer RTX 4060 geprüft. Die Werte hängen vom Windows-Treiber ab. Live-ETW mit PresentMon 2.6.0 wurde für das Standardkonto abgewiesen. Die Capture-Laufzeit wird separat vom WPF-Dispatcher gehalten. [Quellen und Grenzen](HARDWARE_MONITORING.md)
+
+## Erkenntnisse aus Phase 7
+
+- Kestrel wird ohne Paketserver und mit nur einem gebundenen HTTPS-Endpunkt gestartet. HTTP mit gerahmten Requests und ablaufenden Attachments deckt Dateiübertragungen und kleine Steuerdaten ab. WebSocket und SignalR würden weitere dauerhafte Zustände hinzufügen. [Kestrel](https://learn.microsoft.com/en-us/aspnet/core/fundamentals/servers/kestrel?view=aspnetcore-10.0)
+- Windows Network List Manager kategorisiert Schnittstellen. Private Kategorie allein gibt keinen Rückschluss auf Firewall-Freigabe. Browservertrauen kann der lokale PC nicht für fremde Geräte einstellen. iOS vertraut manuell bereitgestellten Profilen für TLS nicht automatisch. [Windows-Netzwerkkategorien](https://learn.microsoft.com/en-us/windows/win32/api/netlistmgr/ne-netlistmgr-nlm_network_category) · [Apple](https://support.apple.com/en-ie/102390)
+- SendInput respektiert UIPI. Die Steuerung prüft die lokale Konsolensitzung und den Eingabedesktop. Die Präsentation ist auf eine ausgewählte PowerPoint-Bildschirmpräsentation begrenzt. [SendInput](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-sendinput) · [PowerPoint](https://support.microsoft.com/en-us/accessibility/powerpoint/use-keyboard-shortcuts-to-deliver-powerpoint-presentations)
+
+## Erkenntnisse aus Phase 6
+
+- Open-Meteo stellt HTTPS-Geocoding und Forecast ohne Schlüssel für nichtkommerzielle Nutzung bereit. Die Anbieterbedingungen führen für öffentliche Endpunkte unter 10.000 Abrufe pro Tag, 5.000 pro Stunde und 600 pro Minute auf. Kommerzielle Nutzung des Endpunkts braucht einen geeigneten kostenpflichtigen Tarif. Die Qualitätsanforderung wird lokal mit echten Daten für Berlin geprüft. Ein internationaler Modellvergleich steht aus. [Open-Meteo-Bedingungen](https://open-meteo.com/en/terms) · [Forecast](https://open-meteo.com/en/docs) · [Geocoding und GeoNames](https://open-meteo.com/en/docs/geocoding-api)
+- Lokale ICS-Dateien benötigen weder Konto noch Paket-Identität. Für den ungepackten Desktop-Build ist der Zugriff auf fremde Windows-Kalender nicht belegt. Microsoft führt `appointments` als Paket-Capability. Ical.Net übernimmt RFC-Strukturen und Wiederholungen. Ein eigener Parser wäre für DST, Ausnahmen und Zeitzonenregeln wartungsintensiver. [Microsoft Capabilities](https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/app-capability-declarations) · [RFC 5545](https://www.rfc-editor.org/rfc/rfc5545) · [Ical.Net](https://www.nuget.org/packages/Ical.Net/5.2.4)
+- Der Focus-Adapter verwendet explizit `GetTickCount64`. Die dokumentierte Win32-Zeitbasis zählt Schlaf und Ruhezustand mit und schützt die Semantik bei einem späteren Wechsel auf .NET 11. [Windows-Zeit](https://learn.microsoft.com/en-us/windows/win32/sysinfo/windows-time) · [Microsoft .NET 11](https://learn.microsoft.com/en-us/dotnet/core/compatibility/core-libraries/11/environment-tickcount-windows-behavior)
+
+## Erkenntnisse aus 0.5.1
+
+Die separate DWM-Backdrop-Probe lieferte auf dem passiven WPF-Overlay einen sichtbaren rechteckigen Ausschnitt. Die App verwendet eine individuell berechnete Abtastung des lokalen Desktop-Hintergrundbilds auf der animierten Form. [Rendering-Untersuchung](RENDERING_RESEARCH.md)
 
 ## Erkenntnisse aus Phase 5
 

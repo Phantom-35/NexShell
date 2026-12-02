@@ -16,7 +16,15 @@ Das ist der Einstieg in den Obsidian-Vault. [Projektstatus](PROJECT_STATUS.md) z
 | [Dynamic Notch](DYNAMIC_NOTCH.md) | Medien, Lautstärke, Energie, Zustandsprioritäten und Hardwaregrenzen |
 | [Customization und User Experience](CUSTOMIZATION.md) | Erscheinungsbild, Profile, globale Kürzel, Sprache und unabhängige Bildschirmwahl |
 | [Productivity](PRODUCTIVITY.md) | Dateiablage, Clipboard-Datenschutz, Notizen, Aufgaben, Erinnerung und lokale Daten |
+| [Integrated Widgets](WIDGETS.md) | Island First, Wetter, ICS-Agenda, Weltuhren, Fokus und Datenschutz |
+| [Phone Connect](PHONE_CONNECT.md) | Lokaler HTTPS-Server, Kopplung, Dateien und Fernsteuerung |
+| [Phone Connect · Sicherheit](PHONE_CONNECT_SECURITY.md) | Vertrauensgrenzen, Zertifikate, Dateifreigabe und Threat Model |
+| [Changelog](../CHANGELOG.md) | Versionsverlauf und Vorschauen |
+| [Gaming und Performance](GAMING.md) | Gaming-Modus, Island, Vollbild und Messsitzungen |
+| [Hardware-Monitoring](HARDWARE_MONITORING.md) | Sensorquellen, PresentMon, Frametime und Statistik |
 | [Feature-Matrix](FEATURE_MATRIX.md) | Machbarkeit, Abhängigkeiten und Umfang je Funktion |
+| [Visual & UX Redesign](VISUAL_REDESIGN.md) | Version 0.5.1, Bedienung und lokale Abnahme |
+| [Rendering-Untersuchung](RENDERING_RESEARCH.md) | Fenster-Backdrop, optisches Modell, Fallbacks und Grenzen |
 | [Designsystem](DESIGN_SYSTEM.md) | Farben, Layout, Interaktion und Barrierefreiheit |
 | [Technische Recherche](TECHNICAL_RESEARCH.md) | Umgebung, Stack-Vergleich, Windows-APIs und Machbarkeitsproben |
 | [Sicherheit und Datenschutz](SECURITY.md) | Datenflüsse, Schutzmaßnahmen und Freigabekriterien |

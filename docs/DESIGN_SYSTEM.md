@@ -2,7 +2,25 @@
 
 Notch und Dock teilen eine ruhige, kompakte Formensprache. Die Notch hebt einen Inhalt hervor, das Dock stellt viele gleichrangige Ziele bereit. Das Settings Center nutzt lesbare Beschriftungen, konsistente Abstände und Statusmeldungen direkt an der jeweiligen Einstellung.
 
-## Design Tokens
+## 0.5.1 · Graphit und Silber
+
+Neutral ist der Standardakzent. Graphit, gebrochenes Weiß und leichte Silbertöne dominieren Flächen und Bedienelemente. App-Icons und Cover behalten ihre Farben. Die Island bildet eine durchgehende optische Hülle. Ein Radius mit beleuchtetem Rand und unterschiedlicher Materialstärke fasst die App-Module zusammen. Am Dock liegen Symbole frei auf einer gemeinsamen Fläche. Selten benötigte Regler werden aufgeklappt. [Redesign](VISUAL_REDESIGN.md) · [Rendering](RENDERING_RESEARCH.md)
+
+## Integrierte Module
+
+Island First und Dock Second sind UI-Verträge. Widgets teilen die Glasschicht, den Header, die Bewegungsoptionen und den Rückweg zur Medienansicht. Eine flache Liste führt zu Ansichten mit gruppiertem Kalendertext, tabellarischen Weltzeiten, kompakten Wetterzeilen und einem fokussierten Timer mit Fortschrittsanzeige. Die Höhen folgen dem Inhalt innerhalb definierter Grenzen. Längere Listen scrollen in derselben Hülle. Farben kommen aus den vorhandenen Rollen. Aktive Medien und Timer können im kompakten Header nebeneinander erscheinen.
+
+Neue App- und Fensterfunktionen nutzen die zusammenhängende Dock-Ansicht. Neue Modulfenster und eigenständige Pop-ups erfordern ausdrückliche Freigabe. Settings Center und notwendige native Systemdialoge sind Ausnahmen. Unmittelbares Hover gilt in beide Richtungen. Eingabefelder und Datei-Drops halten die laufende Interaktion. [Produktspezifikation](PRODUCT_SPEC.md) · [Widgets](WIDGETS.md)
+
+## Gaming und Performance
+
+Die kompakte Gaming-Island zeigt bis zu drei tabellarisch gesetzte Messwerte mit fester Breite. Die erweiterte Ansicht nutzt eine flache Hierarchie mit einem Graphen, CPU/GPU/RAM/VRAM und optionalen Sensordetails. Messlücken bleiben leer. Die Hülle folgt weiterhin der unmittelbaren Hover- und Bewegungslogik. Dock Second gilt für App- und Fensteraktionen. [Gaming](GAMING.md)
+
+## Phone Connect
+
+QR-Code, Vergleichscode, Rechte, Übertragungen und Verbindungsabbruch verwenden den bestehenden Island-Host. Der QR-Code behält eine helle Ruhezone. Ein verbundener Telefonstatus bleibt eine kurze Zeile im kompakten Header. Datei-Angebote und Status wachsen im Detailbereich. Die mobile Seite nutzt denselben neutralen Ton, Systemtypografie, Safe Areas und große Touch-Ziele. [Phone Connect](PHONE_CONNECT.md)
+
+## Historische Basiswerte aus Phase 5
 
 WPF-Ressourcen teilen die Rollen zwischen Settings Center, Dynamic Notch und Smart Dock. Die Tabelle zeigt die Basiswerte der hellen und dunklen Palette.
 
@@ -28,7 +46,7 @@ WPF-Ressourcen teilen die Rollen zwischen Settings Center, Dynamic Notch und Sma
 - Die Notch beginnt einen neuen Größenübergang am sichtbaren Zwischenwert. Dock-Hover vergrößert das Symbol und seine unmittelbaren Nachbarn. Auto-Hide blendet den Wechsel zwischen Griff und Dock ein. Windows-Clientanimationen, Kontrastdesign, reduzierte Bewegung und die NexShell-Bewegungsoption bestimmen, ob Übergänge laufen. Die Geschwindigkeit skaliert die Dauer. Menüs und Vorschauen öffnen unmittelbar.
 - Bei deaktivierten oder nicht verfügbaren Aktionen erscheinen Ursache und gegebenenfalls ein verständlicher nächster Schritt. Fehler werden durch Text oder Symbol und Text erkennbar.
 
-## Produktivitätsfenster
+## Produktivitätsansichten aus Phase 5
 
 - Die erweiterte Notch führt aktive Module in einer schmalen Aktionsreihe. Beim Dateidrag übernimmt die Drop-Zone temporär den Innenbereich. Der kompakte Kopf zeigt eine kleine Ablagezahl nur bei abgelegten Dateien und ohne konkurrierenden Hinweis.
 - Das aktivierbare Fenster verwendet dieselben Rollen für Oberfläche, Akzent, Fokus, Typografie und Textgröße. Liste und Detailansicht teilen den Platz. Eine Textsuche filtert die Liste. Tastaturnutzer können Einträge auswählen, Aktionen auslösen und mit Esc schließen. Der Notizeditor erhält bei einer bewusst neu erstellten Notiz den Fokus.

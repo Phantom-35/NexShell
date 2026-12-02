@@ -142,21 +142,26 @@ public sealed class MediaSessions(Action<Action> post) : IDisposable
         try
         {
             var playback = entry.Session.GetPlaybackInfo();
-            entry.Status = playback.PlaybackStatus switch
+            entry.Status = playback?.PlaybackStatus switch
             {
                 NativePlayback.Playing => Playback.Playing, NativePlayback.Paused => Playback.Paused,
                 NativePlayback.Stopped or NativePlayback.Closed => Playback.Stopped, _ => Playback.Unknown
             };
-            var controls = playback.Controls;
             entry.Controls = MediaControls.None;
-            if (controls.IsPlayEnabled) entry.Controls |= MediaControls.Play;
-            if (controls.IsPauseEnabled) entry.Controls |= MediaControls.Pause;
-            if (controls.IsPreviousEnabled) entry.Controls |= MediaControls.Previous;
-            if (controls.IsNextEnabled) entry.Controls |= MediaControls.Next;
-            if (controls.IsPlaybackPositionEnabled) entry.Controls |= MediaControls.Seek;
-            var timeline = entry.Session.GetTimelineProperties();
-            entry.Timeline = new(timeline.StartTime, timeline.EndTime, timeline.Position, timeline.MinSeekTime,
-                timeline.MaxSeekTime, timeline.LastUpdatedTime, playback.PlaybackRate ?? 1);
+            entry.Timeline = null;
+            if (playback is null) return;
+
+            if (playback.Controls is { } controls)
+            {
+                if (controls.IsPlayEnabled) entry.Controls |= MediaControls.Play;
+                if (controls.IsPauseEnabled) entry.Controls |= MediaControls.Pause;
+                if (controls.IsPreviousEnabled) entry.Controls |= MediaControls.Previous;
+                if (controls.IsNextEnabled) entry.Controls |= MediaControls.Next;
+                if (controls.IsPlaybackPositionEnabled) entry.Controls |= MediaControls.Seek;
+            }
+            if (entry.Session.GetTimelineProperties() is { } timeline)
+                entry.Timeline = new(timeline.StartTime, timeline.EndTime, timeline.Position, timeline.MinSeekTime,
+                    timeline.MaxSeekTime, timeline.LastUpdatedTime, playback.PlaybackRate ?? 1);
         }
         catch (Exception ex) when (IsWindowsError(ex))
         {
@@ -245,6 +250,8 @@ public sealed class MediaSessions(Action<Action> post) : IDisposable
             var session = target.Session;
             var operation = action switch
             {
+                MediaAction.Play when target.Controls.HasFlag(MediaControls.Play) => session.TryPlayAsync(),
+                MediaAction.Pause when target.Controls.HasFlag(MediaControls.Pause) => session.TryPauseAsync(),
                 MediaAction.Toggle when target.Status == Playback.Playing && target.Controls.HasFlag(MediaControls.Pause) => session.TryPauseAsync(),
                 MediaAction.Toggle when target.Status != Playback.Playing && target.Controls.HasFlag(MediaControls.Play) => session.TryPlayAsync(),
                 MediaAction.Previous when target.Controls.HasFlag(MediaControls.Previous) => session.TrySkipPreviousAsync(),

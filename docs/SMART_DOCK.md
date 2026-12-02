@@ -2,6 +2,8 @@
 
 **Stand 2026-12-01 · Windows 11 x64**
 
+Seit 0.5.1 nutzt das Dock eine kontinuierliche Entfernungskurve und eine zusammenhängende Glasfläche. [Redesign](VISUAL_REDESIGN.md)
+
 ## Bedienung
 
 - Die Lupe, der Eintrag **App-Suche öffnen** im Tray und die Smart-Dock-Einstellungen öffnen den App-Katalog. Tippe einen App-Namen ein und drücke Enter zum Starten. **Nur laufende Apps** zeigt die Fenstergruppen, die Windows auf dem aktuellen Desktop meldet. **Aktualisieren** liest Windows-Apps erneut ein.
