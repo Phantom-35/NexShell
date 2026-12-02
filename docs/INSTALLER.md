@@ -1,6 +1,6 @@
 # NexShell installieren und entfernen
 
-Das Beta-Paket heißt **NexShell-Setup-0.10.0-x64.exe**. Es installiert unter Windows 11 x64 ab Build 26100 für das aktuelle Konto nach **%LOCALAPPDATA%/Programs/NexShell**. Es bündelt WPF, .NET und ASP.NET Core und benötigt für den normalen Start ein Windows-Benutzerkonto. Startmenü-Eintrag ist Standard. Desktop-Verknüpfung und Start nach der Installation sind optional. Autostart wird im Settings Center ausgewählt. [Anleitung](USER_GUIDE.md)
+Das Beta-Paket heißt **NexShell-Setup-0.10.1-x64.exe**. Es installiert unter Windows 11 x64 ab Build 26100 für das aktuelle Konto nach **%LOCALAPPDATA%/Programs/NexShell**. Es bündelt WPF, .NET und ASP.NET Core und benötigt für den normalen Start ein Windows-Benutzerkonto. Startmenü-Eintrag ist Standard. Desktop-Verknüpfung und Start nach der Installation sind optional. Autostart wird im Settings Center ausgewählt. [Anleitung](USER_GUIDE.md)
 
 Das Setup verwendet eine konstante AppId, kontrolliert laufende Prozesse und blockiert die Installation eines älteren Pakets über eine neuere Programmversion. Vor Upgrade und Deinstallation NexShell über den Infobereich beenden. Das Programm speichert Änderungen, meldet Windows-Benachrichtigungen ab und gibt den Setup-Mutex zuletzt frei. Der Installer verwendet die Wiederherstellung und Uninstall-Verwaltung von Inno Setup.
 
