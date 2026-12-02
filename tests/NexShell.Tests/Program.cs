@@ -70,7 +70,12 @@ using NexShell.Core;
     ("PresentMon rows isolate process, track swapchain, and reject malformed values", GamingTests.Rows),
     ("Frame averages and slowest percentile require sufficient samples", GamingTests.Frames),
     ("Bounded histories, benchmark summary, and warning hysteresis", GamingTests.Session),
-    ("Gaming alerts preserve higher-priority requests and file drops", GamingTests.Priority)
+    ("Gaming alerts preserve higher-priority requests and file drops", GamingTests.Priority),
+    ("Privacy defaults, microphone shortcut and profile exclusion", PrivacyTests.Defaults),
+    ("Stream confirmation expires and does not override active interaction", PrivacyTests.Confirmations),
+    ("RTSS snapshots match the process, validate bounds and expire", PrivacyTests.Frames),
+    ("Live chat constrains identifiers, normalizes Unicode and deduplicates messages", PrivacyTests.Chat),
+    ("OBS v5 loopback authenticates and confirms record, scene and audio requests", PrivacyTests.Obs)
 ];
 
 int failures = 0;
@@ -641,7 +646,7 @@ static void ProductivityMigration() => WithStore((folder, store) =>
     Equal(false, settings.Productivity.Clipboard);
     Equal(false, settings.Productivity.KeepClipboard);
     Equal(true, settings.Productivity.Shelf && settings.Productivity.Notes && settings.Productivity.Tasks);
-    Equal(new Shortcut(ShortcutAction.Search, ShortcutModifiers.Control, 'J'), settings.Shortcuts.Single());
+    Equal(new Shortcut(ShortcutAction.Search, ShortcutModifiers.Control, 'J'), settings.Shortcuts.Single(item => item.Action == ShortcutAction.Search));
     store.Save(settings with { Productivity = settings.Productivity with { Clipboard = true, ClipboardHours = 999 } });
     Equal(168, store.Load().Value.Productivity.ClipboardHours);
     var applied = AppearanceProfile.Capture("Sample", new()).Apply(store.Load().Value);

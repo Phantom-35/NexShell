@@ -22,6 +22,8 @@ Stand 2026-12-02. Die lokale Vorschau 0.8.0 ergänzt passives Monitoring innerha
 
 Wähle unter **Performance-Quellen und Verlauf → PresentMon auswählen** die offizielle x64-Konsolen-EXE aus dem Release **2.6.0**. Die App startet eine isolierte Kopie der anhand ihrer SHA-256-Prüfsumme verifizierten Datei. Sie verarbeitet die Konsolenausgabe im Speicher. NexShell lädt die EXE nicht selbst und verändert weder Gruppenmitgliedschaft noch Prozessrechte. Wenn Windows ETW verweigert, funktionieren die Hardwaremessungen weiter und die Frame-Ansicht bleibt unverfügbar. [PresentMon 2.6.0](https://github.com/GameTechDev/PresentMon/releases/tag/v2.6.0) · [Quellen und Formeln](HARDWARE_MONITORING.md)
 
+Seit 0.9.0 bietet **Performance-Quellen und Verlauf → FPS-Datenquelle** die Optionen Automatisch, PresentMon und RTSS. RTSS braucht eine bereits laufende, für das Spiel konfigurierte Installation. Die automatische Auswahl verwendet belastbare PresentMon-Daten, ansonsten frische RTSS-Werte für denselben aktiven Prozess. Ohne aktuelle Quelle bleibt FPS unbekannt. [RTSS-Grenzen](HARDWARE_MONITORING.md#rtss-ab-090)
+
 ## Prioritäten und Grenzen
 
 Gaming überlagert keine aktive Notiz, Datei-Drop-Zone oder Phone-Connect-Bestätigung. Ein normaler Hardwaremesswert ändert weder Position noch Fokus. Fokus-Timer und Phone-Status bleiben im Kopf erreichbar. Temporäre Hinweise verwenden die bestehende zentrale Priorisierung. Die RAM- und VRAM-Hinweise sind optional, beginnen nach acht Sekunden anhaltendem Druck und haben getrennte Erholungsgrenzen sowie mindestens 90 Sekunden Pause zwischen Wiederholungen. Die Grenzwerte sind Richtwerte. Es gibt keine Warnung allein aus einer nicht verfügbaren Temperatur.

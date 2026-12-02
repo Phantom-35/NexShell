@@ -11,6 +11,7 @@ public sealed class DesktopSignals : IDisposable
     public event Action? TimeChanged;
     public event Action? Resumed;
     public event Action? Suspending;
+    public event Action? SessionLocked;
 
     public DesktopSignals()
     {
@@ -19,6 +20,7 @@ public sealed class DesktopSignals : IDisposable
         SystemEvents.UserPreferenceChanged += UserPreferenceChanged;
         SystemEvents.TimeChanged += SystemTimeChanged;
         SystemEvents.PowerModeChanged += PowerModeChanged;
+        SystemEvents.SessionSwitch += SessionSwitch;
     }
 
     public bool IsDark
@@ -46,6 +48,12 @@ public sealed class DesktopSignals : IDisposable
         if (e.Mode == PowerModes.Resume) Resumed?.Invoke();
         else if (e.Mode == PowerModes.Suspend) Suspending?.Invoke();
     }
+    private void SessionSwitch(object sender, SessionSwitchEventArgs e)
+    {
+        if (e.Reason is SessionSwitchReason.SessionLock or SessionSwitchReason.SessionLogoff
+            or SessionSwitchReason.ConsoleDisconnect or SessionSwitchReason.RemoteDisconnect) SessionLocked?.Invoke();
+    }
+
     private void ColorsChanged(UISettings sender, object args) => AppearanceChanged?.Invoke();
 
     private void UserPreferenceChanged(object sender, UserPreferenceChangedEventArgs e)
@@ -62,5 +70,6 @@ public sealed class DesktopSignals : IDisposable
         SystemEvents.UserPreferenceChanged -= UserPreferenceChanged;
         SystemEvents.TimeChanged -= SystemTimeChanged;
         SystemEvents.PowerModeChanged -= PowerModeChanged;
+        SystemEvents.SessionSwitch -= SessionSwitch;
     }
 }

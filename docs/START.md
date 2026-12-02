@@ -20,6 +20,10 @@ Das ist der Einstieg in den Obsidian-Vault. [Projektstatus](PROJECT_STATUS.md) z
 | [Phone Connect](PHONE_CONNECT.md) | Lokaler HTTPS-Server, Kopplung, Dateien und Fernsteuerung |
 | [Phone Connect · Sicherheit](PHONE_CONNECT_SECURITY.md) | Vertrauensgrenzen, Zertifikate, Dateifreigabe und Threat Model |
 | [Changelog](../CHANGELOG.md) | Versionsverlauf und Vorschauen |
+| [Datenschutz](PRIVACY.md) | Mikrofon, Kamera, bestätigte Statusquellen und Windows-Grenzen |
+| [Streaming](STREAMING.md) | Island-Navigation, Status und Streaming-Bedienung |
+| [OBS](OBS_INTEGRATION.md) | Lokales WebSocket, DPAPI und bestätigte Aktionen |
+| [Livechat](CHAT_INTEGRATIONS.md) | Autorisierte Twitch- und YouTube-APIs |
 | [Gaming und Performance](GAMING.md) | Gaming-Modus, Island, Vollbild und Messsitzungen |
 | [Hardware-Monitoring](HARDWARE_MONITORING.md) | Sensorquellen, PresentMon, Frametime und Statistik |
 | [Feature-Matrix](FEATURE_MATRIX.md) | Machbarkeit, Abhängigkeiten und Umfang je Funktion |

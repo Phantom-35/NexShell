@@ -14,6 +14,7 @@ Aufwände sind grobe Planungsgrößen für eine Person in konzentrierten Arbeits
 | **6 · Integrated Widgets** | Wetter, ICS-Agenda, Weltuhren und Fokus-Timer in der Island | Lokale Vorschau 0.6.0 | Release und Desktop-Nachweise im [Widget-Bericht](WIDGETS.md). |
 | **7 · Phone Connect** | Privates lokales HTTPS, Kopplung, Dateitransfer und begrenzte Steuerung | Lokale Vorschau 0.7.0 | Echte Smartphone- und PowerPoint-Abnahme offen. [Phone Connect](PHONE_CONNECT.md) |
 | **8 · Gaming und Performance** | Hardware, Gaming-Island, optionale Present-Daten, Verlauf und Sitzungen | Lokale Vorschau 0.8.0 | Live-ETW, tatsächlicher Frame-Einfluss und Hardware-Matrix bleiben offen. [Gaming](GAMING.md) |
+| **9 · Privacy und Streaming** | Mikrofon, Kamera, OBS, lesender Livechat, RTSS und Speicherreihe | Entwicklungsvorschau 0.9.0 | Reale Phase-9-Hardware-, Spiel- und externe Chat-Abnahmen offen. [Tests](TESTING.md) |
 | **Später · Veröffentlichung** | Signiertes Paket, Update- und Deinstallationspfad, Leistungs- und Kompatibilitätsabnahme | 8–15 Tage | Installation, Updates, Rückweg und Deinstallation auf einem frischen Testsystem verifizieren. |
 
 ## Gelieferte Phase 1
@@ -28,6 +29,6 @@ Phase 2 erweitert das bestehende Dock zu App-Launcher und Fensterverwaltung. Die
 
 ## Nächste Freigabe
 
-Die Nutzerabnahme von 0.8.0 und eine mögliche Freigabe zur Veröffentlichung stehen aus. Phone Connect benötigt weiterhin iPhone/Safari, Android/Chrome, PowerPoint und Tests zu Netz- und Sitzungswechseln. Phase 9, OBS, ein signiertes Paket und weitere Integrationen werden separat freigegeben. Island First und Dock Second gelten auch für Folgeschritte. Spotify, Notebook-Hardware, Standby, reale Misch-DPI-Wechsel, Monitor-Hotplug, Narrator und Sonderfälle von Vollbild bleiben für die erweiterte Desktop-Abnahme offen. [Projektstatus](PROJECT_STATUS.md)
+Die Nutzerabnahme der Entwicklungsvorschau 0.9.0 steht aus. Phone Connect benötigt weiterhin iPhone/Safari, Android/Chrome, PowerPoint und Tests zu Netz- und Sitzungswechseln. Reale OBS-, Chat-, Mikrofon-, Kamera- und FPS-Nachweise sowie weitere Speicheranalyse bleiben offen. Island First und Dock Second gelten dauerhaft. Phase 10 wird separat freigegeben. [Projektstatus](PROJECT_STATUS.md)
 
 [Feature-Matrix](FEATURE_MATRIX.md) · [Technische Recherche](TECHNICAL_RESEARCH.md)

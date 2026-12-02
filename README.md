@@ -2,11 +2,11 @@
 
 NexShell erweitert den Windows-11-Desktop um zwei unabhängig nutzbare Oberflächen. Die **Dynamic Notch** zeigt Medien und Systemhinweise und öffnet Dateiablage, Notizen, Aufgaben sowie den optionalen Zwischenablageverlauf. Die erweiterte Island integriert auch Wetter, Kalender, Weltuhren und einen Fokus-Timer. Das **Smart Dock** sucht und startet Windows-Apps und verwaltet Fenster. Im **Settings Center** lassen sich Darstellung, Bildschirmwahl, Tastenkürzel und Module einstellen.
 
-**Stand am 2. Dezember 2026.** Die lokale Vorschau 0.8.0 ergänzt Gaming und Performance auf Basis von Phone Connect, Widgets und Redesign. Der veröffentlichte Stand bleibt 0.5.0. Zielsystem ist Windows 11 x64 ab Build 26100. [Öffentliches GitHub-Repository](https://github.com/Phantom-35/NexShell)
+**Stand am 2. Dezember 2026.** Die Vorschau 0.9.0 ergänzt Datenschutz, Streaming und alternative FPS-Quellen auf Basis des auf main gesicherten Stands 0.8.0. Zielsystem ist Windows 11 x64 ab Build 26100. [Öffentliches GitHub-Repository](https://github.com/Phantom-35/NexShell)
 
 ## Vorschau mit getrenntem Profil
 
-Beende zuerst eine laufende NexShell-Instanz über das Tray. Der unten beschriebene Release-Build lässt sich anschließend mit `pwsh -File scripts/Start-Preview.ps1` starten. Die Vorschau speichert Einstellungen und Testdaten in einem separaten Profil unter `%LOCALAPPDATA%/NexShell-Preview-0.8.0/`.
+Beende zuerst eine laufende NexShell-Instanz über das Tray. Der unten beschriebene Release-Build lässt sich anschließend mit `pwsh -File scripts/Start-Preview.ps1` starten. Die Vorschau speichert Einstellungen und Testdaten in einem separaten Profil unter `%LOCALAPPDATA%/NexShell-Preview-0.9.0/`.
 
 ## Lokal bauen und starten
 
@@ -41,7 +41,11 @@ dotnet publish src/NexShell.Desktop/NexShell.Desktop.csproj -c Release -r win-x6
 
 ## Gaming und Performance öffnen
 
-Aktiviere die Funktion unter **Produktivität → Gaming und Performance**. Öffne anschließend **Performance** in der erweiterten Island. Die Hardwaremessung benötigt keine separate Installation. Für FPS kannst du die offizielle PresentMon-Konsolenfassung 2.6.0 auswählen. Der Live-Pfad verwendet nur vorhandene Windows-ETW-Rechte. [Gaming](docs/GAMING.md) · [Messquellen](docs/HARDWARE_MONITORING.md)
+Aktiviere die Funktion unter **Produktivität → Gaming und Performance**. Öffne anschließend **Performance** in der erweiterten Island. Die Hardwaremessung benötigt keine separate Installation. Für Spiel-FPS kannst du die offizielle PresentMon-Konsolenfassung 2.6.0 auswählen oder aktuelle Daten einer bereits laufenden, passenden RTSS-Installation lesen. [Gaming](docs/GAMING.md) · [Messquellen](docs/HARDWARE_MONITORING.md)
+
+## Datenschutz und Streaming
+
+Aktiviere die gewünschten Funktionen unter **Produktivität → Datenschutz und Streaming**. **Privat** öffnet die Ansicht in der Island. **Ctrl + Alt + M** schaltet den Windows-Standardaufnahme-Endpunkt stumm. Kamera und OBS-Verbindung starten auf ausdrückliche Aktion im Panel. Chat-Verbindungen brauchen eine eigene autorisierte API-Konfiguration. [Datenschutz](docs/PRIVACY.md) · [Streaming](docs/STREAMING.md) · [OBS](docs/OBS_INTEGRATION.md) · [Livechat](docs/CHAT_INTEGRATIONS.md)
 
 ## Projektdokumentation
 

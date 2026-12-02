@@ -12,6 +12,10 @@ Island First und Dock Second sind UI-Verträge. Widgets teilen die Glasschicht, 
 
 Neue App- und Fensterfunktionen nutzen die zusammenhängende Dock-Ansicht. Neue Modulfenster und eigenständige Pop-ups erfordern ausdrückliche Freigabe. Settings Center und notwendige native Systemdialoge sind Ausnahmen. Unmittelbares Hover gilt in beide Richtungen. Eingabefelder und Datei-Drops halten die laufende Interaktion. [Produktspezifikation](PRODUCT_SPEC.md) · [Widgets](WIDGETS.md)
 
+## Datenschutz und Streaming
+
+**Privat** nutzt die bestehende Island-Navigation. Datenschutz, Kamera, OBS und Chat bleiben getrennte Unteransichten derselben Glashülle. Die kompakte Statusfarbe kennzeichnet nur bestätigte OBS-Aktivität. Die Vorschau zeigt einen klaren lokalen Kamerastatus und eine Stopptaste. OBS-Bestätigungen liegen im Modul und fokussieren keine andere Anwendung. [Streaming](STREAMING.md)
+
 ## Gaming und Performance
 
 Die kompakte Gaming-Island zeigt bis zu drei tabellarisch gesetzte Messwerte mit fester Breite. Die erweiterte Ansicht nutzt eine flache Hierarchie mit einem Graphen, CPU/GPU/RAM/VRAM und optionalen Sensordetails. Messlücken bleiben leer. Die Hülle folgt weiterhin der unmittelbaren Hover- und Bewegungslogik. Dock Second gilt für App- und Fensteraktionen. [Gaming](GAMING.md)

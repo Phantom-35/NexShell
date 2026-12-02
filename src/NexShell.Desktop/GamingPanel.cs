@@ -101,8 +101,7 @@ internal sealed class GamingPanel : UserControl, IDisposable
         _session.Content = Ui.Text(_work.Measuring ? "Messung beenden" : "Messung starten");
         _title.Text = _work.Target?.Name is { } name ? Ui.Format("Performance · {0}", name) : "Performance";
         _capture.Text = Ui.Text(_work.CaptureLabel);
-        _details.Text = frames is null ? "— FPS     ·     — ms     ·     1% Low —"
-            : $"{frames.AverageFps:N0} FPS     ·     {frames.LastMilliseconds:N1} ms     ·     1% Low {Numeric(frames.LowOnePercent)}";
+        _details.Text = $"{Numeric(_work.Fps, " FPS")}     ·     {Numeric(_work.FrameMilliseconds, " ms")}     ·     1% Low {Numeric(frames?.LowOnePercent)}";
         var history = _work.History;
         var values = _metric switch
         {

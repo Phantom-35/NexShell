@@ -317,7 +317,7 @@ public partial class SettingsWindow
         ShortcutAction.NewNote => "Neue Notiz", ShortcutAction.Tasks => "Aufgaben öffnen",
         ShortcutAction.Widgets => "Widgets öffnen", ShortcutAction.WidgetCalendar => "Kalender öffnen",
         ShortcutAction.WidgetFocus => "Fokus-Timer öffnen", ShortcutAction.ToggleFocus => "Fokus-Timer starten oder pausieren",
-        ShortcutAction.Performance => "Performance öffnen", ShortcutAction.Gaming => "Gaming umschalten", _ => "Messung starten oder beenden"
+        ShortcutAction.Performance => "Performance öffnen", ShortcutAction.Gaming => "Gaming umschalten", ShortcutAction.Microphone => "Mikrofon umschalten", _ => "Messung starten oder beenden"
     };
 
     private static string FormatShortcut(Shortcut shortcut)

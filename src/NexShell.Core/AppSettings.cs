@@ -5,7 +5,7 @@ public enum AccentTone { Jade, Blue, Lilac, Coral, Amber, Neutral }
 
 public sealed record AppSettings
 {
-    public const int CurrentVersion = 9;
+    public const int CurrentVersion = 10;
     public const int MinScale = 80;
     public const int MaxScale = 140;
     public const int MaxPins = 32;
@@ -37,6 +37,7 @@ public sealed record AppSettings
     public string? NotchMonitorId { get; init; }
     public string? DockMonitorId { get; init; }
     public Customization Customization { get; init; } = new();
+    public PrivacyOptions Privacy { get; init; } = new();
     public GamingOptions Gaming { get; init; } = new();
     public PhoneOptions Phone { get; init; } = new();
     public WidgetOptions Widgets { get; init; } = new();
@@ -68,6 +69,7 @@ public sealed record AppSettings
         NotchMonitorId = OverlayPlacement.NormalizeMonitor(NotchMonitorId),
         DockMonitorId = OverlayPlacement.NormalizeMonitor(DockMonitorId),
         Customization = (Customization ?? new()).Normalize(),
+        Privacy = (Privacy ?? new()).Normalize(),
         Gaming = (Gaming ?? new()).Normalize(),
         Phone = (Phone ?? new()).Normalize(),
         Widgets = (Widgets ?? new()).Normalize(),

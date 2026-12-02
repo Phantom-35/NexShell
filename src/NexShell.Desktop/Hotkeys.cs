@@ -93,6 +93,7 @@ internal sealed class Hotkeys(Action<ShortcutAction> invoke) : IDisposable
         ShortcutAction.Notes or ShortcutAction.NewNote => settings.ShowNotch && settings.Productivity.Notes,
         ShortcutAction.Tasks => settings.ShowNotch && settings.Productivity.Tasks,
         ShortcutAction.Performance or ShortcutAction.Measure => settings.ShowNotch && (settings.Gaming.Monitor || settings.Gaming.Gaming),
+        ShortcutAction.Microphone => settings.Privacy.Microphone,
         ShortcutAction.Gaming => settings.ShowNotch && settings.Gaming.Gaming,
         ShortcutAction.Widgets => settings.ShowNotch && settings.Widgets.Shows(WidgetView.Overview),
         ShortcutAction.WidgetCalendar => settings.ShowNotch && settings.Widgets.Shows(WidgetView.Calendar),

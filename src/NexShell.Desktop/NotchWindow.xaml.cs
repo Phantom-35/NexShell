@@ -28,6 +28,8 @@ public partial class NotchWindow : OverlayWindow
     private WidgetPanel? _widgetPanel;
     private PhonePanel? _phonePanel;
     private GamingPanel? _gamingPanel;
+    private PrivacyPanel? _privacyPanel;
+    private bool _privacyStatus;
     private GamingWorkspace? _gamingWork;
     private bool _gamingCompact;
     private bool _showSources;
@@ -55,8 +57,10 @@ public partial class NotchWindow : OverlayWindow
     internal ProductivityModule? Module => _panel?.Module;
     internal WidgetView? Widget => _widgetPanel?.View;
     internal bool PhoneOpen => _phonePanel is not null;
+    internal bool PrivacyOpen => _privacyPanel is not null;
+    internal event Action? PrivacyRequested;
     internal bool GamingOpen => _gamingPanel is not null;
-    internal bool HasModule => _panel is not null || _widgetPanel is not null || PhoneOpen || GamingOpen;
+    internal bool HasModule => _panel is not null || _widgetPanel is not null || PhoneOpen || GamingOpen || PrivacyOpen;
     internal event Action? GamingRequested;
     internal event Action? PhoneRequested;
     internal event Action<WidgetView>? WidgetRequested;
@@ -167,7 +171,7 @@ public partial class NotchWindow : OverlayWindow
 
     internal void Update(Display display, AppSettings settings, bool animate, NotchPresentation view,
         IReadOnlyList<MediaItem> sources, Func<MediaItem, string> sourceName, OutputVolume? volume,
-        BatteryStatus? battery, BrightnessStatus? brightness, BluetoothSnapshot? bluetooth, GamingWorkspace gaming)
+        BatteryStatus? battery, BrightnessStatus? brightness, BluetoothSnapshot? bluetooth, GamingWorkspace gaming, PrivacyWorkspace privacy)
     {
         if (view.Hidden)
         {
@@ -200,7 +204,11 @@ public partial class NotchWindow : OverlayWindow
         PhoneLink.Content = Ui.Text("Telefon");
         PhoneLink.Visibility = LinkVisibility(settings.Phone.Enabled);
         GamingLink.Visibility = LinkVisibility(gaming.Enabled);
-        ProductivityBar.Visibility = LinkVisibility(hasProductivity || gaming.Enabled || settings.Phone.Enabled || WidgetsLink.Visibility == Visibility.Visible);
+        PrivacyLink.Content = Ui.Text("Privat");
+        AutomationProperties.SetName(PrivacyLink, Ui.Text("Datenschutz"));
+        PrivacyLink.Visibility = LinkVisibility(privacy.Enabled);
+        _privacyStatus = privacy.StatusVisible;
+        ProductivityBar.Visibility = LinkVisibility(hasProductivity || privacy.Enabled || gaming.Enabled || settings.Phone.Enabled || WidgetsLink.Visibility == Visibility.Visible);
         var viewport = Viewport(layout.ExpandedWidth);
         double preferredHeight = !HasModule ? 391 + layout.CompactHeight - 48 : viewport.BodyHeight + layout.CompactHeight;
         Envelope.Width = Math.Max(viewport.Width, Surface.Width) + 2 * shadow;
@@ -227,6 +235,7 @@ public partial class NotchWindow : OverlayWindow
             PaintCover(view.Media?.Cover);
             PaintHeader();
             PaintGaming(gaming);
+            PaintPrivacy(privacy);
             PaintMedia();
             PaintSystem(volume, battery, brightness, bluetooth);
             SetShape(motionChanged);
@@ -256,6 +265,7 @@ public partial class NotchWindow : OverlayWindow
         Cover(HeaderCover, HeaderGlyph, art ? _cover : null);
         HeaderGlyph.Text = _view.FileDrag ? "\uE8B7" : notice?.Kind switch
         {
+            NotchNoticeKind.Microphone => "\uE720",
             NotchNoticeKind.Volume => notice.Detail == "Stumm" ? "\uE74F" : "\uE767",
             NotchNoticeKind.CriticalBattery or NotchNoticeKind.LowBattery or NotchNoticeKind.Power => "\uE850",
             NotchNoticeKind.Bluetooth => "\uE702",
@@ -286,6 +296,11 @@ public partial class NotchWindow : OverlayWindow
         {
             HeaderTitle.Text = "Performance";
             HeaderGlyph.Text = "\uE9D9";
+        }
+        if (PrivacyOpen && !_view.FileDrag && notice is null)
+        {
+            HeaderTitle.Text = Ui.Text("Datenschutz");
+            HeaderGlyph.Text = "\uE72E";
         }
         if (_gamingCompact) HeaderGlyph.Text = "\uE7FC";
         HeaderTitle.Visibility = HeaderValue.Visibility = LinkVisibility(!_gamingCompact);
@@ -405,8 +420,8 @@ public partial class NotchWindow : OverlayWindow
         var layout = _settings.Customization.Notch;
         var viewport = _view.FileDrag ? IslandLayout.For(null, layout.ExpandedWidth) : Viewport(layout.ExpandedWidth);
         var next = (_view.Expanded ? viewport.Width : _view.Notice is not null ? Math.Min(layout.ExpandedWidth - 12, Math.Max(258, layout.CompactWidth + 42))
-            : _gamingCompact ? Math.Min(layout.ExpandedWidth - 12, Math.Max(layout.CompactWidth, 314))
-            : _view.Media is not null && _settings.NotchCompactMedia ? Math.Min(layout.ExpandedWidth - 12, layout.CompactWidth + 74) : layout.CompactWidth,
+            : _gamingCompact ? Math.Min(layout.ExpandedWidth - 12, Math.Max(layout.CompactWidth, _privacyStatus ? 373 : 314))
+            : _privacyStatus || _view.Media is not null && _settings.NotchCompactMedia ? Math.Min(layout.ExpandedWidth - 12, layout.CompactWidth + 74) : layout.CompactWidth,
             !_view.Expanded ? layout.CompactHeight : layout.CompactHeight + (_view.FileDrag ? 87 : HasModule ? viewport.BodyHeight : _showSources ? 229 : 1 + (_view.Media is null ? 76 : 157)
               + (VolumePanel.Visibility == Visibility.Visible ? 40 : 0)
               + (BrightnessPanel.Visibility == Visibility.Visible ? 36 : 0)
@@ -445,6 +460,7 @@ public partial class NotchWindow : OverlayWindow
 
     private (int Width, int BodyHeight) Viewport(int width)
     {
+        if (_privacyPanel is { } privacy) return (Math.Max(width, 535), privacy.PreferredHeight);
         if (_gamingPanel is { } gaming) return (Math.Max(width, 535), gaming.PreferredHeight);
         if (_phonePanel is { } phone) return (Math.Max(width, 535), phone.PreferredHeight);
         if (_widgetPanel is not { } panel) return IslandLayout.For(Module, width);
@@ -472,7 +488,7 @@ public partial class NotchWindow : OverlayWindow
             var cell = (TextBlock)GamingValues.Children[i];
             cell.Text = metrics[i] switch
             {
-                GamingMetric.Fps => $"FPS {GamingPanel.Numeric(work.Frames.Statistics?.AverageFps)}",
+                GamingMetric.Fps => $"FPS {GamingPanel.Numeric(work.Fps)}",
                 GamingMetric.Gpu => $"GPU {GamingPanel.Percent(work.Gpu?.Busy)}",
                 GamingMetric.Vram => $"VRAM {GamingPanel.Percent(work.Gpu?.DedicatedPercent)}",
                 GamingMetric.Cpu => $"CPU {GamingPanel.Percent(work.Latest?.Cpu.Usage)}",
@@ -623,6 +639,37 @@ public partial class NotchWindow : OverlayWindow
 
     private void ToggleClicked(object sender, RoutedEventArgs e) => ToggleRequested?.Invoke();
 
+    private void PrivacyClicked(object sender, RoutedEventArgs e) => PrivacyRequested?.Invoke();
+
+    internal void PaintPrivacy(PrivacyWorkspace work)
+    {
+        bool output = work.Streaming || work.Recording;
+        var label = work.Streaming ? "Stream läuft" : work.Recording ? work.Paused ? "Aufnahme pausiert" : "Aufnahme läuft" : "Windows-Mikrofon stumm";
+        PrivacyBadge.Visibility = LinkVisibility(work.StatusVisible);
+        PrivacyBadge.Text = output
+            ? "● " + PrivacyPanel.Duration(work.Streaming ? work.Stream : work.Record)
+            : Ui.Text("Mic aus");
+        PrivacyBadge.Foreground = output ? Brushes.IndianRed : (Brush)FindResource("Accent");
+        AutomationProperties.SetName(PrivacyBadge, Ui.Text(label));
+        PrivacyBadge.ToolTip = Ui.Text(label);
+    }
+
+    internal void ShowPrivacy(PrivacyWorkspace work)
+    {
+        if (PrivacyOpen) return;
+        if (_panel is { } current)
+        {
+            current.RequestLeave(() => { DismissModule(); ShowPrivacy(work); });
+            return;
+        }
+        if (HasModule) DismissModule();
+        _showSources = false;
+        _privacyPanel = new PrivacyPanel(work, RequestModuleClose);
+        _privacyPanel.LayoutChanged += WidgetLayoutChanged;
+        ModuleHost.Content = _privacyPanel;
+        WidgetLayoutChanged();
+    }
+
     private void GamingClicked(object sender, RoutedEventArgs e) => GamingRequested?.Invoke();
 
     internal void ShowGaming(GamingWorkspace work)
@@ -654,7 +701,7 @@ public partial class NotchWindow : OverlayWindow
             current.RequestLeave(() => { DismissModule(); ShowPhone(work, productivity, settings); });
             return;
         }
-        if (_widgetPanel is not null || GamingOpen) DismissModule();
+        if (_widgetPanel is not null || GamingOpen || PrivacyOpen) DismissModule();
         _showSources = false;
         _phonePanel = new PhonePanel(work, productivity, RequestModuleClose, settings);
         _phonePanel.LayoutChanged += WidgetLayoutChanged;
@@ -666,7 +713,7 @@ public partial class NotchWindow : OverlayWindow
 
     internal void ShowWidget(WidgetWorkspace work, ProductivityWorkspace productivity, WidgetView view, bool keyboard)
     {
-        if (PhoneOpen || GamingOpen) DismissModule();
+        if (PhoneOpen || GamingOpen || PrivacyOpen) DismissModule();
         if (_panel is { } current)
         {
             current.RequestLeave(() =>
@@ -700,7 +747,7 @@ public partial class NotchWindow : OverlayWindow
 
     internal bool ShowModule(ProductivityWorkspace work, ProductivityModule target, bool create)
     {
-        if (_widgetPanel is not null || PhoneOpen || GamingOpen) DismissModule();
+        if (_widgetPanel is not null || PhoneOpen || GamingOpen || PrivacyOpen) DismissModule();
         if (_panel is null)
         {
             _panel = new ProductivityPanel(work);
@@ -740,6 +787,8 @@ public partial class NotchWindow : OverlayWindow
         var widget = _widgetPanel;
         var phone = _phonePanel;
         var gaming = _gamingPanel;
+        var privacy = _privacyPanel;
+        _privacyPanel = null;
         var gamingWork = _gamingWork;
         _gamingPanel = null;
         _gamingWork = null;
@@ -762,6 +811,11 @@ public partial class NotchWindow : OverlayWindow
         {
             gaming.LayoutChanged -= WidgetLayoutChanged;
             gaming.Dispose();
+        }
+        if (privacy is not null)
+        {
+            privacy.LayoutChanged -= WidgetLayoutChanged;
+            privacy.Dispose();
         }
         gamingWork?.SetVisible(false);
         if (restoreFocus) SetKeyboardMode(false);

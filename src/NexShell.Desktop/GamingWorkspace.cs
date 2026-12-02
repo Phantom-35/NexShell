@@ -33,11 +33,18 @@ internal sealed class GamingWorkspace(Dispatcher dispatcher, Action<GamingOption
     public HardwareSample? Latest { get; private set; }
     public GpuSample? Gpu => Latest is { } sample ? HardwareSample.ChooseGpu(sample.Gpus, _sessionAdapter ?? Options.Adapter) : null;
     public FrameView Frames { get; private set; } = new(null, []);
+    public RtssSample? Rtss { get; private set; }
+    public double? Fps => Frames.Statistics?.AverageFps ?? Rtss?.Fps;
+    public double? FrameMilliseconds => Frames.Statistics?.LastMilliseconds ?? Rtss?.FrameMilliseconds;
+    private FpsProvider? _lastFpsSource;
+    private int _fpsPreference;
     public GameTarget? Target => _target;
     public SessionSummary? Summary { get; private set; }
     public GamingPoint[] History => _history.Read();
-    public string CaptureLabel => Options.CaptureTool is null ? "PresentMon 2.6.0 in den Einstellungen auswählen"
+    public string CaptureLabel => Rtss is not null ? "RTSS · Zeitfenster und letzter Frame"
         : _target is null ? "Keine Desktop-Anwendung im Vordergrund"
+        : Options.FpsSource == FpsProvider.Rtss ? "RTSS · keine aktuellen Messdaten"
+        : Options.CaptureTool is null ? "PresentMon 2.6.0 in den Einstellungen auswählen"
         : _captureAccessDenied ? FrameCapture.AccessDenied
         : _capture?.Error ?? (Frames.Statistics is null ? "Warte auf gemessene Present-Ereignisse" : "PresentMon · Present-Abstände");
 
@@ -48,10 +55,18 @@ internal sealed class GamingWorkspace(Dispatcher dispatcher, Action<GamingOption
         if (Options.Adapter != options.Adapter) _history.Clear();
         if (Options.Warnings != options.Warnings) _warning = new();
         if (Options.CaptureTool != options.CaptureTool) _captureAccessDenied = false;
+        if (Options.FpsSource != options.FpsSource)
+        {
+            StopSession();
+            Frames = new(null, []);
+            Rtss = null;
+            _history.Clear();
+        }
         Options = options;
+        Volatile.Write(ref _fpsPreference, (int)options.FpsSource);
         _island = island;
         if (!Options.Gaming) _manual = _autoPaused = false;
-        if (!Enabled) { StopSession(); _visible = false; Latest = null; _history.Clear(); }
+        if (!Enabled) { StopSession(); _visible = false; Latest = null; Rtss = null; _history.Clear(); }
         Reconcile();
     }
 
@@ -63,6 +78,7 @@ internal sealed class GamingWorkspace(Dispatcher dispatcher, Action<GamingOption
             StopSession();
             _autoPaused = false;
             Frames = new(null, []);
+            Rtss = null;
             _history.Clear();
         }
         _target = target;
@@ -133,6 +149,7 @@ internal sealed class GamingWorkspace(Dispatcher dispatcher, Action<GamingOption
     {
         if (_disposed) return;
         bool active = Active, sample = Enabled && !_suspended && (_visible || active || Measuring);
+        if (!sample) Rtss = null;
         Volatile.Write(ref _interval, _visible || Measuring ? Math.Min(Options.IntervalMilliseconds, 1500) : Options.IntervalMilliseconds);
         if (sample && _sampling is null)
         {
@@ -151,7 +168,7 @@ internal sealed class GamingWorkspace(Dispatcher dispatcher, Action<GamingOption
             stop.Cancel();
         }
 
-        (int Pid, string Path)? wanted = sample && !_captureAccessDenied && Options.CaptureTool is { } tool && _target is { } target ? (target.Pid, tool) : null;
+        (int Pid, string Path)? wanted = sample && !_captureAccessDenied && Options.FpsSource != FpsProvider.Rtss && Options.CaptureTool is { } tool && _target is { } target ? (target.Pid, tool) : null;
         if (_captureTarget != wanted)
         {
             if (_capture is { } source) _closingCapture = source.End();
@@ -185,8 +202,10 @@ internal sealed class GamingWorkspace(Dispatcher dispatcher, Action<GamingOption
             using var source = new HardwareMonitor();
             while (!token.IsCancellationRequested)
             {
-                var sample = await source.Read(Volatile.Read(ref _pid), token).ConfigureAwait(false);
-                await dispatcher.InvokeAsync(() => Accept(owner, sample), DispatcherPriority.Background, token).Task.ConfigureAwait(false);
+                int pid = Volatile.Read(ref _pid);
+                var sample = await source.Read(pid, token).ConfigureAwait(false);
+                var rtss = (FpsProvider)Volatile.Read(ref _fpsPreference) != FpsProvider.PresentMon ? RtssFrames.Read(pid) : null;
+                await dispatcher.InvokeAsync(() => Accept(owner, sample, pid, rtss), DispatcherPriority.Background, token).Task.ConfigureAwait(false);
                 await Task.Delay(Volatile.Read(ref _interval), token).ConfigureAwait(false);
             }
         }
@@ -205,11 +224,18 @@ internal sealed class GamingWorkspace(Dispatcher dispatcher, Action<GamingOption
         }
     }
 
-    private void Accept(CancellationTokenSource owner, HardwareSample sample)
+    private void Accept(CancellationTokenSource owner, HardwareSample sample, int pid, RtssSample? rtss)
     {
         if (_disposed || _sampling != owner) return;
         Latest = sample;
         Frames = _capture?.Read() ?? new(null, []);
+        var selected = FpsProviderSelection.Select(Options.FpsSource, Frames.Statistics is not null, pid == _pid && rtss is not null);
+        Rtss = selected == FpsProvider.Rtss ? rtss : null;
+        if (selected is not null && _lastFpsSource != selected)
+        {
+            if (_lastFpsSource is not null) _history.Clear();
+            _lastFpsSource = selected;
+        }
         if (_capture?.Error == FrameCapture.AccessDenied) _captureAccessDenied = true;
         var gpu = Gpu;
         if (_session is { } session)
@@ -217,7 +243,7 @@ internal sealed class GamingWorkspace(Dispatcher dispatcher, Action<GamingOption
             if (_sessionTarget == _target?.Pid) session.Sample(sample, gpu);
             if (_sessionAdapter is null) _sessionAdapter = gpu?.Id;
         }
-        _history.Add(new(sample.Cpu.Usage, gpu?.Busy, sample.Ram?.Usage, gpu?.DedicatedPercent, gpu?.Temperature, Frames.Statistics?.AverageFps, gpu?.Id));
+        _history.Add(new(sample.Cpu.Usage, gpu?.Busy, sample.Ram?.Usage, gpu?.DedicatedPercent, gpu?.Temperature, Fps, gpu?.Id));
         if (Options.Warnings && _warning.Check(Environment.TickCount64, sample.Ram?.Usage, gpu?.DedicatedPercent) is { } warning)
             Warning?.Invoke(warning);
         Changed?.Invoke();

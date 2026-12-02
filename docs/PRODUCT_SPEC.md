@@ -8,6 +8,10 @@ NexShell ist eine Windows-Desktop-Anwendung mit Dynamic Notch, Smart Dock und Se
 
 **Dock Second.** App-, Fenster- und Dock-Aktionen erscheinen innerhalb derselben Dock-Oberfläche. Neue Module erhalten keine sichtbaren Einzel- oder Pop-up-Fenster und keine eigenen Taskleisten- und Alt-Tab-Einträge. Interne Fenster- oder Composition-Elemente sind bei durchgehendem visuellen Zusammenhang zulässig. Das Settings Center und erforderliche native Windows-Dialoge bilden die Ausnahmen. Jede darüber hinausgehende Abweichung braucht ausdrückliche Zustimmung.
 
+## Phase 9 · Privacy und Streaming
+
+Der Windows-Standardaufnahme-Endpunkt bekommt einen konfigurierbaren Mute-Befehl. Die Island zeigt bestätigte lokale Vorschau- und OBS-Aktivität sowie den unbekannten Status fremder Aufnahmen. OBS v5 und autorisierte Chat-Adapter bleiben getrennte Opt-ins. Spielmessungen können aktuell veröffentlichte Daten eines bereits laufenden RTSS lesen. [Datenschutz](PRIVACY.md) · [Streaming](STREAMING.md)
+
 ## Phase 8 · Gaming und Performance
 
 Die bestehende Island ist das einzige sichtbare Performance-Overlay. Ein kompakter Gaming-Kopf und die erweiterte Performance-Ansicht teilen Navigation, Glasmaterial, Hover, Fokus- und Vollbildregeln. Lokale Hardwarewerte, begrenzte Messsitzungen und optionale reale Present-Messungen ergänzen die Medienoberfläche. [Gaming](GAMING.md)

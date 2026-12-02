@@ -43,7 +43,7 @@ public sealed record BatteryStatus(int? Percent, bool? PluggedIn, bool Charging,
     public bool Critical => PluggedIn == false && Percent is >= 0 and <= 10;
 }
 
-public enum NotchNoticeKind { Performance, Bluetooth, Power, Shelf, Focus, Reminder, Phone, Volume, LowBattery, CriticalBattery }
+public enum NotchNoticeKind { Performance, Microphone, Bluetooth, Power, Shelf, Focus, Reminder, Phone, Volume, LowBattery, CriticalBattery }
 public sealed record NotchNotice(NotchNoticeKind Kind, string Label, string Detail, long Occurred, long Expires);
 public sealed record NotchPresentation(bool Expanded, bool Hidden, MediaItem? Media, NotchNotice? Notice, bool FileDrag = false, int ShelfCount = 0);
 

@@ -2,6 +2,18 @@
 
 Die Phase gibt den geplanten Lieferzeitpunkt an. **Dokumentiert** bedeutet, dass es eine öffentliche Schnittstelle oder einen etablierten lokalen Ansatz gibt. **Bedingt** markiert ein offenes Geräte-, Rechte-, Datenquellen- oder Plattformproblem. **Offen** erfordert einen Machbarkeitsnachweis vor einer Zusage. Für den geprüften lokalen Umfang siehe [Technische Recherche](TECHNICAL_RESEARCH.md).
 
+## Phase 9 · Privacy und Streaming
+
+| Funktion | Stand |
+| --- | --- |
+| Standardmikrofon, Mute und Kürzel | Windows-Endpunkt und Benachrichtigungen integriert. Mute-Wechsel braucht ein verfügbares Aufnahmegerät. |
+| Datenschutz und Kamera | Eigene Video-Vorschau sowie bestätigte OBS-Ausgaben. Globale Echtzeitaussagen über fremde Aufnahmen bleiben unbekannt. |
+| OBS | Loopback v5, DPAPI, Bestätigung, Aufnahme, Stream, Replay, Szenen und Audio. Reale OBS-Abnahme offen. |
+| Twitch und YouTube | Autorisierte lesende Adapter mit eingegebenem Token. Live-Abnahme mit eigener autorisierter API-Konfiguration offen. |
+| RTSS | Optionaler Read-only-Provider für aktuelle PID-Messdaten. Live-Abnahme in einem unterstützten Spiel offen. |
+
+[Datenschutz](PRIVACY.md) · [Streaming](STREAMING.md) · [FPS](HARDWARE_MONITORING.md)
+
 ## Phase 8 · Gaming und Performance
 
 | Funktion | Stand und Grenzen |

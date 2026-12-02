@@ -3,3 +3,15 @@
 **/obj/
 /.vs/
 *.user
+*.pfx
+*.p12
+*.key
+*.pem
+.env
+.env.*
+*.db
+*.sqlite
+*.sqlite3
+*.log
+obs-auth.dat*
+/artifacts/

@@ -106,6 +106,8 @@ public sealed class SettingsStore(string folder)
                     }
                 };
             }
+            if (settings is { Version: < 10 } previous && (previous.Shortcuts ?? []).All(item => item?.Action != ShortcutAction.Microphone))
+                settings = previous with { Shortcuts = [.. previous.Shortcuts ?? [], new(ShortcutAction.Microphone, ShortcutModifiers.Control | ShortcutModifiers.Alt, 'M')] };
             return (settings?.Normalize(), SettingsLoadStatus.Ready);
         }
         catch (FileNotFoundException) { return (null, SettingsLoadStatus.Ready); }

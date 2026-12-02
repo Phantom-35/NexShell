@@ -15,6 +15,7 @@ public partial class SettingsWindow
         BuildWidgets(root);
         BuildPhone(root);
         BuildGaming(root);
+        BuildPrivacy(root);
         var shelf = Card(root, "Dateiablage", "Dateien und Ordner auf die erweiterbare Notch ziehen. Die Ablage speichert Verweise auf lokale Originale.");
         ModuleCheck(shelf, "Dateiablage aktivieren", p => p.Shelf, (p, value) => p with { Shelf = value });
         ModuleCheck(shelf, "Dateidrops auf der Notch erlauben", p => p.ShelfDrop, (p, value) => p with { ShelfDrop = value });

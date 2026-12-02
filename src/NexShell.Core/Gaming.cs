@@ -16,6 +16,7 @@ public sealed record GamingOptions
     public bool Warnings { get; init; }
     public GamingMetric Compact { get; init; } = GamingMetric.Fps | GamingMetric.Gpu | GamingMetric.Vram;
     public string[] Preferred { get; init; } = [];
+    public FpsProvider FpsSource { get; init; }
     public string? CaptureTool { get; init; }
     public string? Adapter { get; init; }
     public int IntervalMilliseconds { get; init; } = 1000;
@@ -31,6 +32,7 @@ public sealed record GamingOptions
             Placement = Enum.IsDefined(Placement) ? Placement : GamingPlacement.FollowSettings,
             Compact = compact == 0 ? GamingMetric.Fps | GamingMetric.Gpu | GamingMetric.Vram : compact,
             Preferred = (Preferred ?? []).Where(ValidProcess).Distinct(StringComparer.OrdinalIgnoreCase).Take(20).ToArray(),
+            FpsSource = Enum.IsDefined(FpsSource) ? FpsSource : FpsProvider.Automatic,
             CaptureTool = AppSettings.IsExecutablePath(CaptureTool) ? CaptureTool : null,
             Adapter = Adapter is { Length: > 0 and <= 48 } id && id.All(c => char.IsAsciiLetterOrDigit(c) || c == '_') ? id : null,
             IntervalMilliseconds = Math.Clamp(IntervalMilliseconds, 750, 3000),

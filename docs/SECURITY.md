@@ -32,6 +32,10 @@ Der Glaseffekt der Vorschau 0.5.1 verwendet das lokale Hintergrundbild. Er liest
 
 Passive lokale Windows-Abfragen für CPU, GPU und RAM. Die optionale Messung liest Present-Ereignisse über eine geprüfte Intel-Konsolenfassung. NexShell prüft die EXE mit SHA-256 und startet die Kopie aus einem eigenen temporären Verzeichnis ohne benachbarte Nutzerdateien. Beim Beenden entfernt es nur die eigene Kopie und das leere Verzeichnis. NexShell verändert keine Spieldateien, Treiber, Energieeinstellungen, Anti-Cheat-Schutzmechanismen oder Berechtigungen. Die Daten bleiben im Arbeitsspeicher. Designprofile, gewöhnliche Logs und Netzwerkübertragungen enthalten keine Zielprozesse oder Messverläufe. Bevorzugte ausführbare Namen und der gewählte PresentMon-Pfad liegen in lokalen Einstellungen. [Hardware-Monitoring](HARDWARE_MONITORING.md)
 
+## Privacy und Streaming
+
+Kamera startet ausschließlich lokal und ausdrücklich. Vorschau, Verlassen, Gerätewechsel, Sperre und Stopp folgen einem abbrechbaren Lifecycle. Keine Aufzeichnung und keine Schnittstelle zur Weitergabe von Frames. Kamera- und Screensharing-Aktivität fremder Apps bleibt unbekannt. OBS ist numerisches Loopback mit verpflichtendem Passwort und DPAPI für das aktuelle Konto. Öffentlicher Streamstart und Aufnahmestopp brauchen getrennte Bestätigung. Chatdaten werden als Plaintext gerendert. Autorisierte Tokens leben im Arbeitsspeicher, Requests nutzen fest zugelassene offizielle HTTPS- und WSS-Endpunkte und es gibt keinen Schreibpfad. [Datenschutz](PRIVACY.md) · [OBS](OBS_INTEGRATION.md) · [Chat](CHAT_INTEGRATIONS.md)
+
 ## Phone Connect und externe Dienste
 
 Phase 7 konkretisiert die bisherige Netzwerkplanung. Die Anwendung verlangt vorhandenes TLS-Vertrauen und hält Daten, Pairing und Rechte lokal. Die Bedrohungen und verbleibenden Browsergrenzen sind im [Phone-Connect-Sicherheitsmodell](PHONE_CONNECT_SECURITY.md) dokumentiert.

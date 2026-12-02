@@ -56,6 +56,8 @@ public partial class SettingsWindow
             (s, v) => s with { Gaming = s.Gaming with { IntervalMilliseconds = v } });
         Number(advanced, "Verlaufspunkte", 30, 180, 15, "", s => s.Gaming.HistoryPoints,
             (s, v) => s with { Gaming = s.Gaming with { HistoryPoints = v } });
+        Pick(advanced, "FPS-Datenquelle", Choices((FpsProvider.Automatic, "Automatisch"), (FpsProvider.PresentMon, "PresentMon"), (FpsProvider.Rtss, "RTSS")),
+            s => s.Gaming.FpsSource, (s, v) => s with { Gaming = s.Gaming with { FpsSource = v } });
         var helper = FieldLabel(advanced, "PresentMon 2.6.0 in den Einstellungen auswählen");
         helper.TextWrapping = TextWrapping.Wrap;
         _readers.Add(s => helper.Text = s.Gaming.CaptureTool is { } path ? Path.GetFileName(path) : Ui.Text("PresentMon 2.6.0 in den Einstellungen auswählen"));

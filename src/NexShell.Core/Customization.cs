@@ -142,7 +142,7 @@ public sealed record Customization
     }
 }
 
-public enum ShortcutAction { Notch, Dock, Search, Settings, PlayPause, Next, Previous, Shelf, Clipboard, Notes, NewNote, Tasks, Widgets, WidgetCalendar, WidgetFocus, ToggleFocus, Performance, Gaming, Measure }
+public enum ShortcutAction { Notch, Dock, Search, Settings, PlayPause, Next, Previous, Shelf, Clipboard, Notes, NewNote, Tasks, Widgets, WidgetCalendar, WidgetFocus, ToggleFocus, Performance, Gaming, Measure, Microphone }
 
 [Flags]
 public enum ShortcutModifiers : uint { None = 0, Alt = 1, Control = 2, Shift = 4 }
@@ -158,6 +158,7 @@ public sealed record Shortcut(ShortcutAction Action, ShortcutModifiers Modifiers
         new(ShortcutAction.Notch, ShortcutModifiers.Control | ShortcutModifiers.Alt | ShortcutModifiers.Shift, 'N'),
         new(ShortcutAction.Dock, ShortcutModifiers.Control | ShortcutModifiers.Alt | ShortcutModifiers.Shift, 'D'),
         new(ShortcutAction.Search, ShortcutModifiers.Control | ShortcutModifiers.Alt | ShortcutModifiers.Shift, 'F'),
-        new(ShortcutAction.Settings, ShortcutModifiers.Control | ShortcutModifiers.Alt | ShortcutModifiers.Shift, 'S')
+        new(ShortcutAction.Settings, ShortcutModifiers.Control | ShortcutModifiers.Alt | ShortcutModifiers.Shift, 'S'),
+        new(ShortcutAction.Microphone, ShortcutModifiers.Control | ShortcutModifiers.Alt, 'M')
     ];
 }

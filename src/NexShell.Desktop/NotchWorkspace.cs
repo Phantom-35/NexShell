@@ -16,6 +16,8 @@ internal sealed class NotchWorkspace : IDisposable
     private readonly WidgetWorkspace _widgets;
     private readonly PhoneWorkspace _phone;
     private readonly GamingWorkspace _gaming;
+    private readonly PrivacyWorkspace _privacy;
+    private bool _privacyBadge;
     private bool _phoneActive;
     private bool _phonePairing;
     private bool _timerActive;
@@ -47,7 +49,7 @@ internal sealed class NotchWorkspace : IDisposable
     private bool _pinned;
     public (MediaItem? Item, int Count) Selection => (_state.Selected, _state.Sessions.Count);
 
-    public NotchWorkspace(Dispatcher dispatcher, Action openSettings, Action<string, Exception?> report, ProductivityWorkspace productivity, WidgetWorkspace widgets, PhoneWorkspace phone, GamingWorkspace gaming)
+    public NotchWorkspace(Dispatcher dispatcher, Action openSettings, Action<string, Exception?> report, ProductivityWorkspace productivity, WidgetWorkspace widgets, PhoneWorkspace phone, GamingWorkspace gaming, PrivacyWorkspace privacy)
     {
         _dispatcher = dispatcher;
         _openSettings = openSettings;
@@ -56,6 +58,9 @@ internal sealed class NotchWorkspace : IDisposable
         _widgets = widgets;
         _phone = phone;
         _gaming = gaming;
+        _privacy = privacy;
+        _privacy.Changed += PrivacyChanged;
+        _privacy.MicInvoked += MicInvoked;
         _gaming.Changed += GamingValues;
         _gaming.Warning += GamingWarning;
         _phone.Changed += PhoneChanged;
@@ -73,7 +78,13 @@ internal sealed class NotchWorkspace : IDisposable
         if (_disposed)
             return;
         bool probe = _settings.NotchBrightness != settings.NotchBrightness || _display?.Id != display?.Id;
+        bool privacyChanged = _settings.Privacy != settings.Privacy;
         _settings = settings;
+        if (privacyChanged)
+        {
+            _state.Clear(NotchNoticeKind.Microphone);
+            if (_window?.PrivacyOpen == true) _window.DismissModule();
+        }
         _display = display;
         _animate = animate;
         _fullscreen = fullscreen;
@@ -134,7 +145,7 @@ internal sealed class NotchWorkspace : IDisposable
             _hovered = hovered;
             if (hovered && _settings.NotchOpenOnHover && _gaming.Active && !window.HasModule && !_state.FileDrag)
                 OpenGaming();
-            if (!hovered && window.GamingOpen && !_state.FileDrag) window.DismissModule();
+            if (!hovered && (window.GamingOpen || window.PrivacyOpen && _settings.NotchAutoCollapse) && !_state.FileDrag) window.DismissModule();
             if (!hovered && window.PhoneOpen && !_phone.Pairing && !window.IsKeyboardFocusWithin) window.DismissModule();
             Render();
         };
@@ -149,10 +160,12 @@ internal sealed class NotchWorkspace : IDisposable
         window.ProductivityRequested += module => OpenProductivity(module);
         window.PhoneRequested += OpenPhone;
         window.GamingRequested += OpenGaming;
+        window.PrivacyRequested += OpenPrivacy;
         window.WidgetRequested += view => OpenWidgets(view);
         window.FileDragChanged += dragging =>
         {
             _state.FileDrag = dragging && Enabled && _settings.Productivity.Shelf && _settings.Productivity.ShelfDrop;
+            if (_state.FileDrag && window.PrivacyOpen) window.DismissModule();
             _productivity.CanNotify(!_state.Hidden && !_state.FileDrag);
             Render();
         };
@@ -172,6 +185,25 @@ internal sealed class NotchWorkspace : IDisposable
     {
         if (module != ProductivityModule.Shelf) return;
         _state.ShelfCount = _settings.Productivity.Shelf ? _productivity.Shelf.Length : 0;
+        Render();
+    }
+
+    public void OpenPrivacy()
+    {
+        if (Enabled && !_state.Hidden && !_state.FileDrag && _privacy.Enabled && !(_window?.PhoneOpen == true && _phone.Pairing))
+            _window?.ShowPrivacy(_privacy);
+    }
+
+    private void PrivacyChanged()
+    {
+        if (_privacyBadge == _privacy.StatusVisible) _window?.PaintPrivacy(_privacy);
+        else { _privacyBadge = _privacy.StatusVisible; Render(); }
+    }
+
+    private void MicInvoked()
+    {
+        if (!Enabled || _state.Hidden) return;
+        _state.Notify(NotchNoticeKind.Microphone, PrivacyPanel.MicLabel(_privacy.Mic), "", Environment.TickCount64, 2300);
         Render();
     }
 
@@ -684,14 +716,14 @@ internal sealed class NotchWorkspace : IDisposable
             _settings.NotchOpenOnHover);
         var presentation = _state.Present(now, _settings.NotchAutomaticMedia);
         if (!_settings.Customization.Notch.ShowIdle && !presentation.Hidden && !presentation.Expanded
-            && presentation.Media is null && presentation.Notice is null && presentation.ShelfCount == 0 && !_widgets.TimerActive && !_phoneActive && !_gaming.Active)
+            && presentation.Media is null && presentation.Notice is null && presentation.ShelfCount == 0 && !_widgets.TimerActive && !_phoneActive && !_gaming.Active && !_privacy.StatusVisible)
         {
             _window.Suspend();
             return;
         }
         try
         {
-            _window.Update(_display, _settings, _animate, presentation, _state.Sessions, SourceName, _volume, _battery, _brightness, _devices, _gaming);
+            _window.Update(_display, _settings, _animate, presentation, _state.Sessions, SourceName, _volume, _battery, _brightness, _devices, _gaming, _privacy);
             _window.PaintTimer(_widgets);
             _window.PaintPhone(_phone);
         }
@@ -719,6 +751,8 @@ internal sealed class NotchWorkspace : IDisposable
 
     public void Dispose()
     {
+        _privacy.Changed -= PrivacyChanged;
+        _privacy.MicInvoked -= MicInvoked;
         _gaming.Changed -= GamingValues;
         _gaming.Warning -= GamingWarning;
         _phone.Changed -= PhoneChanged;

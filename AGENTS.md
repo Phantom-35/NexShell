@@ -1,7 +1,7 @@
 # Arbeit an NexShell
 
 - Lies vor Änderungen `docs/START.md`, `docs/PROJECT_STATUS.md` und die zur Aufgabe gehörenden Fachnotizen. Die Projektunterlagen enthalten die Entscheidungen und den Arbeitsstand für weitere Sitzungen.
-- Foundation bis Phase 7 einschließlich Redesign 0.5.1 sowie die Phase-8-Vorschau sind lokal umgesetzt. Beginne weitere Phasen nach ausdrücklicher Freigabe. Eigenständig getroffene technische Entscheidungen müssen begründet, überprüfbar und reversibel sein.
+- Foundation bis Phase 8 einschließlich Redesign 0.5.1 sind auf main gesichert. Die Phase-9-Vorschau ergänzt Privacy und Streaming. Beginne weitere Phasen nach ausdrücklicher Freigabe. Eigenständig getroffene technische Entscheidungen müssen begründet, überprüfbar und reversibel sein.
 - Pflege die Markdown-Dateien in `docs/` zusammen mit den jeweiligen Projektänderungen. Bei Änderungen an Verhalten, Machbarkeit, Schnittstellen, Risiken oder Meilensteinen aktualisiere die betroffenen Fachnotizen und bei einem geänderten Arbeitsstand `docs/PROJECT_STATUS.md`. Neue dauerhafte Projektnotizen gehören in den Index `docs/START.md`. Verwende relative Markdown-Links und prüfe sie bei Umbenennungen.
 - Halte Entscheidungen mit Datum, Status, Gründen, Alternativen und Bedingungen für eine Neubewertung fest. Unterscheide dokumentierte API-Eigenschaften, lokale Beobachtungen und offene Annahmen. Verweise bei Testergebnissen auf Umgebung, Szenario und Ergebnis.
 - Bevorzuge projektlokale Werkzeuge. Hole vor systemweiten Installationen und vor irreversiblen, sicherheitskritischen oder weitreichenden Systemänderungen Zustimmung ein.
@@ -17,3 +17,5 @@
 - Phone Connect verwendet die bestehende Island-Hülle. Die Browseransicht auf dem Smartphone ist der ausdrücklich vorgesehene zweite Endpunkt. TLS-Vertrauen, Windows-Freigabe und einzeln bestätigte Sitzungsrechte sind Voraussetzungen für Transfers und Fernsteuerung. [Sicherheitsmodell](docs/PHONE_CONNECT_SECURITY.md)
 
 - Gaming- und Performance-Ansichten bleiben in der bestehenden Dynamic Island. Messungen sind passiv, lokal, zeitlich begrenzt und respektieren vorhandene Windows-Rechte. [Messquellen](docs/HARDWARE_MONITORING.md)
+
+- Datenschutz, Kamera, OBS und Livechat bleiben in derselben Island. Kamera und Ausgabeaktionen brauchen eine ausdrückliche Nutzeraktion. Bestätige fremde Aufnahmeaktivität nur mit belastbarer Quelle. [Datenschutz](docs/PRIVACY.md) · [Streaming](docs/STREAMING.md)

@@ -6,6 +6,7 @@ namespace NexShell.Windows;
 public sealed class SystemAudio : IDisposable
 {
     private static readonly Guid EnumeratorClass = new("BCDE0395-E52F-467C-8E3D-C4579291692E");
+    private readonly bool _capture;
     private readonly IMMDeviceEnumerator _devices;
     private readonly DevicesCallback _deviceCallback;
     private readonly VolumeCallback _volumeCallback;
@@ -13,9 +14,10 @@ public sealed class SystemAudio : IDisposable
     private string? _endpointId;
     private bool _disposed;
 
-    public SystemAudio(Action deviceChanged, Action volumeChanged)
+    public SystemAudio(Action deviceChanged, Action volumeChanged, bool capture = false)
     {
-        _deviceCallback = new(deviceChanged);
+        _capture = capture;
+        _deviceCallback = new(deviceChanged, capture ? 1 : 0);
         _volumeCallback = new(volumeChanged);
         _devices = (IMMDeviceEnumerator)Activator.CreateInstance(Type.GetTypeFromCLSID(EnumeratorClass, true)!)!;
         try { Marshal.ThrowExceptionForHR(_devices.RegisterEndpointNotificationCallback(_deviceCallback)); }
@@ -30,7 +32,7 @@ public sealed class SystemAudio : IDisposable
     {
         if (_disposed)
             return null;
-        if (_devices.GetDefaultAudioEndpoint(0, 1, out var device) < 0 || device is null)
+        if (_devices.GetDefaultAudioEndpoint(_capture ? 1 : 0, 1, out var device) < 0 || device is null)
         {
             ReleaseEndpoint();
             return null;
@@ -70,7 +72,18 @@ public sealed class SystemAudio : IDisposable
             ? new(id, (int)Math.Round(Math.Clamp(level, 0, 1) * 100), muted) : null;
     }
 
-    public bool SetVolume(int percent) => _endpoint?.SetMasterVolumeLevelScalar(Math.Clamp(percent, 0, 100) / 100f, 0) >= 0;
+    public MicrophoneState CaptureState()
+    {
+        if (!_capture || _disposed) return MicrophoneState.Unknown;
+        if (_endpoint is { } endpoint && endpoint.GetMute(out bool muted) >= 0)
+            return muted ? MicrophoneState.Muted : MicrophoneState.Unmuted;
+        if (_devices.GetDefaultAudioEndpoint(1, 1, out var device) == unchecked((int)0x80070490))
+            return MicrophoneState.NoDevice;
+        if (device is not null) Marshal.ReleaseComObject(device);
+        return MicrophoneState.Unknown;
+    }
+
+    public bool SetVolume(int percent) => !_capture && _endpoint?.SetMasterVolumeLevelScalar(Math.Clamp(percent, 0, 100) / 100f, 0) >= 0;
     public bool SetMuted(bool muted) => _endpoint?.SetMute(muted, 0) >= 0;
 
     private void ReleaseEndpoint()
@@ -94,14 +107,14 @@ public sealed class SystemAudio : IDisposable
         Marshal.ReleaseComObject(_devices);
     }
 
-    private sealed class DevicesCallback(Action changed) : IMMNotificationClient
+    private sealed class DevicesCallback(Action changed, int endpointFlow) : IMMNotificationClient
     {
         public int OnDeviceStateChanged(string id, uint state) { changed(); return 0; }
         public int OnDeviceAdded(string id) { changed(); return 0; }
         public int OnDeviceRemoved(string id) { changed(); return 0; }
         public int OnDefaultDeviceChanged(int flow, int role, string? id)
         {
-            if (flow == 0 && role == 1) changed();
+            if (flow == endpointFlow && role == 1) changed();
             return 0;
         }
         public int OnPropertyValueChanged(string id, PropertyKey key) => 0;

@@ -31,6 +31,7 @@ public partial class App : Application
     private WidgetWorkspace? _widgets;
     private PhoneWorkspace? _phone;
     private GamingWorkspace? _gaming;
+    private PrivacyWorkspace? _privacy;
     private DockWorkspace? _dock;
     private SettingsWindow? _settingsWindow;
     private Hotkeys? _hotkeys;
@@ -86,7 +87,8 @@ public partial class App : Application
             _phone = new PhoneWorkspace(Dispatcher, _profile, _productivity, () => _notch);
             _gaming = new GamingWorkspace(Dispatcher, options => Change(_settings with { Gaming = options }));
             _gaming.ActivityChanged += () => Queue(Render);
-            _notch = new NotchWorkspace(Dispatcher, OpenSettings, ReportAction, _productivity, _widgets, _phone, _gaming);
+            _privacy = new PrivacyWorkspace(Dispatcher, _profile);
+            _notch = new NotchWorkspace(Dispatcher, OpenSettings, ReportAction, _productivity, _widgets, _phone, _gaming, _privacy);
             _notch.ControlsChanged += (media, count) => _settingsWindow?.UpdateMediaControls(media, count);
             _dock = new DockWorkspace(OpenSettings, Change, ReportAction);
             _dock.CatalogChanged += Render;
@@ -99,7 +101,8 @@ public partial class App : Application
             _signals = new DesktopSignals();
             _signals.DisplaysChanged += () => Queue(RefreshDisplays);
             _signals.AppearanceChanged += () => Queue(() => { GlassTexture.RefreshWallpaper(); Render(); });
-            _signals.Suspending += () => Queue(() => _gaming.Suspend(true));
+            _signals.Suspending += () => Queue(() => { _gaming.Suspend(true); _privacy.StopPreview(); });
+            _signals.SessionLocked += () => Queue(_privacy.StopPreview);
             _signals.Resumed += () => Queue(() =>
             {
                 _gaming.Suspend(false);
@@ -156,6 +159,7 @@ public partial class App : Application
         _theme.Apply(_settings, _settings.Theme == AppearanceMode.System && _signals.IsDark,
             _settings.Customization.AccentSource == AccentSource.Windows ? _signals.AccentColor : _settings.Customization.CustomAccent);
         _gaming?.Update(_settings.Gaming, _settings.ShowNotch);
+        _privacy?.Update(_settings.ShowNotch ? _settings.Privacy : _settings.Privacy with { Camera = false, Obs = false, Indicators = false, Twitch = false, YouTube = false });
         var (notch, dock) = Targets();
         bool animate = Theme.Animate(_settings);
         _tray?.Update(_settings.ShowNotch, _settings.ShowDock);
@@ -196,6 +200,9 @@ public partial class App : Application
                 Change(_settings with { Phone = new() });
             };
             window.OpenGaming += () => _notch?.OpenGaming();
+            window.OpenPrivacy += () => _notch?.OpenPrivacy();
+            window.ObsPassword += value => _privacy?.SavePassword(value);
+            window.ChatCredential += (provider, target, token) => _privacy?.Chat.Configure(provider, target, token);
             window.OpenWidget += view => _notch?.OpenWidgets(view);
             window.ClearWeather += () => _widgets?.ClearWeather();
             window.OpenProductivity += module => OpenProductivity(module);
@@ -266,6 +273,7 @@ public partial class App : Application
             case ShortcutAction.ToggleFocus: _widgets?.Toggle(); break;
             case ShortcutAction.Performance: _notch?.OpenGaming(); break;
             case ShortcutAction.Gaming: _gaming?.ToggleGaming(); break;
+            case ShortcutAction.Microphone: _privacy?.ToggleMic(); break;
             case ShortcutAction.Measure: _gaming?.ToggleSession(); break;
         }
     }
@@ -390,6 +398,7 @@ public partial class App : Application
         _widgets?.Dispose();
         _phone?.Dispose();
         _gaming?.Dispose();
+        _privacy?.Dispose();
         _productivity?.Dispose();
         _hotkeys?.Dispose();
         _signals?.Dispose();

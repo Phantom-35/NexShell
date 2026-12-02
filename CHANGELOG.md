@@ -1,6 +1,12 @@
 # Changelog
 
-## 0.8.0 · Lokale Vorschau
+## 0.9.0 · Entwicklungsvorschau
+
+- Core-Audio-Mikrofon-Mute und konfigurierbares Ctrl + Alt + M. Integrierte Datenschutzansicht mit expliziter Kamera-Vorschau.
+- OBS v5 über authentifiziertes Loopback mit Aufnahme-, Stream-, Replay-, Szenen- und Audiofunktionen. Autorisierte, lesende Twitch- und YouTube-Chats sind optional.
+- Lesende RTSS-Datenquelle mit PID- und Frischeprüfung neben PresentMon. Grenzen und offene Praxisabnahmen stehen im [Phase-9-Testbericht](docs/TESTING.md#phase-9--privacy-und-streaming).
+
+## 0.8.0 · Entwicklungsvorschau
 
 - Kompakte Gaming-Island und integrierte Performance-Ansicht mit passiven Hardwarequellen, Verlauf, Richtwerthinweisen und lokaler Messung.
 - Optionale PresentMon-Integration für gemessene Present-Abstände mit klarer Anzeige bei fehlenden Windows-ETW-Rechten. [Entwicklungsbericht](docs/GAMING.md)

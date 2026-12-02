@@ -1,0 +1,11 @@
+# OBS-Integration
+
+Stand 2. Dezember 2026. NexShell verwendet das offizielle OBS-WebSocket-Protokoll **v5** mit JSON über numerisches Loopback `127.0.0.1`. Standardport 4455. Aktiviere WebSocket mit Passwort in deiner OBS-Instanz selbst. In den NexShell-Einstellungen unter **Datenschutz und Streaming → OBS-Verbindung** den Port und das Passwort hinterlegen. Die erste Verbindung und jeder erneute Versuch beginnen in der Streaming-Island. NexShell ändert die OBS-Serverkonfiguration nicht. [OBS-WebSocket-Protokoll](https://github.com/obsproject/obs-websocket/blob/master/docs/generated/protocol.md)
+
+Die v5-Authentifizierung verwendet Salt, Challenge und zwei SHA-256-Stufen gemäß Protokoll. Zugangsdaten liegen als DPAPI-Blob des aktuellen Windows-Kontos in `%LOCALAPPDATA%/NexShell/obs-auth.dat` beziehungsweise im gewählten Vorschauprofil. **Gespeichertes OBS-Passwort löschen** entfernt diese Datei und trennt die Verbindung. Kein Passwort in JSON, Designprofil, Logs oder Quellcode. Loopback ist unverschlüsselt; der Schutz setzt ein vertrauenswürdiges lokales Windows-Konto und die bewusst konfigurierte OBS-Instanz voraus.
+
+Die Verbindung fragt Aufnahme, Stream und Replay regelmäßig ab. Szene, Liste der Eingaben und OBS-Leistungsdaten werden nur in der sichtbaren Streaming-Ansicht abgefragt. Dropped Frames stammen aus der OBS-Ausgabe. Die angezeigte Durchschnittsbitrate ist aus Ausgabe-Bytes und -Dauer berechnet. OBS-FPS bleiben getrennt von Spiel-FPS.
+
+Start, Pause, Fortsetzen und Stopp der Aufnahme, Streaming, Replay-Buffer, Szenenwechsel und ausgewählter Quellen-Mute verwenden einen fest begrenzten Satz offizieller Requests. Start eines öffentlichen Streams und Stopp einer Aufnahme benötigen eine separate, zeitlich begrenzte Bestätigung in der Island. Die bestätigte Aktion wird nach Navigation oder Verbindungsabbruch nicht erneut gesendet. Ein Verbindungsfehler trennt den Client. Wiederverbinden ist eine lokale Aktion. NexShell bindet keinen Port für OBS und nimmt keine OBS-Anfragen aus Phone Connect an.
+
+Der Protokolltest nutzt einen neutralen Loopback-Server. Eine Praxisabnahme mit real installiertem OBS, realer Testaufnahme und tatsächlich eingerichteten Szenen und Eingaben steht aus. [Prüfungen](TESTING.md#phase-9--privacy-und-streaming)

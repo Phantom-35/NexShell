@@ -1,6 +1,37 @@
 # Tests und Messungen
 
 
+## Phase 9 · Privacy und Streaming
+
+### Baseline und automatisierte Prüfungen
+
+Windows 11 x64 Build 26300, .NET SDK 11.0.100, Release gegen .NET 10 Desktop. Der geprüfte 0.8.0-Stand hatte 0 Warnungen, 0 Fehler und 67 von 67 Tests. Commit `d3291cb` wurde auf `Phantom-35/NexShell:main` gepusht und mit dem Remote-Hash verglichen. 0.9.0 erreicht 0 Warnungen, 0 Fehler und 72 von 72 Prüfungen. Die zusätzlichen Prüfungen decken Opt-in, Kürzel, Profilausschluss, Zeitgrenze und separate OBS-Bestätigung, Zustandspriorität, RTSS-Bounds/Ziel/Frische, Chat-Textgrenzen und einen echten lokalen WebSocket mit synthetischem OBS-Protokoll ab.
+
+### Windows-Desktop
+
+- Die bestehende Island zeigte die integrierte Datenschutzansicht, Kamera, Streaming und Chat. **Ctrl + Alt + M** erreichte NexShell im Windows-Desktop und zeigte das fehlende Standardmikrofon. Der Core-Audio-Aufruf bestätigte **NoDevice**. WinRT listete **0** Videoaufnahmegeräte. Mute-Wechsel, Wechsel des Standardaufnahmegeräts und echte Webcam-Bilder bleiben für geeignete Geräte zur Abnahme offen.
+- Ein dedizierter lokaler OBS-v5-Testserver nutzte temporäre, synthetische Zugangsdaten. Die laufende Island verband sich per Loopback, zeigte den simulierten Aufnahmezustand, bestätigte dessen Stopp in der Island und trennte die Sitzung. Der automatisierte Protokolltest bestätigte Szenen- und Audioanfragen. DPAPI für das aktuelle Windows-Konto bestand einen separaten nativen Roundtrip. Auf dem Testsystem war keine verwendbare OBS-Studio-Instanz verfügbar. Es gab keinen öffentlichen Stream, keine reale Aufnahme und keinen Kontozugriff.
+- Die Chat-Ansicht blieb ohne Autorisierung getrennt. Twitch und YouTube benötigten für eine echte Abnahme eigene freigegebene Projekte, Tokens und einen zugänglichen Stream. Die 7.3.5.28314-Installation von RTSS war vorhanden, jedoch ohne laufende RTSS-Sitzung. Der RTSS-Test nutzt kontrollierte Daten. Live-Spiel-FPS, RTSS-Frametime, Zugriff auf Live-ETW und Frame Generation bleiben offen.
+- Die Tests lasen den Wiedergabepegel ausschließlich aus. Beim ursprünglichen Lauf wurden **0 %** abgelesen, beim späteren Abschlusslauf **50 %**. NexShell und die Testbefehle änderten die Wiedergabelaustärke dabei nicht.
+
+Ein Nachlauf mit den direkt in der Island ausklappenden Geräte-, Szenen- und OBS-Audio-Listen bestätigte Anzeige, separate OBS-Bestätigung, Kürzel, Trennung, sechs Modulwechsel und reguläres Prozessende. Die neutralen Ansichten wurden visuell geprüft. Relative Markdown-Pfade und vollständige deutsche und englische Einträge wurden ebenfalls geprüft.
+
+### Speicher- und Ressourcenreihe
+
+Der etwa vierminütige Desktop-Lauf verwendete ein isoliertes Profil, 70 Sekunden zwischen den beiden Leerlaufproben, eine Loopback-OBS-Sitzung, 24 Wechsel zwischen Datenschutz, Kamera und Medien und erneut 70 Sekunden Ruhe nach Moduldeaktivierung. Die Kamera war mangels Gerät inaktiv, Chats waren getrennt. Private Bytes und Working Set stammen vom Windows-Prozesszustand. Die GPU-Angabe ist eine einzelne PDH-Engine-Stichprobe, CPU-Zeit kumuliert. Die Managed-Heap-Reihe nutzt `dotnet-counters` im Fünf-Sekunden-Takt. Die Prämissen für den Nachlauf sind in den Zahlen enthalten.
+
+| Zustand | Working Set | Private Bytes | CPU-Zeit | GDI / USER / Handles | GPU |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Leerlauf am Anfang | 200,4 MiB | 113,6 MiB | 1,34 s | 82 / 53 / 984 | 0 % |
+| Leerlauf nach 70 s | 201,9 MiB | 113,8 MiB | 1,47 s | 82 / 48 / 969 | 0 % |
+| OBS-Testserver verbunden | 258,6 MiB | 144,0 MiB | 7,47 s | 86 / 56 / 1066 | 0,007 % |
+| Nach 24 Modulwechseln | 274,7 MiB | 210,6 MiB | 16,53 s | 86 / 57 / 1072 | 0,003 % |
+| Wieder deaktiviert, 70 s Ruhe | 273,8 MiB | 146,2 MiB | 18,72 s | 86 / 51 / 1056 | 0 % |
+
+Der Managed Heap nach der jeweils zuletzt gemeldeten Collection lag anfangs bei 2,8 MiB, erreichte 20,5 MiB und lag in den letzten Proben bei 18,3 MiB. Der GC-Commit ging im selben Lauf von 8,2 auf 40,5 MiB. Private Bytes sanken in der Ruhephase um 64,4 MiB, der Working Set blieb erhöht. Die Reihe zeigt Last- und Ruhephasen, identifiziert aber kein konkretes Speicherleck. Es gab keine erzwungene GC oder Working-Set-Trims. Das Ziel von 150 MiB bleibt offen.
+
+Für eine nächste freigegebene Untersuchung sind getrennte Setting-, Modul- und Glashüllen-Läufe mit identischen Profilen, längere Ruhephasen und native Allokationsstacks für WPF/WIC sinnvoll. DWM-Ressourcen, GPU-Speicher, aktive Webcam, tatsächliche Live-Chats und RTSS-Spielszenen benötigen getrennte Läufe. Die Reihen der Phase 8 weiter unten enthalten die Referenz für deaktiviertes und aktives Gaming. [OBS](OBS_INTEGRATION.md) · [Datenschutz](PRIVACY.md)
+
 ## Phase 8 · Gaming und Performance
 
 ### Release-Build und automatisierte Prüfungen
