@@ -1142,6 +1142,11 @@ static void BetaReleases()
     Equal("v0.10.0", stable?.Tag);
     Equal("https://github.com/Phantom-35/NexShell/releases/tag/v0.10.0", stable?.Page.AbsoluteUri);
     Equal("plain text", stable?.Notes);
+    var latest = System.Text.Encoding.UTF8.GetBytes("""
+        {"tag_name":"0.10.1","draft":false,"prerelease":false,"body":"Latest stable"}
+        """);
+    Equal("0.10.1", ReleaseInfo.Select(latest, current, installedPreview: true, includePreviews: false)?.Tag);
+    Equal<ReleaseInfo?>(null, ReleaseInfo.Select(latest, new Version(0, 10, 1), installedPreview: false, includePreviews: false));
     Equal("v0.11.0-beta.3", ReleaseInfo.Select(json, current, installedPreview: false, includePreviews: true)?.Tag);
     Equal<ReleaseInfo?>(null, ReleaseInfo.Select(json, current, installedPreview: false, includePreviews: false));
 }

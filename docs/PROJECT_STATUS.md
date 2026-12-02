@@ -1,6 +1,6 @@
 # Projektstatus
 
-**Stand 2026-12-02.** 0.10.1 überarbeitet lokal Settings, Island und Dock auf Basis der installierbaren Beta 0.10.0. [UX-Polish-Bericht](UX_POLISH.md) Der Ausgangsstand 0.9.0 ist als a57c894 nachvollziehbar. [Beta-Audit](BETA_AUDIT.md) · [Installer](INSTALLER.md) · [Offene Abnahme](MANUAL_ACCEPTANCE.md)
+**Stand 2026-12-02.** 0.10.2 korrigiert die stabile Update-Suche. 0.10.1 wurde als stabiles GitHub-Release mit Windows-x64-Setup und SHA-256-Datei veröffentlicht. Die UX-Änderungen für Settings, Island und Dock sind enthalten. [UX-Polish-Bericht](UX_POLISH.md) · [Update-Hinweis](UPDATE_SYSTEM.md) Der Ausgangsstand 0.9.0 ist als a57c894 nachvollziehbar. [Beta-Audit](BETA_AUDIT.md) · [Installer](INSTALLER.md) · [Offene Abnahme](MANUAL_ACCEPTANCE.md)
 
 ## Erledigt
 
@@ -32,4 +32,4 @@
 | Performance | Phase 6 ergänzt den direkten Vergleich mit 0.5.1, einen Lauf mit 24 Widget-Wechseln, Managed-Heap-Zeitreihe sowie GPU-Engine-Stichproben. Phase 7 ergänzt Windows-Stichproben ohne Listener und einen separaten TLS-Integrationslauf. Phase 8 ergänzt einen zweiminütigen Desktop-Lauf mit 12 Modul- und Sitzungswechseln. 200,0 MiB Working Set bei deaktiviertem Monitoring und 273,5 MiB nach Interaktion und erneuter Deaktivierung. Phase 9 ergänzt eine rund vierminütige Serie und 24 Modulwechsel. Phase 9 misst 200,4 MiB Working Set zu Beginn und 273,8 MiB nach Interaktion und Ruhe. Private Bytes sinken in der Ruhephase um 64,4 MiB. 150 MiB Working Set ist ein historischer Richtwert. Mehrstündige Reihen und native Allokationen bleiben offen. [Beta-Performance](PERFORMANCE_AUDIT.md) [Messwerte](TESTING.md) |
 | Integrationen mit erhöhtem Aufwand | Windows-HUD-Unterdrückung, Taskleisten-Ersatz, systemweite Datenschutzindikatoren gesondert bewerten. Phone Connect benötigt reale Smartphone-Browser- und Fernsteuerungsabnahme. |
 
-Die visuelle Nutzerabnahme von 0.10.1 und eine Freigabe zur Veröffentlichung stehen aus. Phase 11 benötigt einen separaten Entwicklungsauftrag. Die Roadmap und die technische Recherche halten die offenen Arbeiten fest. [Roadmap](ROADMAP.md) · [Technische Recherche](TECHNICAL_RESEARCH.md)
+Das Release 0.10.1 ist veröffentlicht; die Update-Suche für stabile Versionen verwendet ab 0.10.2 GitHubs `/releases/latest`. Die allgemeine Releases-Liste lieferte in der öffentlichen API zunächst keine Einträge, obwohl Einzel- und Latest-Endpunkt das Release enthielten. Die optionale Vorschau-Suche verwendet weiterhin die Liste. Visuelle Nutzerabnahme und offene Hardware-/Integrationsprüfungen stehen aus. Phase 11 benötigt einen separaten Entwicklungsauftrag. [Roadmap](ROADMAP.md) · [Technische Recherche](TECHNICAL_RESEARCH.md)

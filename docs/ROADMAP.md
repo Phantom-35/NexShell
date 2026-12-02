@@ -16,11 +16,11 @@ Aufwände sind grobe Planungsgrößen für eine Person in konzentrierten Arbeits
 | **8 · Gaming und Performance** | Hardware, Gaming-Island, optionale Present-Daten, Verlauf und Sitzungen | Lokale Vorschau 0.8.0 | Live-ETW, tatsächlicher Frame-Einfluss und Hardware-Matrix bleiben offen. [Gaming](GAMING.md) |
 | **9 · Privacy und Streaming** | Mikrofon, Kamera, OBS, lesender Livechat, RTSS und Speicherreihe | Entwicklungsvorschau 0.9.0 | Reale Phase-9-Hardware-, Spiel- und externe Chat-Abnahmen offen. [Tests](TESTING.md) |
 | **10 · Beta und Installer** | Desktop-Integration, Audit, Ressourcenmessung, Benutzer-Setup und Update-Hinweis | Beta 0.10.0 | Lokales Artefakt und getrennte Hardware-Abnahmen. [Abnahme](MANUAL_ACCEPTANCE.md) |
-| **Später · Veröffentlichung** | Signiertes Paket, Update- und Deinstallationspfad, Leistungs- und Kompatibilitätsabnahme | 8–15 Tage | Installation, Updates, Rückweg und Deinstallation auf einem frischen Testsystem verifizieren. |
+| **Später · Signierter und automatisierter Updatepfad** | Signiertes Paket, sichere Updateinstallation, Rollback und Kompatibilitätsabnahme | Offen | Installation und Rückweg auf einem frischen Testsystem verifizieren. |
 
 ## 0.10.1 · UX Polish
 
-Lokal umgesetzt sind die flachen Settings-Abschnitte, direkte Island-Ziele, kompaktere Produktivität und die Dock-Flächen für Apps, Fenster und Schnellsteuerung. Die praktische Freigabe von Eingaben, Fensteraktionen und Darstellungsübergängen steht aus. Die Hardware- und Integrationsprüfungen der Beta bleiben im bestehenden Abnahmeplan. [UX-Polish-Bericht](UX_POLISH.md) · [Manuelle Abnahme](MANUAL_ACCEPTANCE.md)
+Die flachen Settings-Abschnitte, direkten Island-Ziele, kompaktere Produktivität und Dock-Flächen für Apps, Fenster und Schnellsteuerung sind in 0.10.1 enthalten. Das Release wurde auf GitHub veröffentlicht. Die praktische Freigabe von Eingaben, Fensteraktionen und Darstellungsübergängen steht aus. Die Hardware- und Integrationsprüfungen der Beta bleiben im bestehenden Abnahmeplan. [UX-Polish-Bericht](UX_POLISH.md) · [Manuelle Abnahme](MANUAL_ACCEPTANCE.md)
 
 ## Gelieferte Phase 1
 
@@ -34,6 +34,10 @@ Phase 2 erweitert das bestehende Dock zu App-Launcher und Fensterverwaltung. Die
 
 ## Nächste Freigabe
 
-Die Nutzerabnahme der Beta 0.10.0 steht aus. Phone Connect benötigt weiterhin iPhone/Safari, Android/Chrome, PowerPoint und Tests zu Netz- und Sitzungswechseln. Reale OBS-, Chat-, Mikrofon-, Kamera- und FPS-Nachweise sowie weitere Speicheranalyse bleiben offen. Island First und Dock Second gelten dauerhaft. Phase 11 und die öffentliche Verteilung des Beta-Installers benötigen separate Freigaben. [Projektstatus](PROJECT_STATUS.md)
+Die Nutzerabnahme der Beta 0.10.0 steht aus. Phone Connect benötigt weiterhin iPhone/Safari, Android/Chrome, PowerPoint und Tests zu Netz- und Sitzungswechseln. Reale OBS-, Chat-, Mikrofon-, Kamera- und FPS-Nachweise sowie weitere Speicheranalyse bleiben offen. Island First und Dock Second gelten dauerhaft. Phase 11 benötigt einen separaten Entwicklungsauftrag. [Projektstatus](PROJECT_STATUS.md)
+
+## 0.10.2 · Update-Suche
+
+Die stabile Update-Suche verwendet GitHubs `/releases/latest`, damit das veröffentlichte stabile Release auch dann auffindbar ist, wenn die Releases-Sammlung noch leer zurückkommt. Vorabversionssuche nutzt weiterhin die Sammlung. Keine automatische Installation. [Update-Hinweis](UPDATE_SYSTEM.md)
 
 [Feature-Matrix](FEATURE_MATRIX.md) · [Technische Recherche](TECHNICAL_RESEARCH.md)

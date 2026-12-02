@@ -11,8 +11,14 @@ public sealed record ReleaseInfo(string Tag, Version Version, bool Preview, int 
     {
         if (json.Length is 0 or > 524288) throw new InvalidDataException("Release metadata size is outside the expected range.");
         using var document = JsonDocument.Parse(json, new JsonDocumentOptions { MaxDepth = 24 });
-        if (document.RootElement.ValueKind != JsonValueKind.Array) throw new InvalidDataException("Release metadata must be an array.");
-        return document.RootElement.EnumerateArray().Take(20).Select(Parse).OfType<ReleaseInfo>()
+        var root = document.RootElement;
+        var items = root.ValueKind switch
+        {
+            JsonValueKind.Array => root.EnumerateArray().Take(20).ToArray(),
+            JsonValueKind.Object => new[] { root },
+            _ => throw new InvalidDataException("Release metadata must be an object or array.")
+        };
+        return items.Select(Parse).OfType<ReleaseInfo>()
             .Where(item => (includePreviews || !item.Preview) &&
                 (item.Version > installed || item.Version == installed && installedPreview && !item.Preview))
             .OrderByDescending(item => item.Version)

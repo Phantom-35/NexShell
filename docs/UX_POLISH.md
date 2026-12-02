@@ -1,6 +1,6 @@
 # NexShell 0.10.1 · UX und Visual Polish
 
-**Stand 2. Dezember 2026.** Lokale Vorschau auf Basis der installierbaren Beta 0.10.0. Island First und Dock Second bestimmen die Aufteilung.
+**Stand 2. Dezember 2026.** UX-Polish-Version 0.10.1 auf Basis der installierbaren Beta 0.10.0. Als stabiles Release auf GitHub veröffentlicht. Island First und Dock Second bestimmen die Aufteilung.
 
 ## Bedienung
 
@@ -24,8 +24,8 @@
 
 Release-Build und selbstenthaltender x64-Publish mit Warnungen als Fehler waren erfolgreich. 74 von 74 automatisierten Prüfungen bestanden. Die Layoutprüfung enthält neue Fälle für getrennte Modul-/Editorgrößen und die konfigurierte Mindestbreite. Unter Windows 11 Build 26300 startete das Settings Center mit einem isolierten Vorschauprofil. Der Zweitprozess endete mit Code 0 und die erste Instanz blieb ansprechbar. Das produktive Benutzerprofil, die Lautstärke und das Hintergrundbild wurden für die Prüfung nicht geändert.
 
-Das unsignierte lokale Setup und die SHA-256-Datei wurden mit dem vorhandenen Inno-Compiler im ignorierten Artefaktordner erzeugt. Die Quellen sind der Arbeitsbaum von 0.10.1 auf Basis von `3c8feca`. Das Setup wurde in diesem Durchlauf gebaut und seine Prüfsumme geprüft. Installation und Upgrade bleiben Teil der manuellen Abnahme.
+Das unsignierte Setup und die SHA-256-Datei wurden mit dem vorhandenen Inno-Compiler erzeugt. Der veröffentlichte Build stammt exakt aus Commit `57203c4b213a298d5fbb84b41686c305d20fea08`; seine SHA-256-Prüfsumme steht im Release-Anhang. Die Update-Suche öffnet nach Verfügbarkeit die offizielle Release-Seite; Download und Installation bleiben manuelle Nutzerschritte. Praktische Installation und Upgrade bleiben Teil der manuellen Abnahme.
 
 Die Windows-Oberflächenprüfung konnte NexShell starten und das Settings Center als tatsächlich laufendes Fenster identifizieren. Der Computer-Use-Zugriff auf NexShell wurde beim Abruf des Fensterzustands abgelehnt. Praktische Eingabe, Frame- und Fokusprüfung, Fenstertitel gegen den tatsächlichen Desktop, Toggle- und Hover-Gefühl sowie neutrale Screenshots stehen deshalb aus. Die Ursachenentscheidung zum schwarzen Zusatzfenster basiert auf Codeinspektion und Entfernung der separaten Anzeigewege. Die sichtbare Reproduktion bleibt offen. [Manueller Abnahmeplan](MANUAL_ACCEPTANCE.md)
 
-Weiter offen bleiben physische Misch-DPI-Wechsel, Monitor-Hotplug, Windows-Kontrastdesigns, Narrator und reale Bluetooth-/Notebook-Tests. Der Stand ist lokal zur Nutzerabnahme vorbereitet.
+Weiter offen bleiben physische Misch-DPI-Wechsel, Monitor-Hotplug, Windows-Kontrastdesigns, Narrator und reale Bluetooth-/Notebook-Tests. Das Release ist öffentlich verfügbar; die lokale Folgeversion 0.10.2 korrigiert die stabile Update-Suche.

@@ -13,6 +13,7 @@ namespace NexShell.Desktop;
 public partial class SettingsWindow
 {
     private CancellationTokenSource? _checkingRelease;
+    private static readonly Uri LatestRelease = new("https://api.github.com/repos/Phantom-35/NexShell/releases/latest");
     private static readonly Uri Releases = new("https://api.github.com/repos/Phantom-35/NexShell/releases?per_page=20");
 
     private void BuildRelease(Panel root)
@@ -76,7 +77,8 @@ public partial class SettingsWindow
         using var http = new HttpClient(new SocketsHttpHandler { AllowAutoRedirect = false, UseCookies = false });
         http.DefaultRequestHeaders.UserAgent.ParseAdd("NexShell-Update");
         http.DefaultRequestHeaders.Accept.ParseAdd("application/vnd.github+json");
-        using var response = await http.GetAsync(Releases, HttpCompletionOption.ResponseHeadersRead, token).ConfigureAwait(false);
+        var address = includePreviews ? Releases : LatestRelease;
+        using var response = await http.GetAsync(address, HttpCompletionOption.ResponseHeadersRead, token).ConfigureAwait(false);
         response.EnsureSuccessStatusCode();
         const int limit = 512 * 1024;
         if (response.Content.Headers.ContentLength > limit) throw new InvalidDataException();
@@ -91,7 +93,7 @@ public partial class SettingsWindow
         }
         var app = typeof(App).Assembly.GetName().Version ?? new Version(0, 10, 0);
         return ReleaseInfo.Select(data.ToArray(), new Version(app.Major, app.Minor, Math.Max(0, app.Build)),
-            installedPreview: true, includePreviews);
+            installedPreview: false, includePreviews);
     }
 
     private void ExportDiagnostics()

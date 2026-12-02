@@ -1,6 +1,11 @@
 # Changelog
 
-## 0.10.1 · Lokale UX-Vorschau
+## 0.10.2 · Update-Suche
+
+- Die stabile Update-Suche nutzt den offiziellen GitHub-Endpunkt für das neueste stabile Release. Die optionale Vorabversionssuche nutzt weiterhin die Release-Liste.
+- Release-Metadaten dürfen wie von GitHub geliefert ein einzelnes Release-Objekt oder eine Liste enthalten.
+
+## 0.10.1 · UX Polish
 
 - Flache Settings-Abschnitte, animierte Schalter und klarer Tastaturfokus. Suche, Kategorien und **Erweitert** behalten ihre Funktion.
 - Gemeinsame Island-Symbolleiste mit direkten Widget-Zielen, kompakte Produktivitätsansichten und kurze Clipboard-Vorschau innerhalb des Verlaufs.
