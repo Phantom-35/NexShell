@@ -377,6 +377,14 @@ static void NotchNoticePriority()
     Equal(NotchNoticeKind.Power, notch.Present(510, true).Notice?.Kind);
     Equal(NotchNoticeKind.Bluetooth, notch.Present(805, true).Notice?.Kind);
     Equal<NotchNotice?>(null, notch.Present(900, true).Notice);
+    Equal(false, new ProductivitySettings().ClipboardActivity);
+    notch.Notify(NotchNoticeKind.Clipboard, "Text copied", "", 901, 1700);
+    Equal(NotchNoticeKind.Clipboard, notch.Present(902, true).Notice?.Kind);
+    notch.Expanded = true;
+    Equal<NotchNotice?>(null, notch.Present(903, true).Notice);
+    notch.Expanded = false;
+    notch.Notify(NotchNoticeKind.Performance, "Performance", "", 904, 1000);
+    Equal(NotchNoticeKind.Performance, notch.Present(905, true).Notice?.Kind);
 }
 
 static void NotchCoalescing()

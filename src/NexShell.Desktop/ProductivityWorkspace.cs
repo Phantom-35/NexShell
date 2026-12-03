@@ -30,6 +30,7 @@ internal sealed class ProductivityWorkspace : IDisposable
     private bool _notchEnabled;
 
     public event Action<ProductivityModule>? Changed;
+    public event Action<bool>? ClipboardCaptured;
     public event Action<int, int>? ReminderDue;
     public ProductivitySettings Options { get; private set; } = new();
     public string[] Shelf => _shelf.Items;
@@ -165,6 +166,7 @@ internal sealed class ProductivityWorkspace : IDisposable
         if (ReferenceEquals(next, History))
             return;
         ReplaceClipboard(next);
+        ClipboardCaptured?.Invoke(item.Pixels is not null);
     }
 
     public void RemoveClipboard(Guid id) => ReplaceClipboard(History.Where(item => item.Id != id).ToArray());

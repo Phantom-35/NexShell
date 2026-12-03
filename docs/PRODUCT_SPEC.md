@@ -4,6 +4,8 @@ NexShell ist eine Windows-Desktop-Anwendung mit Dynamic Notch, Smart Dock und Se
 
 ## Verbindliche Oberflächenregeln
 
+Das Settings Center trennt Navigation, Inhalt und Vorschau visuell. Island und Dock nutzen dieselben Controls und Farbrollen. Hintergrundillustrationen sind lokal gezeichnet und auf das Settings-Fenster begrenzt. [Design Overhaul](DESIGN_OVERHAUL.md)
+
 **Island First.** Die Dynamic Island ist der primäre Ort für neue Funktionen und Module. Sie passt sich dem Inhalt an und nutzt gemeinsame Navigation, Zustandsverwaltung und neutrales Glasmaterial. Die Ruheansicht bleibt kompakt. Hover-Expansion und -Kollaps beginnen sofort, sofern die Interaktion weder aktiv noch bewusst fixiert ist.
 
 **Dock Second.** App-, Fenster- und Dock-Aktionen erscheinen innerhalb derselben Dock-Oberfläche. Neue Module erhalten keine sichtbaren Einzel- oder Pop-up-Fenster und keine eigenen Taskleisten- und Alt-Tab-Einträge. Interne Fenster- oder Composition-Elemente sind bei durchgehendem visuellen Zusammenhang zulässig. Das Settings Center und erforderliche native Windows-Dialoge bilden die Ausnahmen. Jede darüber hinausgehende Abweichung braucht ausdrückliche Zustimmung.

@@ -15,6 +15,7 @@ public sealed record ProductivitySettings
     public int ShelfLimit { get; init; } = 24;
     public bool Clipboard { get; init; }
     public bool ClipboardPaused { get; init; }
+    public bool ClipboardActivity { get; init; }
     public bool KeepClipboard { get; init; }
     public bool ClipboardText { get; init; } = true;
     public bool ClipboardImages { get; init; } = true;

@@ -1,5 +1,7 @@
 # NexShell installieren und entfernen
 
+Für die lokale Abnahme des Redesigns ist **NexShell-Setup-0.10.4-x64.exe** vorgesehen. Das Paket verwendet dieselbe AppId und erlaubt ein Upgrade von 0.10.3. [Design Overhaul](DESIGN_OVERHAUL.md)
+
 Das aktuelle Paket heißt **NexShell-Setup-0.10.3-x64.exe**. Es installiert unter Windows 11 x64 ab Build 26100 für das aktuelle Konto nach **%LOCALAPPDATA%/Programs/NexShell**. Es bündelt WPF, .NET und ASP.NET Core und benötigt für den normalen Start ein Windows-Benutzerkonto. Startmenü-Eintrag ist Standard. Desktop-Verknüpfung und Start nach der Installation sind optional. Autostart wird im Settings Center ausgewählt. [Anleitung](USER_GUIDE.md)
 
 Das Setup verwendet eine konstante AppId, kontrolliert laufende Prozesse und blockiert die Installation eines älteren Pakets über eine neuere Programmversion. Vor Upgrade und Deinstallation NexShell über den Infobereich beenden. Das Programm speichert Änderungen, meldet Windows-Benachrichtigungen ab und gibt den Setup-Mutex zuletzt frei. Der Installer verwendet die Wiederherstellung und Uninstall-Verwaltung von Inno Setup.

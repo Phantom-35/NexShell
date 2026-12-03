@@ -1,5 +1,7 @@
 # Projektstatus
 
+**3. Dezember 2026.** 0.10.4 ist der lokale Designstand zur visuellen Nutzerabnahme. Auf 0.10.3 folgen eine eigene Settings-Bühne, Live-Größenvorschauen, übergreifende Controls und ein optionaler Kopierhinweis ohne Inhalte. [Design Overhaul](DESIGN_OVERHAUL.md)
+
 **Stand 2026-12-02.** 0.10.2 korrigiert die stabile Update-Suche. 0.10.1 wurde als stabiles GitHub-Release mit Windows-x64-Setup und SHA-256-Datei veröffentlicht. Die UX-Änderungen für Settings, Island und Dock sind enthalten. [UX-Polish-Bericht](UX_POLISH.md) · [Update-Hinweis](UPDATE_SYSTEM.md) Der Ausgangsstand 0.9.0 ist als a57c894 nachvollziehbar. [Beta-Audit](BETA_AUDIT.md) · [Installer](INSTALLER.md) · [Offene Abnahme](MANUAL_ACCEPTANCE.md)
 
 ## Erledigt

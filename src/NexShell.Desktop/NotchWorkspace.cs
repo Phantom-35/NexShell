@@ -69,6 +69,7 @@ internal sealed class NotchWorkspace : IDisposable
         _widgets.TimerChanged += OnTimerChanged;
         _widgets.Finished += OnFocusFinished;
         _productivity.Changed += OnProductivityChanged;
+        _productivity.ClipboardCaptured += OnClipboardCaptured;
         _productivity.ReminderDue += OnReminder;
         _expiry.Tick += ExpiryTick;
         _volumeWrite.Tick += VolumeWriteTick;
@@ -94,6 +95,8 @@ internal sealed class NotchWorkspace : IDisposable
         _state.ShelfCount = settings.Productivity.Shelf ? _productivity.Shelf.Length : 0;
         if (!settings.Productivity.Shelf || !settings.Productivity.ShelfDrop) _state.FileDrag = false;
         if (!settings.Productivity.Shelf) _state.Clear(NotchNoticeKind.Shelf);
+        if (!settings.Productivity.ClipboardActivity || !settings.Productivity.Clipboard || settings.Productivity.ClipboardPaused)
+            _state.Clear(NotchNoticeKind.Clipboard);
         if (!settings.Productivity.Tasks || !settings.Productivity.Reminders) _state.Clear(NotchNoticeKind.Reminder);
         if (!settings.Widgets.Shows(WidgetView.Focus)) _state.Clear(NotchNoticeKind.Focus);
         _widgets.Update(settings.Widgets, settings.ShowNotch);
@@ -189,6 +192,17 @@ internal sealed class NotchWorkspace : IDisposable
     {
         if (module != ProductivityModule.Shelf) return;
         _state.ShelfCount = _settings.Productivity.Shelf ? _productivity.Shelf.Length : 0;
+        Render();
+    }
+
+    private void OnClipboardCaptured(bool image)
+    {
+        var options = _settings.Productivity;
+        if (!Enabled || _state.Hidden || _state.Expanded || _state.FileDrag ||
+            !options.Clipboard || !options.ClipboardActivity || options.ClipboardPaused)
+            return;
+
+        _state.Notify(NotchNoticeKind.Clipboard, image ? "Bild kopiert" : "Text kopiert", "", Environment.TickCount64, 1700);
         Render();
     }
 
@@ -770,6 +784,7 @@ internal sealed class NotchWorkspace : IDisposable
         _widgets.Finished -= OnFocusFinished;
         _window?.DismissModule();
         _productivity.Changed -= OnProductivityChanged;
+        _productivity.ClipboardCaptured -= OnClipboardCaptured;
         _productivity.ReminderDue -= OnReminder;
         if (_disposed)
             return;

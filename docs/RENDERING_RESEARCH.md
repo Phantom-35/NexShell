@@ -1,5 +1,7 @@
 # Glass-Rendering unter Windows
 
+0.10.4 ergänzt eine separat gezeichnete, statische Settings-Komposition. Die Zeichenebene benötigt weder Zugriff auf Bildschirmbilder noch ein zusätzliches Fenster. Grenzen für Glassampling in Island und Dock gelten unverändert. [Entscheidung](DESIGN_OVERHAUL.md)
+
 **2026-12-01 · Technischer Stand der lokalen Vorschau 0.5.1.**
 
 ## Untersuchte Wege

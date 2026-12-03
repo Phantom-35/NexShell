@@ -73,7 +73,7 @@ public partial class SettingsWindow
             FontSize = 14 * scale;
             Resources["SecondaryTextSize"] = 13 * scale;
             Resources["SectionTitleSize"] = 16 * scale;
-            Resources["PageTitleSize"] = 29 * scale;
+            Resources["PageTitleSize"] = 34 * scale;
         }
         if (!ReferenceEquals(displays, _targetDisplays))
         {

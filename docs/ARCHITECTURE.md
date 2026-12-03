@@ -2,6 +2,8 @@
 
 ## Laufzeit und Abhängigkeiten
 
+Seit 0.10.4 trennen `Styles.xaml`, `Theme.cs`, `Motion.cs` und `Atmosphere.xaml` Controls, Farbrollen, Übergangskurve und Settings-Zeichnung. Das Settings Center bleibt direkt mit dem C#-Zustand verbunden. [Design Overhaul](DESIGN_OVERHAUL.md)
+
 NexShell verwendet C#/.NET 10 mit WPF für die Fenster. Der Prozess läuft einmal pro Windows-Benutzer und interaktiver Sitzung und besitzt einen WPF-Dispatcher. Island, Dock, Settings und App-Suche sind eigene Top-Level-Fenster. Produktivitätsmodule und Widgets sind WPF-Inhalte innerhalb der Island. Ein integrierter WinForms-`NotifyIcon` hält Einstellungen, App-Suche und Beenden aufrufbar. Die Solution verwendet das .NET-11-SDK für den Build von .NET-10-Artefakten.
 
 ```mermaid

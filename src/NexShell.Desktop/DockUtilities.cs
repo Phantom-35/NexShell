@@ -46,14 +46,17 @@ internal sealed class DockUtilities : ContentControl, IDisposable
             VerticalAlignment = VerticalAlignment.Center
         });
         root.Children.Add(heading);
-        var categories = new UniformGrid { Rows = 1, Margin = new Thickness(0, 0, 0, 9) };
+        var categories = new UniformGrid { Rows = 1 };
         foreach (var (page, label) in new[] { (Page.Sound, "Audio"), (Page.Connections, "Verbindungen"), (Page.Display, "Anzeige") })
         {
             var tab = Button(label, () => ShowPage(page));
             _tabs.Add(tab);
             categories.Children.Add(tab);
         }
-        root.Children.Add(categories);
+        var rail = new Border { Child = categories, CornerRadius = new CornerRadius(17),
+            Padding = new Thickness(4), Margin = new Thickness(0, 2, 0, 11) };
+        rail.SetResourceReference(Border.BackgroundProperty, "Raised");
+        root.Children.Add(rail);
         root.Children.Add(_body);
         Content = new ScrollViewer { Content = root, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled };
         ShowPage(Page.Sound);
@@ -64,7 +67,7 @@ internal sealed class DockUtilities : ContentControl, IDisposable
         ReleasePage();
         _page = new();
         var token = _page.Token;
-        foreach (var tab in _tabs) tab.ClearValue(Control.BackgroundProperty);
+        foreach (var tab in _tabs) tab.Background = System.Windows.Media.Brushes.Transparent;
         _tabs[(int)page].SetResourceReference(Control.BackgroundProperty, "AccentFill");
         _body.Children.Clear();
         switch (page)

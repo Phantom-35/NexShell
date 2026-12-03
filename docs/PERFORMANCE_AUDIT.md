@@ -1,5 +1,7 @@
 # Performance-Audit
 
+Die Settings-Zeichnung in 0.10.4 besteht aus statischen Geometrien und Verläufen. Seitenwechsel nutzen eine begrenzte WPF-Animation. Die bestehenden Overlay-Caches ändern sich dadurch nicht. Der Testbericht trennt Startstichproben von längeren Messreihen. [Design Overhaul](DESIGN_OVERHAUL.md) · [Tests](TESTING.md)
+
 Stand 2. Dezember 2026. Die früheren **150 MiB Working Set** bleiben ein historischer Richtwert. Stabile Nutzung und Qualität der Glas-, Hover- und Dock-Animationen sind die Kriterien der Beta. Die App erzwingt weder Working-Set-Trims noch Collections.
 
 Begrenzt sind vier dekodierte Wallpaper-Quellen pro Revision und drei bereits gerenderte Texturen je Hülle. Umschalten zwischen vorhandenen Größen verwendet dieselbe gerenderte Qualität. Ein Cache verwirft Einträge beim Wechsel von Material oder Wallpaper. Neue Renderanfragen brechen veraltete Jobs ab. Der Quellpfad wird nur nach Dokumentationssignalen oder geänderter Anzeigegeometrie invalidiert. OBS, Chat, Phone, Kamera und Gaming behalten ihre bisherigen Laufzeitgrenzen.

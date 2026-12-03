@@ -1,5 +1,11 @@
 # Tests und Messungen
 
+## 0.10.4 · Design Overhaul
+
+Windows 11 x64 Build 26300. Der Release-Build mit Warnungen als Fehler meldete 0 Warnungen und 0 Fehler. 74 automatisierte Prüfungen bestanden. Die Notch-Prioritätsprüfung deckt zusätzlich das Opt-in, das Ausblenden des Kopierhinweises bei erweiterter Island und den Vorrang anderer Hinweise ab.
+
+Mit einem neutralen lokalen Profil in UI Automation geprüft: Settings-Fensterstart, Navigation zu Dynamic Island, Speichern der Größenstufe 120 %, zwei schnelle Toggle-Aktionen und Einzelinstanz. Aufnahmen stammen ausschließlich aus dem Settings-Fenster. Dunkel, hell und 0.10.3 wurden als getrennte Vergleichsaufnahmen geprüft. In kurzen Stichproben lag das Working Set mit ausgeblendeten Overlays bei etwa 181 MiB (0.10.3 und 0.10.4). Nach der Interaktionsstichprobe lag 0.10.4 bei rund 186 MiB. Das ist keine Framezeit- oder Langzeitmessung. Bewegungsqualität per Frameanalyse, Overlay-Modulabnahmen, reale DPI-Wechsel und Hardwarefälle stehen weiter aus.
+
 ## 0.10.3 · Startkorrektur
 
 Windows 11 x64 Build 26300. Das lokale Protokoll von 0.10.2 dokumentierte eine `InvalidOperationException` in `SettingsSwitchState` beim Laden des Settings Centers. Nach der Korrektur öffnete der Release-Build das Settings Center mit einem neutralen Testprofil und ausgeblendeter Island sowie ausgeblendetem Dock. Das Startprotokoll meldete die Oberflächen als bereit und der Prozess blieb aktiv.

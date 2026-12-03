@@ -53,6 +53,12 @@ internal sealed class Theme(ResourceDictionary resources)
             ? Parse(dark ? "#343E51" : "#DFE5F0") : Mix(surface, accent, .14), SystemColors.ControlColor);
         Set("Overlay", customCanvas is not null ? surface : Parse(dark ? "#171920" : "#F7F9FD"), SystemColors.WindowColor);
         Set("Warning", WithContrast(Parse(dark ? "#FFD190" : "#7C4E0C"), surface, 4.5), SystemColors.WindowTextColor);
+        Set("Stage", Mix(canvas, dark ? Parse("#18263B") : Parse("#DCE9F9"), .44), SystemColors.WindowColor);
+        Set("StageRail", Mix(surface, dark ? Parse("#283B56") : Parse("#CEDDF0"), .18), SystemColors.WindowColor);
+        Set("StagePreview", Mix(canvas, dark ? Colors.Black : Parse("#D7E3F3"), .19), SystemColors.WindowColor);
+        Set("StageGlow", Parse(dark ? "#243653" : "#D0DFF2"), SystemColors.WindowColor);
+        Set("SwitchThumb", Readable(raised), SystemColors.WindowTextColor);
+        resources["AtmosphereVisibility"] = highContrast ? Visibility.Collapsed : Visibility.Visible;
 
         void Set(string key, Color value, Color highContrastValue) => resources[key] = Brush(highContrast ? highContrastValue : value);
     }

@@ -1,0 +1,41 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <!-- Original NexShell artwork. This drawing is static and belongs to the Settings window. -->
+    <Geometry x:Key="SpectrumRibbon">M 172,400 C 119,449 57,427 28,382 C -13,317 0,254 66,198 L 342,-36 C 389,-76 453,-67 493,-18 C 535,35 523,95 476,137 Z</Geometry>
+    <LinearGradientBrush x:Key="SpectrumGlass" StartPoint="0,0" EndPoint="1,1">
+        <GradientStop Color="#075DA8FF" Offset="0"/>
+        <GradientStop Color="#39C5DCFF" Offset=".40"/>
+        <GradientStop Color="#0E809CBF" Offset=".56"/>
+        <GradientStop Color="#33ACCBF3" Offset=".78"/>
+        <GradientStop Color="#084F75A7" Offset="1"/>
+    </LinearGradientBrush>
+    <LinearGradientBrush x:Key="SpectrumEdge" StartPoint="0,1" EndPoint="1,0">
+        <GradientStop Color="#06E0F2FF" Offset="0"/>
+        <GradientStop Color="#67D3EAFF" Offset=".29"/>
+        <GradientStop Color="#15B9D2FF" Offset=".51"/>
+        <GradientStop Color="#4DB4D5FF" Offset=".70"/>
+        <GradientStop Color="#03DDEEFF" Offset="1"/>
+    </LinearGradientBrush>
+    <DrawingImage x:Key="SpectrumArtwork">
+        <DrawingImage.Drawing>
+            <DrawingGroup>
+                <GeometryDrawing Brush="Transparent" Geometry="M 0,0 H 650 V 530 H 0 Z"/>
+                <GeometryDrawing Brush="{StaticResource SpectrumGlass}" Geometry="{StaticResource SpectrumRibbon}">
+                    <GeometryDrawing.Pen><Pen Brush="{StaticResource SpectrumEdge}" Thickness="1.6"/></GeometryDrawing.Pen>
+                </GeometryDrawing>
+                <DrawingGroup>
+                    <DrawingGroup.Transform><TranslateTransform X="92" Y="45"/></DrawingGroup.Transform>
+                    <GeometryDrawing Brush="{StaticResource SpectrumGlass}" Geometry="{StaticResource SpectrumRibbon}">
+                        <GeometryDrawing.Pen><Pen Brush="{StaticResource SpectrumEdge}" Thickness="1.2"/></GeometryDrawing.Pen>
+                    </GeometryDrawing>
+                </DrawingGroup>
+                <DrawingGroup Opacity=".76">
+                    <DrawingGroup.Transform><TranslateTransform X="178" Y="82"/></DrawingGroup.Transform>
+                    <GeometryDrawing Brush="{StaticResource SpectrumGlass}" Geometry="{StaticResource SpectrumRibbon}">
+                        <GeometryDrawing.Pen><Pen Brush="{StaticResource SpectrumEdge}" Thickness="1"/></GeometryDrawing.Pen>
+                    </GeometryDrawing>
+                </DrawingGroup>
+            </DrawingGroup>
+        </DrawingImage.Drawing>
+    </DrawingImage>
+</ResourceDictionary>

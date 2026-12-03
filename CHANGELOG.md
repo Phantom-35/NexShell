@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.10.4 · Design Overhaul zur lokalen Abnahme
+
+- Settings Center mit gezeichneter Glasbühne, schwebender Navigation, skalierbaren Vorschauen und direkten Größenstufen.
+- Gemeinsame Eingabe-, Slider- und Aktionsformen für Island, Dock und Settings Center. Neue Dock-Schnellzugriffsleiste und optisch zusammenhängende Island-Navigation.
+- Freiwilliger Kopierhinweis ohne Inhalte in der kompakten Island.
+
 ## 0.10.3 · Startkorrektur
 
 - Das Settings Center verwendet für animierte Schalter eigene, veränderbare WPF-Transforms. Dadurch kann es beim Laden der Schalter geöffnet werden.

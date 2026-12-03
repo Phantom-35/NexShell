@@ -41,6 +41,7 @@ public partial class SettingsWindow : Window
     {
         _preview = preview;
         InitializeComponent();
+        VersionLabel.Text = typeof(App).Assembly.GetName().Version?.ToString(3) ?? "";
         Closed += (_, _) => _checkingRelease?.Cancel();
         Navigation.SelectedIndex = 0;
         UpdatePinButtons();
@@ -60,13 +61,12 @@ public partial class SettingsWindow : Window
             element.RenderTransform = thumb;
         }
 
-        double target = check.IsChecked == true ? 16 : 0;
+        double target = check.IsChecked == true ? 18 : 0;
         double previous = thumb.X;
         thumb.BeginAnimation(TranslateTransform.XProperty, null);
         thumb.X = target;
         if (e.RoutedEvent != LoadedEvent && !_refreshing && check != ReduceMotion && Theme.Animate(_value))
-            thumb.BeginAnimation(TranslateTransform.XProperty, new DoubleAnimation(previous, target,
-                TimeSpan.FromMilliseconds(Theme.Motion(_value, 135))) { FillBehavior = FillBehavior.Stop });
+            thumb.BeginAnimation(TranslateTransform.XProperty, Motion.Curve(previous, target, Theme.Motion(_value, 135)));
     }
 
     private void SettingsButtonPress(object sender, MouseButtonEventArgs e) => SettingsButtonMotion(sender, e);
@@ -94,6 +94,8 @@ public partial class SettingsWindow : Window
             DockEnabled.IsChecked = settings.ShowDock;
             ReduceMotion.IsChecked = settings.ReduceMotion;
             NotchScale.Value = settings.NotchScale;
+            IslandSampleScale.ScaleX = IslandSampleScale.ScaleY = settings.NotchScale / 100d;
+            UpdateIslandSizePresets(settings.NotchScale);
             NotchMedia.IsChecked = settings.NotchMedia;
             NotchAutomaticMedia.IsChecked = settings.NotchAutomaticMedia;
             NotchAutomaticMedia.IsEnabled = settings.NotchMedia;
@@ -108,6 +110,7 @@ public partial class SettingsWindow : Window
             NotchHideFullscreen.IsChecked = settings.NotchHideFullscreen;
             NotchDuration.Value = settings.NotchNoticeSeconds;
             DockScale.Value = settings.DockScale;
+            DockSampleScale.ScaleX = DockSampleScale.ScaleY = settings.DockScale / 100d;
             AutoHide.IsChecked = settings.DockAutoHide;
             HideFullscreen.IsChecked = settings.DockHideInFullscreen;
             ShowPreviews.IsChecked = settings.DockPreviews;
@@ -178,8 +181,13 @@ public partial class SettingsWindow : Window
             return;
         FrameworkElement[] pages = [OverviewPage, NotchPage, DockPage, ThemePage, DisplayPage, ShortcutPage, ProfilesPage, GeneralPage, ProductivityPage];
         for (int i = 0; i < pages.Length; i++)
+        {
+            pages[i].BeginAnimation(OpacityProperty, null);
             pages[i].Visibility = i == Navigation.SelectedIndex ? Visibility.Visible : Visibility.Collapsed;
+        }
         PageScroll.ScrollToTop();
+        if (IsLoaded && Navigation.SelectedIndex is >= 0 && Navigation.SelectedIndex < pages.Length && Theme.Animate(_value))
+            pages[Navigation.SelectedIndex].BeginAnimation(OpacityProperty, Motion.Curve(.78, 1, Theme.Motion(_value, 145)));
     }
 
     private void Submit(AppSettings settings)
@@ -253,6 +261,26 @@ public partial class SettingsWindow : Window
         if (_refreshing)
             return;
         Submit(_value with { NotchScale = (int)NotchScale.Value, DockScale = (int)DockScale.Value });
+    }
+
+    private void IslandSizePreset_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button { Tag: string value } && int.TryParse(value, out var scale))
+            NotchScale.Value = scale;
+    }
+
+    private void UpdateIslandSizePresets(int scale)
+    {
+        SetPreset(IslandCompactPreset, scale == 85);
+        SetPreset(IslandStandardPreset, scale == 100);
+        SetPreset(IslandLargePreset, scale == 120);
+
+        static void SetPreset(Button button, bool selected)
+        {
+            if (selected) button.SetResourceReference(Control.BackgroundProperty, "AccentFill");
+            else button.Background = Brushes.Transparent;
+            System.Windows.Automation.AutomationProperties.SetItemStatus(button, selected ? Ui.Text("aktiv") : "");
+        }
     }
 
     private void Theme_Changed(object sender, SelectionChangedEventArgs e)

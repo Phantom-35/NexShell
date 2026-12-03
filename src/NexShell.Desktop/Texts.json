@@ -1,4 +1,11 @@
 [
+  {"German":"Live-Vorschau","English":"Live preview","Key":"Ui.LivePreview"},
+  {"German":"Kompakt","English":"Compact","Key":"Ui.SizeCompact"},
+  {"German":"Standard","English":"Standard","Key":"Ui.SizeStandard"},
+  {"German":"Groß","English":"Large","Key":"Ui.SizeLarge"},
+  {"German":"Kopierhinweis ohne Inhalt anzeigen","English":"Show copy indicator without contents","Key":"Ui.ClipboardActivity"},
+  {"German":"Bild kopiert","English":"Image copied","Key":"Ui.ClipboardImageCopied"},
+  {"German":"Text kopiert","English":"Text copied","Key":"Ui.ClipboardTextCopied"},
   {"German":"NexShell beenden","English":"Exit NexShell","Key":"Ui.ExitNexShell"},
   {"German":"Einstellungen durchsuchen","English":"Search settings","Key":"Ui.SearchSettings"},
   {"German":"Einstellungsseiten","English":"Settings pages","Key":"Ui.SettingsPages"},

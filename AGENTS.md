@@ -9,6 +9,8 @@
 
 ## Verbindliche Oberflächenregeln
 
+- Neue UI verwendet die gemeinsamen Rollen, Controls und Bewegungsregeln des [Design Overhauls](docs/DESIGN_OVERHAUL.md). Atmosphärische Motive gehören ins Settings Center. Native Windows-Integration und lesbare Kontrastalternativen bleiben Teil der Gestaltung.
+
 - **Island First.** Neue Module und gewöhnliche Interaktionen nutzen die zusammenhängende Dynamic Island mit ihrer Navigation, Zustandsverwaltung, Materialdarstellung und größenabhängigen Ansichten.
 - **Dock Second.** App-Suche, laufende Fenster, Vorschauen, Overflow und appbezogene Aktionen gehören zur zusammenhängenden Dock-Oberfläche.
 - Neue Module erhalten keine sichtbaren Einzel-, Dialog- oder Pop-up-Fenster und keine eigenen Taskleisten- oder Alt-Tab-Einträge. Interne HWNDs und Composition-Elemente dürfen die gemeinsame Oberfläche unterstützen. Das Settings Center und technisch notwendige native Windows-Dialoge sind zulässige Ausnahmen. Weitere Abweichungen brauchen ausdrückliche Nutzerfreigabe.

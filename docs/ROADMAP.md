@@ -20,6 +20,8 @@ Aufwände sind grobe Planungsgrößen für eine Person in konzentrierten Arbeits
 
 ## 0.10.1 · UX Polish
 
+Der nachfolgende [Design Overhaul 0.10.4](DESIGN_OVERHAUL.md) ist zur lokalen Sichtprüfung vorgesehen. Die Freigabe zur finalen Phase folgt separat.
+
 Die flachen Settings-Abschnitte, direkten Island-Ziele, kompaktere Produktivität und Dock-Flächen für Apps, Fenster und Schnellsteuerung sind in 0.10.1 enthalten. Das Release wurde auf GitHub veröffentlicht. Die praktische Freigabe von Eingaben, Fensteraktionen und Darstellungsübergängen steht aus. Die Hardware- und Integrationsprüfungen der Beta bleiben im bestehenden Abnahmeplan. [UX-Polish-Bericht](UX_POLISH.md) · [Manuelle Abnahme](MANUAL_ACCEPTANCE.md)
 
 ## Gelieferte Phase 1

@@ -4,6 +4,8 @@ Die Phase gibt den geplanten Lieferzeitpunkt an. **Dokumentiert** bedeutet, dass
 
 ## UX Polish 0.10.1
 
+0.10.4 ergänzt die Settings-Bühne, direkte Größenstufen und einen standardmäßig deaktivierten Kopierhinweis. Dock-Fenstertitel bleiben die integrierte Vorschau. [Aktueller Designstand](DESIGN_OVERHAUL.md)
+
 | Bereich | Aktueller Umfang |
 | --- | --- |
 | Modulnavigation | Dieselbe Symbolleiste für Medien, Produktivität und einzelne Widgets. Bearbeitung und Kopplung nutzen die vorhandenen Schutzmechanismen. |

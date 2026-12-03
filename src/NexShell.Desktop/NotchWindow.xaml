@@ -6,52 +6,6 @@
     ShowActivated="False" ShowInTaskbar="False" AllowsTransparency="True" Background="Transparent"
     Topmost="True" FontFamily="{StaticResource InterfaceFont}" UseLayoutRounding="True">
     <local:OverlayWindow.Resources>
-        <Style x:Key="NotchRange" TargetType="Slider" BasedOn="{StaticResource {x:Type Slider}}">
-            <Setter Property="Height" Value="19" />
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="Slider">
-                        <Grid Background="Transparent">
-                            <Track x:Name="PART_Track">
-                                <Track.DecreaseRepeatButton>
-                                    <RepeatButton Command="Slider.DecreaseLarge" Focusable="False">
-                                        <RepeatButton.Template>
-                                            <ControlTemplate TargetType="RepeatButton">
-                                                <Grid Background="Transparent">
-                                                    <Border Height="4" CornerRadius="2" Background="{DynamicResource Accent}" />
-                                                </Grid>
-                                            </ControlTemplate>
-                                        </RepeatButton.Template>
-                                    </RepeatButton>
-                                </Track.DecreaseRepeatButton>
-                                <Track.Thumb>
-                                    <Thumb Width="14" Height="19">
-                                        <Thumb.Template>
-                                            <ControlTemplate TargetType="Thumb">
-                                                <Grid Background="Transparent">
-                                                    <Ellipse Width="10" Height="10" Fill="{DynamicResource Accent}" />
-                                                </Grid>
-                                            </ControlTemplate>
-                                        </Thumb.Template>
-                                    </Thumb>
-                                </Track.Thumb>
-                                <Track.IncreaseRepeatButton>
-                                    <RepeatButton Command="Slider.IncreaseLarge" Focusable="False">
-                                        <RepeatButton.Template>
-                                            <ControlTemplate TargetType="RepeatButton">
-                                                <Grid Background="Transparent">
-                                                    <Border Height="4" CornerRadius="2" Background="{DynamicResource Outline}" />
-                                                </Grid>
-                                            </ControlTemplate>
-                                        </RepeatButton.Template>
-                                    </RepeatButton>
-                                </Track.IncreaseRepeatButton>
-                            </Track>
-                        </Grid>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
         <Style x:Key="IslandWidgetProgress" TargetType="ProgressBar">
             <Setter Property="Foreground" Value="{DynamicResource Accent}" />
             <Setter Property="Background" Value="{DynamicResource Raised}" />
@@ -152,8 +106,8 @@
                     <Border x:Name="NoticeMeter" Visibility="Collapsed" Grid.Row="0" Height="2" VerticalAlignment="Bottom"
                             Margin="12,0,0,1" HorizontalAlignment="Left" CornerRadius="1" IsHitTestVisible="False"
                             Background="{DynamicResource Accent}" />
-                    <Border Grid.Row="1" x:Name="NavigationStrip" Visibility="Collapsed" Height="42" Margin="15,0"
-                            BorderBrush="{DynamicResource Outline}" BorderThickness="0,1,0,1">
+                    <Border Grid.Row="1" x:Name="NavigationStrip" Visibility="Collapsed" Height="42" Margin="13,0,13,0"
+                            Background="{DynamicResource Raised}" CornerRadius="{StaticResource CapsuleRadius}" Padding="3,0">
                         <UniformGrid x:Name="ModuleLinks" Rows="1" VerticalAlignment="Center">
                             <Button x:Name="HomeLink" Style="{StaticResource DockIconButton}" Height="34" MinHeight="0" Padding="0"
                                     FontFamily="Segoe MDL2 Assets" FontSize="14" Content="&#xE189;" Click="HomeClicked"
@@ -201,7 +155,6 @@
                     </Border>
                     <StackPanel Grid.Row="2" x:Name="Details" Width="406" HorizontalAlignment="Center" VerticalAlignment="Top"
                                 Visibility="Collapsed" Opacity="0">
-                        <Border Height="1" Background="{DynamicResource Outline}" />
                         <Border x:Name="DropZone" Visibility="Collapsed" Height="69" Margin="0,8,0,0" CornerRadius="11"
                                 Background="{DynamicResource AccentFill}" BorderBrush="{DynamicResource Accent}" BorderThickness="1">
                             <TextBlock Text="{DynamicResource Ui.DropFilesHere}" Foreground="{DynamicResource Accent}"
@@ -220,7 +173,7 @@
                         <StackPanel x:Name="MediaPanel" Visibility="Collapsed">
                             <Grid Height="84">
                                 <Grid.ColumnDefinitions><ColumnDefinition Width="74" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
-                                <Border x:Name="LargeCover" Width="64" Height="64" HorizontalAlignment="Left" CornerRadius="13"
+                                <Border x:Name="LargeCover" Width="64" Height="64" HorizontalAlignment="Left" CornerRadius="{StaticResource PanelRadius}"
                                         Background="{DynamicResource AccentFill}">
                                     <TextBlock x:Name="LargeGlyph" Text="&#xE189;" FontFamily="Segoe MDL2 Assets" FontSize="25"
                                                Foreground="{DynamicResource Accent}" HorizontalAlignment="Center" VerticalAlignment="Center" />
@@ -238,7 +191,7 @@
                                 <Grid.ColumnDefinitions><ColumnDefinition Width="39" /><ColumnDefinition Width="*" /><ColumnDefinition Width="39" /></Grid.ColumnDefinitions>
                                 <TextBlock x:Name="Elapsed" FontSize="11" VerticalAlignment="Center" Typography.NumeralAlignment="Tabular" />
                                 <Grid Grid.Column="1" Margin="4,0">
-                                    <Slider x:Name="Timeline" Style="{StaticResource NotchRange}" Minimum="0" Maximum="1" IsSnapToTickEnabled="False" IsMoveToPointEnabled="True"
+                                    <Slider x:Name="Timeline" Minimum="0" Maximum="1" IsSnapToTickEnabled="False" IsMoveToPointEnabled="True"
                                             AutomationProperties.Name="{DynamicResource Ui.PlaybackPosition}" VerticalAlignment="Center" ValueChanged="SeekChanged" />
                                     <ProgressBar x:Name="Progress" Height="4" Visibility="Collapsed" Minimum="0" Maximum="1"
                                                  Foreground="{DynamicResource Accent}" Background="{DynamicResource Raised}"
@@ -266,7 +219,7 @@
                             <Grid.ColumnDefinitions><ColumnDefinition Width="42" /><ColumnDefinition Width="*" /><ColumnDefinition Width="44" /></Grid.ColumnDefinitions>
                             <Button x:Name="Mute" Width="35" Height="31" MinHeight="31" HorizontalAlignment="Left" VerticalAlignment="Center"
                                     FontFamily="Segoe MDL2 Assets" Click="MuteClicked" AutomationProperties.Name="{DynamicResource Ui.Mute}" />
-                            <Slider x:Name="Volume" Style="{StaticResource NotchRange}" Grid.Column="1" Minimum="0" Maximum="100" TickFrequency="1" IsMoveToPointEnabled="True"
+                            <Slider x:Name="Volume" Grid.Column="1" Minimum="0" Maximum="100" TickFrequency="1" IsMoveToPointEnabled="True"
                                     AutomationProperties.Name="{DynamicResource Ui.SystemVolume}" VerticalAlignment="Center" ValueChanged="VolumeChanged" />
                             <TextBlock x:Name="VolumeValue" Grid.Column="2" FontSize="11" TextAlignment="Right" VerticalAlignment="Center" />
                         </Grid>
@@ -274,7 +227,7 @@
                             <Grid.ColumnDefinitions><ColumnDefinition Width="42" /><ColumnDefinition Width="*" /><ColumnDefinition Width="44" /></Grid.ColumnDefinitions>
                             <TextBlock Text="&#xE706;" FontFamily="Segoe MDL2 Assets" Foreground="{DynamicResource Accent}"
                                        HorizontalAlignment="Left" Margin="10,0,0,0" VerticalAlignment="Center" />
-                            <Slider x:Name="Brightness" Style="{StaticResource NotchRange}" Minimum="0" Maximum="100" TickFrequency="1" Grid.Column="1"
+                            <Slider x:Name="Brightness" Minimum="0" Maximum="100" TickFrequency="1" Grid.Column="1"
                                     AutomationProperties.Name="{DynamicResource Ui.DisplayBrightness}" VerticalAlignment="Center" IsMoveToPointEnabled="True" />
                             <TextBlock x:Name="BrightnessValue" Grid.Column="2" FontSize="11" TextAlignment="Right" VerticalAlignment="Center" />
                         </Grid>

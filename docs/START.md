@@ -9,6 +9,7 @@ Das ist der Einstieg in den Obsidian-Vault. [Projektstatus](PROJECT_STATUS.md) z
 
 | Notiz | Inhalt |
 | --- | --- |
+| [Design Overhaul 0.10.4](DESIGN_OVERHAUL.md) | Entwurfsreferenz, Recherche, Material, Controls und Abnahmegrenzen |
 | [UX Polish 0.10.1](UX_POLISH.md) | Settings Center, direkte Island-Navigation, Dock und Abnahme |
 | [Beta-Audit](BETA_AUDIT.md) | Desktop-Integration, Befunde und Entscheidungen |
 | [Installer](INSTALLER.md) | Pro-Benutzer-Setup und Deinstallation |

@@ -29,6 +29,7 @@ public partial class SettingsWindow
             "Der Verlauf kann kopierte Inhalte speichern. Ausschlusskennzeichen von Windows werden beachtet. Sensible Inhalte ohne Kennzeichen können erfasst werden.");
         ModuleCheck(clipboard, "Zwischenablageverlauf aktivieren", p => p.Clipboard, (p, value) => p with { Clipboard = value });
         ModuleCheck(clipboard, "Zwischenablageverlauf pausieren", p => p.ClipboardPaused, (p, value) => p with { ClipboardPaused = value });
+        ModuleCheck(clipboard, "Kopierhinweis ohne Inhalt anzeigen", p => p.ClipboardActivity, (p, value) => p with { ClipboardActivity = value });
         ModuleCheck(clipboard, "Verlauf verschlüsselt über Neustarts behalten", p => p.KeepClipboard, (p, value) => p with { KeepClipboard = value });
         var retention = new TextBlock { Text = Ui.Text("Beim Ausschalten der Persistenz bleibt die vorhandene Datei bis zur ausdrücklichen Löschung erhalten.") };
         retention.SetResourceReference(StyleProperty, "SecondaryText");

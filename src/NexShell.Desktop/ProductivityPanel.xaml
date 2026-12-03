@@ -59,7 +59,7 @@
                     </ListBox.ItemTemplate>
                 </ListBox>
             </DockPanel>
-            <Border Grid.Column="1" BorderBrush="{DynamicResource Outline}" BorderThickness="1,0,0,0" Padding="12,0,1,0">
+            <Border Grid.Column="1" Padding="8,0,1,0">
                 <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                     <StackPanel x:Name="Details" />
                 </ScrollViewer>

@@ -270,6 +270,7 @@ public partial class NotchWindow : OverlayWindow
         HeaderGlyph.Text = _view.FileDrag ? "\uE8B7" : notice?.Kind switch
         {
             NotchNoticeKind.Microphone => "\uE720",
+            NotchNoticeKind.Clipboard => "\uE77F",
             NotchNoticeKind.Volume => notice.Detail == "Stumm" ? "\uE74F" : "\uE767",
             NotchNoticeKind.CriticalBattery or NotchNoticeKind.LowBattery or NotchNoticeKind.Power => "\uE850",
             NotchNoticeKind.Bluetooth => "\uE702",
@@ -451,6 +452,11 @@ public partial class NotchWindow : OverlayWindow
                 Dispatcher.BeginInvoke(() => { if (IsVisible && version == _animationVersion) ModuleLayoutChanged?.Invoke(); });
         });
         var rotate = (RotateTransform)Chevron.RenderTransform;
+        if (rotate.IsFrozen)
+        {
+            rotate = rotate.CloneCurrentValue();
+            Chevron.RenderTransform = rotate;
+        }
         double oldAngle = rotate.Angle;
         rotate.BeginAnimation(RotateTransform.AngleProperty, null);
         rotate.Angle = _view.Expanded ? 180 : 0;
@@ -544,10 +550,7 @@ public partial class NotchWindow : OverlayWindow
     }
 
     private static DoubleAnimation Transition(double from, double to, double milliseconds) =>
-        new(from, to, TimeSpan.FromMilliseconds(milliseconds))
-        {
-            EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }, FillBehavior = FillBehavior.Stop
-        };
+        Motion.Curve(from, to, milliseconds);
 
     private void PaintCover(byte[]? bytes)
     {
@@ -746,11 +749,13 @@ public partial class NotchWindow : OverlayWindow
             if (ReferenceEquals(link, selected))
             {
                 link.SetResourceReference(Control.BackgroundProperty, "AccentFill");
+                link.SetResourceReference(Control.ForegroundProperty, "Accent");
                 AutomationProperties.SetItemStatus(link, Ui.Text("aktiv"));
             }
             else
             {
                 link.ClearValue(Control.BackgroundProperty);
+                link.ClearValue(Control.ForegroundProperty);
                 AutomationProperties.SetItemStatus(link, "");
             }
         }
