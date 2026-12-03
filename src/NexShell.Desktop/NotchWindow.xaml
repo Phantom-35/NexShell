@@ -68,9 +68,15 @@
                             AutomationProperties.Name="{DynamicResource Ui.ExpandNotch}">
                         <Button.Template>
                             <ControlTemplate TargetType="Button">
-                                <Border Background="{TemplateBinding Background}" CornerRadius="22" Padding="{TemplateBinding Padding}">
+                                <Border x:Name="HeaderFocus" Background="{TemplateBinding Background}" CornerRadius="22"
+                                        BorderThickness="1" BorderBrush="Transparent" Padding="{TemplateBinding Padding}">
                                     <ContentPresenter VerticalAlignment="Center" HorizontalAlignment="Stretch" />
                                 </Border>
+                                <ControlTemplate.Triggers>
+                                    <Trigger Property="IsKeyboardFocused" Value="True">
+                                        <Setter TargetName="HeaderFocus" Property="BorderBrush" Value="{DynamicResource Accent}" />
+                                    </Trigger>
+                                </ControlTemplate.Triggers>
                             </ControlTemplate>
                         </Button.Template>
                         <Grid>
@@ -106,8 +112,21 @@
                     <Border x:Name="NoticeMeter" Visibility="Collapsed" Grid.Row="0" Height="2" VerticalAlignment="Bottom"
                             Margin="12,0,0,1" HorizontalAlignment="Left" CornerRadius="1" IsHitTestVisible="False"
                             Background="{DynamicResource Accent}" />
-                    <Border Grid.Row="1" x:Name="NavigationStrip" Visibility="Collapsed" Height="42" Margin="13,0,13,0"
+                    <Border Grid.Row="1" x:Name="NavigationStrip" Visibility="Collapsed" Height="44" Margin="13,0,13,0"
                             Background="{DynamicResource Raised}" CornerRadius="{StaticResource CapsuleRadius}" Padding="3,0">
+                        <Grid>
+                        <UniformGrid x:Name="QuickLinks" Rows="1" VerticalAlignment="Center">
+                            <Button x:Name="QuickMic" Style="{StaticResource IslandQuickAction}" Click="QuickMicClicked" />
+                            <Button x:Name="QuickGaming" Style="{StaticResource IslandQuickAction}" Click="QuickGamingClicked" />
+                            <Button x:Name="QuickFocus" Style="{StaticResource IslandQuickAction}" Click="QuickFocusClicked" />
+                            <Button x:Name="QuickNote" Style="{StaticResource IslandQuickAction}" Click="QuickNoteClicked" />
+                            <Button x:Name="QuickClipboard" Style="{StaticResource IslandQuickAction}" Click="ProductivityClicked" Tag="Clipboard" />
+                            <Button x:Name="MoreLink" Style="{StaticResource IslandQuickAction}" Click="MoreClicked" />
+                        </UniformGrid>
+                        <UniformGrid x:Name="DetailLinks" Rows="1" VerticalAlignment="Center" Visibility="Collapsed">
+                            <Button x:Name="BackLink" Style="{StaticResource IslandQuickAction}" Click="BackClicked" />
+                            <Button x:Name="DetailMoreLink" Style="{StaticResource IslandQuickAction}" Click="MoreClicked" />
+                        </UniformGrid>
                         <UniformGrid x:Name="ModuleLinks" Rows="1" VerticalAlignment="Center">
                             <Button x:Name="HomeLink" Style="{StaticResource DockIconButton}" Height="34" MinHeight="0" Padding="0"
                                     FontFamily="Segoe MDL2 Assets" FontSize="14" Content="&#xE189;" Click="HomeClicked"
@@ -152,6 +171,7 @@
                                     FontFamily="Segoe MDL2 Assets" FontSize="14" Content="&#xE713;" Click="SettingsClicked"
                                     AutomationProperties.Name="{DynamicResource Ui.OpenNexShellSettings}" />
                         </UniformGrid>
+                        </Grid>
                     </Border>
                     <StackPanel Grid.Row="2" x:Name="Details" Width="406" HorizontalAlignment="Center" VerticalAlignment="Top"
                                 Visibility="Collapsed" Opacity="0">
@@ -167,7 +187,8 @@
                                 <TextBlock x:Name="ExpandedTime" FontSize="28" FontWeight="SemiBold" Typography.NumeralAlignment="Tabular" />
                                 <TextBlock x:Name="DateText" Style="{StaticResource SecondaryText}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
                             </StackPanel>
-                            <Button Content="{DynamicResource Ui.Settings}" HorizontalAlignment="Right" VerticalAlignment="Center" Click="SettingsClicked"
+                            <Button Content="&#xE713;" FontFamily="Segoe MDL2 Assets" Width="36" Height="36"
+                                    HorizontalAlignment="Right" VerticalAlignment="Center" Click="SettingsClicked"
                                     AutomationProperties.Name="{DynamicResource Ui.OpenNexShellSettings}" />
                         </Grid>
                         <StackPanel x:Name="MediaPanel" Visibility="Collapsed">

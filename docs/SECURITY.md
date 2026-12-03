@@ -4,6 +4,8 @@ NexShell läuft als Standardbenutzer und bleibt innerhalb dokumentierter Windows
 
 ## Lokale Anwendung
 
+Der Update-Download in 0.10.5 verlangt die erwartete Paketadresse, Länge und SHA-256 und speichert das Ergebnis mit Internet-Herkunftsmarkierung. Ausführung aus der App bleibt bis zur Einrichtung eines unabhängigen Vertrauensankers gesperrt. [Updates](UPDATE_SYSTEM.md)
+
 Die Settings-Illustration in 0.10.4 besteht aus lokalen WPF-Vektoren. Der neue Kopierhinweis benötigt sowohl den bestehenden Clipboard-Opt-in als auch eine eigene Zustimmung. Er zeigt nur den Typ eines erfolgreich erfassten Eintrags. [Design Overhaul](DESIGN_OVERHAUL.md)
 
 Der Glaseffekt der Vorschau 0.5.1 verwendet das lokale Hintergrundbild. Er liest keine Fenster- oder Bildschirminhalte von anderen Apps. QA-Screenshots stammen von einem eigens erzeugten lokal sichtbaren Testhintergrund. [Rendering](RENDERING_RESEARCH.md)

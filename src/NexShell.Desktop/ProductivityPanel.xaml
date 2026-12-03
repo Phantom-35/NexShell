@@ -4,6 +4,9 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     FontFamily="{StaticResource InterfaceFont}" UseLayoutRounding="True"
     PreviewKeyDown="OnPanelKey">
+    <UserControl.Resources>
+        <ItemsPanelTemplate x:Key="ShelfItems"><WrapPanel /></ItemsPanelTemplate>
+    </UserControl.Resources>
     <Grid Margin="16,8,16,13">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" /><RowDefinition Height="*" /><RowDefinition Height="Auto" />
@@ -13,9 +16,10 @@
             <TextBlock x:Name="Heading" Style="{StaticResource SectionTitle}" VerticalAlignment="Center" />
         </DockPanel>
         <Grid Grid.Row="1" x:Name="Main">
-            <Grid.ColumnDefinitions><ColumnDefinition Width="3*" /><ColumnDefinition Width="4*" /></Grid.ColumnDefinitions>
-            <DockPanel Margin="0,0,13,0">
-                <Grid DockPanel.Dock="Top" Margin="0,0,0,8">
+            <Grid.ColumnDefinitions><ColumnDefinition x:Name="ListWidth" Width="3*" /><ColumnDefinition Width="4*" /></Grid.ColumnDefinitions>
+            <Grid.RowDefinitions><RowDefinition x:Name="PickerRow" Height="Auto"/><RowDefinition x:Name="DetailRow" Height="*"/></Grid.RowDefinitions>
+            <DockPanel x:Name="Picker" Grid.RowSpan="2" Margin="0,0,13,0">
+                <Grid x:Name="SearchRow" DockPanel.Dock="Top" Margin="0,0,0,8">
                     <TextBox x:Name="Search" MinHeight="33" Padding="8,5,8,5" TextChanged="SearchChanged" />
                     <TextBlock Text="{DynamicResource Ui.SearchEntries}" IsHitTestVisible="False"
                                VerticalAlignment="Center" Margin="9,0" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis">
@@ -42,7 +46,16 @@
                     <ListBox.ItemTemplate>
                         <DataTemplate>
                             <Grid MinHeight="32">
-                                <Grid.ColumnDefinitions><ColumnDefinition Width="36" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                                <Grid.Style>
+                                    <Style TargetType="Grid">
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding RelativeSource={RelativeSource AncestorType=ListBox}, Path=Tag}" Value="Shelf">
+                                                <Setter Property="Width" Value="112"/>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Grid.Style>
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="36" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
                                 <Border Width="28" Height="28" Margin="0,0,5,0" CornerRadius="7" Background="{DynamicResource AccentFill}">
                                     <Grid>
                                         <TextBlock Text="{Binding Glyph}" Foreground="{DynamicResource Accent}"
@@ -54,12 +67,22 @@
                                     <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
                                     <TextBlock Text="{Binding Detail}" Style="{StaticResource SecondaryText}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
                                 </StackPanel>
+                                <Button Grid.Column="2" Content="{Binding TaskMark}" Click="TaskMarkClicked" FontSize="13" MinHeight="27"
+                                        Padding="6,1" AutomationProperties.Name="{Binding TaskAction}">
+                                    <Button.Style>
+                                        <Style TargetType="Button" BasedOn="{StaticResource DockIconButton}">
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding TaskMark}" Value="{x:Null}"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Button.Style>
+                                </Button>
                             </Grid>
                         </DataTemplate>
                     </ListBox.ItemTemplate>
                 </ListBox>
             </DockPanel>
-            <Border Grid.Column="1" Padding="8,0,1,0">
+            <Border x:Name="DetailFrame" Grid.Column="1" Grid.RowSpan="2" Padding="8,0,1,0">
                 <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                     <StackPanel x:Name="Details" />
                 </ScrollViewer>

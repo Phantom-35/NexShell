@@ -159,6 +159,12 @@ public partial class SettingsWindow
         Number(shape, "Abstand zum oberen Rand", 0, 36, 1, " DIP", s => s.Customization.Notch.EdgeGap,
             (s, v) => WithNotch(s, s.Customization.Notch with { EdgeGap = v }));
         var behavior = Card(host, "Feinsteuerung der Notch");
+        var quick = Card(host, "Island-Schnellaktionen");
+        Check(quick, "Mikrofon", s => s.IslandQuickMic, (s, v) => s with { IslandQuickMic = v });
+        Check(quick, "Gaming", s => s.IslandQuickGaming, (s, v) => s with { IslandQuickGaming = v });
+        Check(quick, "Fokus-Timer", s => s.IslandQuickFocus, (s, v) => s with { IslandQuickFocus = v });
+        Check(quick, "Neue Notiz", s => s.IslandQuickNote, (s, v) => s with { IslandQuickNote = v });
+        Check(quick, "Zwischenablage", s => s.IslandQuickClipboard, (s, v) => s with { IslandQuickClipboard = v });
         Check(behavior, "Im Ruhezustand anzeigen", s => s.Customization.Notch.ShowIdle,
             (s, v) => WithNotch(s, s.Customization.Notch with { ShowIdle = v }));
         Surface(host, s => s.Customization.Notch.Surface, (s, v) => WithNotch(s, s.Customization.Notch with { Surface = v }));

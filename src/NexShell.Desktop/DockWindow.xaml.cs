@@ -56,7 +56,7 @@ public partial class DockWindow : OverlayWindow
     private Metrics _layout;
     private bool? _wasSmall;
     private readonly List<LensItem> _lens = [];
-    private sealed record LensItem(FrameworkElement Element, ScaleTransform Scale, TranslateTransform Offset, bool Magnifies);
+    private sealed record LensItem(Button Slot, ScaleTransform Scale, TranslateTransform Offset);
     private bool _lensRunning;
     private bool _lensHasPointer;
     private double _lensPointer;
@@ -108,7 +108,6 @@ public partial class DockWindow : OverlayWindow
         MouseLeave += (_, _) =>
         {
             ClearLabel();
-            if (!IsKeyboardFocusWithin) CloseInline();
             QueueCollapse();
         };
         KeyDown += (_, e) =>
@@ -202,7 +201,7 @@ public partial class DockWindow : OverlayWindow
         _reveal.Stop();
         _clock.Stop();
         CloseInline(reposition: false);
-        ClearLabel(reposition: false);
+        ClearLabel();
         Hide();
     }
 
@@ -224,7 +223,7 @@ public partial class DockWindow : OverlayWindow
         if (small)
         {
             CloseInline(reposition: false);
-            ClearLabel(reposition: false);
+            ClearLabel();
         }
         var align = layout.Alignment switch
         {
@@ -236,8 +235,17 @@ public partial class DockWindow : OverlayWindow
         double available = _display.WorkArea.Width / (dpiScale * scale);
         InlinePanel.MaxWidth = Math.Min(420, Math.Max(100, available - 16));
         InlinePanel.MaxHeight = Math.Max(100, Math.Min(320, _display.WorkArea.Height / (dpiScale * scale) - 115));
+        bool library = _libraryPanel is not null;
+        bool utilities = _utilities is not null;
+        int width = library ? 410 : utilities ? 352 : _windowGroup is not null ? 340 : 0;
+        int height = library ? 316 : utilities ? 226 : _windowGroupData is { } group
+            ? 66 + 34 * Math.Max(1, group.Windows.Length) + (_windowActions ? 32 : 0) : 0;
+        InlinePanel.Width = width > 0 ? Math.Min(width, InlinePanel.MaxWidth) : double.NaN;
+        InlinePanel.Height = height > 0 ? Math.Min(height, InlinePanel.MaxHeight) : double.NaN;
         Surface.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
-        HoverLabel.MaxWidth = Math.Max(40, Math.Min(360, Surface.DesiredSize.Width - 16));
+        HoverLabel.Visibility = small || InlinePanel.Visibility == Visibility.Visible ? Visibility.Collapsed
+            : _hoverButton is null ? Visibility.Hidden : Visibility.Visible;
+        if (!small) HoverLabel.MaxWidth = Math.Max(40, Math.Min(360, Surface.DesiredSize.Width - 16));
         DockFrame.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
         var size = DockFrame.DesiredSize;
         Present(_display, size.Width * scale, size.Height * scale, OverlayEdge.Bottom,
@@ -343,14 +351,14 @@ public partial class DockWindow : OverlayWindow
     {
         Surface.Height = double.NaN;
         Surface.Padding = new Thickness(_layout.Padding, Math.Max(5, _layout.Padding - 1), _layout.Padding, Math.Max(5, _layout.Padding - 1));
-        ClearLabel(reposition: false);
+        ClearLabel();
         StopLens(reset: true);
         _lens.Clear();
         Items.Children.Clear();
         _tiles.Clear();
         _shown = shown;
         _languageRevision = Ui.Revision;
-        _searchButton = CreateButton(Ui.Text("App-Suche"), "IconSearch", (_, _) => OpenLibrary?.Invoke(false));
+        _searchButton = CreateButton(Ui.Text("App-Suche"), "IconSearch", (sender, _) => ToggleLibrary((Button)sender, false));
         WatchLabel(_searchButton);
         Items.Children.Add(_searchButton);
         _overflowButton = null;
@@ -396,7 +404,7 @@ public partial class DockWindow : OverlayWindow
         }
         if (_layout.Overflow)
         {
-            _overflowButton = CreateButton(Ui.Text("Weitere Apps"), "IconOverview", (_, _) => OpenLibrary?.Invoke(true));
+            _overflowButton = CreateButton(Ui.Text("Weitere Apps"), "IconOverview", (sender, _) => ToggleLibrary((Button)sender, true));
             WatchLabel(_overflowButton);
             Items.Children.Add(_overflowButton);
         }
@@ -422,16 +430,18 @@ public partial class DockWindow : OverlayWindow
             WatchLabel(clock);
             RefreshClock();
         }
-        foreach (FrameworkElement child in Items.Children)
+        foreach (var tile in _tiles.Values)
         {
+            if (tile.Button.Content is not Grid { Children.Count: > 0 } content ||
+                content.Children[0] is not FrameworkElement artwork) continue;
             var scale = new ScaleTransform(1, 1);
             var offset = new TranslateTransform();
             var transform = new TransformGroup();
             transform.Children.Add(scale);
             transform.Children.Add(offset);
-            child.RenderTransformOrigin = new Point(.5, 1);
-            child.RenderTransform = transform;
-            _lens.Add(new(child, scale, offset, _tiles.Values.Any(tile => ReferenceEquals(tile.Button, child))));
+            artwork.RenderTransformOrigin = new Point(.5, 1);
+            artwork.RenderTransform = transform;
+            _lens.Add(new(tile.Button, scale, offset));
         }
     }
 
@@ -508,30 +518,20 @@ public partial class DockWindow : OverlayWindow
             return;
         }
         double pitch = _layout.Width + _layout.Gap;
-        Span<double> growth = stackalloc double[count];
-        Span<double> targets = stackalloc double[count];
-        Span<double> offsets = stackalloc double[count];
-        for (int i = 0; i < count; i++)
-        {
-            var item = _lens[i];
-            var slot = LayoutInformation.GetLayoutSlot(item.Element);
-            targets[i] = _lensHasPointer && item.Magnifies
-                ? DockMagnification.Scale(slot.X + slot.Width / 2 - _lensPointer, pitch, _settings.Customization.Dock.HoverZoom / 100d)
-                : 1;
-            growth[i] = (targets[i] - 1) * item.Element.ActualWidth;
-        }
-        DockMagnification.Pack(growth, offsets);
         long now = Stopwatch.GetTimestamp();
         double blend = 1 - Math.Exp(-Math.Clamp(Stopwatch.GetElapsedTime(_lensFrame, now).TotalMilliseconds, 1, 40)
             / Theme.Motion(_settings, 37));
         _lensFrame = now;
         bool inFlight = false;
-        for (int i = 0; i < count; i++)
+        foreach (var item in _lens)
         {
-            var item = _lens[i];
-            double scale = Step(item.Scale.ScaleX, targets[i], .001);
+            var slot = LayoutInformation.GetLayoutSlot(item.Slot);
+            double distance = slot.X + slot.Width / 2 - _lensPointer;
+            double target = _lensHasPointer
+                ? DockMagnification.Scale(distance, pitch, _settings.Customization.Dock.HoverZoom / 100d) : 1;
+            double scale = Step(item.Scale.ScaleX, target, .001);
             item.Scale.ScaleX = item.Scale.ScaleY = scale;
-            item.Offset.X = Step(item.Offset.X, offsets[i], .08);
+            item.Offset.X = Step(item.Offset.X, Math.Clamp(distance / pitch, -1, 1) * (target - 1) * 5, .08);
         }
         if (!inFlight) StopLens(reset: false);
 
@@ -581,7 +581,7 @@ public partial class DockWindow : OverlayWindow
 
     private void AnimateLaunch(Button anchor)
     {
-        if (!_animate || _lens.FirstOrDefault(item => ReferenceEquals(item.Element, anchor)) is not { } item)
+        if (!_animate || _lens.FirstOrDefault(item => ReferenceEquals(item.Slot, anchor)) is not { } item)
             return;
         var motion = new DoubleAnimationUsingKeyFrames { FillBehavior = FillBehavior.Stop };
         motion.KeyFrames.Add(new LinearDoubleKeyFrame(0, KeyTime.FromTimeSpan(TimeSpan.Zero)));
@@ -608,7 +608,7 @@ public partial class DockWindow : OverlayWindow
     private FrameworkElement WindowGroup(DockEntry entry)
     {
         _windowGroupData = entry;
-        var body = new StackPanel { MinWidth = 266 };
+        var body = new StackPanel();
         var title = new TextBlock { Text = entry.Name, FontWeight = FontWeights.SemiBold, FontSize = 14,
             Margin = new Thickness(0, 0, 0, 5), TextTrimming = TextTrimming.CharacterEllipsis };
         body.Children.Add(title);
@@ -641,7 +641,8 @@ public partial class DockWindow : OverlayWindow
                     () => { CloseInline(); TogglePin?.Invoke(entry.Pin ?? entry.Key); }));
             body.Children.Add(actions);
         }
-        return new ScrollViewer { Content = body, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
+        return new ScrollViewer { Content = body, VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+            HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled };
 
         void Act(TrackedWindow window, bool minimize)
         {
@@ -684,19 +685,30 @@ public partial class DockWindow : OverlayWindow
         if (_libraryPanel is not null) CloseInline();
     }
 
+    private void ToggleLibrary(Button anchor, bool overflow)
+    {
+        if (_libraryPanel is not null && ReferenceEquals(_panelAnchor, anchor)) CloseInline();
+        else OpenLibrary?.Invoke(overflow);
+    }
+
     private void ShowUtilities(Button anchor)
     {
         if (_utilities is not null) { CloseInline(); return; }
         if (_display is null) return;
         CloseInline(reposition: false);
         _utilities = new DockUtilities(_display, page => { CloseInline(); OpenSystemPage?.Invoke(page); },
-            () => { CloseInline(); OpenSettings?.Invoke(); }, Position);
+            () =>
+            {
+                CloseInline();
+                Dispatcher.BeginInvoke(DispatcherPriority.Input, () => OpenSettings?.Invoke());
+            }, Position);
         OpenInline(anchor, _utilities);
     }
 
     private void OpenInline(Button anchor, FrameworkElement content)
     {
-        ClearLabel(reposition: false);
+        StopLens(reset: true);
+        ClearLabel();
         _collapse.Stop();
         _panelAnchor = anchor;
         anchor.SetResourceReference(Control.BackgroundProperty, "AccentFill");
@@ -739,10 +751,10 @@ public partial class DockWindow : OverlayWindow
     {
         button.MouseEnter += (_, _) =>
         {
+            if (InlinePanel.Visibility == Visibility.Visible || _dragging) return;
             _hoverButton = button;
             _hoverKey = app;
             RefreshLabel();
-            Position();
         };
         button.MouseLeave += (_, _) =>
         {
@@ -760,13 +772,12 @@ public partial class DockWindow : OverlayWindow
         HoverLabel.Visibility = Visibility.Visible;
     }
 
-    private void ClearLabel(bool reposition = true)
+    private void ClearLabel()
     {
         _hoverButton = null;
         _hoverKey = null;
         if (HoverLabel.Visibility != Visibility.Visible) return;
-        HoverLabel.Visibility = Visibility.Collapsed;
-        if (reposition) Position();
+        HoverLabel.Visibility = Visibility.Hidden;
     }
 
     private static Button InlineButton(string label, Action click, object? content = null, bool localized = false)

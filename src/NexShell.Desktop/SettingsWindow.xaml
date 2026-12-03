@@ -13,6 +13,7 @@
             <Setter Property="Margin" Value="0,12,0,0" />
         </Style>
         <Style TargetType="Button">
+            <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
             <Setter Property="Foreground" Value="{DynamicResource Text}" />
             <Setter Property="Background" Value="{DynamicResource Raised}" />
             <Setter Property="Padding" Value="12,5" />
@@ -50,6 +51,7 @@
             <Setter Property="Foreground" Value="{DynamicResource Accent}" />
         </Style>
         <Style TargetType="CheckBox">
+            <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
             <Setter Property="Foreground" Value="{DynamicResource Text}" />
             <Setter Property="Cursor" Value="Hand" />
             <Setter Property="MinHeight" Value="28" />

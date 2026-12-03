@@ -1,5 +1,7 @@
 # Dynamic Notch · Entwicklungsbericht Phase 3
 
+0.10.5 trennt Schnellaktionen, laufende Aktivitäten und Detailmodule. Im Hover-Zustand sind die konfigurierten Umschalter direkt erreichbar. Die Modulübersicht übernimmt die übrigen Ziele. [Interaktion](INTERACTION_STABILITY.md)
+
 Phase 5 ergänzt die erweiterte Notch um Produktivitätsaktionen und den Notch-Zustand um die Datei-Drop-Zone und Aufgabenerinnerungen. [Productivity](PRODUCTIVITY.md)
 
 **Stand 2026-12-01 · Windows 11 x64**

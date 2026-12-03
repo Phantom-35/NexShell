@@ -13,7 +13,8 @@ namespace NexShell.Desktop;
 
 public partial class ProductivityPanel : UserControl, IDisposable
 {
-    private sealed record Row(object Key, string Title, string Detail, string Glyph, ImageSource? Preview = null)
+    private sealed record Row(object Key, string Title, string Detail, string Glyph, ImageSource? Preview = null,
+        string? TaskMark = null, string? TaskAction = null)
     {
         public override string ToString() => Title + " · " + Detail;
     }
@@ -57,6 +58,7 @@ public partial class ProductivityPanel : UserControl, IDisposable
 
     internal ProductivityModule Module => _module;
     internal bool Editing => _note is not null || _task is not null || _confirmAction is not null;
+    internal int ShelfCount => _work.Shelf.Length;
     internal event Action? BackRequested;
     internal event Action? ModuleChanged;
     internal void RequestLeave(Action close) => AfterDiscard(close);
@@ -136,12 +138,47 @@ public partial class ProductivityPanel : UserControl, IDisposable
         AutomationProperties.SetName(Search, Ui.Text("Einträge suchen"));
         AutomationProperties.SetName(Items, Ui.Text(NameOf(_module)));
         ListTools.Children.Clear();
+        StyleModuleLayout();
         if (_module == ProductivityModule.Notes)
             ListTools.Children.Add(Button("Neue Notiz", () => { _newNotePending = true; ShowModule(); }));
         else if (_module == ProductivityModule.Tasks)
             ListTools.Children.Add(Button("Neue Aufgabe", () => AfterDiscard(NewTask)));
-        else
+        else if (_module != ProductivityModule.Shelf)
             ListTools.Children.Add(Button("Liste leeren", Clear));
+        else
+        {
+            ListTools.Children.Add(Button("Dateien auswählen", PickFiles));
+            ListTools.Children.Add(Button("Liste leeren", Clear));
+        }
+    }
+
+    private void StyleModuleLayout()
+    {
+        bool shelf = _module == ProductivityModule.Shelf;
+        bool noteEditor = _module == ProductivityModule.Notes && _note is not null;
+        bool checklist = _module == ProductivityModule.Tasks && _task is null;
+        bool stacked = shelf || checklist;
+        ListWidth.Width = stacked || noteEditor ? new GridLength(0) : new GridLength(3, GridUnitType.Star);
+        PickerRow.Height = checklist && _work.Tasks.Length > 0 ? new GridLength(1, GridUnitType.Star) : GridLength.Auto;
+        DetailRow.Height = checklist && _work.Tasks.Length > 0 ? new GridLength(100) : new GridLength(1, GridUnitType.Star);
+        Picker.Visibility = noteEditor || shelf && _work.Shelf.Length == 0 || checklist && _work.Tasks.Length == 0
+            ? Visibility.Collapsed : Visibility.Visible;
+        Picker.Margin = stacked ? new Thickness(0, 0, 0, 7) : new Thickness(0, 0, 13, 0);
+        SearchRow.Visibility = shelf ? Visibility.Collapsed : Visibility.Visible;
+        Grid.SetColumnSpan(Picker, stacked ? 2 : 1);
+        Grid.SetRowSpan(Picker, stacked ? 1 : 2);
+        Grid.SetRow(DetailFrame, stacked ? 1 : 0);
+        Grid.SetRowSpan(DetailFrame, stacked ? 1 : 2);
+        Grid.SetColumn(DetailFrame, stacked ? 0 : 1);
+        Grid.SetColumnSpan(DetailFrame, stacked ? 2 : 1);
+        Items.MaxHeight = shelf ? 86 : double.PositiveInfinity;
+        Items.Tag = shelf ? "Shelf" : null;
+        if (shelf && ListTools.Children.Count == 2)
+            ListTools.Children[1].Visibility = _work.Shelf.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+        ScrollViewer.SetHorizontalScrollBarVisibility(Items, ScrollBarVisibility.Disabled);
+        ScrollViewer.SetCanContentScroll(Items, !shelf);
+        if (shelf) Items.ItemsPanel = (ItemsPanelTemplate)FindResource("ShelfItems");
+        else Items.ClearValue(ItemsControl.ItemsPanelProperty);
     }
 
     private void ShowModule()
@@ -285,7 +322,14 @@ public partial class ProductivityPanel : UserControl, IDisposable
             _ => "Offen"
         };
         return new(task.Id, task.Title, Ui.Text(state)
-            + (task.Due is { } date ? " · " + date.ToString("d", CultureInfo.CurrentCulture) : ""), task.Done ? "\uE73E" : "\uE739");
+            + (task.Due is { } date ? " · " + date.ToString("d", CultureInfo.CurrentCulture) : ""), task.Done ? "\uE73E" : "\uE739",
+            TaskMark: task.Done ? "✓" : "○", TaskAction: Ui.Text(task.Done ? "Wieder öffnen" : "Als erledigt markieren"));
+    }
+
+    private void TaskMarkClicked(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button { DataContext: Row { Key: Guid id } } && _work.Tasks.FirstOrDefault(task => task.Id == id) is { } task)
+            AfterDiscard(() => _work.SaveTask(task with { Done = !task.Done }));
     }
 
     private static string FirstLine(string value, int maxLength = 90)
@@ -346,6 +390,7 @@ public partial class ProductivityPanel : UserControl, IDisposable
             case ProductivityModule.Notes: PaintNote(row); break;
             case ProductivityModule.Tasks: PaintTask(row); break;
         }
+        StyleModuleLayout();
         if (_lastEditing != Editing)
         {
             _lastEditing = Editing;
@@ -358,9 +403,8 @@ public partial class ProductivityPanel : UserControl, IDisposable
         Text(Ui.Format("{0} von {1} Einträgen", _work.Shelf.Length, _work.Options.ShelfLimit), translated: true);
         if (row?.Key is not string path)
         {
-            Text(_work.Options.ShelfDrop ? "Dateien oder Ordner auf die Notch ziehen. Ziehe einen Eintrag aus der Liste zurück in eine andere App."
+            Text(_work.Options.ShelfDrop ? "Dateien oder Ordner hier ablegen."
                 : "Dateidrops auf die Notch sind ausgeschaltet. Du kannst Dateien über die Schaltfläche auswählen.");
-            AddButton("Dateien auswählen", PickFiles);
             return;
         }
         TitleText(row.Title);
@@ -486,6 +530,11 @@ public partial class ProductivityPanel : UserControl, IDisposable
         }
         var title = Edit("Titel (optional)", note.Title, 120);
         var body = Edit("Notiztext", note.Text, QuickNote.TextLimit, multiline: true);
+        AddButton("Zur Notizliste", () =>
+        {
+            SetSelection(null);
+            LoadSelection();
+        });
         Text(Ui.Format("Erstellt {0:g} · bearbeitet {1:g}", note.Created.ToLocalTime(), note.Updated.ToLocalTime()), translated: true);
         void Save()
         {
@@ -580,7 +629,7 @@ public partial class ProductivityPanel : UserControl, IDisposable
             _task = existing;
         if (_task is not { } task)
         {
-            Text("Erstelle eine Aufgabe oder wähle einen Eintrag aus.");
+            if (_work.Tasks.Length == 0) Text("Erstelle eine Aufgabe oder wähle einen Eintrag aus.");
             return;
         }
         var title = Edit("Aufgabentitel", task.Title, 160);

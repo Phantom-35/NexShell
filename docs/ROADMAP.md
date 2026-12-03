@@ -1,5 +1,7 @@
 # Roadmap
 
+0.10.5 liefert die [Interaktionsiteration](INTERACTION_STABILITY.md) zur Abnahme. Authentifizierung und Neustart eines automatisch gestarteten Installers sind weitere Schritte. Der lokale Installer bleibt nutzbar.
+
 Aufwände sind grobe Planungsgrößen für eine Person in konzentrierten Arbeitstagen. Die Machbarkeitsproben und die Verfügbarkeit passender Testgeräte bestimmen die Reihenfolge.
 
 | Phase | Ergebnis | Aufwand | Abnahme |

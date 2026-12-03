@@ -1,5 +1,7 @@
 # Smart Dock · Entwicklungsbericht Phase 2
 
+0.10.5 trennt Klickflächen und Icon-Animation und reserviert den Fenstertitel im Grundzustand. Die App-Suche hält ihre Größe bis zum Schließen. [Interaktion und Stabilität](INTERACTION_STABILITY.md)
+
 **Stand 2026-12-02 · Windows 11 x64**
 
 Seit 0.5.1 nutzt das Dock eine kontinuierliche Entfernungskurve und eine zusammenhängende Glasfläche. [Redesign](VISUAL_REDESIGN.md)

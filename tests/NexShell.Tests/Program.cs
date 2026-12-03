@@ -1155,6 +1155,19 @@ static void BetaReleases()
         """);
     Equal("0.10.1", ReleaseInfo.Select(latest, current, installedPreview: true, includePreviews: false)?.Tag);
     Equal<ReleaseInfo?>(null, ReleaseInfo.Select(latest, new Version(0, 10, 1), installedPreview: false, includePreviews: false));
+    var packageJson = $$"""
+        {"tag_name":"0.10.5-beta.1","draft":false,"prerelease":true,"published_at":"2026-12-03T11:00:00Z",
+         "assets":[{"name":"NexShell-Setup-0.10.5-x64.exe","state":"uploaded","size":12345,"digest":"sha256:{{new string('a', 64)}}",
+          "browser_download_url":"https://github.com/Phantom-35/NexShell/releases/download/0.10.5-beta.1/NexShell-Setup-0.10.5-x64.exe"}]}
+        """;
+    ReleaseInfo? SelectPackage(string text, bool include = true) => ReleaseInfo.Select(
+        System.Text.Encoding.UTF8.GetBytes(text), new Version(0, 10, 4), installedPreview: false, includePreviews: include);
+    Equal(12345L, SelectPackage(packageJson)?.Package?.Bytes);
+    Equal(3, SelectPackage(packageJson)?.Published?.Day);
+    Equal<ReleaseInfo?>(null, SelectPackage(packageJson, false));
+    Equal<UpdatePackage?>(null, SelectPackage(packageJson.Replace("12345", "300000000"))?.Package);
+    Equal<UpdatePackage?>(null, SelectPackage(packageJson.Replace("github.com", "example.invalid"))?.Package);
+    Equal<UpdatePackage?>(null, SelectPackage(packageJson.Replace("sha256:", "sha512:"))?.Package);
     Equal("v0.11.0-beta.3", ReleaseInfo.Select(json, current, installedPreview: false, includePreviews: true)?.Tag);
     Equal<ReleaseInfo?>(null, ReleaseInfo.Select(json, current, installedPreview: false, includePreviews: false));
 }

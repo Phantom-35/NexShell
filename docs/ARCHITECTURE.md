@@ -1,5 +1,7 @@
 # Architektur
 
+0.10.5 hält die Dock-Slots im Layout stabil und animiert ausschließlich das Bild im jeweiligen Slot. Das Settings Center lädt passende GitHub-Pakete über einen begrenzten, vom Start des Installers getrennten Downloadpfad. [Interaktion](INTERACTION_STABILITY.md) · [Updates](UPDATE_SYSTEM.md)
+
 ## Laufzeit und Abhängigkeiten
 
 Seit 0.10.4 trennen `Styles.xaml`, `Theme.cs`, `Motion.cs` und `Atmosphere.xaml` Controls, Farbrollen, Übergangskurve und Settings-Zeichnung. Das Settings Center bleibt direkt mit dem C#-Zustand verbunden. [Design Overhaul](DESIGN_OVERHAUL.md)

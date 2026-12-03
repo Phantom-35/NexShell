@@ -1,5 +1,13 @@
 # Tests und Messungen
 
+## 0.10.5 · Interaktion und Stabilität
+
+Windows 11 x64 Build 26300. Release-Build mit 0 Warnungen und 0 Fehlern. Alle 74 Prüfungen bestanden, einschließlich zusätzlicher Fälle für Paketname/-quelle, Kanal, Größe und Digest. Mit neutralem Vorschauprofil waren im Windows-Desktop die Dock-Fenstergrenzen bei zwölf Zeigerbewegungen konstant. Die Suche blieb bei verlassenem Panel an ihrer Position geöffnet. Ein tatsächlicher Klick auf das Zahnrad in der Schnellsteuerung öffnete das Settings Center. Gaming und Fokus wurden direkt in der Island umgeschaltet. Weltuhr, Dateiablage, Aufgaben und Quick Note wurden über die integrierte Navigation geöffnet und als Fensterausschnitte geprüft. Kein Schreibzugriff auf persönliche Produktivitätsdaten.
+
+Der integrierte Downloadpfad übertrug das veröffentlichte 0.10.4-Paket real von GitHub. Dateigröße, SHA-256 und Windows-Internetmarkierung waren korrekt. Ein kontrollierter falscher SHA-256 bei realer Übertragung erzeugte keine Setup-Datei und ließ keine Teildatei zurück. Ein vorab abgebrochener Request erzeugte ebenfalls kein Setup. Automatische Installation und Neustart sind mangels unabhängigem Vertrauensanker nicht freigegeben.
+
+Offen sind eine belastbare Frameanalyse, längere Wechselzyklen, echte Mikrofon-Hardware, Store-Icon-Matrix, gemischte DPI, Drag-and-drop, Fensterwechsel/Minimieren und die visuellen Gerätefälle früherer Phasen.
+
 ## 0.10.4 · Design Overhaul
 
 Windows 11 x64 Build 26300. Der Release-Build mit Warnungen als Fehler meldete 0 Warnungen und 0 Fehler. 74 automatisierte Prüfungen bestanden. Die Notch-Prioritätsprüfung deckt zusätzlich das Opt-in, das Ausblenden des Kopierhinweises bei erweiterter Island und den Vorrang anderer Hinweise ab.

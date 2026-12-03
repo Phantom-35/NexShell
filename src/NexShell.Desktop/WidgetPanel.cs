@@ -162,10 +162,17 @@ internal sealed class WidgetPanel : UserControl, IDisposable
     {
         WidgetView.Overview => 82 + 33 * _work.Options.Order.Count(_work.Options.Shows) + (_work.Options.Shows(WidgetView.Weather) ? 18 : 0),
         WidgetView.Calendar => Math.Clamp(149 + 43 * (_work.Agenda?.Events.Length ?? 0), 205, 388),
-        WidgetView.WorldClock => Math.Clamp(102 + 32 * _work.Options.Zones.Length, 172, 294),
+        WidgetView.WorldClock => Math.Clamp(112 + 42 * _work.Options.Zones.Length, 160, 410),
         WidgetView.Weather => 420,
         _ => 228
     };
+
+    internal int MeasuredHeight(int width)
+    {
+        if (View != WidgetView.WorldClock) return PreferredHeight();
+        _root.Measure(new Size(Math.Max(160, width - 18), double.PositiveInfinity));
+        return (int)Math.Clamp(Math.Ceiling(_root.DesiredSize.Height) + 10, 142, 425);
+    }
 
     private void PaintOverview()
     {
@@ -428,10 +435,22 @@ internal sealed class WidgetPanel : UserControl, IDisposable
             string detail = reading.Format(options.ClockFormat, CultureInfo.CurrentCulture);
             string sign = reading.Difference < TimeSpan.Zero ? "−" : "+";
             string diff = $"{(int)reading.Difference.Duration().TotalHours:00}:{reading.Difference.Duration().Minutes:00}";
-            var row = Line(Glyph(WidgetView.WorldClock), label, $"{detail}  {sign}{diff}" + (reading.DifferentDay ? $"  {reading.Time:d MMM}" : ""));
-            var commands = new StackPanel { Orientation = Orientation.Horizontal };
+            var row = new Grid { Margin = new Thickness(0, 3, 0, 3), MinHeight = 32 };
+            row.ColumnDefinitions.Add(new ColumnDefinition());
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            Grid.SetColumn(commands, 3);
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            var names = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+            Text(names, label, 13, strong: true);
+            Text(names, $"{sign}{diff}" + (reading.DifferentDay ? $" · {reading.Time:d MMM}" : ""), 11, muted: true);
+            row.Children.Add(names);
+            var time = Label(detail, 23, strong: true);
+            time.VerticalAlignment = VerticalAlignment.Center;
+            time.Margin = new Thickness(7, 0, 10, 0);
+            time.Typography.NumeralAlignment = FontNumeralAlignment.Tabular;
+            Grid.SetColumn(time, 1);
+            row.Children.Add(time);
+            var commands = new StackPanel { Orientation = Orientation.Horizontal };
+            Grid.SetColumn(commands, 2);
             row.Children.Add(commands);
             int index = i;
             var up = Button(commands, "Nach oben", () => Move(index, -1), content: "↑");

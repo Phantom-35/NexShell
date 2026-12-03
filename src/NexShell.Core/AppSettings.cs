@@ -28,6 +28,11 @@ public sealed record AppSettings
     public bool NotchBluetooth { get; init; }
     public bool NotchAutoCollapse { get; init; } = true;
     public bool NotchOpenOnHover { get; init; } = true;
+    public bool IslandQuickMic { get; init; } = true;
+    public bool IslandQuickGaming { get; init; } = true;
+    public bool IslandQuickFocus { get; init; } = true;
+    public bool IslandQuickNote { get; init; } = true;
+    public bool IslandQuickClipboard { get; init; } = true;
     public bool NotchHideFullscreen { get; init; } = true;
     public int NotchNoticeSeconds { get; init; } = 3;
     public AppearanceMode Theme { get; init; } = AppearanceMode.Dark;

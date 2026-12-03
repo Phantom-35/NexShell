@@ -42,7 +42,11 @@ public partial class SettingsWindow : Window
         _preview = preview;
         InitializeComponent();
         VersionLabel.Text = typeof(App).Assembly.GetName().Version?.ToString(3) ?? "";
-        Closed += (_, _) => _checkingRelease?.Cancel();
+        Closed += (_, _) =>
+        {
+            _checkingRelease?.Cancel();
+            _downloadingRelease?.Cancel();
+        };
         Navigation.SelectedIndex = 0;
         UpdatePinButtons();
         _refreshing = false;

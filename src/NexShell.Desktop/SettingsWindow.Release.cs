@@ -13,20 +13,27 @@ namespace NexShell.Desktop;
 public partial class SettingsWindow
 {
     private CancellationTokenSource? _checkingRelease;
+    private CancellationTokenSource? _downloadingRelease;
     private static readonly Uri LatestRelease = new("https://api.github.com/repos/Phantom-35/NexShell/releases/latest");
     private static readonly Uri Releases = new("https://api.github.com/repos/Phantom-35/NexShell/releases?per_page=20");
 
     private void BuildRelease(Panel root)
     {
-        var card = Card(root, "Updates", "NexShell prüft GitHub nur auf Anfrage. Installation und Download erfolgen über die offizielle Release-Seite.");
+        var card = Card(root, "Softwareupdate", Ui.Format("Installiert: NexShell {0}", typeof(App).Assembly.GetName().Version?.ToString(3)));
         var previews = new CheckBox { Content = Ui.Text("Vorabversionen einbeziehen") };
         card.Children.Add(previews);
         var status = FieldLabel(card, "");
+        status.Visibility = Visibility.Collapsed;
         status.TextWrapping = TextWrapping.Wrap;
         System.Windows.Automation.AutomationProperties.SetLiveSetting(status, System.Windows.Automation.AutomationLiveSetting.Polite);
         var notes = new TextBlock { TextWrapping = TextWrapping.Wrap, Visibility = Visibility.Collapsed, Margin = new Thickness(0, 7, 0, 4) };
         card.Children.Add(notes);
+        var metadata = FieldLabel(card, "");
+        metadata.Visibility = Visibility.Collapsed;
+        var meter = new ProgressBar { Height = 4, Minimum = 0, Maximum = 100, Visibility = Visibility.Collapsed, Margin = new Thickness(0, 7, 0, 7) };
+        card.Children.Add(meter);
         Uri? page = null;
+        UpdatePackage? package = null;
         var open = ActionButton(card, "Offizielle Release-Seite öffnen", () =>
         {
             if (page is null) return;
@@ -35,16 +42,66 @@ public partial class SettingsWindow
             { status.Text = Ui.Text("Die offizielle Release-Seite konnte nicht geöffnet werden."); }
         });
         open.IsEnabled = false;
+        open.Visibility = Visibility.Collapsed;
         Button? check = null;
+        Button? download = null;
+        var cancel = ActionButton(card, "Download abbrechen", () => _downloadingRelease?.Cancel());
+        cancel.Visibility = Visibility.Collapsed;
+        download = ActionButton(card, "Setup herunterladen", async () =>
+        {
+            if (package is not { } target || _checkingRelease is not null || _downloadingRelease is not null) return;
+            var dialog = new SaveFileDialog { Filter = "Windows Setup (*.exe)|*.exe", FileName = target.Name,
+                DefaultExt = ".exe", AddExtension = true };
+            if (dialog.ShowDialog(this) != true) return;
+            if (!string.Equals(Path.GetFileName(dialog.FileName), target.Name, StringComparison.OrdinalIgnoreCase) || File.Exists(dialog.FileName))
+            {
+                status.Text = Ui.Text("Wähle einen Ordner ohne gleichnamiges Setup.");
+                return;
+            }
+            using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(8));
+            _downloadingRelease = timeout;
+            download!.IsEnabled = check!.IsEnabled = false;
+            meter.Value = 0;
+            meter.Visibility = cancel.Visibility = Visibility.Visible;
+            status.Text = Ui.Text("Setup wird heruntergeladen …");
+            try
+            {
+                var progress = new Progress<int>(value =>
+                {
+                    if (ReferenceEquals(_downloadingRelease, timeout)) meter.Value = value;
+                });
+                await UpdateDownload.Save(target, dialog.FileName, progress, timeout.Token);
+                status.Text = Ui.Text("Setup gespeichert. Die Installation startest du selbst. Für den Start aus NexShell fehlt eine vertrauenswürdige Signatur.");
+            }
+            catch (OperationCanceledException) { status.Text = Ui.Text("Download abgebrochen oder Zeitlimit erreicht."); }
+            catch (InvalidDataException) { status.Text = Ui.Text("Die Größen- oder Prüfsummenprüfung des Setups ist fehlgeschlagen."); }
+            catch (Exception ex) when (ex is HttpRequestException or IOException or UnauthorizedAccessException)
+            { status.Text = Ui.Text("Das Setup konnte nicht gespeichert werden. Prüfe Verbindung, Speicherplatz und Zielordner."); }
+            finally
+            {
+                _downloadingRelease = null;
+                meter.Visibility = cancel.Visibility = Visibility.Collapsed;
+                download.IsEnabled = check.IsEnabled = true;
+            }
+        });
+        download.IsEnabled = false;
+        download.Visibility = Visibility.Collapsed;
         check = ActionButton(card, "Nach Updates suchen", async () =>
         {
-            if (_checkingRelease is not null) return;
+            if (_checkingRelease is not null || _downloadingRelease is not null) return;
             using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(8));
             _checkingRelease = timeout;
             check!.IsEnabled = false;
             page = null;
+            package = null;
+            metadata.Text = "";
+            metadata.Visibility = Visibility.Collapsed;
+            download.IsEnabled = false;
+            download.Visibility = Visibility.Collapsed;
             open.IsEnabled = false;
+            open.Visibility = Visibility.Collapsed;
             notes.Visibility = Visibility.Collapsed;
+            status.Visibility = Visibility.Visible;
             status.Text = Ui.Text("Suche nach veröffentlichten Versionen …");
             try
             {
@@ -58,8 +115,16 @@ public partial class SettingsWindow
                     status.Text = Ui.Format(available.Preview ? "Vorabversion {0} verfügbar" : "Stabile Version {0} verfügbar", available.Tag);
                     page = available.Page;
                     open.IsEnabled = true;
+                    open.Visibility = Visibility.Visible;
                     notes.Text = available.Notes;
                     notes.Visibility = available.Notes.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
+                    package = available.Package;
+                    download.IsEnabled = package is not null;
+                    download.Visibility = package is null ? Visibility.Collapsed : Visibility.Visible;
+                    metadata.Text = string.Join(" · ", new[] { available.Published?.ToLocalTime().ToString("d"),
+                        package is null ? Ui.Text("Kein Paket mit Prüfsumme verfügbar") : Ui.Format("{0:0.0} MiB", package.Bytes / 1048576d) }
+                        .OfType<string>());
+                    metadata.Visibility = Visibility.Visible;
                 }
             }
             catch (Exception ex) when (ex is OperationCanceledException or HttpRequestException or JsonException or IOException)
@@ -70,6 +135,10 @@ public partial class SettingsWindow
                 check.IsEnabled = true;
             }
         });
+        card.Children.Remove(check);
+        card.Children.Insert(card.Children.IndexOf(previews) + 1, check);
+        card.Children.Remove(open);
+        card.Children.Add(open);
     }
 
     private static async Task<ReleaseInfo?> ReadReleases(bool includePreviews, CancellationToken token)
@@ -77,7 +146,13 @@ public partial class SettingsWindow
         using var http = new HttpClient(new SocketsHttpHandler { AllowAutoRedirect = false, UseCookies = false });
         http.DefaultRequestHeaders.UserAgent.ParseAdd("NexShell-Update");
         http.DefaultRequestHeaders.Accept.ParseAdd("application/vnd.github+json");
-        var address = includePreviews ? Releases : LatestRelease;
+        if (includePreviews && await ReadChannel(http, Releases, true, token).ConfigureAwait(false) is { } preview)
+            return preview;
+        return await ReadChannel(http, LatestRelease, false, token).ConfigureAwait(false);
+    }
+
+    private static async Task<ReleaseInfo?> ReadChannel(HttpClient http, Uri address, bool includePreviews, CancellationToken token)
+    {
         using var response = await http.GetAsync(address, HttpCompletionOption.ResponseHeadersRead, token).ConfigureAwait(false);
         response.EnsureSuccessStatusCode();
         const int limit = 512 * 1024;

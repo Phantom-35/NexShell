@@ -10,16 +10,16 @@
             <Border x:Name="InlinePanel" Visibility="Collapsed" HorizontalAlignment="Center"
                     CornerRadius="{StaticResource PanelRadius}" BorderThickness="1" Padding="14,11" Margin="8,4,8,2"
                     BorderBrush="{DynamicResource Outline}" Background="{DynamicResource Overlay}">
-                <ContentControl x:Name="InlineContent" HorizontalContentAlignment="Stretch" />
+                <ContentControl x:Name="InlineContent" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" />
             </Border>
-            <Border x:Name="HoverLabel" Visibility="Collapsed" HorizontalAlignment="Center" IsHitTestVisible="False"
-                    CornerRadius="{StaticResource CapsuleRadius}" Padding="13,6" Margin="8,2,8,0" Background="{DynamicResource Overlay}"
+            <Border x:Name="HoverLabel" Visibility="Hidden" HorizontalAlignment="Center" IsHitTestVisible="False"
+                    Height="30" CornerRadius="{StaticResource CapsuleRadius}" Padding="13,4" Margin="8,2,8,0" Background="{DynamicResource Overlay}"
                     BorderBrush="{DynamicResource Outline}" BorderThickness="1">
                 <TextBlock x:Name="HoverText" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" FontSize="12" />
             </Border>
             <Border x:Name="Surface" HorizontalAlignment="Center" Background="{DynamicResource Overlay}" BorderBrush="{DynamicResource Outline}" BorderThickness="1"
                     CornerRadius="19" Padding="9,8" Height="65">
-                <StackPanel x:Name="Items" Orientation="Horizontal" VerticalAlignment="Center" />
+                <StackPanel x:Name="Items" Orientation="Horizontal" VerticalAlignment="Center" Background="Transparent" />
             </Border>
             <Button x:Name="Reveal" Visibility="Collapsed" Height="13" Width="114" MinHeight="0" Padding="0"
                     Background="{DynamicResource Overlay}" BorderBrush="{DynamicResource Outline}"

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.10.5 · Interaktion und Stabilität
+
+- Feste Dock-Klickflächen, stabil bemessene App-Suche und Schnellsteuerung, transparenzerhaltende Shell-Icons.
+- Konfigurierbare Island-Schnellaktionen, breiter Quick-Note-Editor, Dateiablage als Kacheln und gemessene Weltuhr-Ansicht.
+- Setup-Download im Settings Center mit Auswahl, Fortschritt, Abbruch, Größen- und Integritätsprüfung. Installation bleibt beim unsignierten Paket ein separater Schritt.
+
 ## 0.10.4 · Design Overhaul zur lokalen Abnahme
 
 - Settings Center mit gezeichneter Glasbühne, schwebender Navigation, skalierbaren Vorschauen und direkten Größenstufen.

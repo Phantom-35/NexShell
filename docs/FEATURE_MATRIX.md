@@ -1,5 +1,7 @@
 # Feature-Matrix
 
+0.10.5 bietet Dock-Panels mit stabiler Geometrie, Island-Schnellaktionen und verifizierte Downloads. Die vertrauensbasierte automatische Installation bleibt offen. [Umfang und Ergebnisse](INTERACTION_STABILITY.md)
+
 Die Phase gibt den geplanten Lieferzeitpunkt an. **Dokumentiert** bedeutet, dass es eine öffentliche Schnittstelle oder einen etablierten lokalen Ansatz gibt. **Bedingt** markiert ein offenes Geräte-, Rechte-, Datenquellen- oder Plattformproblem. **Offen** erfordert einen Machbarkeitsnachweis vor einer Zusage. Für den geprüften lokalen Umfang siehe [Technische Recherche](TECHNICAL_RESEARCH.md).
 
 ## UX Polish 0.10.1

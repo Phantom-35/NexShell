@@ -155,13 +155,7 @@ public sealed class ShellApps : IDisposable
         {
             if (factory.GetImage(new ImageSize(48, 48), 0x5, out nint bitmap) < 0 || bitmap == 0)
                 return null;
-            try
-            {
-                using var image = Image.FromHbitmap(bitmap);
-                using var stream = new MemoryStream();
-                image.Save(stream, System.Drawing.Imaging.ImageFormat.Png);
-                return stream.ToArray();
-            }
+            try { return ShellIconBitmap.Encode(bitmap); }
             finally { DeleteObject(bitmap); }
         }
         finally { Release(factory); }

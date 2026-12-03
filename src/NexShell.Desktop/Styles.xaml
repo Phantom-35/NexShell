@@ -123,6 +123,7 @@
         <Setter Property="Margin" Value="0,12,0,0" />
     </Style>
     <Style TargetType="TextBox">
+        <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
         <Setter Property="Background" Value="{DynamicResource Raised}" />
         <Setter Property="Foreground" Value="{DynamicResource Text}" />
         <Setter Property="BorderBrush" Value="{DynamicResource Outline}" />
@@ -152,6 +153,7 @@
     </Style>
 
     <Style TargetType="Button">
+        <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
         <Setter Property="Background" Value="{DynamicResource Raised}" />
         <Setter Property="Foreground" Value="{DynamicResource Text}" />
         <Setter Property="BorderBrush" Value="Transparent" />
@@ -220,7 +222,14 @@
         <Setter Property="Background" Value="{DynamicResource AccentFill}" />
         <Setter Property="Foreground" Value="{DynamicResource Accent}" />
     </Style>
+    <Style x:Key="IslandQuickAction" TargetType="Button" BasedOn="{StaticResource DockIconButton}">
+        <Setter Property="Height" Value="38"/>
+        <Setter Property="MinHeight" Value="0"/>
+        <Setter Property="Margin" Value="2,0"/>
+        <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+    </Style>
     <Style TargetType="CheckBox">
+        <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
         <Setter Property="Foreground" Value="{DynamicResource Text}" />
         <Setter Property="Cursor" Value="Hand" />
         <Setter Property="MinHeight" Value="30" />
@@ -255,6 +264,7 @@
         </Setter>
     </Style>
     <Style TargetType="ComboBox">
+        <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
         <Setter Property="MinHeight" Value="34" />
         <Setter Property="MinWidth" Value="145" />
         <Setter Property="Foreground" Value="{DynamicResource Text}" />
@@ -325,6 +335,7 @@
         </Setter>
     </Style>
     <Style TargetType="Slider">
+            <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
             <Setter Property="Height" Value="19" />
             <Setter Property="Template">
                 <Setter.Value>
@@ -365,7 +376,14 @@
                                     </RepeatButton>
                                 </Track.IncreaseRepeatButton>
                             </Track>
+                            <Border x:Name="RangeFocus" CornerRadius="7" IsHitTestVisible="False"
+                                    BorderThickness="1" BorderBrush="Transparent"/>
                         </Grid>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsKeyboardFocusWithin" Value="True">
+                                <Setter TargetName="RangeFocus" Property="BorderBrush" Value="{DynamicResource Accent}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
                     </ControlTemplate>
                 </Setter.Value>
             </Setter>
@@ -377,6 +395,7 @@
         <Setter Property="IsSnapToTickEnabled" Value="True" />
     </Style>
     <Style x:Key="RailItem" TargetType="ListBoxItem">
+        <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
         <Setter Property="Foreground" Value="{DynamicResource Muted}" />
         <Setter Property="Padding" Value="11,9" />
         <Setter Property="Margin" Value="0,2" />

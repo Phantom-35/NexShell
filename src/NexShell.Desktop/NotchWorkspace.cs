@@ -150,8 +150,6 @@ internal sealed class NotchWorkspace : IDisposable
         {
             if (!hovered && _hovered && !_settings.NotchAutoCollapse) _pinned = true;
             _hovered = hovered;
-            if (hovered && _settings.NotchOpenOnHover && _gaming.Active && !window.HasModule && !_state.FileDrag)
-                OpenGaming();
             if (!hovered && (window.GamingOpen || window.PrivacyOpen && _settings.NotchAutoCollapse) && !_state.FileDrag) window.DismissModule();
             if (!hovered && window.PhoneOpen && !_phone.Pairing && !window.IsKeyboardFocusWithin) window.DismissModule();
             Render();
@@ -165,6 +163,10 @@ internal sealed class NotchWorkspace : IDisposable
         window.BrightnessCommand += value => _ = WriteBrightness(value);
         window.PowerChanged += ReadBattery;
         window.ProductivityRequested += module => OpenProductivity(module, keyboard: false);
+        window.QuickMicrophone += _privacy.ToggleMic;
+        window.QuickGameMode += _gaming.ToggleGaming;
+        window.QuickTimer += _widgets.Toggle;
+        window.QuickNewNote += () => OpenProductivity(ProductivityModule.Notes, create: true);
         window.PhoneRequested += OpenPhone;
         window.GamingRequested += OpenGaming;
         window.PrivacyRequested += OpenPrivacy;

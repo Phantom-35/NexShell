@@ -1,5 +1,7 @@
 # Designsystem
 
+0.10.5 verwendet bei Controls mit eigenem Tastaturfokus keine zusätzliche WPF-Standardmarkierung. Tastaturfokus erscheint im jeweiligen Template. Schnellaktionen, aktive Informationen und Details besitzen unterschiedliche visuelle Gewichtung. [Interaktion](INTERACTION_STABILITY.md)
+
 ## 0.10.4 · Bühne und gemeinsame Controls
 
 Graphit und kühles Silber staffeln Settings-Bühne, Navigation und Vorschau. Die Inhalte verwenden 34 DIP für Seitentitel, 16 DIP für Abschnitte und 13 DIP für Sekundärtext bei Standardtextgröße. Gemeinsame Formrollen verwenden 13 DIP für Controls, 19 DIP für kompakte Panels und bis zu 22 DIP für Kapseln. Systemkontrast, Tastaturfokus und Bewegungsreduktion gelten weiter. [Entscheidungen und Abnahme](DESIGN_OVERHAUL.md)

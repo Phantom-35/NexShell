@@ -30,6 +30,11 @@ public partial class NotchWindow : OverlayWindow
     private GamingPanel? _gamingPanel;
     private PrivacyPanel? _privacyPanel;
     private bool _privacyStatus;
+    private bool _showModuleLinks;
+    internal event Action? QuickMicrophone;
+    internal event Action? QuickGameMode;
+    internal event Action? QuickTimer;
+    internal event Action? QuickNewNote;
     private GamingWorkspace? _gamingWork;
     private bool _gamingCompact;
     private bool _showSources;
@@ -211,6 +216,8 @@ public partial class NotchWindow : OverlayWindow
         AutomationProperties.SetName(PrivacyLink, Ui.Text("Datenschutz"));
         _privacyStatus = privacy.StatusVisible;
         NavigationStrip.Visibility = LinkVisibility(view.Expanded && !view.FileDrag);
+        if (!view.Expanded || view.FileDrag) _showModuleLinks = false;
+        UpdateQuickNavigation(gaming, privacy);
         ModuleLinks.IsEnabled = !(PhoneOpen && _phonePanel?.Pairing == true);
         PaintSelectedLink();
         var viewport = Viewport(layout.ExpandedWidth);
@@ -422,6 +429,73 @@ public partial class NotchWindow : OverlayWindow
 
     private double NavigationHeight => NavigationStrip.Visibility == Visibility.Visible ? NavigationStrip.Height : 0;
 
+    private void UpdateQuickNavigation(GamingWorkspace gaming, PrivacyWorkspace privacy)
+    {
+        QuickLinks.Visibility = LinkVisibility(!_showModuleLinks && !HasModule);
+        DetailLinks.Visibility = LinkVisibility(!_showModuleLinks && HasModule);
+        ModuleLinks.Visibility = LinkVisibility(_showModuleLinks);
+        QuickMic.Visibility = LinkVisibility(_settings.IslandQuickMic && _settings.Privacy.Microphone);
+        QuickGaming.Visibility = LinkVisibility(_settings.IslandQuickGaming && gaming.Enabled && gaming.Options.Gaming);
+        QuickFocus.Visibility = LinkVisibility(_settings.IslandQuickFocus && _settings.Widgets.Shows(WidgetView.Focus));
+        QuickNote.Visibility = LinkVisibility(_settings.IslandQuickNote && _settings.Productivity.Notes);
+        QuickClipboard.Visibility = LinkVisibility(_settings.IslandQuickClipboard && _settings.Productivity.Clipboard);
+        bool pairing = PhoneOpen && _phonePanel?.Pairing == true;
+        BackLink.IsEnabled = DetailMoreLink.IsEnabled = !pairing;
+        SetQuick(QuickMic, privacy.Mic == MicrophoneState.Muted ? "\uE74F" : "\uE720", "Mikrofon",
+            privacy.Mic == MicrophoneState.Muted, PrivacyPanel.MicLabel(privacy.Mic));
+        QuickMic.IsEnabled = privacy.Mic is MicrophoneState.Muted or MicrophoneState.Unmuted;
+        SetQuick(QuickGaming, "\uE7FC", "Gaming", gaming.Active);
+        SetQuick(QuickNote, "\uE70B", "Notiz");
+        SetQuick(QuickClipboard, "\uE77F", "Zwischenablage");
+        SetQuick(BackLink, "\uE72B", "Zurück");
+        SetQuick(DetailMoreLink, "\uE712", "Module");
+        SetQuick(MoreLink, "\uE712", "Module");
+    }
+
+    private static void SetQuick(Button button, string glyph, string label, bool active = false, string? description = null)
+    {
+        string title = Ui.Text(label);
+        string help = description is null ? title : Ui.Text(description);
+        var state = (glyph, title, active, help);
+        if (button.Tag is ValueTuple<string, string, bool, string> current && current == state) return;
+        // Clipboard uses Tag for its existing module command.
+        if (button.Tag is not string) button.Tag = state;
+        if (button.Content is not StackPanel panel)
+        {
+            panel = new StackPanel();
+            panel.Children.Add(new TextBlock { FontFamily = new FontFamily("Segoe MDL2 Assets"),
+                FontSize = 14, TextAlignment = TextAlignment.Center });
+            panel.Children.Add(new TextBlock { FontSize = 10, TextAlignment = TextAlignment.Center,
+                TextWrapping = TextWrapping.NoWrap, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 3, 0, 0) });
+            button.Content = panel;
+        }
+        ((TextBlock)panel.Children[0]).Text = glyph;
+        ((TextBlock)panel.Children[1]).Text = title;
+        if (active) button.SetResourceReference(Control.BackgroundProperty, "AccentFill");
+        else button.ClearValue(Control.BackgroundProperty);
+        AutomationProperties.SetName(button, title);
+        AutomationProperties.SetHelpText(button, help);
+        button.ToolTip = help;
+        ToolTipService.SetShowOnDisabled(button, true);
+        AutomationProperties.SetItemStatus(button, active ? Ui.Text("aktiv") : "");
+    }
+
+    private void QuickMicClicked(object sender, RoutedEventArgs e) => QuickMicrophone?.Invoke();
+    private void QuickGamingClicked(object sender, RoutedEventArgs e) => QuickGameMode?.Invoke();
+    private void QuickFocusClicked(object sender, RoutedEventArgs e) => QuickTimer?.Invoke();
+    private void QuickNoteClicked(object sender, RoutedEventArgs e) => QuickNewNote?.Invoke();
+    private void MoreClicked(object sender, RoutedEventArgs e)
+    {
+        _showModuleLinks = !_showModuleLinks;
+        ModuleLayoutChanged?.Invoke();
+    }
+    private void BackClicked(object sender, RoutedEventArgs e)
+    {
+        _showModuleLinks = false;
+        if (HasModule) RequestModuleClose();
+        else ModuleLayoutChanged?.Invoke();
+    }
+
     private void SetShape(bool motionChanged)
     {
         var layout = _settings.Customization.Notch;
@@ -475,9 +549,15 @@ public partial class NotchWindow : OverlayWindow
         if (_privacyPanel is { } privacy) return (Math.Max(width, 535), privacy.PreferredHeight);
         if (_gamingPanel is { } gaming) return (Math.Max(width, 535), gaming.PreferredHeight);
         if (_phonePanel is { } phone) return (Math.Max(width, 535), phone.PreferredHeight);
-        if (_panel is { } productivity) return IslandLayout.For(Module, width, productivity.Editing);
+        if (_panel is { } productivity)
+        {
+            var size = IslandLayout.For(Module, width, productivity.Editing);
+            return Module == ProductivityModule.Shelf && productivity.ShelfCount == 0 && !productivity.Editing
+                ? (size.Width, 148) : size;
+        }
         if (_widgetPanel is not { } panel) return IslandLayout.For(null, width);
-        return (IslandLayout.WidgetWidth(panel.View, width), panel.PreferredHeight());
+        int widgetWidth = IslandLayout.WidgetWidth(panel.View, width);
+        return (widgetWidth, panel.MeasuredHeight(widgetWidth));
     }
 
     internal void PaintGaming(GamingWorkspace work)
@@ -526,6 +606,8 @@ public partial class NotchWindow : OverlayWindow
 
     internal void PaintTimer(WidgetWorkspace widgets)
     {
+        SetQuick(QuickFocus, widgets.TimerRunning ? "\uE769" : "\uE916", "Fokus", widgets.TimerRunning,
+            widgets.TimerRunning ? "Fokus pausieren" : "Fokus starten oder fortsetzen");
         bool visible = widgets.TimerActive && !_view.FileDrag && !_view.Hidden;
         FocusBadge.Visibility = LinkVisibility(visible);
         if (!visible) return;
@@ -721,8 +803,10 @@ public partial class NotchWindow : OverlayWindow
 
     private void HomeClicked(object sender, RoutedEventArgs e)
     {
+        _showModuleLinks = false;
         if (HasModule) RequestModuleClose();
         else if (_showSources) { _showSources = false; ModuleLayoutChanged?.Invoke(); }
+        else ModuleLayoutChanged?.Invoke();
     }
 
     private void WidgetsClicked(object sender, RoutedEventArgs e)
@@ -743,6 +827,10 @@ public partial class NotchWindow : OverlayWindow
             WidgetView.Focus => FocusLink, _ => WidgetsLink
         } : PhoneOpen ? PhoneLink : GamingOpen ? GamingLink : PrivacyOpen ? PrivacyLink : HomeLink;
         if (ReferenceEquals(ModuleLinks.Tag, selected)) return;
+        _showModuleLinks = false;
+        ModuleLinks.Visibility = Visibility.Collapsed;
+        DetailLinks.Visibility = LinkVisibility(HasModule);
+        QuickLinks.Visibility = LinkVisibility(!HasModule);
         ModuleLinks.Tag = selected;
         foreach (Button link in ModuleLinks.Children)
         {
@@ -791,12 +879,11 @@ public partial class NotchWindow : OverlayWindow
     private void WidgetLayoutChanged()
     {
         ModuleLayoutChanged?.Invoke();
-        if (_animate)
-            ModuleHost.BeginAnimation(OpacityProperty, Transition(.72, 1, Theme.Motion(_settings, 145)));
     }
 
     internal bool ShowModule(ProductivityWorkspace work, ProductivityModule target, bool create)
     {
+        _showModuleLinks = false;
         if (_widgetPanel is not null || PhoneOpen || GamingOpen || PrivacyOpen) DismissModule();
         if (_panel is null)
         {

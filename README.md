@@ -1,5 +1,7 @@
 # NexShell
 
+0.10.5 verbessert Dock-Interaktion und Island-Schnellaktionen und ergänzt den Setup-Download im Settings Center. [Interaktionsbericht](docs/INTERACTION_STABILITY.md)
+
 NexShell erweitert den Windows-11-Desktop um zwei unabhängig nutzbare Oberflächen. Die **Dynamic Notch** zeigt Medien und Systemhinweise und öffnet Dateiablage, Notizen, Aufgaben sowie den optionalen Zwischenablageverlauf. Die erweiterte Island integriert auch Wetter, Kalender, Weltuhren und einen Fokus-Timer. Das **Smart Dock** sucht und startet Windows-Apps und verwaltet Fenster. Im **Settings Center** lassen sich Darstellung, Bildschirmwahl, Tastenkürzel und Module einstellen.
 
 **Stand am 3. Dezember 2026.** 0.10.4 ist zur visuellen Abnahme veröffentlicht. Produktivstart verwendet den vorhandenen Windows-Desktop. Zielsystem ist Windows 11 x64 ab Build 26100. [Design Overhaul](docs/DESIGN_OVERHAUL.md) · [Windows-Setup](https://github.com/Phantom-35/NexShell/releases/tag/0.10.4)

@@ -10,7 +10,7 @@ using NexShell.Windows;
 
 namespace NexShell.Desktop;
 
-internal sealed class DockUtilities : ContentControl, IDisposable
+internal sealed class DockUtilities : UserControl, IDisposable
 {
     private enum Page { Sound, Connections, Display }
 
@@ -31,11 +31,13 @@ internal sealed class DockUtilities : ContentControl, IDisposable
 
     public DockUtilities(Display display, Action<SystemPage> openSystem, Action openSettings, Action position)
     {
+        HorizontalContentAlignment = HorizontalAlignment.Stretch;
+        VerticalContentAlignment = VerticalAlignment.Stretch;
         _display = display;
         _openSystem = openSystem;
         _openSettings = openSettings;
         _position = position;
-        var root = new StackPanel { Width = 318 };
+        var root = new StackPanel();
         var heading = new DockPanel { Margin = new Thickness(0, 0, 0, 7) };
         var settings = Button("NexShell-Einstellungen", _openSettings, "⚙");
         DockPanel.SetDock(settings, Dock.Right);
