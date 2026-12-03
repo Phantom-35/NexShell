@@ -1,6 +1,6 @@
 # NexShell 0.10.6 · Bedienung und Fokus
 
-Stand 3. Dezember 2026. **Status: Beta zur Nutzerabnahme.**
+Stand 3. Dezember 2026. **Status: veröffentlichte Beta zur Nutzerabnahme.** Windows-x64-Setup aus Commit `628208c`. [GitHub-Release](https://github.com/Phantom-35/NexShell/releases/tag/0.10.6-beta.1)
 
 ## Änderungen im Desktop
 
@@ -21,3 +21,5 @@ Die aktuelle Windows-Version kann WLAN-Namen abhängig von Standortrechten und A
 ## Audit
 
 Geprüft im Code und nach wiederkehrenden Mustern: Settings, Ersteinrichtung, Player, Island-Module, Systemstatus, Dock, Suche, Fenstergruppen, Tooltips, Datenschutz, Phone, OBS, Chat und Updates. Bestätigungen behalten eindeutige Textaktionen. Längere Fenster-, Chat- und App-Listen behalten bewusst Scrollflächen. Die gestalterische Abnahme von Medien mit unterschiedlichen echten Covern, Hardwarefällen, gemischten DPI und schnellen Animationen steht aus. [Prüfprotokoll](TESTING.md)
+
+In den lokalen Vorher-Nachher-Aufnahmen sieht man den Weg vom separaten Öffnen eines Suchtreffers zum Klick auf die Trefferzeile, die kompakteren Notizaktionen und den neuen Fokuszustand. Die Aufnahmen liegen in den lokalen, von Git ignorierten QA-Artefakten. Veröffentlicht sind Setup, SHA-256 und die abgetrennte Signatur. [Update-Verfahren](UPDATE_SYSTEM.md)

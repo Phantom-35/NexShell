@@ -2,7 +2,13 @@
 
 ## 0.10.6 · Desktop und Fokus
 
-Windows 11 x64. Mit neutralem Vorschauprofil geprüft: konstante Dock-Geometrie beim Überfahren von sechs Slot-Positionen, App-Suche und Escape, Klick auf das Dock-Zahnrad, Gaming und Fokus, Dock beim Fokusstart ausgeblendet und nach Pause wieder sichtbar, Schließen der Weltuhr durch Außenklick, Wechsel zwischen Weltuhr, Dateiablage und Aufgaben sowie Quick Note. Screenshots zeigen Suche, Fokus und Notizeditor. Die reale Windows-Wiedergabe wurde bei dieser Probe nicht gestartet. Mikrofon, WLAN-Namensabfrage und Bluetooth-Hardware wurden nicht bedient.
+Windows 11 x64 Build 26300. Der Release-Build und der self-contained Windows-x64-Publish mit NuGet-Audit waren erfolgreich. 0 Build-Warnungen, 0 Build-Fehler, 75 von 75 automatisierten Prüfungen bestanden.
+
+Mit neutralem Vorschauprofil geprüft: konstante Dock-Geometrie beim Überfahren von sechs Slot-Positionen, App-Suche und Escape, Klick auf das Dock-Zahnrad, Gaming und Fokus, Dock beim Fokusstart ausgeblendet und nach Pause wieder sichtbar, Schließen der Weltuhr durch Außenklick, Wechsel zwischen Weltuhr, Dateiablage und Aufgaben sowie Quick Note. Screenshots zeigen Suche, Fokus und Notizeditor. Offen bleiben echte Medienwiedergabe mit Coverwechsel und Seek, Mikrofon, WLAN-Namensabfrage, Bluetooth-Hardware, gemischte DPI und längere Laufzeitmessungen.
+
+Öffentliche Release-Prüfung mit dem Parser und Downloader von 0.10.5. Die GitHub-Liste lieferte `0.10.6-beta.1` ausschließlich mit aktivierter Vorabversionsoption. Die stabile Route lieferte 0.10.5. Die RSA-PSS-Signatur war mit dem eingebetteten Schlüssel gültig und wurde für einen anderen Tag verworfen. Der Downloader übertrug 66.446.298 Bytes, prüfte SHA-256 und setzte die Windows-Internetmarkierung.
+
+Praktischer Upgrade-Test mit separater QA-AppId und neutralem Profil. Setup 0.10.6 wartete auf den gehaltenen Abschalt-Mutex, ersetzte nach Freigabe 0.10.5 und startete 0.10.6 mit demselben Testprofil. Die Einstellungsdatei blieb bytegleich. Die QA-Installation wurde anschließend entfernt. Netzdownload und Installer-Übergabe wurden getrennt geprüft.
 
 ## 0.10.5 · Interaktion und Stabilität
 

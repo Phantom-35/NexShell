@@ -1,6 +1,6 @@
 # Update-Hinweis
 
-0.10.6 verwendet denselben öffentlichen NexShell-Schlüssel wie 0.10.5. Für Releases mit Beta-Tag muss bei der Suche **Vorabversionen einbeziehen** aktiviert werden. Release-Paket, SHA-256 und abgetrennte Signatur werden zusammen veröffentlicht.
+0.10.6 Beta 1 verwendet denselben öffentlichen NexShell-Schlüssel wie 0.10.5. Unter **Allgemein → Updates** zuerst **Vorabversionen einbeziehen** aktivieren und suchen. Ab der regulär installierten Version 0.10.5 führt **Herunterladen und installieren** durch Download und Setup. Release-Paket, SHA-256 und abgetrennte Signatur liegen zusammen auf GitHub. Der öffentliche Download mit dem 0.10.5-Client und die getrennte QA-Upgrade-Übergabe wurden geprüft. [Release](https://github.com/Phantom-35/NexShell/releases/tag/0.10.6-beta.1) · [Prüfprotokoll](TESTING.md)
 
 ## 0.10.5 · Integrierter Download
 
