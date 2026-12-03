@@ -2,12 +2,95 @@ using System.IO;
 using System.Net;
 using System.Net.Http;
 using System.Security.Cryptography;
+using System.Diagnostics;
+using Microsoft.Win32;
 using NexShell.Core;
 
 namespace NexShell.Desktop;
 
 internal static class UpdateDownload
 {
+    private static string Stage => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "NexShell", "update-staging");
+
+    public static bool InstalledHere()
+    {
+        try
+        {
+            using var registration = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Uninstall\{749965E4-B256-4B86-85F1-09F889905145}_is1");
+            return registration?.GetValue("InstallLocation") is string directory && Path.IsPathFullyQualified(directory) &&
+                string.Equals(Path.Combine(directory, "NexShell.exe"), Environment.ProcessPath, StringComparison.OrdinalIgnoreCase);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.SecurityException) { return false; }
+    }
+
+    public static async Task Install(ReleaseInfo release, Version current, IProgress<int> progress, CancellationToken token)
+    {
+        if (release.Version <= current || !InstalledHere() || release.Package is not { } package ||
+            release.Signature is not { } address)
+            throw new InvalidDataException("This release is not eligible for installation.");
+
+        using var http = new HttpClient(new SocketsHttpHandler { AllowAutoRedirect = false, UseCookies = false });
+        http.DefaultRequestHeaders.UserAgent.ParseAdd("NexShell-Update");
+        using var response = await Open(http, address, token).ConfigureAwait(false);
+        await using var signatureStream = await response.Content.ReadAsStreamAsync(token).ConfigureAwait(false);
+        var buffer = new byte[UpdateAuthenticity.SignatureBytes + 1];
+        int length = await signatureStream.ReadAtLeastAsync(buffer, buffer.Length, throwOnEndOfStream: false, cancellationToken: token)
+            .ConfigureAwait(false);
+        if (!UpdateAuthenticity.Verify(release.Tag, package, buffer.AsSpan(0, length)))
+            throw new InvalidDataException("The update signature is invalid.");
+
+        var folder = Directory.CreateDirectory(Stage);
+        if ((folder.Attributes & FileAttributes.ReparsePoint) != 0 ||
+            (folder.Parent!.Attributes & FileAttributes.ReparsePoint) != 0)
+            throw new IOException("Invalid update folder.");
+        string destination = Path.Combine(Stage, $"nexshell-{Guid.NewGuid():N}.exe");
+        bool handedOff = false;
+        try
+        {
+            await Save(package, destination, progress, token).ConfigureAwait(false);
+            await using var locked = new FileStream(destination, FileMode.Open, FileAccess.Read, FileShare.Read,
+                bufferSize: 64 * 1024, useAsync: true);
+            if (locked.Length != package.Bytes || !CryptographicOperations.FixedTimeEquals(
+                await SHA256.HashDataAsync(locked, token).ConfigureAwait(false), Convert.FromHexString(package.Sha256)))
+                throw new InvalidDataException("Staged update was modified.");
+
+            token.ThrowIfCancellationRequested();
+            var start = new ProcessStartInfo(destination) { UseShellExecute = true };
+            foreach (var argument in new[] { "/NEXSHELLUPDATE", "/SILENT", "/NORESTART" })
+                start.ArgumentList.Add(argument);
+            using var installer = Process.Start(start) ?? throw new IOException("Could not start the installer.");
+            handedOff = true;
+        }
+        finally
+        {
+            if (!handedOff) DeleteOwned(destination);
+        }
+    }
+
+    public static void CollectStale()
+    {
+        try
+        {
+            var folder = new DirectoryInfo(Stage);
+            if (!folder.Exists || (folder.Attributes & FileAttributes.ReparsePoint) != 0 ||
+                (folder.Parent!.Attributes & FileAttributes.ReparsePoint) != 0) return;
+            foreach (var file in folder.EnumerateFiles("nexshell-*.exe").Take(32))
+            {
+                string stem = Path.GetFileNameWithoutExtension(file.Name);
+                if (stem.StartsWith("nexshell-", StringComparison.Ordinal) && Guid.TryParseExact(stem[9..], "N", out _) &&
+                    (file.Attributes & FileAttributes.ReparsePoint) == 0 && file.LastWriteTimeUtc < DateTime.UtcNow.AddDays(-1))
+                    DeleteOwned(file.FullName);
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+    }
+
+    private static void DeleteOwned(string path)
+    {
+        try { File.Delete(path); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+    }
+
     public static async Task Save(UpdatePackage package, string destination, IProgress<int> progress, CancellationToken token)
     {
         string directory = Path.GetDirectoryName(destination) ?? throw new IOException();

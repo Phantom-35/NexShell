@@ -13,6 +13,7 @@ public sealed record ReleaseInfo(string Tag, Version Version, bool Preview, int 
     public Uri Page => new("https://github.com/Phantom-35/NexShell/releases/tag/" + Uri.EscapeDataString(Tag));
     public DateTimeOffset? Published { get; init; }
     public UpdatePackage? Package { get; init; }
+    public Uri? Signature { get; init; }
 
     public static ReleaseInfo? Select(ReadOnlyMemory<byte> json, Version installed, bool installedPreview, bool includePreviews)
     {
@@ -54,9 +55,27 @@ public sealed record ReleaseInfo(string Tag, Version Version, bool Preview, int 
         return new(name, version, preview.GetBoolean(), number, notes)
         {
             Published = published,
-            Package = ParsePackage(item, name, version)
+            Package = ParsePackage(item, name, version),
+            Signature = ParseSignature(item, name, version)
         };
     }
+
+    private static Uri? ParseSignature(JsonElement release, string tag, Version version)
+    {
+        if (!release.TryGetProperty("assets", out var assets) || assets.ValueKind != JsonValueKind.Array ||
+            assets.GetArrayLength() > 100) return null;
+        string name = $"NexShell-Setup-{version.ToString(3)}-x64.exe.sig";
+        var uri = new Uri($"https://github.com/Phantom-35/NexShell/releases/download/{Uri.EscapeDataString(tag)}/{name}");
+        return assets.EnumerateArray().Count(asset =>
+            AssetValue(asset, "name") == name && AssetValue(asset, "state") == "uploaded" &&
+            AssetValue(asset, "browser_download_url") == uri.AbsoluteUri &&
+            asset.TryGetProperty("size", out var length) && length.ValueKind == JsonValueKind.Number &&
+            length.TryGetInt32(out int bytes) && bytes == UpdateAuthenticity.SignatureBytes) == 1 ? uri : null;
+    }
+
+    private static string? AssetValue(JsonElement element, string key) =>
+        element.ValueKind == JsonValueKind.Object && element.TryGetProperty(key, out var property) &&
+        property.ValueKind == JsonValueKind.String ? property.GetString() : null;
 
     private static UpdatePackage? ParsePackage(JsonElement release, string tag, Version version)
     {

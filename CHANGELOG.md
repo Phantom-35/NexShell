@@ -4,7 +4,7 @@
 
 - Feste Dock-Klickflächen, stabil bemessene App-Suche und Schnellsteuerung, transparenzerhaltende Shell-Icons.
 - Konfigurierbare Island-Schnellaktionen, breiter Quick-Note-Editor, Dateiablage als Kacheln und gemessene Weltuhr-Ansicht.
-- Setup-Download im Settings Center mit Auswahl, Fortschritt, Abbruch, Größen- und Integritätsprüfung. Installation bleibt beim unsignierten Paket ein separater Schritt.
+- Update-Download im Settings Center mit Fortschritt und Abbruch. Neuere Pakete mit gültiger NexShell-Signatur werden nach Nutzeraktion installiert. NexShell startet anschließend erneut.
 
 ## 0.10.4 · Design Overhaul zur lokalen Abnahme
 

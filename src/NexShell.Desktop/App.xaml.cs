@@ -62,6 +62,7 @@ public partial class App : Application
 
             _log = new SessionLog(_profile);
             _log.Write("Start.");
+            if (!_preview) _ = Task.Run(UpdateDownload.CollectStale);
             DispatcherUnhandledException += OnUnhandled;
             FrameworkElement.LanguageProperty.OverrideMetadata(typeof(FrameworkElement),
                 new FrameworkPropertyMetadata(XmlLanguage.GetLanguage(System.Globalization.CultureInfo.CurrentUICulture.IetfLanguageTag)));

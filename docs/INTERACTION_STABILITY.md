@@ -18,4 +18,4 @@ Die Dateiablage zeigt eine kurze leere Ansicht oder Kacheln in einer begrenzten 
 
 ## Updates
 
-Details stehen in [Updates](UPDATE_SYSTEM.md). Der sichere automatische Start bleibt offen, bis es einen unabhängigen Vertrauensanker und einen geprüften Installations- und Wiederanlaufpfad gibt. [Prüfungen](TESTING.md)
+Ab 0.10.5 kann die installierte Anwendung neuere Pakete mit verifizierter NexShell-Signatur nach Nutzeraktion starten. [Vertrauensmodell](UPDATE_SYSTEM.md) · [Prüfungen](TESTING.md)

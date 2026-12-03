@@ -2,11 +2,13 @@
 
 ## 0.10.5 · Integrierter Download
 
-Das Settings Center zeigt installierte und verfügbare Version, Kanal, Datum, Größe und Release-Text. **Setup herunterladen** startet die Übertragung nach Auswahl des Zielordners. Fortschritt und Abbruch gehören zur Ansicht. Wenn die Vorabversionsliste keinen Treffer enthält, fragt die App zusätzlich die stabile Route ab.
+Das Settings Center zeigt installierte und verfügbare Version, Kanal, Datum, Größe und Release-Text. **Herunterladen und installieren** steht für neuere Releases mit Signatur in der regulär installierten App bereit. Fortschritt und Abbruch gehören zur Ansicht. Andere Pakete bleiben als manuelle Downloads verfügbar. Wenn die Vorabversionsliste keinen Treffer enthält, fragt die App zusätzlich die stabile Route ab.
 
 Der Paketname muss zur Versionsnummer und x64 passen. Das Paket muss im offiziellen Release liegen und erwartete Größe und SHA-256 im API-Metadatensatz haben. Der Download ist auf 256 MiB und bekannte HTTPS-Hosts begrenzt. Weiterleitungen werden einzeln geprüft. Die Datei wird mit Internet-Herkunftsmarkierung erst nach vollständiger Prüfung als EXE gespeichert. Vorhandene Dateien werden nicht überschrieben. Abbruch und Fehler räumen die selbst erzeugte Teildatei auf.
 
-SHA-256 aus derselben Quelle prüft die Integrität. Für den automatischen Installer-Start fehlt ein unabhängiger Authentizitätsnachweis. Ein vertrauenswürdig signierter Installer mit überprüfter Herausgeberbindung oder ein signiertes Manifest mit eingebettetem öffentlichem Schlüssel sind mögliche nächste Schritte. Eine Windows-Signatur allein ohne geprüfte Herausgeberbindung genügt nicht. Das Projekt nutzt weiterhin Inno Setup. Eine spätere automatische Ausführung braucht zusätzlich eine geprüfte Instanzübergabe und Neustartlogik. [Microsoft WinVerifyTrust](https://learn.microsoft.com/en-us/windows/win32/api/wintrust/nf-wintrust-winverifytrust) · [Installieren](INSTALLER.md)
+Die abgetrennte RSA-PSS-Signatur bindet Repository, Release-Tag, Installername, Länge und SHA-256. Der öffentliche Schlüssel ist ab 0.10.5 eingebettet. Der private CNG-Schlüssel ist nicht exportierbar und liegt im Windows-Kontospeicher des Release-Erstellers. `scripts/Sign-Update.ps1` signiert geprüfte Artefakte vor der Veröffentlichung. Geht der Schlüssel verloren, braucht der Wechsel einen neuen einmalig manuell installierten Vertrauensanker.
+
+Nach Signaturprüfung und Download prüft NexShell die gesperrte Datei noch einmal und startet Inno Setup. Das Setup wartet auf die reguläre Freigabe des NexShell-Mutex, verweigert Downgrades und startet NexShell anschließend neu. Windows-Schutzmechanismen bleiben aktiv. Authenticode am Setup und die NexShell-Signatur der Update-Daten sind getrennte Verfahren. Der erste Wechsel von 0.10.4 auf 0.10.5 verwendet den bisherigen Installationsablauf, da 0.10.4 diesen Updatepfad noch nicht besitzt. [Installieren](INSTALLER.md)
 
 ## 0.10.2 bis 0.10.4 · Bisheriger Ablauf
 

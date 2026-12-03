@@ -34,6 +34,7 @@ public partial class SettingsWindow
         card.Children.Add(meter);
         Uri? page = null;
         UpdatePackage? package = null;
+        ReleaseInfo? direct = null;
         var open = ActionButton(card, "Offizielle Release-Seite öffnen", () =>
         {
             if (page is null) return;
@@ -50,13 +51,19 @@ public partial class SettingsWindow
         download = ActionButton(card, "Setup herunterladen", async () =>
         {
             if (package is not { } target || _checkingRelease is not null || _downloadingRelease is not null) return;
-            var dialog = new SaveFileDialog { Filter = "Windows Setup (*.exe)|*.exe", FileName = target.Name,
-                DefaultExt = ".exe", AddExtension = true };
-            if (dialog.ShowDialog(this) != true) return;
-            if (!string.Equals(Path.GetFileName(dialog.FileName), target.Name, StringComparison.OrdinalIgnoreCase) || File.Exists(dialog.FileName))
+            var install = direct;
+            string? destination = null;
+            if (install is null)
             {
-                status.Text = Ui.Text("Wähle einen Ordner ohne gleichnamiges Setup.");
-                return;
+                var dialog = new SaveFileDialog { Filter = "Windows Setup (*.exe)|*.exe", FileName = target.Name,
+                    DefaultExt = ".exe", AddExtension = true };
+                if (dialog.ShowDialog(this) != true) return;
+                if (!string.Equals(Path.GetFileName(dialog.FileName), target.Name, StringComparison.OrdinalIgnoreCase) || File.Exists(dialog.FileName))
+                {
+                    status.Text = Ui.Text("Wähle einen Ordner ohne gleichnamiges Setup.");
+                    return;
+                }
+                destination = dialog.FileName;
             }
             using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(8));
             _downloadingRelease = timeout;
@@ -70,11 +77,20 @@ public partial class SettingsWindow
                 {
                     if (ReferenceEquals(_downloadingRelease, timeout)) meter.Value = value;
                 });
-                await UpdateDownload.Save(target, dialog.FileName, progress, timeout.Token);
-                status.Text = Ui.Text("Setup gespeichert. Die Installation startest du selbst. Für den Start aus NexShell fehlt eine vertrauenswürdige Signatur.");
+                if (install is not null)
+                {
+                    await UpdateDownload.Install(install, InstalledVersion, progress, timeout.Token);
+                    ExitRequested?.Invoke();
+                }
+                else
+                {
+                    await UpdateDownload.Save(target, destination!, progress, timeout.Token);
+                    status.Text = Ui.Text("Setup gespeichert. Die Installation startest du selbst. Für den Start aus NexShell fehlt eine vertrauenswürdige Signatur.");
+                }
             }
             catch (OperationCanceledException) { status.Text = Ui.Text("Download abgebrochen oder Zeitlimit erreicht."); }
-            catch (InvalidDataException) { status.Text = Ui.Text("Die Größen- oder Prüfsummenprüfung des Setups ist fehlgeschlagen."); }
+            catch (InvalidDataException) { status.Text = Ui.Text("Die Signatur, Größe oder Prüfsumme des Updates ist ungültig."); }
+            catch (System.ComponentModel.Win32Exception) { status.Text = Ui.Text("Windows hat das Setup nicht gestartet."); }
             catch (Exception ex) when (ex is HttpRequestException or IOException or UnauthorizedAccessException)
             { status.Text = Ui.Text("Das Setup konnte nicht gespeichert werden. Prüfe Verbindung, Speicherplatz und Zielordner."); }
             finally
@@ -94,6 +110,7 @@ public partial class SettingsWindow
             check!.IsEnabled = false;
             page = null;
             package = null;
+            direct = null;
             metadata.Text = "";
             metadata.Visibility = Visibility.Collapsed;
             download.IsEnabled = false;
@@ -119,6 +136,9 @@ public partial class SettingsWindow
                     notes.Text = available.Notes;
                     notes.Visibility = available.Notes.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
                     package = available.Package;
+                    if (!_preview && available.Signature is not null && package is not null && UpdateDownload.InstalledHere())
+                        direct = available;
+                    download.Content = Ui.Text(direct is null ? "Setup herunterladen" : "Herunterladen und installieren");
                     download.IsEnabled = package is not null;
                     download.Visibility = package is null ? Visibility.Collapsed : Visibility.Visible;
                     metadata.Text = string.Join(" · ", new[] { available.Published?.ToLocalTime().ToString("d"),
@@ -166,9 +186,16 @@ public partial class SettingsWindow
             if (data.Length + read > limit) throw new InvalidDataException();
             data.Write(chunk, 0, read);
         }
-        var app = typeof(App).Assembly.GetName().Version ?? new Version(0, 10, 0);
-        return ReleaseInfo.Select(data.ToArray(), new Version(app.Major, app.Minor, Math.Max(0, app.Build)),
-            installedPreview: false, includePreviews);
+        return ReleaseInfo.Select(data.ToArray(), InstalledVersion, installedPreview: false, includePreviews);
+    }
+
+    private static Version InstalledVersion
+    {
+        get
+        {
+            var app = typeof(App).Assembly.GetName().Version ?? new Version(0, 10, 0);
+            return new(app.Major, app.Minor, Math.Max(0, app.Build));
+        }
     }
 
     private void ExportDiagnostics()

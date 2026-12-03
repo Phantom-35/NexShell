@@ -33,7 +33,6 @@ OutputBaseFilename=NexShell-Setup-{#ReleaseVersion}-x64
 VersionInfoVersion={#ReleaseVersion}
 VersionInfoDescription=NexShell Setup
 UninstallDisplayIcon={app}\NexShell.exe
-AppMutex=NexShell.SetupGuard
 SetupMutex=NexShell.Setup
 CloseApplications=yes
 RestartApplications=no
@@ -58,6 +57,8 @@ english.KeepData=Remove NexShell settings, saved credentials and local module da
 german.KeepData=NexShell-Einstellungen, gespeicherte Zugangsdaten und lokale Moduldaten für dieses Windows-Konto löschen? Empfangene Dateien, Originaldateien und Entwicklerprofile bleiben erhalten.
 english.NewerVersion=A newer version of NexShell is installed. Close Setup to keep the current version.
 german.NewerVersion=Eine neuere Version von NexShell ist installiert. Beende das Setup, um die aktuelle Version zu behalten.
+english.AppStillRunning=Close NexShell from its tray menu and try again.
+german.AppStillRunning=Beende NexShell im Infobereich und versuche es erneut.
 
 [Tasks]
 Name: "desktopicon"; Description: "{cm:DesktopIcon}"; Flags: unchecked
@@ -72,6 +73,7 @@ Name: "{userdesktop}\{#ProductName}"; Filename: "{app}\NexShell.exe"; Tasks: des
 [Run]
 #ifndef QaPackage
 Filename: "{app}\NexShell.exe"; Description: "{cm:StartApp}"; Flags: postinstall nowait skipifsilent unchecked
+Filename: "{app}\NexShell.exe"; Flags: nowait skipifnotsilent; Check: IsInAppUpdate
 #endif
 
 [Code]
@@ -83,11 +85,43 @@ const
 
 function GetFileAttributes(Path: String): LongWord;
   external 'GetFileAttributesW@kernel32.dll stdcall';
+
+function IsInAppUpdate: Boolean;
+var
+  I: Integer;
+begin
+  Result := False;
+  for I := 1 to ParamCount do
+    if CompareText(ParamStr(I), '/NEXSHELLUPDATE') = 0 then
+    begin
+      Result := True;
+      Exit;
+    end;
+end;
+
+function InitializeUninstall: Boolean;
+begin
+  Result := not CheckForMutexes('NexShell.SetupGuard');
+  if not Result then SuppressibleMsgBox(CustomMessage('AppStillRunning'), mbError, MB_OK, IDOK);
+end;
+
 function PrepareToInstall(var NeedsRestart: Boolean): String;
 var
   Existing, Candidate: Int64;
+  Attempts: Integer;
 begin
   Result := '';
+  Attempts := 0;
+  while IsInAppUpdate and CheckForMutexes('NexShell.SetupGuard') and (Attempts < 300) do
+  begin
+    Sleep(100);
+    Attempts := Attempts + 1;
+  end;
+  if CheckForMutexes('NexShell.SetupGuard') then
+  begin
+    Result := CustomMessage('AppStillRunning');
+    Exit;
+  end;
   if GetPackedVersion(ExpandConstant('{app}\NexShell.exe'), Existing) and
      StrToVersion('{#ReleaseVersion}.0', Candidate) and (ComparePackedVersion(Existing, Candidate) > 0) then
     Result := CustomMessage('NewerVersion');

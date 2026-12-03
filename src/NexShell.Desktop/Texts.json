@@ -1,4 +1,7 @@
 [
+  {"German":"Herunterladen und installieren","English":"Download and install","Key":""},
+  {"German":"Die Signatur, Größe oder Prüfsumme des Updates ist ungültig.","English":"The update signature, size, or checksum is invalid.","Key":""},
+  {"German":"Windows hat das Setup nicht gestartet.","English":"Windows did not start setup.","Key":""},
   {"German":"Dateien oder Ordner hier ablegen.","English":"Drop files or folders here.","Key":""},
   {"German":"Island-Schnellaktionen","English":"Island quick actions","Key":""},
   {"German":"Mikrofon","English":"Microphone","Key":""},
