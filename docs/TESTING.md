@@ -8,6 +8,8 @@ Mit einem neutralen lokalen Profil in UI Automation geprüft: Settings-Fensterst
 
 Mit separater QA-AppId praktisch geprüft: frische Installation und Deinstallation von 0.10.4, Installation von 0.10.0, Upgrade auf 0.10.4, Start des Ziels der Startmenü-Verknüpfung mit isoliertem Profil, Einzelinstanz und erneute Deinstallation. Die neutralen Einstellungen blieben beim Upgrade und beim Deinstallieren bytegleich erhalten. Die Einstellungen der regulär installierten Version 0.10.3 blieben ebenfalls bytegleich. Das normale Paket wurde separat aus demselben Quellcommit gebaut und liegt unsigniert mit SHA-256-Datei vor.
 
+Mit aktivierten Overlays meldete Windows UI Automation im selben Prozess beide Overlay-Fenster. Zwei unmittelbar aufeinanderfolgende Aufrufe der Island-Aktion mit 90 ms Abstand liefen ohne protokollierten Fehler. Der Working Set lag in dieser einzelnen Stichprobe bei 214,8 MiB. Der Test misst keine visuellen Frames und ersetzt weder die Hover- noch die Magnification-Abnahme.
+
 ## 0.10.3 · Startkorrektur
 
 Windows 11 x64 Build 26300. Das lokale Protokoll von 0.10.2 dokumentierte eine `InvalidOperationException` in `SettingsSwitchState` beim Laden des Settings Centers. Nach der Korrektur öffnete der Release-Build das Settings Center mit einem neutralen Testprofil und ausgeblendeter Island sowie ausgeblendetem Dock. Das Startprotokoll meldete die Oberflächen als bereit und der Prozess blieb aktiv.
