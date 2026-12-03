@@ -386,6 +386,7 @@
                                            Style="{StaticResource SecondaryText}" />
                             </StackPanel>
                         </Border>
+                        <ContentControl x:Name="LauncherPreferencesHost" />
                         <Expander Style="{StaticResource SettingsDisclosure}" Header="{DynamicResource Ui.AdvancedSettings}">
                             <StackPanel>
                                 <ContentControl x:Name="DockLayoutHost" />

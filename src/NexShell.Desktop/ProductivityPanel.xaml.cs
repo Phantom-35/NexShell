@@ -141,14 +141,14 @@ public partial class ProductivityPanel : UserControl, IDisposable
         ListTools.Children.Clear();
         StyleModuleLayout();
         if (_module == ProductivityModule.Notes)
-            ListTools.Children.Add(IconButton("Neue Notiz", "\uE710", () => { _newNotePending = true; ShowModule(); }));
+            ListTools.Children.Add(IconButton("Neue Notiz", "IconPlus", () => { _newNotePending = true; ShowModule(); }));
         else if (_module == ProductivityModule.Tasks)
-            ListTools.Children.Add(IconButton("Neue Aufgabe", "\uE710", () => AfterDiscard(NewTask)));
+            ListTools.Children.Add(IconButton("Neue Aufgabe", "IconPlus", () => AfterDiscard(NewTask)));
         else if (_module != ProductivityModule.Shelf)
             ListTools.Children.Add(Button("Liste leeren", Clear));
         else
         {
-            ListTools.Children.Add(IconButton("Dateien auswählen", "\uE710", PickFiles));
+            ListTools.Children.Add(IconButton("Dateien auswählen", "IconPlus", PickFiles));
             ListTools.Children.Add(Button("Liste leeren", Clear));
         }
     }
@@ -536,7 +536,7 @@ public partial class ProductivityPanel : UserControl, IDisposable
         body.MinHeight = 65;
         var tools = new WrapPanel { Margin = new Thickness(0, 1, 0, 5) };
         Details.Children.Add(tools);
-        tools.Children.Add(IconButton("Zur Notizliste", "\uE8FD", () =>
+        tools.Children.Add(IconButton("Zur Notizliste", "IconBack", () =>
         {
             SetSelection(null);
             LoadSelection();
@@ -550,15 +550,15 @@ public partial class ProductivityPanel : UserControl, IDisposable
         }
         title.TextChanged += (_, _) => Save();
         body.TextChanged += (_, _) => Save();
-        tools.Children.Add(IconButton(note.Favorite ? "Favorit entfernen" : "Als Favorit markieren", note.Favorite ? "\uE735" : "\uE734", () =>
+        tools.Children.Add(IconButton(note.Favorite ? "Favorit entfernen" : "Als Favorit markieren", note.Favorite ? "IconStar" : "IconStar", () =>
         {
             _note = _note! with { Favorite = !_note!.Favorite };
             Save();
             RefreshRows();
         }));
-        tools.Children.Add(IconButton("In Zwischenablage kopieren", "\uE8C8", () => Copy(body.Text)));
-        tools.Children.Add(IconButton("Als Text exportieren", "\uE74E", () => ExportNote(body.Text)));
-        tools.Children.Add(IconButton("Notiz löschen", "\uE74D", () => Confirm("Diese Notiz löschen?", () =>
+        tools.Children.Add(IconButton("In Zwischenablage kopieren", "IconCopy", () => Copy(body.Text)));
+        tools.Children.Add(IconButton("Als Text exportieren", "IconExport", () => ExportNote(body.Text)));
+        tools.Children.Add(IconButton("Notiz löschen", "IconDelete", () => Confirm("Diese Notiz löschen?", () =>
         {
             if (_note?.Id == note.Id) _note = null;
             _work.RemoveNote(note.Id);
@@ -597,15 +597,23 @@ public partial class ProductivityPanel : UserControl, IDisposable
         for (int i = 0; i < names.Length; i++)
         {
             int filter = i;
-            var button = Button(names[i], () => AfterDiscard(() =>
+            var button = new RadioButton
             {
-                _taskFilter = filter;
-                _task = null;
-                RefreshRows();
-            }));
-            button.Padding = new Thickness(6, 3, 6, 3);
-            button.Margin = new Thickness(0, 0, 4, 3);
-            if (filter == _taskFilter) button.SetResourceReference(StyleProperty, "AccentButton");
+                Content = Ui.Text(names[i]), IsChecked = filter == _taskFilter, GroupName = "TaskFilters",
+                Margin = new Thickness(0, 0, 4, 0)
+            };
+            button.SetResourceReference(StyleProperty, "TaskFilter");
+            button.Click += (_, _) =>
+            {
+                if (filter == _taskFilter) return;
+                ((RadioButton)filters.Children[_taskFilter]).IsChecked = true;
+                AfterDiscard(() =>
+                {
+                    _taskFilter = filter;
+                    _task = null;
+                    RefreshRows();
+                });
+            };
             filters.Children.Add(button);
         }
         Details.Children.Add(filters);
@@ -798,6 +806,7 @@ public partial class ProductivityPanel : UserControl, IDisposable
     private static Button Button(string label, Action action)
     {
         var simple = new Button { Content = Ui.Text(label) };
+        simple.SetResourceReference(StyleProperty, "TextAction");
         simple.Click += (_, _) => action();
         return simple;
     }
@@ -805,8 +814,7 @@ public partial class ProductivityPanel : UserControl, IDisposable
     private static Button IconButton(string label, string glyph, Action action)
     {
         var button = Button(label, action);
-        button.Content = glyph;
-        button.FontFamily = new FontFamily("Segoe MDL2 Assets");
+        InterfaceIcon.Set(button, glyph, 15);
         button.Width = 32;
         button.Height = 30;
         button.MinHeight = 0;

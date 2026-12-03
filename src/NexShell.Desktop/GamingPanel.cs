@@ -77,6 +77,7 @@ internal sealed class GamingPanel : UserControl, IDisposable
     private static Button Button(Panel parent, string key, Action action)
     {
         var button = new Button { Content = Ui.Text(key), MinHeight = 27, Padding = new Thickness(7, 2, 7, 2), Margin = new Thickness(0, 0, 4, 3) };
+        button.SetResourceReference(StyleProperty, "TextAction");
         button.Click += (_, _) => action();
         parent.Children.Add(button);
         return button;

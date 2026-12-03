@@ -93,7 +93,8 @@ public partial class App : Application
             _privacy = new PrivacyWorkspace(Dispatcher, _profile);
             _notch = new NotchWorkspace(Dispatcher, OpenSettings, ReportAction, _productivity, _widgets, _phone, _gaming, _privacy);
             _notch.ControlsChanged += (media, count) => _settingsWindow?.UpdateMediaControls(media, count);
-            _dock = new DockWorkspace(OpenSettings, Change, ReportAction);
+            _dock = new DockWorkspace(_profile, OpenSettings,
+                () => { OpenSettings(); _settingsWindow?.ShowLauncherPreferences(); }, Change, ReportAction);
             _widgets.TimerChanged += RefreshFocusDock;
             _dock.CatalogChanged += Render;
             _dock.FullscreenChanged += _notch.FullscreenChanged;
@@ -106,8 +107,8 @@ public partial class App : Application
             _signals.DisplaysChanged += () => Queue(RefreshDisplays);
             _signals.AppearanceChanged += () => Queue(Render);
             _signals.WallpaperChanged += () => Queue(() => { GlassTexture.RefreshWallpaper(); Render(); });
-            _signals.Suspending += () => Queue(() => { _gaming.Suspend(true); _privacy.StopPreview(); });
-            _signals.SessionLocked += () => Queue(_privacy.StopPreview);
+            _signals.Suspending += () => Queue(() => { _gaming.Suspend(true); _privacy.StopPreview(); _dock.ResetLearningContext(); });
+            _signals.SessionLocked += () => Queue(() => { _privacy.StopPreview(); _dock.ResetLearningContext(); });
             _signals.Resumed += () => Queue(() =>
             {
                 _gaming.Suspend(false);
@@ -198,6 +199,7 @@ public partial class App : Application
             window.NextMediaSource += () => _notch?.CycleSource();
             window.OpenProgram += key => _ = _dock?.Launch(key);
             window.OpenLibrary += () => _dock?.ShowLibrary();
+            window.ClearLauncherLearning += () => _dock?.ClearLearning();
             window.EditShortcut += editing => { _editingShortcut = editing; UpdateShortcuts(); };
             window.RetryShortcuts += () => UpdateShortcuts(retry: true);
             window.StartupChanged += ConfigureStartup;

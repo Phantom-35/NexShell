@@ -174,6 +174,9 @@ public partial class SettingsWindow
     private void BuildDock()
     {
         var host = Host(DockLayoutHost);
+        var launcher = Card(Host(LauncherPreferencesHost), "NexShell Start", "Vorschläge können lokal aus App-Wechseln lernen. NexShell speichert keine Fenstertitel oder Suchtexte.");
+        Check(launcher, "App-Vorschläge personalisieren", s => s.LauncherLearning, (s, v) => s with { LauncherLearning = v });
+        ActionButton(launcher, "Nutzungsdaten und Ausschlüsse löschen", () => ClearLauncherLearning?.Invoke());
         var shape = Card(host, "Form und Position", "Weitere Pins bleiben über die App-Suche erreichbar.");
         Pick(shape, "Ausrichtung am unteren Rand", Choices((OverlayAlignment.Center, "Zentriert"), (OverlayAlignment.Left, "Links"), (OverlayAlignment.Right, "Rechts")),
             s => s.Customization.Dock.Alignment, (s, v) => WithDock(s, s.Customization.Dock with { Alignment = v }));

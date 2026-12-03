@@ -1,14 +1,14 @@
 # NexShell
 
-0.10.6 Beta 1 verbessert die Dock-Suche, das Schließen von Island und Dock per Außenklick, die Island-Navigation und den Fokusmodus. [Entwicklungsbericht](docs/UX_REFINEMENT_0.10.6.md)
+0.10.7 Beta 1 erweitert das Dock um **NexShell Start** mit alphabetischer App-Liste, Tippfehlersuche und optionalen lokalen Vorschlägen. In der Dynamic Island erscheinen freistehende Aktionen und echte Albumcover im Player. [Launcher](docs/INTELLIGENT_LAUNCHER.md) · [Oberflächen-Audit](docs/VISUAL_QUALITY_AUDIT.md)
 
 NexShell erweitert den Windows-11-Desktop um zwei unabhängig nutzbare Oberflächen. Die **Dynamic Notch** zeigt Medien und Systemhinweise und öffnet Dateiablage, Notizen, Aufgaben sowie den optionalen Zwischenablageverlauf. Die erweiterte Island integriert auch Wetter, Kalender, Weltuhren und einen Fokus-Timer. Das **Smart Dock** sucht und startet Windows-Apps und verwaltet Fenster. Im **Settings Center** lassen sich Darstellung, Bildschirmwahl, Tastenkürzel und Module einstellen.
 
-Produktivstart verwendet den vorhandenen Windows-Desktop. Zielsystem ist Windows 11 x64 ab Build 26100. [Aktuelle Beta auf GitHub](https://github.com/Phantom-35/NexShell/releases/tag/0.10.6-beta.1)
+Produktivstart verwendet den vorhandenen Windows-Desktop. Zielsystem ist Windows 11 x64 ab Build 26100. [GitHub-Releases](https://github.com/Phantom-35/NexShell/releases)
 
 ## Beta installieren
 
-In der regulär installierten Version 0.10.5 findest du die Beta unter **Allgemein → Updates**. Aktiviere **Vorabversionen einbeziehen**, klicke **Nach Updates suchen** und wähle **Herunterladen und installieren**. NexShell prüft das Paket, übergibt die Installation an Windows und startet anschließend wieder.
+In der regulär installierten Version ab 0.10.5 findest du die Beta unter **Allgemein → Updates**. Aktiviere **Vorabversionen einbeziehen**, klicke **Nach Updates suchen** und wähle **Herunterladen und installieren**. NexShell prüft das Paket, übergibt die Installation an Windows und startet anschließend wieder.
 
 Für eine Erstinstallation enthält das Setup die .NET-Laufzeiten. Starte NexShell danach über das Startmenü. [Anleitung](docs/USER_GUIDE.md) · [Beta bauen](docs/DEPLOYMENT.md) · [Abnahme](docs/MANUAL_ACCEPTANCE.md)
 

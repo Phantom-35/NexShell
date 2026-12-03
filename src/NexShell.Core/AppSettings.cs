@@ -19,6 +19,7 @@ public sealed record AppSettings
     public bool DockAutoHide { get; init; }
     public bool DockHideInFullscreen { get; init; } = true;
     public bool DockPreviews { get; init; }
+    public bool LauncherLearning { get; init; }
     public bool NotchMedia { get; init; } = true;
     public bool NotchAutomaticMedia { get; init; } = true;
     public bool NotchCompactMedia { get; init; } = true;

@@ -1,5 +1,15 @@
 # Tests und Messungen
 
+## 0.10.7 · Launcher und Medien
+
+Windows 11 x64 Build 26300. Der Release-Build hatte 0 Warnungen und 0 Fehler. 78 von 78 automatisierten Prüfungen bestanden, darunter benannte, abgekürzte und fehlertolerante Suche, zeitabhängige Rangfolge, erlernte Übergänge, ausgeschlossene oder entfernte Apps, begrenzte Historie und Löschung. Die Rangfolgenprüfung verwendete kontrollierte lokale Testdaten.
+
+Mit neutralem Vorschauprofil im Windows-Desktop geprüft: 251 erkannte Apps, A–Z-Liste, Maus- und Tastaturöffnung, stabiler Launcher-Umriss beim Wechsel zur Tippfehlersuche, Richtungswechsel am Mausrad, Escape, Außenklick, tatsächlicher Calculator-Start per Enter, Modulauswahl und flache Aufgabenfilter. Beim Öffnen ohne Opt-in entstand keine Lernhistorie.
+
+Die Lernprobe nutzte tatsächliche Vordergrundwechsel zwischen Calculator und einem eigenen Testbild in Paint. Danach erschienen personalisierte Vorschläge. Entschlüsselte Stichproben des separat erstellten DPAPI-Speichers bestätigten vier bis fünf Ereignisse und mindestens einen Übergang. Der Rechtsklick-Ausschluss wurde gespeichert. Die Löschaktion in den Launcher-Einstellungen entfernte die DPAPI-Datei.
+
+Chrome lieferte eine tatsächliche Windows-Mediensitzung mit lokalem, stummem Testaudio. Zwei eigene Testcover waren im Thumbnail und großflächig in der Island sichtbar. Next und Previous wechselten Titel und Cover. Der Sprung in der Mitte der 2-Minuten-Wiedergabe wurde sowohl vom Browser als auch in der Island mit 1:00 bestätigt. Ohne Artwork-Metadaten lieferte Chrome sein Quellenlogo als Bild. Der neutrale Zustand greift, wenn Windows kein Bild liefert. Spotify, physisches Precision-Touchpad, Narrator, gemischte DPI und eine vollständige Frame- oder Gerätematrix bleiben offen.
+
 ## 0.10.6 · Desktop und Fokus
 
 Windows 11 x64 Build 26300. Der Release-Build und der self-contained Windows-x64-Publish mit NuGet-Audit waren erfolgreich. 0 Build-Warnungen, 0 Build-Fehler, 75 von 75 automatisierten Prüfungen bestanden.

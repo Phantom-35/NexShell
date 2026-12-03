@@ -205,6 +205,7 @@ internal sealed class PhonePanel : UserControl, IDisposable
         var content = new TextBlock { Text = title, TextTrimming = TextTrimming.CharacterEllipsis };
         var button = new Button { Content = content, MinHeight = 28, Padding = new Thickness(7, 2, 7, 2), MaxWidth = 448,
             HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 1, 5, 1) };
+        button.SetResourceReference(StyleProperty, "TextAction");
         AutomationProperties.SetName(button, title);
         button.Click += (_, _) => run();
         parent.Children.Add(button);

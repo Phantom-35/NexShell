@@ -1,0 +1,25 @@
+# Bedienung und visuelle Qualität 0.10.7
+
+Stand 3. Dezember 2026 · Beta. Die Entwürfe für Launcher, freistehende Icons und Player bestimmen die Richtung. Dock-Magnification und die Grundstruktur des Settings Centers bilden den Ausgangspunkt.
+
+## Befunde und Änderungen
+
+| Beobachtung | Änderung |
+| --- | --- |
+| Der allgemeine Button-Stil setzt eine gefüllte Kapsel. Auch zweiteilige oder kleine Modulaktionen erbten diesen Zustand. | `DockIconButton` und `TextAction` trennen Klickfläche und sichtbaren Inhalt. Hover betont das Symbol, Pressed dämpft es und der Tastaturfokus erhält einen feinen Rand. Die Hitbox bleibt fest. |
+| Aufgabenfilter verwendeten einzelne Kapseln und Ergebnisse den Stil der Settings-Navigation. | Freistehende beschriftete Filter mit semantisch ausgewählter Radio-Option und kurzer Unterstreichung. Eine flache Zeilenrolle dient App- und Produktivitätslisten. Der visuelle Filter bleibt bis zur Entscheidung über ungespeicherte Eingaben korrekt. |
+| In Dateiablage und Notizen trugen auch Zeilen mit eigener Vorschau eine gefüllte Icon-Fläche. | Die Vorschau und die Typografie übernehmen die Gliederung. Kleine Notizaktionen verwenden projektinterne Vektorgeometrien. |
+| Die Modulnavigation und Schnellsteuerung verwendeten unterschiedlich proportionierte Windows-Symbolschrift. | Eigene WPF-Geometrien mit runden Kappen und gemeinsamer Linienstärke. Launcher, Medien, Navigation, Mikrofon, Gaming, Dateien, Widgets, Datenschutz und Schnellsteuerung verwenden dieselbe Symbolrolle. Windows liefert weiterhin die App-Icons. |
+| Medien zeigten einen Farbverlauf, auch bei vorhandenem Bild. | Die vorhandene gedeckelte WIC-Dekodierung liefert einen eingefrorenen Bildpinsel bis 360 Pixel Kantenlänge. Die Island zeigt die Bildstruktur hinter dem Player, mit Weichzeichnung, Overlay-Farbe und nach unten auslaufender Maske. Zwei Ebenen ermöglichen einen etwa 240-ms-Wechsel. Abgelöste Bildanforderungen und nicht sichtbare Ebenen werden freigegeben. |
+| Der Medienregler und die Medienaktionen verwendeten einen unpassenden Standardgriff und kleine Symbolschrift. | Ruhige Seek-Leiste mit Fokusrahmen, Restzeit und größeren gefüllten Mediengeometrien. Windows-Capabilities bestimmen, welche Befehle und Positionen verfügbar sind. |
+| Gleichartige Nebenaktionen in Phone, Gaming, Datenschutz, OBS und Widgets verwendeten standardmäßig gefüllte Schaltflächen. | Gemeinsame Textaktionsrolle. Eingaben, gezielte Auswahl- und Bestätigungszustände behalten eine klare Kennzeichnung. |
+
+## Offizielle Referenzen
+
+Die Leitlinien zu Zeigerzuständen empfehlen Tönung bei dichter Platzierung und unterscheiden Highlight, Lift und Hover. Sichtbarer Pressed-Zustand bleibt auch bei einer eigenen Schaltfläche wichtig. NexShell setzt kurze überlagerungsfreie Opacity-Reaktionen ohne Änderung der Trefffläche ein. Die Trennung von Material und Inhalt begrenzt Glaseffekte auf die vorhandenen Hüllen. [Zeigerzustände](https://developer.apple.com/design/human-interface-guidelines/pointing-devices) · [Buttons](https://developer.apple.com/design/human-interface-guidelines/buttons) · [Motion](https://developer.apple.com/design/human-interface-guidelines/motion) · [Materialien](https://developer.apple.com/design/human-interface-guidelines/materials) · [Liquid Glass](https://developer.apple.com/documentation/TechnologyOverviews/liquid-glass)
+
+Apples Symbolleitfäden behandeln optisches Gewicht, Platzierung und Größe relativ zur Typografie. NexShell zeichnet eigene Geometrien und verwendet gefüllte Symbole für wichtige Wiedergabeaktionen. Die öffentlich gezeigten Bedienzustände von Spotlight, macOS Dock, Navigation, Toolbar und Control Center dienen als Referenz für fokussierte Suche und direkte Aktionen. Apples iPhone-Anleitungen zeigen die Erweiterung einer Aktivität und Steuerung im jeweiligen Kontext. Die Analyse basiert auf Apples dokumentierten Zuständen und Demonstrationen. [Icons](https://developer.apple.com/design/human-interface-guidelines/icons) · [SF Symbols](https://developer.apple.com/design/human-interface-guidelines/sf-symbols) · [Spotlight](https://support.apple.com/guide/mac-help/find-what-you-need-with-spotlight-mchlp1008/mac) · [macOS Tahoe](https://www.apple.com/newsroom/2025/06/macos-tahoe-26-makes-the-mac-more-capable-productive-and-intelligent-than-ever/) · [Dynamische Insel](https://support.apple.com/guide/iphone/iph28f50d10d/ios) · [iPhone Wiedergabe](https://support.apple.com/guide/iphone/-iphcd5c65ccf/ios)
+
+## Visuelle Prüfung
+
+Die lokale Windows-Stichprobe umfasst den Launcher mit 251 Katalogeinträgen, Tippfehlersuche, Richtungswechsel, Escape, Außenklick, Schnellaktionen, Modulmenü und Aufgabenfilter. Die zu dunkle Suchlupe im ersten Durchlauf wurde über den gemeinsamen Vordergrund korrigiert. Vorher-Aufnahmen liegen lokal unter `artifacts/refinement-qa`, neue unter `artifacts/launcher-qa`. Die Stichprobe und der Code-Audit unterscheiden sich von einer vollständigen Geräte-, Theme- und DPI-Matrix. Die Daten dazu stehen im [Prüfprotokoll](TESTING.md).

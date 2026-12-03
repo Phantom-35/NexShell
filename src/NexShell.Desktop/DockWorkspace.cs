@@ -5,8 +5,10 @@ using NexShell.Windows;
 
 namespace NexShell.Desktop;
 
-internal sealed class DockWorkspace(Action openSettings, Action<AppSettings> save, Action<string, Exception?> report) : IDisposable
+internal sealed class DockWorkspace(string profile, Action openSettings, Action openLauncherSettings,
+    Action<AppSettings> save, Action<string, Exception?> report) : IDisposable
 {
+    private readonly LauncherLearning _learning = new(profile, () => report("Launcher-Nutzungsdaten sind nicht verfügbar.", null));
     private readonly DispatcherTimer _settle = new(DispatcherPriority.Background) { Interval = TimeSpan.FromMilliseconds(110) };
     private readonly DispatcherTimer _gameWatch = new(DispatcherPriority.Background) { Interval = TimeSpan.FromSeconds(1) };
     private WindowTracker? _tracker;
@@ -51,6 +53,7 @@ internal sealed class DockWorkspace(Action openSettings, Action<AppSettings> sav
         if (_disposed)
             return;
         _settings = settings;
+        _learning.Enable(settings.LauncherLearning && settings.ShowDock && display is not null);
         bool displayChanged = _display != display;
         _display = display;
         _notchOnDisplay = notchOnDisplay;
@@ -197,6 +200,12 @@ internal sealed class DockWorkspace(Action openSettings, Action<AppSettings> sav
         }
 
         var entries = DockModel.Project(_settings.Pins, Catalog, _windows, LocalProgram.Explorer);
+        if (_settings.LauncherLearning && _settings.ShowDock)
+        {
+            var active = entries.FirstOrDefault(entry => entry.Active && IsInstalled(entry.Key));
+            var handle = active?.Windows.FirstOrDefault(window => window.Active)?.Handle ?? 0;
+            _learning.Observe(active?.Key, () => NativeWindows.BelongsToWindow(NativeWindows.ForegroundWindow, handle) ? active?.Key : null);
+        }
         if ((_settings.ShowDock || _library is not null) && _display is { } display)
         {
             _window ??= CreateDock();
@@ -215,6 +224,17 @@ internal sealed class DockWorkspace(Action openSettings, Action<AppSettings> sav
 
         _library?.Update(Catalog, entries, Icons, _status);
     }
+
+    private bool IsInstalled(string key) => StringComparer.OrdinalIgnoreCase.Equals(key, LocalProgram.Explorer) ||
+        Catalog.Any(app => StringComparer.OrdinalIgnoreCase.Equals(app.Key, key));
+
+    public void ClearLearning()
+    {
+        _learning.Clear();
+        _library?.SetSuggestions([], false, _learning.CanExclude);
+    }
+
+    public void ResetLearningContext() => _learning.ForgetContext();
 
     private DockWindow CreateDock()
     {
@@ -249,6 +269,12 @@ internal sealed class DockWorkspace(Action openSettings, Action<AppSettings> sav
                 _ = Launch(key);
             };
             library.TogglePin += TogglePin;
+            library.PreferencesRequested += () => { _window?.DismissLibrary(); openLauncherSettings(); };
+            library.ExcludeRequested += key =>
+            {
+                _learning.Exclude(key);
+                library.RemoveSuggestion(key);
+            };
             library.WindowAction += (window, minimize) =>
             {
                 _window?.DismissLibrary();
@@ -258,6 +284,9 @@ internal sealed class DockWorkspace(Action openSettings, Action<AppSettings> sav
             UpdateTracking();
             Render();
         }
+        var candidates = Catalog.Prepend(new InstalledApp(LocalProgram.Explorer, Ui.Text("Datei-Explorer"), LocalProgram.Explorer));
+        _library.SetSuggestions(_learning.Recommend(candidates, _settings.Pins.Append(LocalProgram.Explorer)),
+            _settings.LauncherLearning, _learning.CanExclude);
         if (_library is { } current && _window?.PresentLibrary(current, overflow) != true)
         {
             _library = null;
@@ -371,6 +400,7 @@ internal sealed class DockWorkspace(Action openSettings, Action<AppSettings> sav
         if (_disposed)
             return;
         _disposed = true;
+        _learning.Dispose();
         _gameWatch.Stop();
         _gameWatch.Tick -= CheckGameTarget;
         UpdateTracking();

@@ -36,7 +36,7 @@ public partial class NotchWindow : OverlayWindow
     internal event Action? QuickTimer;
     internal event Action? QuickNewNote;
     internal event Action<bool>? OutsideDismissed;
-    private bool ProtectedInteraction => _view.FileDrag || _phonePanel?.Pairing == true ||
+    private bool ProtectedInteraction => _view.FileDrag || _seekPointer || _phonePanel?.Pairing == true ||
         _privacyPanel?.ProtectOutsideDismiss == true || _panel?.ProtectOutsideDismiss == true ||
         IsKeyboardFocusWithin && Keyboard.FocusedElement is TextBox;
 
@@ -61,14 +61,14 @@ public partial class NotchWindow : OverlayWindow
     private bool _painting;
     private bool _seekPointer;
     private bool _brightnessPointer;
-    private double? _seekValue;
     private double? _brightnessValue;
-    private long? _seekSession;
+    private (long Session, string? Title)? _seekTrack;
     private int _animationVersion;
     private (double Width, double Height, bool Expanded) _shape = (244, 48, false);
     private byte[]? _coverBytes;
     private ImageBrush? _cover;
     private CancellationTokenSource? _decoding;
+    private readonly SemaphoreSlim _coverWorker = new(1, 1);
     private HwndSource? _powerSource;
     private readonly OverlayChrome _chrome = new();
 
@@ -116,27 +116,29 @@ public partial class NotchWindow : OverlayWindow
             HoverChanged?.Invoke(false);
         };
 
-        Timeline.AddHandler(PreviewMouseLeftButtonDownEvent, new MouseButtonEventHandler((_, _) =>
+        Timeline.AddHandler(PreviewMouseLeftButtonDownEvent, new MouseButtonEventHandler((_, e) =>
         {
+            if (_view.Media is not { CanSeek: true } media || !Timeline.CaptureMouse()) return;
             _seekPointer = true;
-            _seekSession = _view.Media?.Id;
-            _seekValue = null;
+            _seekTrack = (media.Id, media.Title);
+            MoveSeek(e);
+            e.Handled = true;
         }), true);
-        Timeline.AddHandler(PreviewMouseLeftButtonUpEvent, new MouseButtonEventHandler((_, _) =>
+        Timeline.PreviewMouseMove += (_, e) => { if (_seekPointer) MoveSeek(e); };
+        Timeline.AddHandler(PreviewMouseLeftButtonUpEvent, new MouseButtonEventHandler((_, e) =>
         {
-            _seekPointer = false;
-            if (_seekValue is double value && _seekSession is long session && _view.Media?.Id == session)
-                MediaCommand?.Invoke(session, MediaAction.Seek, value);
-            _seekValue = null;
+            if (!_seekPointer) return;
+            MoveSeek(e);
+            if (_view.Media is { CanSeek: true } media && _seekTrack == (media.Id, media.Title))
+                MediaCommand?.Invoke(media.Id, MediaAction.Seek, Timeline.Value);
+            CancelSeek();
+            e.Handled = true;
         }), true);
         Timeline.LostMouseCapture += (_, _) =>
         {
-            if (Mouse.LeftButton == MouseButtonState.Pressed)
-            {
-                _seekPointer = false;
-                _seekValue = null;
-                PaintTimeline();
-            }
+            if (!_seekPointer) return;
+            CancelSeek();
+            PaintTimeline();
         };
         Brightness.AddHandler(PreviewMouseLeftButtonDownEvent, new MouseButtonEventHandler((_, _) =>
         {
@@ -203,12 +205,9 @@ public partial class NotchWindow : OverlayWindow
             return;
         }
         var layout = settings.Customization.Notch;
-        if (_view.Media?.Id != view.Media?.Id)
-        {
-            _seekValue = null;
-            _seekSession = null;
-            _seekPointer = false;
-        }
+        if (_seekPointer && (!view.Expanded || view.FileDrag || view.Media is not { CanSeek: true } seekMedia ||
+            _seekTrack != (seekMedia.Id, seekMedia.Title)))
+            CancelSeek();
         bool motionChanged = _animate != animate || settings.Customization.MotionPercent != _settings.Customization.MotionPercent;
         _settings = settings;
         _view = view;
@@ -297,47 +296,55 @@ public partial class NotchWindow : OverlayWindow
         bool titleInHeader = media is not null && _settings.NotchCompactMedia && !_view.Expanded && notice is null;
         bool art = titleInHeader && !_gamingCompact && _cover is not null;
         Cover(HeaderCover, HeaderGlyph, art ? _cover : null);
-        HeaderGlyph.Text = _view.FileDrag ? "\uE8B7" : notice?.Kind switch
+        InterfaceIcon.Set(HeaderGlyph, _view.FileDrag ? "IconFolder" : notice?.Kind switch
         {
-            NotchNoticeKind.Microphone => "\uE720",
-            NotchNoticeKind.Clipboard => "\uE77F",
-            NotchNoticeKind.Volume => notice.Detail == "Stumm" ? "\uE74F" : "\uE767",
-            NotchNoticeKind.CriticalBattery or NotchNoticeKind.LowBattery or NotchNoticeKind.Power => "\uE850",
-            NotchNoticeKind.Bluetooth => "\uE702",
-            NotchNoticeKind.Focus => "",
-            NotchNoticeKind.Phone => "\uE8EA",
-            NotchNoticeKind.Reminder => "\uE739",
-            NotchNoticeKind.Shelf => "\uE8B7",
-            _ => media is null ? "\uE823" : "\uE189"
-        };
+            NotchNoticeKind.Microphone => "IconMic",
+            NotchNoticeKind.Clipboard => "IconClipboard",
+            NotchNoticeKind.Volume => notice.Detail == "Stumm" ? "IconVolumeOff" : "IconVolume",
+            NotchNoticeKind.CriticalBattery or NotchNoticeKind.LowBattery or NotchNoticeKind.Power => "IconBattery",
+            NotchNoticeKind.Bluetooth => "IconBluetooth",
+            NotchNoticeKind.Focus => "IconFocus",
+            NotchNoticeKind.Phone => "IconPhone",
+            NotchNoticeKind.Reminder => "IconBell",
+            NotchNoticeKind.Shelf => "IconFolder",
+            _ => media is null ? "IconClock" : "IconMusic"
+        });
         HeaderTitle.Text = _view.FileDrag ? Ui.Text("Dateiablage") : notice is not null ? Ui.Text(notice.Label) : media is null ? "NexShell"
             : titleInHeader ? media.Title ?? _sourceName(media) : _view.Expanded ? Ui.Text("Medien") : "NexShell";
         if (_panel is not null && !_view.FileDrag && notice is null)
         {
             HeaderTitle.Text = Ui.Text(ProductivityPanel.NameOf(_panel.Module));
-            HeaderGlyph.Text = ProductivityPanel.GlyphFor(_panel.Module);
+            InterfaceIcon.Set(HeaderGlyph, _panel.Module switch
+            {
+                ProductivityModule.Shelf => "IconFolder", ProductivityModule.Clipboard => "IconClipboard",
+                ProductivityModule.Notes => "IconNote", _ => "IconTasks"
+            });
         }
         if (Widget is { } widget && !_view.FileDrag && notice is null)
         {
             HeaderTitle.Text = Ui.Text(WidgetPanel.Title(widget));
-            HeaderGlyph.Text = WidgetPanel.Glyph(widget);
+            InterfaceIcon.Set(HeaderGlyph, widget switch
+            {
+                WidgetView.Calendar => "IconCalendar", WidgetView.WorldClock => "IconWorld", WidgetView.Focus => "IconFocus",
+                WidgetView.Weather => "IconAppearance", _ => "IconOverview"
+            });
         }
         if (PhoneOpen && !_view.FileDrag && notice is null)
         {
             HeaderTitle.Text = "Phone Connect";
-            HeaderGlyph.Text = "\uE8EA";
+            InterfaceIcon.Set(HeaderGlyph, "IconPhone");
         }
         if (GamingOpen && !_view.FileDrag && notice is null)
         {
             HeaderTitle.Text = "Performance";
-            HeaderGlyph.Text = "\uE9D9";
+            InterfaceIcon.Set(HeaderGlyph, "IconPulse");
         }
         if (PrivacyOpen && !_view.FileDrag && notice is null)
         {
             HeaderTitle.Text = Ui.Text("Datenschutz");
-            HeaderGlyph.Text = "\uE72E";
+            InterfaceIcon.Set(HeaderGlyph, "IconShield");
         }
-        if (_gamingCompact) HeaderGlyph.Text = "\uE7FC";
+        if (_gamingCompact) InterfaceIcon.Set(HeaderGlyph, "IconGame");
         HeaderTitle.Visibility = HeaderValue.Visibility = LinkVisibility(!_gamingCompact);
         GamingValues.Visibility = LinkVisibility(_gamingCompact);
         HeaderTitle.ToolTip = HeaderTitle.Text;
@@ -372,15 +379,16 @@ public partial class NotchWindow : OverlayWindow
         MediaArtist.Visibility = MediaArtist.Text.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
         MediaArtist.ToolTip = MediaArtist.Text;
         MediaSource.Text = _sourceName(media) + " · " + PlaybackLabel(media.Status);
-        PlayPause.Content = media.Status == Playback.Playing ? "\uE769" : "\uE768";
-        AutomationProperties.SetName(PlayPause, Ui.Text(media.Status == Playback.Playing ? "Wiedergabe pausieren" : "Wiedergabe starten"));
+        PlaybackGlyph.Data = (Geometry)FindResource(media.Status == Playback.Playing ? "IconPause" : "IconPlay");
+        PlayPause.ToolTip = Ui.Text(media.Status == Playback.Playing ? "Wiedergabe pausieren" : "Wiedergabe starten");
+        AutomationProperties.SetName(PlayPause, (string)PlayPause.ToolTip);
         PlayPause.IsEnabled = media.CanToggle;
         Previous.IsEnabled = media.Controls.HasFlag(MediaControls.Previous);
         Next.IsEnabled = media.Controls.HasFlag(MediaControls.Next);
         SourcePicker.Visibility = _sources.Count > 1 ? Visibility.Visible : Visibility.Collapsed;
         SourcePicker.ToolTip = Ui.Format("{0} Medienquellen", _sources.Count);
         Timeline.Visibility = media.CanSeek ? Visibility.Visible : Visibility.Collapsed;
-        Progress.Visibility = media.CanSeek ? Visibility.Collapsed : Visibility.Visible;
+        Progress.Visibility = !media.CanSeek && media.Timeline?.Duration is not null ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private void PaintTimeline()
@@ -410,10 +418,12 @@ public partial class NotchWindow : OverlayWindow
             }
             if (!_seekPointer)
                 Elapsed.Text = FormatTime(position);
-            Duration.Text = duration is { } length ? FormatTime(length) : "–";
+            Duration.Text = duration is { } length ? "−" + FormatTime(MaxRemaining(length, position)) : "–";
         }
         finally { _painting = painting; }
     }
+
+    private static TimeSpan MaxRemaining(TimeSpan length, TimeSpan position) => length > position ? length - position : TimeSpan.Zero;
 
     private void PaintSystem(OutputVolume? volume, BatteryStatus? battery, BrightnessStatus? brightness, BluetoothSnapshot? bluetooth)
     {
@@ -422,7 +432,7 @@ public partial class NotchWindow : OverlayWindow
         {
             if (!Volume.IsMouseCaptureWithin) Volume.Value = volume.Percent;
             VolumeValue.Text = $"{volume.Percent} %";
-            Mute.Content = volume.Muted ? "\uE74F" : "\uE767";
+            InterfaceIcon.Set(Mute, volume.Muted ? "IconVolumeOff" : "IconVolume");
             AutomationProperties.SetName(Mute, Ui.Text(volume.Muted ? "Stummschaltung aufheben" : "Stummschalten"));
         }
 
@@ -464,15 +474,15 @@ public partial class NotchWindow : OverlayWindow
         QuickClipboard.Visibility = LinkVisibility(_settings.IslandQuickClipboard && _settings.Productivity.Clipboard);
         bool pairing = PhoneOpen && _phonePanel?.Pairing == true;
         BackLink.IsEnabled = DetailMoreLink.IsEnabled = !pairing;
-        SetQuick(QuickMic, privacy.Mic == MicrophoneState.Muted ? "\uE74F" : "\uE720", "Mikrofon",
+        SetQuick(QuickMic, privacy.Mic == MicrophoneState.Muted ? "IconMicOff" : "IconMic", "Mikrofon",
             privacy.Mic == MicrophoneState.Muted, PrivacyPanel.MicLabel(privacy.Mic));
         QuickMic.IsEnabled = privacy.Mic is MicrophoneState.Muted or MicrophoneState.Unmuted;
-        SetQuick(QuickGaming, "\uE7FC", "Gaming", gaming.Active);
-        SetQuick(QuickNote, "\uE70B", "Notiz");
-        SetQuick(QuickClipboard, "\uE77F", "Zwischenablage");
-        SetQuick(BackLink, "\uE72B", "Zurück");
-        SetQuick(DetailMoreLink, "\uE712", "Module");
-        SetQuick(MoreLink, "\uE712", "Module");
+        SetQuick(QuickGaming, "IconGame", "Gaming", gaming.Active);
+        SetQuick(QuickNote, "IconNote", "Notiz");
+        SetQuick(QuickClipboard, "IconClipboard", "Zwischenablage");
+        SetQuick(BackLink, "IconBack", "Zurück");
+        SetQuick(DetailMoreLink, "IconMore", "Module");
+        SetQuick(MoreLink, "IconMore", "Module");
     }
 
     private static void SetQuick(Button button, string glyph, string label, bool active = false, string? description = null)
@@ -486,15 +496,15 @@ public partial class NotchWindow : OverlayWindow
         if (button.Content is not StackPanel panel)
         {
             panel = new StackPanel();
-            panel.Children.Add(new TextBlock { FontFamily = new FontFamily("Segoe MDL2 Assets"),
-                FontSize = 14, TextAlignment = TextAlignment.Center });
+            panel.Children.Add(InterfaceIcon.Create(glyph, 16));
             panel.Children.Add(new TextBlock { FontSize = 10, TextAlignment = TextAlignment.Center,
                 TextWrapping = TextWrapping.NoWrap, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 3, 0, 0) });
             button.Content = panel;
         }
-        ((TextBlock)panel.Children[0]).Text = glyph;
+        InterfaceIcon.Set((System.Windows.Shapes.Path)panel.Children[0], glyph);
         ((TextBlock)panel.Children[1]).Text = title;
-        ((TextBlock)panel.Children[0]).SetResourceReference(TextBlock.ForegroundProperty, active ? "Accent" : "Text");
+        if (active) button.SetResourceReference(Control.ForegroundProperty, "Accent");
+        else button.ClearValue(Control.ForegroundProperty);
         ((TextBlock)panel.Children[1]).FontWeight = active ? FontWeights.SemiBold : FontWeights.Normal;
         AutomationProperties.SetName(button, title);
         AutomationProperties.SetHelpText(button, help);
@@ -630,7 +640,7 @@ public partial class NotchWindow : OverlayWindow
 
     internal void PaintTimer(WidgetWorkspace widgets)
     {
-        SetQuick(QuickFocus, widgets.TimerRunning ? "\uE769" : "\uE708", "Fokus", widgets.TimerRunning,
+        SetQuick(QuickFocus, "IconFocus", "Fokus", widgets.TimerRunning,
             widgets.TimerRunning ? "Fokus pausieren" : "Fokus starten oder fortsetzen");
         bool visible = widgets.TimerActive && !_view.FileDrag && !_view.Hidden;
         FocusBadge.Visibility = LinkVisibility(visible);
@@ -668,9 +678,12 @@ public partial class NotchWindow : OverlayWindow
         _decoding?.Cancel();
         _coverBytes = bytes;
         _cover = null;
-        _albumTint = null;
         if (bytes is null)
+        {
+            _albumTint = null;
+            SwapAlbumImage(null);
             return;
+        }
         var request = new CancellationTokenSource();
         _decoding = request;
         _ = DecodeCoverAsync(bytes, request);
@@ -681,9 +694,13 @@ public partial class NotchWindow : OverlayWindow
         var token = request.Token;
         try
         {
-            var (image, tint) = await Task.Run(() => DecodeCover(bytes), token);
+            await _coverWorker.WaitAsync(token);
+            (ImageBrush? image, Color? tint) decoded;
+            try { decoded = await Task.Run(() => DecodeCover(bytes), token); }
+            finally { _coverWorker.Release(); }
             if (token.IsCancellationRequested || !ReferenceEquals(_coverBytes, bytes))
                 return;
+            var (image, tint) = decoded;
             _cover = image;
             _albumTint = tint;
             if (IsVisible)
@@ -695,7 +712,15 @@ public partial class NotchWindow : OverlayWindow
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested) { }
         catch (Exception ex) when (ex is IOException or NotSupportedException or ArgumentException or
-                                   InvalidOperationException or System.Runtime.InteropServices.ExternalException) { }
+                                   InvalidOperationException or System.Runtime.InteropServices.ExternalException)
+        {
+            if (!token.IsCancellationRequested && ReferenceEquals(_coverBytes, bytes))
+            {
+                _albumTint = null;
+                SwapAlbumImage(null);
+                PaintAtmosphere(_focusAtmosphere);
+            }
+        }
         finally
         {
             if (_decoding == request)
@@ -715,6 +740,10 @@ public partial class NotchWindow : OverlayWindow
         bool show = _view.Expanded && (_view.Media is not null || focus) && !_showSources && !_showModuleLinks &&
             !HasModule && !_view.FileDrag && !SystemParameters.HighContrast;
         AlbumAtmosphere.Visibility = LinkVisibility(show);
+        bool showCover = show && _view.Media is not null;
+        AlbumImages.Visibility = LinkVisibility(showCover);
+        if (!showCover || _cover is not null || _decoding is null)
+            SwapAlbumImage(showCover ? _cover : null);
         if (!show) return;
         var baseColor = ((SolidColorBrush)FindResource("Overlay")).Color;
         var color = focus ? Color.FromRgb(123, 108, 166) : _albumTint ?? Color.FromRgb(92, 113, 143);
@@ -724,8 +753,42 @@ public partial class NotchWindow : OverlayWindow
         var gradient = new LinearGradientBrush(mixed, Color.FromArgb(0, mixed.R, mixed.G, mixed.B), 90);
         gradient.Freeze();
         AlbumAtmosphere.Background = gradient;
+        AlbumVeil.Background = Theme.Brush(Color.FromArgb(110, baseColor.R, baseColor.G, baseColor.B));
         AlbumAtmosphere.BeginAnimation(OpacityProperty, null);
         if (_animate) AlbumAtmosphere.BeginAnimation(OpacityProperty, Motion.Curve(.65, 1, Theme.Motion(_settings, 170)));
+    }
+
+    private void SwapAlbumImage(ImageBrush? image)
+    {
+        if (ReferenceEquals(NewCoverImage.Background, image))
+        {
+            if (AlbumImages.Visibility != Visibility.Visible)
+            {
+                NewCoverImage.BeginAnimation(OpacityProperty, null);
+                OldCoverImage.BeginAnimation(OpacityProperty, null);
+                OldCoverImage.Background = null;
+            }
+            return;
+        }
+        var old = NewCoverImage.Background;
+        NewCoverImage.BeginAnimation(OpacityProperty, null);
+        OldCoverImage.BeginAnimation(OpacityProperty, null);
+        NewCoverImage.Background = image;
+        OldCoverImage.Background = null;
+        if (!_animate || AlbumImages.Visibility != Visibility.Visible) return;
+        OldCoverImage.Background = old;
+        double duration = Theme.Motion(_settings, 240);
+        if (image is not null) NewCoverImage.BeginAnimation(OpacityProperty, Motion.Curve(0, 1, duration));
+        if (old is not null)
+        {
+            var fade = Motion.Curve(1, 0, duration);
+            fade.Completed += (_, _) =>
+            {
+                if (ReferenceEquals(OldCoverImage.Background, old))
+                    OldCoverImage.Background = null;
+            };
+            OldCoverImage.BeginAnimation(OpacityProperty, fade);
+        }
     }
 
     private static (ImageBrush? Image, Color? Tint) DecodeCover(byte[] bytes)
@@ -740,9 +803,9 @@ public partial class NotchWindow : OverlayWindow
         bitmap.BeginInit();
         bitmap.CacheOption = BitmapCacheOption.OnLoad;
         if (width >= height)
-            bitmap.DecodePixelWidth = Math.Min(width, 160);
+            bitmap.DecodePixelWidth = Math.Min(width, 360);
         else
-            bitmap.DecodePixelHeight = Math.Min(height, 160);
+            bitmap.DecodePixelHeight = Math.Min(height, 360);
         bitmap.StreamSource = stream;
         bitmap.EndInit();
         bitmap.Freeze();
@@ -761,10 +824,10 @@ public partial class NotchWindow : OverlayWindow
         return (brush, total == 0 ? null : Color.FromRgb((byte)(red / total), (byte)(green / total), (byte)(blue / total)));
     }
 
-    private static void Cover(Border frame, TextBlock glyph, ImageBrush? image)
+    private static void Cover(Border frame, UIElement glyph, ImageBrush? image)
     {
         if (image is null && frame.Background is ImageBrush)
-            frame.SetResourceReference(Border.BackgroundProperty, "AccentFill");
+            frame.ClearValue(Border.BackgroundProperty);
         else if (image is not null && !ReferenceEquals(frame.Background, image))
             frame.Background = image;
         glyph.Visibility = image is null ? Visibility.Visible : Visibility.Hidden;
@@ -929,7 +992,9 @@ public partial class NotchWindow : OverlayWindow
             if (button.Content is string glyph)
             {
                 var row = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(5, 0, 3, 0) };
-                row.Children.Add(new TextBlock { Text = glyph, FontFamily = new FontFamily("Segoe MDL2 Assets"), FontSize = 13, Margin = new Thickness(0, 0, 7, 0) });
+                var icon = InterfaceIcon.Create(glyph, 15);
+                icon.Margin = new Thickness(0, 0, 7, 0);
+                row.Children.Add(icon);
                 row.Children.Add(new TextBlock { FontFamily = new FontFamily("Segoe UI Variable, Segoe UI"), FontSize = 11,
                     TextWrapping = TextWrapping.NoWrap, TextTrimming = TextTrimming.CharacterEllipsis, MaxWidth = 94 });
                 button.Content = row;
@@ -1119,10 +1184,23 @@ public partial class NotchWindow : OverlayWindow
         if (_painting || _view.Media is not { CanSeek: true } media)
             return;
         Elapsed.Text = FormatTime(TimeSpan.FromSeconds(e.NewValue));
-        if (_seekPointer)
-            _seekValue = e.NewValue;
-        else
+        if (!_seekPointer)
             MediaCommand?.Invoke(media.Id, MediaAction.Seek, e.NewValue);
+    }
+
+    private void MoveSeek(MouseEventArgs e)
+    {
+        double width = Timeline.ActualWidth;
+        if (width <= 0) return;
+        double fraction = Math.Clamp(e.GetPosition(Timeline).X / width, 0, 1);
+        Timeline.Value = Timeline.Minimum + fraction * (Timeline.Maximum - Timeline.Minimum);
+    }
+
+    private void CancelSeek()
+    {
+        _seekPointer = false;
+        _seekTrack = null;
+        if (Timeline.IsMouseCaptured) Timeline.ReleaseMouseCapture();
     }
 
     private void SourceClicked(object sender, RoutedEventArgs e)
@@ -1169,6 +1247,7 @@ public partial class NotchWindow : OverlayWindow
         _clock.Stop();
         _progress.Stop();
         _dragLeave.Stop();
+        CancelSeek();
         _view = new(false, true, null, null);
         _sources = [];
         PaintCover(null);

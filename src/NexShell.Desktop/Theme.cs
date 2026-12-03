@@ -16,6 +16,8 @@ internal sealed class Theme(ResourceDictionary resources)
         bool dark = customCanvas is not null ? Luminance(Parse(customCanvas)) < .32
             : settings.Theme == AppearanceMode.Dark || settings.Theme == AppearanceMode.System && systemDark;
         bool highContrast = SystemParameters.HighContrast;
+        var motion = Animate(settings) ? "animate" : "static";
+        if (!Equals(resources["InterfaceMotion"], motion)) resources["InterfaceMotion"] = motion;
         string accentColor = choice.AccentSource == AccentSource.Windows ? systemAccent : choice.CustomAccent;
         var state = (dark, highContrast, settings.Accent, choice.AccentSource, accentColor, customCanvas);
         if (_current == state && !highContrast)
@@ -44,6 +46,8 @@ internal sealed class Theme(ResourceDictionary resources)
         Set("Surface", surface, SystemColors.WindowColor);
         Set("Raised", raised, SystemColors.WindowColor);
         Set("Hover", customCanvas is not null ? Mix(raised, text, .11) : Parse(dark ? "#333844" : "#DEE2EB"), SystemColors.ControlColor);
+        Set("ListHover", Mix(surface, text, .052), SystemColors.ControlColor);
+        Set("ListSelected", Mix(surface, text, .105), SystemColors.HighlightColor);
         Set("Outline", customCanvas is not null ? Mix(surface, text, .24) : Parse(dark ? "#3B3E49" : "#C5CAD6"), SystemColors.WindowTextColor);
         Set("Text", text, SystemColors.WindowTextColor);
         Set("Muted", customCanvas is not null ? WithContrast(Mix(text, surface, .24), surface, 4.5)

@@ -9,6 +9,9 @@
 
 ## Verbindliche Oberflächenregeln
 
+- Verwende freistehende Icon- und Textaktionen mit festem Hit-Test, eigenständigen Hover-/Pressed-Zuständen und sichtbarem Tastaturfokus. Nutze Zeilenhervorhebungen für Listen und Flächen für funktionale Gruppierung oder bewusst hervorgehobene Aktionen. Prüfe neue gemeinsame Styles am tatsächlichen Desktop. [Visueller Audit](docs/VISUAL_QUALITY_AUDIT.md)
+- NexShell Start bleibt ein Dock-Zustand. App-Empfehlungen lernen lokal nach Opt-in, bleiben während der Nutzung stabil und erlauben Ausschluss und Löschung. [Launcher](docs/INTELLIGENT_LAUNCHER.md) · [Empfehlungen](docs/APP_RECOMMENDATIONS.md)
+
 - Bevorzuge eine gemeinsame Oberfläche, freistehende Icons bei klaren Aktionen, sichtbaren Tastaturfokus und Höhe nach Inhalt. Prüfe neue und geänderte Module im echten Desktop sowie auf wiederkehrende UX-Probleme. [Interaktion und Fokus](docs/UX_REFINEMENT_0.10.6.md)
 
 - Unterscheide direkte Schnellaktionen, laufende Aktivitäten und komplexere Detailmodule. Dock-Klickflächen bleiben unabhängig von Icon-Animationen. [Interaktionsbericht](docs/INTERACTION_STABILITY.md)

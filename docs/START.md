@@ -9,6 +9,9 @@ Das ist der Einstieg in den Obsidian-Vault. [Projektstatus](PROJECT_STATUS.md) z
 
 | Notiz | Inhalt |
 | --- | --- |
+| [NexShell Start](INTELLIGENT_LAUNCHER.md) | Launcher, Katalog, Suche und Scrollen |
+| [Lokale App-Vorschläge](APP_RECOMMENDATIONS.md) | Lernsignale, Datenschutz, Speicherung und Löschen |
+| [Visuelle Qualität 0.10.7](VISUAL_QUALITY_AUDIT.md) | Schaltflächen, Symbole, Medien und Desktop-Audit |
 | [Bedienung und Fokus 0.10.6](UX_REFINEMENT_0.10.6.md) | Dismiss, Suche, Schnellsteuerung, Player und Fokus |
 | [Interaktion und Stabilität 0.10.5](INTERACTION_STABILITY.md) | Dock-Hit-Tests, Panelgrößen, Island-Schnellaktionen und Update-Download |
 | [Design Overhaul 0.10.4](DESIGN_OVERHAUL.md) | Entwurfsreferenz, Recherche, Material, Controls und Abnahmegrenzen |

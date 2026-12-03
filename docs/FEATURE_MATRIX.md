@@ -1,5 +1,7 @@
 # Feature-Matrix
 
+0.10.7 Beta 1 enthält einen größeren Dock-Launcher mit A–Z, toleranter App-Suche, lokalem Lernmodell nach Opt-in und virtueller Liste. Medienansichten nutzen tatsächliche Cover, sofern Windows sie liefert. [Launcher](INTELLIGENT_LAUNCHER.md) · [Oberflächen-Audit](VISUAL_QUALITY_AUDIT.md)
+
 0.10.5 bietet Dock-Panels mit stabiler Geometrie, Island-Schnellaktionen und verifizierte Downloads. Die vertrauensbasierte automatische Installation bleibt offen. [Umfang und Ergebnisse](INTERACTION_STABILITY.md)
 
 Die Phase gibt den geplanten Lieferzeitpunkt an. **Dokumentiert** bedeutet, dass es eine öffentliche Schnittstelle oder einen etablierten lokalen Ansatz gibt. **Bedingt** markiert ein offenes Geräte-, Rechte-, Datenquellen- oder Plattformproblem. **Offen** erfordert einen Machbarkeitsnachweis vor einer Zusage. Für den geprüften lokalen Umfang siehe [Technische Recherche](TECHNICAL_RESEARCH.md).

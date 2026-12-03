@@ -35,6 +35,13 @@ public partial class SettingsWindow : Window
     internal event Action? NextMediaSource;
     internal event Action<string>? OpenProgram;
     internal event Action? OpenLibrary;
+    internal event Action? ClearLauncherLearning;
+    internal void ShowLauncherPreferences()
+    {
+        Navigation.SelectedIndex = 2;
+        Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Loaded,
+            () => LauncherPreferencesHost.BringIntoView());
+    }
     internal event Action? ExitRequested;
 
     public SettingsWindow(bool preview = false)

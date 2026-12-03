@@ -233,12 +233,12 @@ public partial class DockWindow : OverlayWindow
         Surface.HorizontalAlignment = InlinePanel.HorizontalAlignment = HoverLabel.HorizontalAlignment = align;
         var dpiScale = VisualTreeHelper.GetDpi(this).DpiScaleX;
         double available = _display.WorkArea.Width / (dpiScale * scale);
-        InlinePanel.MaxWidth = Math.Min(420, Math.Max(100, available - 16));
-        InlinePanel.MaxHeight = Math.Max(100, Math.Min(320, _display.WorkArea.Height / (dpiScale * scale) - 115));
         bool library = _libraryPanel is not null;
+        InlinePanel.MaxWidth = Math.Min(library ? 616 : 420, Math.Max(100, available - 16));
+        InlinePanel.MaxHeight = Math.Max(100, Math.Min(library ? 620 : 320, _display.WorkArea.Height / (dpiScale * scale) - 115));
         bool utilities = _utilities is not null;
-        int width = library ? 410 : utilities ? 352 : _windowGroup is not null ? 340 : 0;
-        int height = library ? 316 : utilities ? 226 : _windowGroupData is { } group
+        int width = library ? 600 : utilities ? 352 : _windowGroup is not null ? 340 : 0;
+        int height = library ? 594 : utilities ? 226 : _windowGroupData is { } group
             ? 66 + 34 * Math.Max(1, group.Windows.Length) + (_windowActions ? 32 : 0) : 0;
         InlinePanel.Width = width > 0 ? Math.Min(width, InlinePanel.MaxWidth) : double.NaN;
         InlinePanel.Height = height > 0 ? Math.Min(height, InlinePanel.MaxHeight) : double.NaN;
@@ -358,7 +358,7 @@ public partial class DockWindow : OverlayWindow
         _tiles.Clear();
         _shown = shown;
         _languageRevision = Ui.Revision;
-        _searchButton = CreateButton(Ui.Text("App-Suche"), "IconSearch", (sender, _) => ToggleLibrary((Button)sender, false));
+        _searchButton = CreateButton(Ui.Text("NexShell Start"), "IconLauncher", (sender, _) => ToggleLibrary((Button)sender, false));
         WatchLabel(_searchButton);
         Items.Children.Add(_searchButton);
         _overflowButton = null;
@@ -627,7 +627,7 @@ public partial class DockWindow : OverlayWindow
             var caption = new TextBlock { Text = window.Title + state, TextTrimming = TextTrimming.CharacterEllipsis, TextWrapping = TextWrapping.NoWrap };
             var restore = InlineButton(window.Title + state, () => Act(window, false), caption, localized: true);
             restore.HorizontalContentAlignment = HorizontalAlignment.Left;
-            if (window.Active) restore.SetResourceReference(Control.BackgroundProperty, "AccentFill");
+            if (window.Active) restore.SetResourceReference(Control.ForegroundProperty, "Accent");
             row.Children.Add(restore);
             body.Children.Add(row);
         }
@@ -668,6 +668,7 @@ public partial class DockWindow : OverlayWindow
     internal bool PresentLibrary(AppLibrary library, bool overflow)
     {
         if (_suspended || _searchButton is null) return false;
+        library.AnimateScrolling(_animate);
         if (_libraryPanel != library)
         {
             Expand();
@@ -711,7 +712,7 @@ public partial class DockWindow : OverlayWindow
         ClearLabel();
         _collapse.Stop();
         _panelAnchor = anchor;
-        anchor.SetResourceReference(Control.BackgroundProperty, "AccentFill");
+        anchor.SetResourceReference(Control.ForegroundProperty, "Accent");
         InlineContent.Content = content;
         _inlineChrome.Apply(InlinePanel, _settings.Customization.Dock.Surface);
         InlinePanel.Visibility = Visibility.Visible;
@@ -728,7 +729,7 @@ public partial class DockWindow : OverlayWindow
         InlinePanel.Visibility = Visibility.Collapsed;
         WatchDismiss(false);
         InlinePanel.BeginAnimation(OpacityProperty, null);
-        _panelAnchor?.ClearValue(Control.BackgroundProperty);
+        _panelAnchor?.ClearValue(Control.ForegroundProperty);
         _panelAnchor = null;
         _utilities?.Dispose();
         _utilities = null;

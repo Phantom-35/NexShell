@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.10.7 · NexShell Start · Beta
+
+- Integrierter Dock-Launcher mit A–Z-Übersicht, Tippfehlersuche, Tastaturbedienung und ruhigem Pixel-Scrollen.
+- Lokale App-Vorschläge mit Opt-in, zeit- und kontextabhängiger Rangfolge, DPAPI, Ausschlüssen und Löschaktion.
+- Eigene Vektorsymbole, freistehende Modulfunktionen, flache Aufgabenfilter und getrennte Fokus- und Hover-Zustände.
+- Player mit tatsächlichem Windows-Albumcover, weichem Bildübergang, neuer Seek-Leiste und Restzeit.
+
 ## 0.10.6 · UX und Fokus · Beta
 
 - Dock-Suche mit direktem Öffnen, Schnellsteuerung mit freien Icons und gemeinsamem Schließverhalten.

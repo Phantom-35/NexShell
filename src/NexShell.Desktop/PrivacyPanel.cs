@@ -142,6 +142,7 @@ internal sealed class PrivacyPanel : UserControl, IDisposable
     private static Button Button(Panel parent, string title, Action run)
     {
         var button = new Button { Content = Ui.Text(title), MinHeight = 28, Padding = new Thickness(7, 3, 7, 3), Margin = new Thickness(0, 0, 5, 4) };
+        button.SetResourceReference(StyleProperty, "TextAction");
         button.Click += (_, _) => run();
         parent.Children.Add(button);
         return button;

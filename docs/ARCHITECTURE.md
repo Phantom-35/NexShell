@@ -6,7 +6,7 @@
 
 Seit 0.10.4 trennen `Styles.xaml`, `Theme.cs`, `Motion.cs` und `Atmosphere.xaml` Controls, Farbrollen, Übergangskurve und Settings-Zeichnung. Das Settings Center bleibt direkt mit dem C#-Zustand verbunden. [Design Overhaul](DESIGN_OVERHAUL.md)
 
-NexShell verwendet C#/.NET 10 mit WPF für die Fenster. Der Prozess läuft einmal pro Windows-Benutzer und interaktiver Sitzung und besitzt einen WPF-Dispatcher. Island, Dock, Settings und App-Suche sind eigene Top-Level-Fenster. Produktivitätsmodule und Widgets sind WPF-Inhalte innerhalb der Island. Ein integrierter WinForms-`NotifyIcon` hält Einstellungen, App-Suche und Beenden aufrufbar. Die Solution verwendet das .NET-11-SDK für den Build von .NET-10-Artefakten.
+NexShell verwendet C#/.NET 10 mit WPF für Island, Dock und Settings. Der Prozess läuft einmal pro Windows-Benutzer und interaktiver Sitzung und besitzt einen WPF-Dispatcher. NexShell Start ist Inhalt im bestehenden Dock-HWND. Produktivitätsmodule und Widgets sind WPF-Inhalte innerhalb der Island. Ein integrierter WinForms-`NotifyIcon` hält Einstellungen, Launcher und Beenden aufrufbar. Die Solution verwendet das .NET-11-SDK für den Build von .NET-10-Artefakten.
 
 ```mermaid
 flowchart LR
@@ -46,6 +46,8 @@ Seit Phase 5 können reine Geometrieereignisse der Vordergrundanwendung den Voll
 Der App-Katalog liefert `InstalledApp`-Einträge. Der Windows-Adapter liefert `TrackedWindow`-Snapshots. `DockModel.Project` führt beides mit der gespeicherten Pin-Reihenfolge zusammen. Unveränderte Fenstersnapshots lösen keinen neuen UI-Aufbau aus. Die UI hält Symbole bei reinen Aktivitäts- oder Titelwechseln stabil. Eine strukturelle Änderung während eines Menüs oder Drag-and-drop wird nach Ende der Interaktion sichtbar. `DockCapacity` begrenzt die angezeigten Symbole nach Bildschirmbreite und Layout. Der Überlauf verwendet die App-Suche mit einem Pin-Filter. Die App-Suche kann auch alle erkannten laufenden Gruppen anzeigen.
 
 Der Vordergrundstatus ermittelt randloses Vollbild im tatsächlichen Monitorrechteck. Auto-Hide wird unabhängig davon über Zeiger und Timer gesteuert. Seit 0.10.1 teilen Fenstertitel, Fensteraktionen, App-Suche, Überlauf und Schnellsteuerung den bestehenden Dock-HWND. Die konkreten Entscheidungen und die Untersuchung zur Windows-Arbeitsfläche stehen im Entwicklungsbericht. [Smart Dock](SMART_DOCK.md)
+
+In 0.10.7 nutzt `AppLibrary` die Fenstermodelle und den Shell-Katalog des Docks, um Empfehlungen, alphabetische Liste und Suche darzustellen. `LauncherModel` kapselt Ranking und Suchbewertung. `LauncherLearning` verarbeitet bestätigte, opt-in-basierte Vordergrundwechsel. Der verschlüsselte Speicher nutzt die bestehende, seriell geschriebene lokale Persistenz. [Launcher](INTELLIGENT_LAUNCHER.md) · [Lernmodell](APP_RECOMMENDATIONS.md)
 
 ## Verbindlicher UI-Vertrag
 

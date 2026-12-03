@@ -148,6 +148,7 @@ begin
   if not SafeDirectory(Profile) then Exit;
   DeleteFile(Profile + '\settings.json');
   DeleteFile(Profile + '\settings.json.bak');
+  DeleteFile(Profile + '\launcher.dpapi');
   DeleteFile(Profile + '\obs-auth.dat');
   DeleteFile(Profile + '\weather-cache.json');
   DeleteFile(Profile + '\focus.json');

@@ -587,6 +587,7 @@ internal sealed class WidgetPanel : UserControl, IDisposable
     {
         string label = translated ? title : Ui.Text(title);
         var button = new Button { Content = content ?? label, Margin = new Thickness(0, 2, 5, 2), MinHeight = 26, Padding = new Thickness(8, 2, 8, 2) };
+        button.SetResourceReference(StyleProperty, "TextAction");
         AutomationProperties.SetName(button, label);
         button.Click += (_, _) => run();
         parent.Children.Add(button);

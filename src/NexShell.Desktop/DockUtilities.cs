@@ -40,7 +40,7 @@ internal sealed class DockUtilities : UserControl, IDisposable
         _position = position;
         var root = new StackPanel();
         var heading = new DockPanel { Margin = new Thickness(0, 0, 0, 7) };
-        var settings = Icon("NexShell-Einstellungen", "\uE713", _openSettings);
+        var settings = Icon("NexShell-Einstellungen", "IconSettings", _openSettings);
         DockPanel.SetDock(settings, Dock.Right);
         heading.Children.Add(settings);
         heading.Children.Add(new TextBlock
@@ -50,8 +50,8 @@ internal sealed class DockUtilities : UserControl, IDisposable
         });
         root.Children.Add(heading);
         var categories = new UniformGrid { Rows = 1, Margin = new Thickness(0, 1, 0, 8) };
-        foreach (var (page, label, glyph) in new[] { (Page.Sound, "Audio", "\uE767"),
-            (Page.Connections, "Verbindungen", "\uE701"), (Page.Display, "Anzeige", "\uE7F4") })
+        foreach (var (page, label, glyph) in new[] { (Page.Sound, "Audio", "IconVolume"),
+            (Page.Connections, "Verbindungen", "IconWifi"), (Page.Display, "Anzeige", "IconDisplay") })
         {
             var tab = Icon(label, glyph, () => ShowPage(page));
             _tabs.Add(tab);
@@ -70,7 +70,7 @@ internal sealed class DockUtilities : UserControl, IDisposable
         var token = _page.Token;
         for (int i = 0; i < _tabs.Count; i++)
         {
-            ((TextBlock)_tabs[i].Content).SetResourceReference(TextBlock.ForegroundProperty, i == (int)page ? "Accent" : "Muted");
+            _tabs[i].SetResourceReference(Control.ForegroundProperty, i == (int)page ? "Accent" : "Muted");
             AutomationProperties.SetItemStatus(_tabs[i], i == (int)page ? Ui.Text("aktiv") : "");
         }
         _body.Children.Clear();
@@ -89,7 +89,7 @@ internal sealed class DockUtilities : UserControl, IDisposable
         var slider = new Slider { Minimum = 0, Maximum = 100, IsMoveToPointEnabled = true, Margin = new Thickness(0, 5, 0, 6) };
         AutomationProperties.SetName(slider, Ui.Text("Systemlautstärke"));
         var volume = new DockPanel { Margin = new Thickness(0, 1, 0, 7) };
-        var mute = Icon("Stumm", "\uE767", () =>
+        var mute = Icon("Stumm", "IconVolume", () =>
         {
             if (_audio?.Read() is { } current) _audio.SetMuted(!current.Muted);
         });
@@ -122,7 +122,7 @@ internal sealed class DockUtilities : UserControl, IDisposable
             _refreshing = false;
             value.Text = state is null ? Ui.Text("Keine Audioausgabe verfügbar")
                 : Ui.Format("Standardausgabe · {0} %", state.Percent);
-            ((TextBlock)mute.Content).Text = state?.Muted == true ? "\uE74F" : "\uE767";
+            InterfaceIcon.Set(mute, state?.Muted == true ? "IconVolumeOff" : "IconVolume");
             mute.ToolTip = Ui.Text(state?.Muted == true ? "Ton einschalten" : "Stumm");
             AutomationProperties.SetName(mute, (string)mute.ToolTip);
         }
@@ -273,8 +273,7 @@ internal sealed class DockUtilities : UserControl, IDisposable
     {
         var button = Secondary(label, action);
         button.MinWidth = 31;
-        button.Content = new TextBlock { Text = glyph, FontFamily = new System.Windows.Media.FontFamily("Segoe MDL2 Assets"),
-            FontSize = 16, HorizontalAlignment = HorizontalAlignment.Center };
+        InterfaceIcon.Set(button, glyph, 18);
         button.ToolTip = Ui.Text(label);
         return button;
     }

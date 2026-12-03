@@ -1,5 +1,7 @@
 # Update-Hinweis
 
+Für den Wechsel von 0.10.6 Beta 1 wurde die Dateiversion auf 0.10.7 erhöht. Ältere Clients vergleichen die dreiteilige Dateiversion und würden ein Paket mit erneutem 0.10.6 nur wegen eines höheren Beta-Suffixes nicht als neuer behandeln. Der Beta-Kanal prüft `0.10.7-beta.1` über die bestehende SHA-256- und RSA-PSS-Kette. Stable bleibt 0.10.5.
+
 0.10.6 Beta 1 verwendet denselben öffentlichen NexShell-Schlüssel wie 0.10.5. Unter **Allgemein → Updates** zuerst **Vorabversionen einbeziehen** aktivieren und suchen. Ab der regulär installierten Version 0.10.5 führt **Herunterladen und installieren** durch Download und Setup. Release-Paket, SHA-256 und abgetrennte Signatur liegen zusammen auf GitHub. Der öffentliche Download mit dem 0.10.5-Client und die getrennte QA-Upgrade-Übergabe wurden geprüft. [Release](https://github.com/Phantom-35/NexShell/releases/tag/0.10.6-beta.1) · [Prüfprotokoll](TESTING.md)
 
 ## 0.10.5 · Integrierter Download

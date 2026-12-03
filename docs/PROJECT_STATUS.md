@@ -1,5 +1,7 @@
 # Projektstatus
 
+**3. Dezember 2026 · 0.10.7 Beta 1.** NexShell Start, lernende lokale Vorschläge, freistehende Aktionen und echte Mediencover sind zur Nutzerabnahme vorgesehen. [Launcher](INTELLIGENT_LAUNCHER.md) · [Audit](VISUAL_QUALITY_AUDIT.md)
+
 **3. Dezember 2026 · 0.10.6 Beta 1.** Aus Commit `628208c` auf GitHub veröffentlicht. Die Beta enthält Außenklick für gewöhnliche Overlay-Ansichten, kompakte Schnellsteuerungen, Fokusphase mit optional ausgeblendetem Dock und Albumtönung. Release-Build mit 0 Warnungen und 0 Fehlern, 75 von 75 Prüfungen sowie öffentlicher Download und getrenntes Windows-Upgrade geprüft. [Release](https://github.com/Phantom-35/NexShell/releases/tag/0.10.6-beta.1) · [Entwicklungsbericht](UX_REFINEMENT_0.10.6.md) · [Prüfprotokoll](TESTING.md)
 
 **3. Dezember 2026 · 0.10.5.** Als stabiles [GitHub-Release](https://github.com/Phantom-35/NexShell/releases/tag/0.10.5) veröffentlicht. Das Interaktionspaket enthält stabile Dock-Klickflächen, fest bemessene App-Suche, Island-Schnellaktionen und die eingebaute Installation für nachfolgende signierte Updates. Setup aus Commit `2903c8f`. Öffentlicher Release-Endpunkt und Paketsignatur sind geprüft. [Entwicklungsbericht](INTERACTION_STABILITY.md) · [Vertrauensmodell](UPDATE_SYSTEM.md)

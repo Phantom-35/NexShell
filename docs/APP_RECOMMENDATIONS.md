@@ -1,0 +1,17 @@
+# Lokale App-Vorschläge
+
+Stand 3. Dezember 2026 · Status Beta. Unter **Smart Dock → NexShell Start** lässt sich das Lernen einschalten. Standardmäßig ist es aus. Im Ausgangszustand zeigt **Angeheftet** die verfügbaren Dock-Pins einschließlich des integrierten Explorer-Ziels. **Für dich** erscheint, sobald beobachtete Nutzung in die Rangfolge eingeht. Die Erklärung pro Vorschlag ist über den Tooltip verfügbar.
+
+Der bestehende Windows-Fenstertracker liefert den aktiven App-Schlüssel aus dem Dock-Modell. Ein einmaliger Check nach zwei Sekunden bestätigt das Vordergrundfenster. Schnelle Wechsel und Wiederholungen derselben zuletzt erfassten App innerhalb von zehn Minuten erzeugen keine neue Probe. Aufeinanderfolgende erkannte Apps bilden einen Übergang, wenn weniger als 30 Minuten dazwischen liegen. Sperren und Standby unterbrechen den aktuellen Kontext. Empfohlen werden höchstens vier verfügbare, eindeutige Apps. Das Ranking wird beim Öffnen berechnet und bleibt während der Suche stabil.
+
+Das Gewicht eines Ereignisses halbiert sich alle sieben Tage. Der Score verbindet logarithmisch gedämpfte Häufigkeit, Nutzungen in einem Zeitfenster von zwei Stunden um die aktuelle Uhrzeit mit einem Bonus am gleichen Wochentag und beobachtete Übergänge nach der aktuellen App. Ein Pin liefert einen kleinen Bonus. Die Rangfolge kann sich darum je nach Zeit, zuletzt verwendeter App und neuen Gewohnheiten unterscheiden. Die Uhrzeit wird in der aktuellen Windows-Zeitzone ausgewertet. Das Modell nutzt tatsächliche Signale aus der lokalen Sitzung und kommt ohne Netzwerkzugriff sowie ohne ML-Dienst aus.
+
+## Aufbewahrung und Kontrolle
+
+`%LOCALAPPDATA%/NexShell/launcher.dpapi` enthält App-Identitäten, Zeitpunkte, vorherige App-Identitäten und Ausschlüsse. Schreibvorgänge erfolgen per Benutzer-DPAPI in einer atomar ersetzten Datei mit Schema 1 und einer Obergrenze von 2 MiB. Bei Lesen, Bewertung und Schreiben werden bis zu 768 Ereignisse der letzten 30 Tage und bis zu 256 Ausschlüsse berücksichtigt. Während die Personalisierung deaktiviert ist, werden keine neuen Ereignisse erfasst. Eine vorhandene verschlüsselte Datei wird erst durch ausdrückliches Löschen entfernt. Unter **Nutzungsdaten und Ausschlüsse löschen** werden gespeicherte Proben und Ausschlüsse entfernt. Bei weiter aktivierter Personalisierung beginnt das Lernen neu.
+
+Rechtsklick auf eine App und **Aus Vorschlägen ausblenden** entfernt sie aus Empfehlungen und erfassten Übergängen. Die A–Z-Liste und die Suche bleiben vollständig. Der Lernpfad übernimmt nur Schlüssel und Zeitdaten aus dem vorhandenen Tracker. Fenstertitel, Tastaturdaten, Inhalte und Suchtexte sind aus Lernspeicher, Logs und Profilen ausgeschlossen. Der verschlüsselte Speicher verwendet den aktuellen Windows-Benutzerkontext. Prozesse desselben Windows-Kontos mit entsprechendem Zugriff liegen innerhalb dieser Vertrauensgrenze.
+
+Aus Markt-, Installations- oder allgemeinen Windows-Verlaufsdaten werden keine Empfehlungen abgeleitet. Unbekannte oder nicht eindeutig einem Katalogeintrag zugeordnete Fenster liefern keine Proben. Der Rückblick misst Vordergrundwechsel und erfasst keine vollständige Nutzungsdauer. Bei nachweisbar schlechter Vorhersagequalität kann die Gewichtung zunächst anhand reproduzierbarer Sequenzen angepasst werden. Transparente Signale, Datenminimierung und eine begrenzte Historie gaben gegenüber einem trainierten ML-Modell den Ausschlag.
+
+[Launcher](INTELLIGENT_LAUNCHER.md) · [Sicherheit](SECURITY.md) · [Tests](TESTING.md)

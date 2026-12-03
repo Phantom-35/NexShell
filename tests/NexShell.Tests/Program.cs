@@ -21,6 +21,9 @@ using NexShell.Core;
     ("Distinct AppUserModelIDs retain separate groups", KeepDistinctProfiles),
     ("Missing catalog apps retain their pin and order", PreserveMissingPin),
     ("Drag reorder respects both insertion positions", ReorderDock),
+    ("Launcher search ranks exact, accent-insensitive, abbreviated and mistyped names", LauncherSearch),
+    ("Launcher learns context transitions, time and changing patterns", LauncherRanking),
+    ("Launcher respects opt-in, pins, exclusions, removals and retention", LauncherPrivacy),
     ("Fullscreen geometry distinguishes monitor coverage from maximization", DetectFullscreen),
     ("Notch presents idle, active and paused media correctly", NotchContent),
     ("Notch prioritizes concurrent notices and expires them", NotchNoticePriority),
@@ -97,6 +100,62 @@ foreach (var (name, run) in tests)
 }
 Console.WriteLine($"{tests.Length - failures}/{tests.Length} checks passed.");
 return failures == 0 ? 0 : 1;
+
+static void LauncherSearch()
+{
+    Equal(true, LauncherModel.SearchScore("Éditeur", "editeur") > LauncherModel.SearchScore("Éditeur avancé", "editeur"));
+    Equal(true, LauncherModel.SearchScore("Visual Studio Code", "vsc") > LauncherModel.SearchScore("Visual Studio Code", "visaul studio"));
+    Equal(true, LauncherModel.SearchScore("Visual Studio Code", "visaul studio") > 0);
+    Equal(true, LauncherModel.SearchScore("Windows Notepad", "notpad") > 0);
+    Equal(-1, LauncherModel.SearchScore("Windows Notepad", "zzzzzz"));
+    Equal("Ä", LauncherModel.AlphabetGroup("  äther", new System.Globalization.CultureInfo("de-DE")));
+    Equal("#", LauncherModel.AlphabetGroup("7-Zip", System.Globalization.CultureInfo.InvariantCulture));
+}
+
+static void LauncherRanking()
+{
+    InstalledApp[] apps = [new("app:editor", "Editor", null), new("app:term", "Terminal", null), new("app:music", "Music", null)];
+    var now = new DateTimeOffset(2026, 12, 3, 10, 0, 0, TimeSpan.Zero);
+    LauncherUse[] events = Enumerable.Range(1, 5).Select(day => new LauncherUse("app:term", now.AddDays(-day), "app:editor"))
+        .Concat(Enumerable.Range(1, 5).Select(day => new LauncherUse("app:music", now.AddDays(-day).AddHours(9))))
+        .ToArray();
+    var morning = LauncherModel.Recommend(apps, [], events, now, TimeZoneInfo.Utc, null, true);
+    var later = LauncherModel.Recommend(apps, [], events, now.AddHours(9), TimeZoneInfo.Utc, null, true);
+    Equal("app:term", morning[0].App.Key);
+    Equal("app:music", later[0].App.Key);
+    var afterEditor = LauncherModel.Recommend(apps, [], events, now.AddHours(9), TimeZoneInfo.Utc, "app:editor", true);
+    Equal("app:term", afterEditor[0].App.Key);
+    Equal(LauncherReason.Sequence, afterEditor[0].Reason);
+    LauncherUse[] newUses = [.. events, .. Enumerable.Range(1, 20).Select(hour =>
+        new LauncherUse("app:editor", now.AddMinutes(-hour)))];
+    Equal("app:editor", LauncherModel.Recommend(apps, [], newUses, now, TimeZoneInfo.Utc, null, true)[0].App.Key);
+}
+
+static void LauncherPrivacy()
+{
+    var now = DateTimeOffset.UtcNow;
+    InstalledApp[] apps = [new("app:editor", "Editor", null), new("app:term", "Terminal", null)];
+    LauncherUse[] events = [new("app:term", now.AddDays(-31)), new("app:term", now.AddSeconds(1)),
+        new("app:removed", now.AddMinutes(-1)), new("app:editor", now.AddMinutes(-1)), new("app:editor", default, Excluded: true)];
+    var normalized = LauncherModel.Normalize(events, now);
+    Equal(2, normalized.Length);
+    Equal(LauncherModel.Limit, LauncherModel.Normalize(Enumerable.Repeat(new LauncherUse("app:term", now),
+        LauncherModel.Limit + 5).ToArray(), now).Length);
+    var cold = LauncherModel.Recommend(apps, ["app:term", "app:removed"], events, now, TimeZoneInfo.Utc, null, false);
+    Equal(1, cold.Length);
+    Equal(LauncherReason.Pinned, cold[0].Reason);
+    Equal(0, LauncherModel.Recommend(apps, ["app:editor"], events, now, TimeZoneInfo.Utc, null, true).Length);
+    Equal(false, new AppSettings().Normalize().LauncherLearning);
+    WithStore((folder, _) =>
+    {
+        var storage = new ProductivityStore<LauncherUse>(Path.Combine(folder, "launcher.dpapi"), 4096,
+            items => LauncherModel.Normalize(items, now));
+        storage.Write(normalized);
+        Equal(2, storage.Read().Items.Length);
+        storage.Delete();
+        Equal(0, storage.Read().Items.Length);
+    });
+}
 
 static void NormalizeSettings()
 {

@@ -6,6 +6,59 @@
     ShowActivated="False" ShowInTaskbar="False" AllowsTransparency="True" Background="Transparent"
     Topmost="True" FontFamily="{StaticResource InterfaceFont}" UseLayoutRounding="True">
     <local:OverlayWindow.Resources>
+        <LinearGradientBrush x:Key="CoverFade" StartPoint="0,0" EndPoint="0,1">
+            <GradientStop Color="#B3000000" Offset="0"/>
+            <GradientStop Color="#68000000" Offset=".44"/>
+            <GradientStop Color="#00000000" Offset=".9"/>
+        </LinearGradientBrush>
+        <Style x:Key="MediaTimeline" TargetType="Slider" BasedOn="{StaticResource {x:Type Slider}}">
+            <Setter Property="Height" Value="22"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Slider">
+                        <Grid Background="Transparent">
+                            <Border Height="5" CornerRadius="2.5" Background="{DynamicResource Outline}" />
+                            <Track x:Name="PART_Track">
+                                <Track.DecreaseRepeatButton>
+                                    <RepeatButton Command="Slider.DecreaseLarge" Focusable="False">
+                                        <RepeatButton.Template><ControlTemplate TargetType="RepeatButton">
+                                            <Grid Background="Transparent"><Border Height="5" CornerRadius="2.5" Background="{DynamicResource Text}"/></Grid>
+                                        </ControlTemplate></RepeatButton.Template>
+                                    </RepeatButton>
+                                </Track.DecreaseRepeatButton>
+                                <Track.Thumb>
+                                    <Thumb Width="5">
+                                        <Thumb.Template><ControlTemplate TargetType="Thumb">
+                                            <Grid Background="Transparent">
+                                                <Border x:Name="Head" Height="5" CornerRadius="2" Background="{DynamicResource Text}"/>
+                                            </Grid>
+                                            <ControlTemplate.Triggers>
+                                                <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Head" Property="Height" Value="8"/></Trigger>
+                                                <Trigger Property="IsDragging" Value="True"><Setter TargetName="Head" Property="Height" Value="11"/></Trigger>
+                                            </ControlTemplate.Triggers>
+                                        </ControlTemplate></Thumb.Template>
+                                    </Thumb>
+                                </Track.Thumb>
+                                <Track.IncreaseRepeatButton>
+                                    <RepeatButton Command="Slider.IncreaseLarge" Focusable="False" Background="Transparent">
+                                        <RepeatButton.Template><ControlTemplate TargetType="RepeatButton">
+                                            <Border Background="Transparent" />
+                                        </ControlTemplate></RepeatButton.Template>
+                                    </RepeatButton>
+                                </Track.IncreaseRepeatButton>
+                            </Track>
+                            <Border x:Name="SeekFocus" CornerRadius="5" IsHitTestVisible="False"
+                                    BorderThickness="1" BorderBrush="Transparent" />
+                        </Grid>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsKeyboardFocusWithin" Value="True">
+                                <Setter TargetName="SeekFocus" Property="BorderBrush" Value="{DynamicResource Accent}" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
         <Style x:Key="IslandWidgetProgress" TargetType="ProgressBar">
             <Setter Property="Foreground" Value="{DynamicResource Accent}" />
             <Setter Property="Background" Value="{DynamicResource Raised}" />
@@ -65,6 +118,16 @@
                     </Grid.RowDefinitions>
                     <Border x:Name="AlbumAtmosphere" Grid.RowSpan="3" IsHitTestVisible="False"
                             Visibility="Collapsed" CornerRadius="21"/>
+                    <Grid x:Name="AlbumImages" Grid.RowSpan="3" IsHitTestVisible="False" Visibility="Collapsed"
+                          ClipToBounds="True" OpacityMask="{StaticResource CoverFade}">
+                        <Border x:Name="OldCoverImage" CornerRadius="21">
+                            <Border.Effect><BlurEffect Radius="10" RenderingBias="Performance"/></Border.Effect>
+                        </Border>
+                        <Border x:Name="NewCoverImage" CornerRadius="21">
+                            <Border.Effect><BlurEffect Radius="10" RenderingBias="Performance"/></Border.Effect>
+                        </Border>
+                        <Border CornerRadius="21" x:Name="AlbumVeil" />
+                    </Grid>
                     <Button x:Name="Toggle" Click="ToggleClicked" Padding="12,0,13,0" Background="Transparent"
                             BorderThickness="0" HorizontalContentAlignment="Stretch"
                             AutomationProperties.Name="{DynamicResource Ui.ExpandNotch}">
@@ -86,9 +149,8 @@
                                 <ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" />
                                 <ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
-                            <Border x:Name="HeaderCover" Width="29" Height="29" CornerRadius="9" Background="{DynamicResource AccentFill}">
-                                <TextBlock x:Name="HeaderGlyph" FontFamily="Segoe MDL2 Assets" Foreground="{DynamicResource Accent}" FontSize="13"
-                                           HorizontalAlignment="Center" VerticalAlignment="Center" />
+                            <Border x:Name="HeaderCover" Width="23" Height="23" CornerRadius="7" Background="Transparent">
+                                <Path x:Name="HeaderGlyph" Style="{StaticResource InterfaceGlyph}" Width="15" Height="15" />
                             </Border>
                             <TextBlock x:Name="HeaderTitle" Grid.Column="1" Margin="9,0,8,0" FontSize="13" FontWeight="SemiBold"
                                        TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
@@ -131,47 +193,47 @@
                         </UniformGrid>
                         <UniformGrid x:Name="ModuleLinks" Columns="3" VerticalAlignment="Center">
                             <Button x:Name="HomeLink" Style="{StaticResource DockIconButton}" Height="34" MinHeight="0" Padding="0"
-                                    FontFamily="Segoe MDL2 Assets" FontSize="14" Content="&#xE189;" Click="HomeClicked"
+                                    Content="IconMusic" Click="HomeClicked"
                                     AutomationProperties.Name="Dynamic Island" />
                             <Button x:Name="ShelfLink" Style="{StaticResource DockIconButton}" Height="34" MinHeight="0" Padding="0"
-                                    FontFamily="Segoe MDL2 Assets" FontSize="14" Content="&#xE8B7;" Click="ProductivityClicked"
+                                    Content="IconFolder" Click="ProductivityClicked"
                                     AutomationProperties.Name="{DynamicResource Ui.FileShelf}" Tag="Shelf" />
                             <Button x:Name="ClipboardLink" Style="{StaticResource DockIconButton}" Height="34" MinHeight="0" Padding="0"
-                                    FontFamily="Segoe MDL2 Assets" FontSize="14" Content="&#xE77F;" Click="ProductivityClicked"
+                                    Content="IconClipboard" Click="ProductivityClicked"
                                     AutomationProperties.Name="{DynamicResource Ui.Clipboard}" Tag="Clipboard" />
                             <Button x:Name="NotesLink" Style="{StaticResource DockIconButton}" Height="34" MinHeight="0" Padding="0"
-                                    FontFamily="Segoe MDL2 Assets" FontSize="14" Content="&#xE70B;" Click="ProductivityClicked"
+                                    Content="IconNote" Click="ProductivityClicked"
                                     AutomationProperties.Name="{DynamicResource Ui.Notes}" Tag="Notes" />
                             <Button x:Name="TasksLink" Style="{StaticResource DockIconButton}" Height="34" MinHeight="0" Padding="0"
-                                    FontFamily="Segoe MDL2 Assets" FontSize="14" Content="&#xE9D5;" Click="ProductivityClicked"
+                                    Content="IconTasks" Click="ProductivityClicked"
                                     AutomationProperties.Name="{DynamicResource Ui.Tasks}" Tag="Tasks" />
                             <Button x:Name="WidgetsLink" Style="{StaticResource DockIconButton}" Height="34" MinHeight="0" Padding="0"
-                                    FontFamily="Segoe MDL2 Assets" FontSize="14" Content="&#xE80A;" Click="WidgetsClicked"
+                                    Content="IconOverview" Click="WidgetsClicked"
                                     AutomationProperties.Name="Widgets" Tag="Overview" />
                             <Button x:Name="WeatherLink" Style="{StaticResource DockIconButton}" Height="34" MinHeight="0" Padding="0"
-                                    FontFamily="Segoe MDL2 Assets" FontSize="14" Content="&#xE706;" Click="WidgetsClicked"
+                                    Content="IconAppearance" Click="WidgetsClicked"
                                     AutomationProperties.Name="Weather" Tag="Weather" />
                             <Button x:Name="CalendarLink" Style="{StaticResource DockIconButton}" Height="34" MinHeight="0" Padding="0"
-                                    FontFamily="Segoe MDL2 Assets" FontSize="14" Content="&#xE787;" Click="WidgetsClicked"
+                                    Content="IconCalendar" Click="WidgetsClicked"
                                     AutomationProperties.Name="Calendar" Tag="Calendar" />
                             <Button x:Name="WorldClockLink" Style="{StaticResource DockIconButton}" Height="34" MinHeight="0" Padding="0"
-                                    FontFamily="Segoe MDL2 Assets" FontSize="14" Content="&#xE774;" Click="WidgetsClicked"
+                                    Content="IconWorld" Click="WidgetsClicked"
                                     AutomationProperties.Name="World Clock" Tag="WorldClock" />
                             <Button x:Name="FocusLink" Style="{StaticResource DockIconButton}" Height="34" MinHeight="0" Padding="0"
-                                    FontFamily="Segoe MDL2 Assets" FontSize="14" Content="&#xE916;" Click="WidgetsClicked"
+                                    Content="IconFocus" Click="WidgetsClicked"
                                     AutomationProperties.Name="Focus Timer" Tag="Focus" />
                             <Button x:Name="PhoneLink" Style="{StaticResource DockIconButton}" Height="34" MinHeight="0" Padding="0"
-                                    FontFamily="Segoe MDL2 Assets" FontSize="14" Content="&#xE8EA;" Click="PhoneClicked"
+                                    Content="IconPhone" Click="PhoneClicked"
                                     AutomationProperties.Name="Phone Connect" />
                             <Button x:Name="GamingLink" Style="{StaticResource DockIconButton}" Height="34" MinHeight="0" Padding="0"
-                                    FontFamily="Segoe MDL2 Assets" FontSize="14" Content="&#xE7FC;" Click="GamingClicked"
+                                    Content="IconGame" Click="GamingClicked"
                                     AutomationProperties.Name="Performance" />
                             <Button x:Name="PrivacyLink" Style="{StaticResource DockIconButton}" Height="34" MinHeight="0" Padding="0"
-                                    FontFamily="Segoe MDL2 Assets" FontSize="14" Content="&#xE72E;" Click="PrivacyClicked"
+                                    Content="IconShield" Click="PrivacyClicked"
                                     AutomationProperties.Name="Privacy" />
                             <Button x:Name="IslandSettingsLink" Style="{StaticResource DockIconButton}" Height="34" MinHeight="0" Padding="0"
-                                    FontFamily="Segoe MDL2 Assets" FontSize="14" Content="&#xE713;" Click="SettingsClicked"
-                                    AutomationProperties.Name="{DynamicResource Ui.OpenNexShellSettings}" />
+                                    Content="IconSettings" Click="SettingsClicked"
+                                    AutomationProperties.Name="{DynamicResource Ui.Settings}" />
                         </UniformGrid>
                         </Grid>
                     </Border>
@@ -179,8 +241,9 @@
                                 Visibility="Collapsed" Opacity="0">
                         <DockPanel x:Name="FocusMoment" Height="48" Visibility="Collapsed">
                             <Button x:Name="FocusDetails" DockPanel.Dock="Right" Style="{StaticResource DockIconButton}" Width="36"
-                                    FontFamily="Segoe MDL2 Assets" Content="&#xE916;" Click="WidgetsClicked" Tag="Focus"
-                                    AutomationProperties.Name="{DynamicResource Ui.WidgetText4}"/>
+                                    Click="WidgetsClicked" Tag="Focus" AutomationProperties.Name="{DynamicResource Ui.WidgetText4}">
+                                <Path Style="{StaticResource InterfaceGlyph}" Data="{StaticResource IconFocus}" />
+                            </Button>
                             <TextBlock x:Name="FocusMomentLabel" FontSize="20" FontWeight="SemiBold" VerticalAlignment="Center"
                                        Typography.NumeralAlignment="Tabular"/>
                         </DockPanel>
@@ -201,15 +264,14 @@
                                     AutomationProperties.Name="{DynamicResource Ui.OpenNexShellSettings}" />
                         </Grid>
                         <StackPanel x:Name="MediaPanel" Visibility="Collapsed">
-                            <Grid Height="84">
+                            <Grid Height="88">
                                 <Grid.ColumnDefinitions><ColumnDefinition Width="74" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
                                 <Border x:Name="LargeCover" Width="64" Height="64" HorizontalAlignment="Left" CornerRadius="{StaticResource PanelRadius}"
                                         Background="{DynamicResource AccentFill}">
-                                    <TextBlock x:Name="LargeGlyph" Text="&#xE189;" FontFamily="Segoe MDL2 Assets" FontSize="25"
-                                               Foreground="{DynamicResource Accent}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                    <Path x:Name="LargeGlyph" Style="{StaticResource InterfaceGlyph}" Data="{StaticResource IconMusic}" Width="24" Height="24" />
                                 </Border>
                                 <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                                    <TextBlock x:Name="MediaTitle" FontSize="18" FontWeight="SemiBold"
+                                    <TextBlock x:Name="MediaTitle" FontSize="22" FontWeight="SemiBold"
                                                TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
                                     <TextBlock x:Name="MediaArtist" Style="{StaticResource SecondaryText}" FontSize="12"
                                                TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
@@ -217,32 +279,39 @@
                                                TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
                                 </StackPanel>
                             </Grid>
-                            <Grid Height="29">
-                                <Grid.ColumnDefinitions><ColumnDefinition Width="39" /><ColumnDefinition Width="*" /><ColumnDefinition Width="39" /></Grid.ColumnDefinitions>
-                                <TextBlock x:Name="Elapsed" FontSize="11" VerticalAlignment="Center" Typography.NumeralAlignment="Tabular" />
-                                <Grid Grid.Column="1" Margin="4,0">
-                                    <Slider x:Name="Timeline" Minimum="0" Maximum="1" IsSnapToTickEnabled="False" IsMoveToPointEnabled="True"
-                                            AutomationProperties.Name="{DynamicResource Ui.PlaybackPosition}" VerticalAlignment="Center" ValueChanged="SeekChanged" />
-                                    <ProgressBar x:Name="Progress" Height="4" Visibility="Collapsed" Minimum="0" Maximum="1"
-                                                 Foreground="{DynamicResource Accent}" Background="{DynamicResource Raised}"
+                            <Grid Height="36">
+                                <Grid.RowDefinitions><RowDefinition Height="22"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+                                <Grid Margin="2,0">
+                                    <Slider x:Name="Timeline" Minimum="0" Maximum="1" SmallChange="5" LargeChange="15" IsSnapToTickEnabled="False"
+                                            Style="{StaticResource MediaTimeline}" AutomationProperties.Name="{DynamicResource Ui.PlaybackPosition}" VerticalAlignment="Center" ValueChanged="SeekChanged" />
+                                    <ProgressBar x:Name="Progress" Height="5" Visibility="Collapsed" Minimum="0" Maximum="1"
+                                                 Style="{StaticResource IslandWidgetProgress}" Foreground="{DynamicResource Text}" Background="{DynamicResource Outline}"
                                                  BorderThickness="0" VerticalAlignment="Center" />
                                 </Grid>
-                                <TextBlock Grid.Column="2" x:Name="Duration" FontSize="11" VerticalAlignment="Center"
-                                           TextAlignment="Right" Typography.NumeralAlignment="Tabular" />
+                                <TextBlock Grid.Row="1" x:Name="Elapsed" FontSize="11" HorizontalAlignment="Left" Typography.NumeralAlignment="Tabular" />
+                                <TextBlock Grid.Row="1" x:Name="Duration" FontSize="11" HorizontalAlignment="Right" Typography.NumeralAlignment="Tabular" />
                             </Grid>
                             <Grid Height="44">
                                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
-                                    <Button x:Name="Previous" Style="{StaticResource DockIconButton}" Width="38" Margin="0,0,6,0" FontFamily="Segoe MDL2 Assets" Content="&#xE892;"
-                                            Click="PreviousClicked" AutomationProperties.Name="{DynamicResource Ui.PreviousTrack}" />
-                                    <Button x:Name="PlayPause" Width="49" Style="{StaticResource DockIconButton}" FontSize="21" FontFamily="Segoe MDL2 Assets"
-                                            Click="PlayClicked" AutomationProperties.Name="{DynamicResource Ui.StartPlayback}" />
-                                    <Button x:Name="Next" Style="{StaticResource DockIconButton}" Width="38" Margin="6,0,0,0" FontFamily="Segoe MDL2 Assets" Content="&#xE893;"
-                                            Click="NextClicked" AutomationProperties.Name="{DynamicResource Ui.NextTrack}" />
+                                    <Button x:Name="Previous" Style="{StaticResource DockIconButton}" Width="43" Margin="0,0,8,0"
+                                            Click="PreviousClicked" AutomationProperties.Name="{DynamicResource Ui.PreviousTrack}" ToolTip="{DynamicResource Ui.PreviousTrack}">
+                                        <Path Data="{StaticResource IconPrevious}" Width="19" Height="19" Stretch="Uniform" Fill="{Binding Foreground, ElementName=Previous}" />
+                                    </Button>
+                                    <Button x:Name="PlayPause" Width="55" Style="{StaticResource DockIconButton}"
+                                            Click="PlayClicked" AutomationProperties.Name="{DynamicResource Ui.StartPlayback}">
+                                        <Path x:Name="PlaybackGlyph" Data="{StaticResource IconPlay}" Width="25" Height="25" Stretch="Uniform" Fill="{Binding Foreground, ElementName=PlayPause}" />
+                                    </Button>
+                                    <Button x:Name="Next" Style="{StaticResource DockIconButton}" Width="43" Margin="8,0,0,0"
+                                            Click="NextClicked" AutomationProperties.Name="{DynamicResource Ui.NextTrack}" ToolTip="{DynamicResource Ui.NextTrack}">
+                                        <Path Data="{StaticResource IconNext}" Width="19" Height="19" Stretch="Uniform" Fill="{Binding Foreground, ElementName=Next}" />
+                                    </Button>
                                 </StackPanel>
-                                <Button x:Name="SourcePicker" Content="{DynamicResource Ui.Sources}" HorizontalAlignment="Left" VerticalAlignment="Center" Click="SourceClicked"
+                                <Button x:Name="SourcePicker" Style="{StaticResource TextAction}" Content="{DynamicResource Ui.Sources}" HorizontalAlignment="Left" VerticalAlignment="Center" Click="SourceClicked"
                                         Visibility="Collapsed" />
-                                <Button Style="{StaticResource DockIconButton}" HorizontalAlignment="Right" VerticalAlignment="Center" Width="35" Content="&#xE713;"
-                                        FontFamily="Segoe MDL2 Assets" Click="SettingsClicked" AutomationProperties.Name="{DynamicResource Ui.OpenNexShellSettings}" />
+                                <Button Style="{StaticResource DockIconButton}" HorizontalAlignment="Right" VerticalAlignment="Center" Width="35"
+                                        Click="SettingsClicked" AutomationProperties.Name="{DynamicResource Ui.OpenNexShellSettings}">
+                                    <Path Style="{StaticResource InterfaceGlyph}" Data="{StaticResource IconSettings}" />
+                                </Button>
                             </Grid>
                         </StackPanel>
                         <Grid x:Name="VolumePanel" Height="40" Visibility="Collapsed">

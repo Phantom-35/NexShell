@@ -4,7 +4,9 @@ NexShell läuft als Standardbenutzer und bleibt innerhalb dokumentierter Windows
 
 ## Lokale Anwendung
 
-Der Update-Download in 0.10.5 verlangt die erwartete Paketadresse, Länge und SHA-256 und speichert das Ergebnis mit Internet-Herkunftsmarkierung. Ausführung aus der App bleibt bis zur Einrichtung eines unabhängigen Vertrauensankers gesperrt. [Updates](UPDATE_SYSTEM.md)
+NexShell Start erfasst für Vorschläge nach Opt-in bestätigte App-Wechsel. App-Schlüssel und Zeitpunkte liegen begrenzt und mit Benutzer-DPAPI geschützt im lokalen Launcher-Speicher. Suchtexte, Titel und Inhalte sind aus Lernspeicher, Logs und Profilen ausgeschlossen. Die Suche startet nur zulässige katalogisierte Apps oder bestehende Pins. [Datenmodell und Löschung](APP_RECOMMENDATIONS.md)
+
+Der Update-Download in 0.10.5 verlangt die erwartete Paketadresse, Länge und SHA-256 und speichert das Ergebnis mit Internet-Herkunftsmarkierung. Die Installation aus der App benötigt zusätzlich eine gültige abgetrennte RSA-PSS-Signatur für Tag und Paket. Der öffentliche Vertrauensanker ist in der App eingebettet. [Updates](UPDATE_SYSTEM.md)
 
 Die Settings-Illustration in 0.10.4 besteht aus lokalen WPF-Vektoren. Der neue Kopierhinweis benötigt sowohl den bestehenden Clipboard-Opt-in als auch eine eigene Zustimmung. Er zeigt nur den Typ eines erfolgreich erfassten Eintrags. [Design Overhaul](DESIGN_OVERHAUL.md)
 
