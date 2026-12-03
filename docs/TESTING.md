@@ -6,9 +6,13 @@ Windows 11 x64 Build 26300. Der Release-Build hatte 0 Warnungen und 0 Fehler. 78
 
 Mit neutralem Vorschauprofil im Windows-Desktop geprüft: 251 erkannte Apps, A–Z-Liste, Maus- und Tastaturöffnung, stabiler Launcher-Umriss beim Wechsel zur Tippfehlersuche, Richtungswechsel am Mausrad, Escape, Außenklick, tatsächlicher Calculator-Start per Enter, Modulauswahl und flache Aufgabenfilter. Beim Öffnen ohne Opt-in entstand keine Lernhistorie.
 
+Mit dem fertig veröffentlichten App-Build funktionierte auch das Anpinnen eines Windows-Katalogeintrags über die per Rechtsklick eingeblendete Inline-Aktion.
+
 Die Lernprobe nutzte tatsächliche Vordergrundwechsel zwischen Calculator und einem eigenen Testbild in Paint. Danach erschienen personalisierte Vorschläge. Entschlüsselte Stichproben des separat erstellten DPAPI-Speichers bestätigten vier bis fünf Ereignisse und mindestens einen Übergang. Der Rechtsklick-Ausschluss wurde gespeichert. Die Löschaktion in den Launcher-Einstellungen entfernte die DPAPI-Datei.
 
 Chrome lieferte eine tatsächliche Windows-Mediensitzung mit lokalem, stummem Testaudio. Zwei eigene Testcover waren im Thumbnail und großflächig in der Island sichtbar. Next und Previous wechselten Titel und Cover. Der Sprung in der Mitte der 2-Minuten-Wiedergabe wurde sowohl vom Browser als auch in der Island mit 1:00 bestätigt. Ohne Artwork-Metadaten lieferte Chrome sein Quellenlogo als Bild. Der neutrale Zustand greift, wenn Windows kein Bild liefert. Spotify, physisches Precision-Touchpad, Narrator, gemischte DPI und eine vollständige Frame- oder Gerätematrix bleiben offen.
+
+Das Settings Center der regulär installierten 0.10.6 meldete **0.10.7-beta.1** und bot **Herunterladen und installieren** an. Die Suche im stabilen Kanal blieb bei 0.10.5. Der 0.10.6-Downloader bezog 66.454.210 Bytes vom öffentlichen GitHub-Release und bestätigte SHA-256 und Windows-Internetmarkierung. Die abgetrennte RSA-PSS-Signatur stimmte mit dem eingebetteten 0.10.6-Schlüssel überein und war an den exakten Beta-Tag gebunden. Die getrennte QA-Installation prüfte 0.10.6 → 0.10.7, Warten auf den Abschalt-Mutex, automatischen Neustart, unveränderte Profilbytes und Entfernung des QA-Setups. Auf der regulären Installation wurde die angebotene Installation nicht ausgelöst. [Release](https://github.com/Phantom-35/NexShell/releases/tag/0.10.7-beta.1) · [GitHub Actions](https://github.com/Phantom-35/NexShell/actions/runs/47187533622)
 
 ## 0.10.6 · Desktop und Fokus
 

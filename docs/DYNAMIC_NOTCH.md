@@ -1,5 +1,7 @@
 # Dynamic Notch · Entwicklungsbericht Phase 3
 
+0.10.7 zeichnet das von GSMTC gelieferte Medienbild im Thumbnail und als weich auslaufenden Hintergrund. Das alte Cover wird beim Wechsel kurz überblendet. Fortschritt und Restzeit bleiben an die tatsächliche Timeline gebunden. Zeiger-Seek hält den aktuellen Titel fest und löst den Sprung bei Freigabe aus. [Oberflächen-Audit](VISUAL_QUALITY_AUDIT.md)
+
 0.10.5 trennt Schnellaktionen, laufende Aktivitäten und Detailmodule. Im Hover-Zustand sind die konfigurierten Umschalter direkt erreichbar. Die Modulübersicht übernimmt die übrigen Ziele. [Interaktion](INTERACTION_STABILITY.md)
 
 Phase 5 ergänzt die erweiterte Notch um Produktivitätsaktionen und den Notch-Zustand um die Datei-Drop-Zone und Aufgabenerinnerungen. [Productivity](PRODUCTIVITY.md)

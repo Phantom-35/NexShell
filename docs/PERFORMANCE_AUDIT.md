@@ -1,5 +1,7 @@
 # Performance-Audit
 
+0.10.7 virtualisiert App-Zeilen und Buchstabenmarken in derselben Liste. Animiertes Mausrad-Scrollen hängt nur während der kurzen Bewegung am Renderereignis. Bilddekodierung für Medien ist auf eine gleichzeitige Arbeitseinheit und 360 Pixel Kantenlänge begrenzt. Der Übergang hält höchstens zwei dekodierte Cover im Bildhintergrund. Die Desktop-Stichprobe prüfte funktionale Übergänge. Eine vergleichbare CPU-, GPU- und Frametime-Messreihe steht aus. [Launcher](INTELLIGENT_LAUNCHER.md) · [Prüfprotokoll](TESTING.md)
+
 Die Settings-Zeichnung in 0.10.4 besteht aus statischen Geometrien und Verläufen. Seitenwechsel nutzen eine begrenzte WPF-Animation. Die bestehenden Overlay-Caches ändern sich dadurch nicht. Der Testbericht trennt Startstichproben von längeren Messreihen. [Design Overhaul](DESIGN_OVERHAUL.md) · [Tests](TESTING.md)
 
 Stand 2. Dezember 2026. Die früheren **150 MiB Working Set** bleiben ein historischer Richtwert. Stabile Nutzung und Qualität der Glas-, Hover- und Dock-Animationen sind die Kriterien der Beta. Die App erzwingt weder Working-Set-Trims noch Collections.
