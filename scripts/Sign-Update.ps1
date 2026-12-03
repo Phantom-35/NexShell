@@ -24,10 +24,16 @@ if (![Security.Cryptography.CngKey]::Exists($keyName)) { throw 'The authorized W
 $key = [Security.Cryptography.CngKey]::Open($keyName)
 $rsa = [Security.Cryptography.RSACng]::new($key)
 try {
-    $sig = $rsa.SignData([NexShell.Core.UpdateAuthenticity]::Payload($Tag, $package),
-        [Security.Cryptography.HashAlgorithmName]::SHA256, [Security.Cryptography.RSASignaturePadding]::Pss)
-    if (![NexShell.Core.UpdateAuthenticity]::Verify($Tag, $package, $sig)) { throw 'Public key mismatch.' }
-    if ([NexShell.Core.UpdateAuthenticity]::Verify('0.0.0', $package, $sig)) { throw 'Signature did not bind the release tag.' }
+    $builtKey = [NexShell.Core.UpdateAuthenticity].GetField('PublicKey', 'Static, NonPublic').GetRawConstantValue()
+    if ([Convert]::ToBase64String($rsa.ExportSubjectPublicKeyInfo()) -cne $builtKey) { throw 'Public key mismatch.' }
+    $sha256 = [Security.Cryptography.HashAlgorithmName]::SHA256
+    $pss = [Security.Cryptography.RSASignaturePadding]::Pss
+    $payload = [NexShell.Core.UpdateAuthenticity]::Payload($Tag, $package)
+    $sig = $rsa.SignData($payload, $sha256, $pss)
+    $wrongTag = [NexShell.Core.UpdateAuthenticity]::Payload('0.0.0', $package)
+    if (!$rsa.VerifyData($payload, $sig, $sha256, $pss) -or $rsa.VerifyData($wrongTag, $sig, $sha256, $pss)) {
+        throw 'Signature check failed.'
+    }
     $sigPath = Join-Path $directory "$name.sig"
     [IO.File]::WriteAllBytes($sigPath, $sig)
     Get-Item -LiteralPath $sigPath
