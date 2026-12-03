@@ -10,18 +10,31 @@
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
         <StackPanel>
-            <TextBlock Text="{DynamicResource Ui.AppSearch}" Style="{StaticResource SectionTitle}" />
-            <Border CornerRadius="10" Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Outline}"
-                    BorderThickness="1" Padding="10,4" Margin="0,8,0,10">
+            <Border BorderBrush="{DynamicResource Outline}" BorderThickness="0,0,0,1" Padding="4,2,4,6" Margin="0,0,0,7">
                 <DockPanel>
-                    <Button DockPanel.Dock="Right" FontFamily="Segoe MDL2 Assets" Content="&#xE72C;" Width="29" Height="29"
-                            MinHeight="0" Padding="0" Background="Transparent" Click="RefreshClicked"
+                    <Button DockPanel.Dock="Right" Style="{StaticResource DockIconButton}" FontFamily="Segoe MDL2 Assets" Content="&#xE72C;" Width="30" Height="30"
+                            MinHeight="0" Padding="0" Click="RefreshClicked"
                             AutomationProperties.Name="{DynamicResource Ui.Refresh}" ToolTip="{DynamicResource Ui.Refresh}" />
                     <Path DockPanel.Dock="Left" Data="{StaticResource IconSearch}" Width="16" Height="16" Stretch="Uniform"
                           Stroke="{DynamicResource Accent}" StrokeThickness="1.6" Margin="0,0,8,0" />
-                    <TextBox x:Name="Query" MinHeight="30" Padding="0,5" BorderThickness="0" Background="Transparent"
+                    <Grid>
+                    <TextBox x:Name="Query" FontSize="18" MinHeight="34" Padding="0,4" BorderThickness="0" Background="Transparent"
                              Foreground="{DynamicResource Text}" CaretBrush="{DynamicResource Accent}"
                              AutomationProperties.Name="{DynamicResource Ui.SearchApps}" TextChanged="FilterChanged" PreviewKeyDown="SearchKey" />
+                    <TextBlock Text="{DynamicResource Ui.SearchApps}" FontSize="18" VerticalAlignment="Center"
+                               IsHitTestVisible="False" Foreground="{DynamicResource Muted}">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock">
+                                <Setter Property="Visibility" Value="Collapsed"/>
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding Text, ElementName=Query}" Value="">
+                                        <Setter Property="Visibility" Value="Visible"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
+                    </Grid>
                 </DockPanel>
             </Border>
             <WrapPanel Margin="0,0,0,7">
@@ -32,7 +45,7 @@
         <ListBox Grid.Row="1" x:Name="Results" Background="Transparent" BorderThickness="0"
                  ItemContainerStyle="{StaticResource RailItem}" ScrollViewer.CanContentScroll="True"
                  VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling"
-                 AutomationProperties.Name="Apps" SelectionChanged="SelectionChanged" PreviewKeyDown="ResultsKey" MouseDoubleClick="DoubleClickRow">
+                 AutomationProperties.Name="Apps" SelectionChanged="SelectionChanged" PreviewKeyDown="ResultsKey" PreviewMouseLeftButtonUp="ResultClicked">
             <ListBox.ItemTemplate>
                 <DataTemplate>
                     <Grid>
@@ -54,9 +67,8 @@
                  BorderThickness="0" DisplayMemberPath="Title"
                  ItemContainerStyle="{StaticResource RailItem}" PreviewKeyDown="GroupKey" MouseDoubleClick="GroupDoubleClick" />
         <DockPanel Grid.Row="2" Margin="0,5,0,0">
-            <Button DockPanel.Dock="Right" x:Name="OpenButton" Content="{DynamicResource Ui.LaunchApp}" Click="OpenClicked"
-                    Style="{StaticResource AccentButton}" Margin="7,0,0,0" IsEnabled="False" />
-            <Button DockPanel.Dock="Right" x:Name="PinButton" Content="{DynamicResource Ui.Pin}" Click="PinClicked" IsEnabled="False" />
+            <Button DockPanel.Dock="Right" x:Name="PinButton" Style="{StaticResource DockIconButton}" Width="34" Height="30"
+                    MinHeight="0" FontFamily="Segoe MDL2 Assets" Content="&#xE718;" Click="PinClicked" IsEnabled="False" />
             <StackPanel>
                 <TextBlock x:Name="ResultCount" Style="{StaticResource SecondaryText}"/>
                 <TextBlock x:Name="Feedback" Style="{StaticResource SecondaryText}" AutomationProperties.LiveSetting="Polite"/>

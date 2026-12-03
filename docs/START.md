@@ -9,6 +9,7 @@ Das ist der Einstieg in den Obsidian-Vault. [Projektstatus](PROJECT_STATUS.md) z
 
 | Notiz | Inhalt |
 | --- | --- |
+| [Bedienung und Fokus 0.10.6](UX_REFINEMENT_0.10.6.md) | Dismiss, Suche, Schnellsteuerung, Player und Fokus |
 | [Interaktion und Stabilität 0.10.5](INTERACTION_STABILITY.md) | Dock-Hit-Tests, Panelgrößen, Island-Schnellaktionen und Update-Download |
 | [Design Overhaul 0.10.4](DESIGN_OVERHAUL.md) | Entwurfsreferenz, Recherche, Material, Controls und Abnahmegrenzen |
 | [UX Polish 0.10.1](UX_POLISH.md) | Settings Center, direkte Island-Navigation, Dock und Abnahme |

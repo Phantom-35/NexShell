@@ -1,6 +1,8 @@
 using System.ComponentModel;
 using System.Windows;
 using System.Windows.Interop;
+using System.Windows.Input;
+using System.Windows.Threading;
 using NexShell.Core;
 using NexShell.Windows;
 
@@ -18,7 +20,43 @@ public class OverlayWindow : Window
     private nint _handle;
     private nint _previousFocus;
     private bool _keyboard;
+    private readonly DispatcherTimer _dismissWatch = new(DispatcherPriority.Input) { Interval = TimeSpan.FromMilliseconds(20) };
+    private bool _pointerDown;
+    private nint _watchedForeground;
     internal bool IsClosing { get; private set; }
+
+    public OverlayWindow()
+    {
+        _dismissWatch.Tick += (_, _) => CheckDismiss();
+        KeyDown += (_, e) =>
+        {
+            if (e.Key == Key.Escape && DismissTransient(explicitRequest: true)) e.Handled = true;
+        };
+        IsVisibleChanged += (_, _) => { if (!IsVisible) _dismissWatch.Stop(); };
+    }
+
+    protected void WatchDismiss(bool enabled)
+    {
+        if (!enabled) { _dismissWatch.Stop(); return; }
+        if (_dismissWatch.IsEnabled || IsClosing) return;
+        _pointerDown = NativeWindows.PointerButtonDown;
+        _watchedForeground = NativeWindows.ForegroundWindow;
+        _dismissWatch.Start();
+    }
+
+    private void CheckDismiss()
+    {
+        bool down = NativeWindows.PointerButtonDown;
+        bool outside = down && !_pointerDown && !NativeWindows.PointerOnWindow(_handle);
+        _pointerDown = down;
+        nint foreground = NativeWindows.ForegroundWindow;
+        bool lost = foreground != 0 && foreground != _watchedForeground &&
+            !NativeWindows.BelongsToWindow(foreground, _handle);
+        _watchedForeground = foreground;
+        if (outside || lost) DismissTransient(explicitRequest: false);
+    }
+
+    protected virtual bool DismissTransient(bool explicitRequest) => false;
 
     protected override void OnSourceInitialized(EventArgs e)
     {
@@ -109,6 +147,7 @@ public class OverlayWindow : Window
     protected override void OnClosed(EventArgs e)
     {
         IsClosing = true;
+        _dismissWatch.Stop();
         if (_handle != 0 && HwndSource.FromHwnd(_handle) is { IsDisposed: false } source)
             source.RemoveHook(WindowMessage);
         _handle = 0;

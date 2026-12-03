@@ -58,6 +58,7 @@ public partial class ProductivityPanel : UserControl, IDisposable
 
     internal ProductivityModule Module => _module;
     internal bool Editing => _note is not null || _task is not null || _confirmAction is not null;
+    internal bool ProtectOutsideDismiss => _taskDirty || _confirmAction is not null;
     internal int ShelfCount => _work.Shelf.Length;
     internal event Action? BackRequested;
     internal event Action? ModuleChanged;
@@ -140,14 +141,14 @@ public partial class ProductivityPanel : UserControl, IDisposable
         ListTools.Children.Clear();
         StyleModuleLayout();
         if (_module == ProductivityModule.Notes)
-            ListTools.Children.Add(Button("Neue Notiz", () => { _newNotePending = true; ShowModule(); }));
+            ListTools.Children.Add(IconButton("Neue Notiz", "\uE710", () => { _newNotePending = true; ShowModule(); }));
         else if (_module == ProductivityModule.Tasks)
-            ListTools.Children.Add(Button("Neue Aufgabe", () => AfterDiscard(NewTask)));
+            ListTools.Children.Add(IconButton("Neue Aufgabe", "\uE710", () => AfterDiscard(NewTask)));
         else if (_module != ProductivityModule.Shelf)
             ListTools.Children.Add(Button("Liste leeren", Clear));
         else
         {
-            ListTools.Children.Add(Button("Dateien auswählen", PickFiles));
+            ListTools.Children.Add(IconButton("Dateien auswählen", "\uE710", PickFiles));
             ListTools.Children.Add(Button("Liste leeren", Clear));
         }
     }
@@ -530,11 +531,16 @@ public partial class ProductivityPanel : UserControl, IDisposable
         }
         var title = Edit("Titel (optional)", note.Title, 120);
         var body = Edit("Notiztext", note.Text, QuickNote.TextLimit, multiline: true);
-        AddButton("Zur Notizliste", () =>
+        title.BorderThickness = body.BorderThickness = new Thickness(0, 0, 0, 1);
+        title.Background = body.Background = Brushes.Transparent;
+        body.MinHeight = 65;
+        var tools = new WrapPanel { Margin = new Thickness(0, 1, 0, 5) };
+        Details.Children.Add(tools);
+        tools.Children.Add(IconButton("Zur Notizliste", "\uE8FD", () =>
         {
             SetSelection(null);
             LoadSelection();
-        });
+        }));
         Text(Ui.Format("Erstellt {0:g} · bearbeitet {1:g}", note.Created.ToLocalTime(), note.Updated.ToLocalTime()), translated: true);
         void Save()
         {
@@ -544,19 +550,19 @@ public partial class ProductivityPanel : UserControl, IDisposable
         }
         title.TextChanged += (_, _) => Save();
         body.TextChanged += (_, _) => Save();
-        AddButton(note.Favorite ? "Favorit entfernen" : "Als Favorit markieren", () =>
+        tools.Children.Add(IconButton(note.Favorite ? "Favorit entfernen" : "Als Favorit markieren", note.Favorite ? "\uE735" : "\uE734", () =>
         {
             _note = _note! with { Favorite = !_note!.Favorite };
             Save();
             RefreshRows();
-        });
-        AddButton("In Zwischenablage kopieren", () => Copy(body.Text));
-        AddButton("Als Text exportieren", () => ExportNote(body.Text));
-        AddButton("Notiz löschen", () => Confirm("Diese Notiz löschen?", () =>
+        }));
+        tools.Children.Add(IconButton("In Zwischenablage kopieren", "\uE8C8", () => Copy(body.Text)));
+        tools.Children.Add(IconButton("Als Text exportieren", "\uE74E", () => ExportNote(body.Text)));
+        tools.Children.Add(IconButton("Notiz löschen", "\uE74D", () => Confirm("Diese Notiz löschen?", () =>
         {
             if (_note?.Id == note.Id) _note = null;
             _work.RemoveNote(note.Id);
-        }));
+        })));
         if (_focusNewNote)
         {
             _focusNewNote = false;
@@ -794,6 +800,20 @@ public partial class ProductivityPanel : UserControl, IDisposable
         var simple = new Button { Content = Ui.Text(label) };
         simple.Click += (_, _) => action();
         return simple;
+    }
+
+    private static Button IconButton(string label, string glyph, Action action)
+    {
+        var button = Button(label, action);
+        button.Content = glyph;
+        button.FontFamily = new FontFamily("Segoe MDL2 Assets");
+        button.Width = 32;
+        button.Height = 30;
+        button.MinHeight = 0;
+        button.ToolTip = Ui.Text(label);
+        AutomationProperties.SetName(button, Ui.Text(label));
+        button.SetResourceReference(StyleProperty, "DockIconButton");
+        return button;
     }
 
     private void AddButton(string label, Action action)

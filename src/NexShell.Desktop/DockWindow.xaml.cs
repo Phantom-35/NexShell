@@ -110,13 +110,13 @@ public partial class DockWindow : OverlayWindow
             ClearLabel();
             QueueCollapse();
         };
-        KeyDown += (_, e) =>
-        {
-            if (e.Key != Key.Escape || InlinePanel.Visibility != Visibility.Visible) return;
-            e.Handled = true;
-            CloseInline();
-        };
-        Deactivated += (_, _) => { if (_libraryPanel is not null) CloseInline(); };
+    }
+
+    protected override bool DismissTransient(bool explicitRequest)
+    {
+        if (_dragging || InlinePanel.Visibility != Visibility.Visible) return false;
+        CloseInline();
+        return true;
     }
 
     internal void Update(Display display, AppSettings settings, DockEntry[] entries, bool animate,
@@ -715,6 +715,7 @@ public partial class DockWindow : OverlayWindow
         InlineContent.Content = content;
         _inlineChrome.Apply(InlinePanel, _settings.Customization.Dock.Surface);
         InlinePanel.Visibility = Visibility.Visible;
+        WatchDismiss(true);
         if (_animate)
             InlinePanel.BeginAnimation(OpacityProperty, new DoubleAnimation(.68, 1, TimeSpan.FromMilliseconds(Theme.Motion(_settings, 130)))
             { FillBehavior = FillBehavior.Stop });
@@ -725,6 +726,7 @@ public partial class DockWindow : OverlayWindow
     {
         if (InlinePanel.Visibility != Visibility.Visible) return;
         InlinePanel.Visibility = Visibility.Collapsed;
+        WatchDismiss(false);
         InlinePanel.BeginAnimation(OpacityProperty, null);
         _panelAnchor?.ClearValue(Control.BackgroundProperty);
         _panelAnchor = null;

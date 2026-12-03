@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.10.6 · UX und Fokus · Beta
+
+- Dock-Suche mit direktem Öffnen, Schnellsteuerung mit freien Icons und gemeinsamem Schließverhalten.
+- Lesbare Island-Modulauswahl, zurückhaltende Player-Aktionen und Tönung aus dem Albumcover.
+- Fokusphase mit gefilterten NexShell-Hinweisen und optional ausgeblendetem Dock.
+- Kompakter Notizeditor und gemessene Widget-Höhen.
+
 ## 0.10.5 · Interaktion und Stabilität
 
 - Feste Dock-Klickflächen, stabil bemessene App-Suche und Schnellsteuerung, transparenzerhaltende Shell-Icons.

@@ -56,6 +56,7 @@ public sealed class NotchState
     public bool Expanded { get; set; }
     public bool Hidden { get; set; }
     public bool FileDrag { get; set; }
+    public bool QuietFocus { get; set; }
     public int ShelfCount { get; set; }
     public IReadOnlyList<MediaItem> Sessions => _media.Items;
     public long? NextExpiry => _notices.Count == 0 ? null : _notices.Values.Min(notice => notice.Expires);
@@ -100,6 +101,8 @@ public sealed class NotchState
             _notices.Remove(notice.Kind);
 
         var noticeToShow = Hidden || FileDrag ? null : _notices.Values
+            .Where(notice => !QuietFocus || notice.Kind is not (NotchNoticeKind.Clipboard or NotchNoticeKind.Bluetooth
+                or NotchNoticeKind.Power or NotchNoticeKind.Performance))
             .Where(notice => !Expanded || notice.Kind is NotchNoticeKind.CriticalBattery or NotchNoticeKind.Reminder or NotchNoticeKind.Focus or NotchNoticeKind.Shelf or NotchNoticeKind.Phone)
             .OrderByDescending(notice => notice.Kind).ThenByDescending(notice => notice.Occurred).FirstOrDefault();
 

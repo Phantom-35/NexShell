@@ -169,9 +169,8 @@ internal sealed class WidgetPanel : UserControl, IDisposable
 
     internal int MeasuredHeight(int width)
     {
-        if (View != WidgetView.WorldClock) return PreferredHeight();
         _root.Measure(new Size(Math.Max(160, width - 18), double.PositiveInfinity));
-        return (int)Math.Clamp(Math.Ceiling(_root.DesiredSize.Height) + 10, 142, 425);
+        return (int)Math.Clamp(Math.Ceiling(_root.DesiredSize.Height) + 12, 118, 425);
     }
 
     private void PaintOverview()
@@ -502,6 +501,9 @@ internal sealed class WidgetPanel : UserControl, IDisposable
             else if (_minutes is not null && int.TryParse(_minutes.Text, out int amount) && amount is >= 1 and <= 180)
                 _work.Start(_selectedPhase, amount * 60);
         });
+        _toggle.FontFamily = new System.Windows.Media.FontFamily("Segoe MDL2 Assets");
+        _toggle.MinWidth = 34;
+        _toggle.SetResourceReference(StyleProperty, "DockIconButton");
         var actions = Horizontal(_tools);
         _end = Button(actions, "Beenden", _work.Stop);
         _reset = Button(actions, "Neu starten", _work.Reset);
@@ -517,9 +519,11 @@ internal sealed class WidgetPanel : UserControl, IDisposable
         bool valid = int.TryParse(_minutes?.Text, out int amount) && amount is >= 1 and <= 180;
         _timer.Text = _work.TimerActive ? Duration(_work.TimerSeconds) : valid ? Duration(amount * 60) : "—:—";
         _progress.Value = _work.Progress;
-        _toggle.Content = Ui.Text(_work.TimerRunning ? "Pausieren" : _work.TimerActive ? "Fortsetzen" : "Timer starten");
+        string action = Ui.Text(_work.TimerRunning ? "Pausieren" : _work.TimerActive ? "Fortsetzen" : "Timer starten");
+        _toggle.Content = _work.TimerRunning ? "\uE769" : "\uE768";
+        _toggle.ToolTip = action;
         _toggle.IsEnabled = _work.TimerActive || valid;
-        AutomationProperties.SetName(_toggle, (string)_toggle.Content);
+        AutomationProperties.SetName(_toggle, action);
         if (_phaseButtons is not null) _phaseButtons.IsEnabled = !_work.TimerActive;
         if (_minutes is not null) _minutes.IsEnabled = !_work.TimerActive;
         if (_end is not null) _end.IsEnabled = _work.TimerActive;

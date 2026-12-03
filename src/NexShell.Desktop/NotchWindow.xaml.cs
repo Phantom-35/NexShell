@@ -35,6 +35,24 @@ public partial class NotchWindow : OverlayWindow
     internal event Action? QuickGameMode;
     internal event Action? QuickTimer;
     internal event Action? QuickNewNote;
+    internal event Action<bool>? OutsideDismissed;
+    private bool ProtectedInteraction => _view.FileDrag || _phonePanel?.Pairing == true ||
+        _privacyPanel?.ProtectOutsideDismiss == true || _panel?.ProtectOutsideDismiss == true ||
+        IsKeyboardFocusWithin && Keyboard.FocusedElement is TextBox;
+
+    protected override bool DismissTransient(bool explicitRequest)
+    {
+        if (!_view.Expanded || _view.FileDrag || _phonePanel?.Pairing == true ||
+            _privacyPanel?.ProtectOutsideDismiss == true || !explicitRequest && ProtectedInteraction) return false;
+        if (_showModuleLinks || _showSources)
+        {
+            _showModuleLinks = _showSources = false;
+            ModuleLayoutChanged?.Invoke();
+        }
+        else if (HasModule) RequestModuleClose();
+        else OutsideDismissed?.Invoke(explicitRequest);
+        return true;
+    }
     private GamingWorkspace? _gamingWork;
     private bool _gamingCompact;
     private bool _showSources;
@@ -176,7 +194,8 @@ public partial class NotchWindow : OverlayWindow
 
     internal void Update(Display display, AppSettings settings, bool animate, NotchPresentation view,
         IReadOnlyList<MediaItem> sources, Func<MediaItem, string> sourceName, OutputVolume? volume,
-        BatteryStatus? battery, BrightnessStatus? brightness, BluetoothSnapshot? bluetooth, GamingWorkspace gaming, PrivacyWorkspace privacy)
+        BatteryStatus? battery, BrightnessStatus? brightness, BluetoothSnapshot? bluetooth, GamingWorkspace gaming,
+        PrivacyWorkspace privacy, WidgetWorkspace widgets)
     {
         if (view.Hidden)
         {
@@ -220,6 +239,7 @@ public partial class NotchWindow : OverlayWindow
         UpdateQuickNavigation(gaming, privacy);
         ModuleLinks.IsEnabled = !(PhoneOpen && _phonePanel?.Pairing == true);
         PaintSelectedLink();
+        PaintModuleMenu();
         var viewport = Viewport(layout.ExpandedWidth);
         double preferredHeight = !HasModule ? 391 + layout.CompactHeight - 48 : viewport.BodyHeight + layout.CompactHeight;
         Envelope.Width = Math.Max(viewport.Width, Surface.Width) + 2 * shadow;
@@ -234,7 +254,7 @@ public partial class NotchWindow : OverlayWindow
         _gamingPanel?.TextScale(settings.Customization.TextPercent);
         DropZone.Visibility = LinkVisibility(view.FileDrag);
         SourcesPanel.Visibility = LinkVisibility(_showSources && !view.FileDrag && !moduleVisible);
-        NotchContent.Visibility = LinkVisibility(!view.FileDrag && !_showSources && !moduleVisible);
+        NotchContent.Visibility = LinkVisibility(!view.FileDrag && !_showSources && !moduleVisible && !_showModuleLinks);
         Surface.Margin = new Thickness(shadow, shadow, shadow, 0);
         HeaderRow.Height = new GridLength(layout.CompactHeight - 2 * layout.Surface.BorderWidth);
         Details.Width = layout.ExpandedWidth - 38;
@@ -248,7 +268,9 @@ public partial class NotchWindow : OverlayWindow
             PaintGaming(gaming);
             PaintPrivacy(privacy);
             PaintMedia();
+            PaintAtmosphere(widgets.InFocus);
             PaintSystem(volume, battery, brightness, bluetooth);
+            PaintTimer(widgets);
             SetShape(motionChanged);
             RefreshClock();
             PaintTimeline();
@@ -257,6 +279,7 @@ public partial class NotchWindow : OverlayWindow
 
         double ratio = settings.NotchScale / 100d;
         Present(display, Envelope.Width * ratio, Envelope.Height * ratio, OverlayEdge.Top, layout.EdgeGap);
+        WatchDismiss(view.Expanded && !view.FileDrag);
         uint dpi = (uint)Math.Round(VisualTreeHelper.GetDpi(this).PixelsPerInchX);
         var area = OverlayPlacement.Calculate(display.WorkArea, _shape.Width * ratio, _shape.Height * ratio, dpi, OverlayEdge.Top, layout.EdgeGap + (int)(shadow * ratio));
         _chrome.PlaceGlass(Surface, display.WorkArea, area, (int)dpi);
@@ -471,8 +494,8 @@ public partial class NotchWindow : OverlayWindow
         }
         ((TextBlock)panel.Children[0]).Text = glyph;
         ((TextBlock)panel.Children[1]).Text = title;
-        if (active) button.SetResourceReference(Control.BackgroundProperty, "AccentFill");
-        else button.ClearValue(Control.BackgroundProperty);
+        ((TextBlock)panel.Children[0]).SetResourceReference(TextBlock.ForegroundProperty, active ? "Accent" : "Text");
+        ((TextBlock)panel.Children[1]).FontWeight = active ? FontWeights.SemiBold : FontWeights.Normal;
         AutomationProperties.SetName(button, title);
         AutomationProperties.SetHelpText(button, help);
         button.ToolTip = help;
@@ -503,10 +526,11 @@ public partial class NotchWindow : OverlayWindow
         var next = (_view.Expanded ? viewport.Width : _view.Notice is not null ? Math.Min(layout.ExpandedWidth - 12, Math.Max(258, layout.CompactWidth + 42))
             : _gamingCompact ? Math.Min(layout.ExpandedWidth - 12, Math.Max(layout.CompactWidth, _privacyStatus ? 373 : 314))
             : _privacyStatus || _view.Media is not null && _settings.NotchCompactMedia ? Math.Min(layout.ExpandedWidth - 12, layout.CompactWidth + 74) : layout.CompactWidth,
-            !_view.Expanded ? layout.CompactHeight : layout.CompactHeight + (int)NavigationHeight + (_view.FileDrag ? 87 : HasModule ? viewport.BodyHeight : _showSources ? 229 : 1 + (_view.Media is null ? 76 : 157)
+            !_view.Expanded ? layout.CompactHeight : layout.CompactHeight + (int)NavigationHeight + (_view.FileDrag ? 87 : HasModule ? viewport.BodyHeight : _showModuleLinks ? 8 : _showSources ? 229 : 1 + (_view.Media is null ? 76 : 157)
               + (VolumePanel.Visibility == Visibility.Visible ? 40 : 0)
               + (BrightnessPanel.Visibility == Visibility.Visible ? 36 : 0)
               + (StatusPanel.Visibility == Visibility.Visible ? 29 : 0)
+              + (FocusMoment.Visibility == Visibility.Visible ? 48 : 0)
               + 10), _view.Expanded);
         if (_shape == next && !motionChanged)
             return;
@@ -606,10 +630,13 @@ public partial class NotchWindow : OverlayWindow
 
     internal void PaintTimer(WidgetWorkspace widgets)
     {
-        SetQuick(QuickFocus, widgets.TimerRunning ? "\uE769" : "\uE916", "Fokus", widgets.TimerRunning,
+        SetQuick(QuickFocus, widgets.TimerRunning ? "\uE769" : "\uE708", "Fokus", widgets.TimerRunning,
             widgets.TimerRunning ? "Fokus pausieren" : "Fokus starten oder fortsetzen");
         bool visible = widgets.TimerActive && !_view.FileDrag && !_view.Hidden;
         FocusBadge.Visibility = LinkVisibility(visible);
+        FocusMoment.Visibility = LinkVisibility(visible && !HasModule && !_showModuleLinks && !_showSources && _view.Expanded);
+        if (FocusMoment.Visibility == Visibility.Visible)
+            FocusMomentLabel.Text = $"{Ui.Text(WidgetPanel.PhaseName(widgets.TimerPhase))}  ·  {WidgetPanel.Duration(widgets.TimerSeconds)}";
         if (!visible) return;
         FocusBadge.Text = (widgets.TimerRunning ? "◷ " : "Ⅱ ") + WidgetPanel.Duration(widgets.TimerSeconds);
         FocusBadge.ToolTip = Ui.Text("Fokus-Timer");
@@ -641,6 +668,7 @@ public partial class NotchWindow : OverlayWindow
         _decoding?.Cancel();
         _coverBytes = bytes;
         _cover = null;
+        _albumTint = null;
         if (bytes is null)
             return;
         var request = new CancellationTokenSource();
@@ -653,14 +681,16 @@ public partial class NotchWindow : OverlayWindow
         var token = request.Token;
         try
         {
-            var image = await Task.Run(() => DecodeCover(bytes), token);
+            var (image, tint) = await Task.Run(() => DecodeCover(bytes), token);
             if (token.IsCancellationRequested || !ReferenceEquals(_coverBytes, bytes))
                 return;
             _cover = image;
+            _albumTint = tint;
             if (IsVisible)
             {
                 PaintHeader();
                 Cover(LargeCover, LargeGlyph, image);
+                PaintAtmosphere(_focusAtmosphere);
             }
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested) { }
@@ -674,13 +704,37 @@ public partial class NotchWindow : OverlayWindow
         }
     }
 
-    private static ImageBrush? DecodeCover(byte[] bytes)
+    private Color? _albumTint;
+    private (Color Tint, Color Base)? _paintedAlbum;
+
+    private bool _focusAtmosphere;
+
+    private void PaintAtmosphere(bool focus)
+    {
+        _focusAtmosphere = focus;
+        bool show = _view.Expanded && (_view.Media is not null || focus) && !_showSources && !_showModuleLinks &&
+            !HasModule && !_view.FileDrag && !SystemParameters.HighContrast;
+        AlbumAtmosphere.Visibility = LinkVisibility(show);
+        if (!show) return;
+        var baseColor = ((SolidColorBrush)FindResource("Overlay")).Color;
+        var color = focus ? Color.FromRgb(123, 108, 166) : _albumTint ?? Color.FromRgb(92, 113, 143);
+        if (_paintedAlbum == (color, baseColor)) return;
+        _paintedAlbum = (color, baseColor);
+        var mixed = Theme.Mix(baseColor, color, .17);
+        var gradient = new LinearGradientBrush(mixed, Color.FromArgb(0, mixed.R, mixed.G, mixed.B), 90);
+        gradient.Freeze();
+        AlbumAtmosphere.Background = gradient;
+        AlbumAtmosphere.BeginAnimation(OpacityProperty, null);
+        if (_animate) AlbumAtmosphere.BeginAnimation(OpacityProperty, Motion.Curve(.65, 1, Theme.Motion(_settings, 170)));
+    }
+
+    private static (ImageBrush? Image, Color? Tint) DecodeCover(byte[] bytes)
     {
         using var stream = new MemoryStream(bytes, writable: false);
         var frame = BitmapDecoder.Create(stream, BitmapCreateOptions.DelayCreation, BitmapCacheOption.OnDemand).Frames[0];
         int width = frame.PixelWidth, height = frame.PixelHeight;
         if (width is < 1 or > 8192 || height is < 1 or > 8192)
-            return null;
+            return (null, null);
         stream.Position = 0;
         var bitmap = new BitmapImage();
         bitmap.BeginInit();
@@ -694,7 +748,17 @@ public partial class NotchWindow : OverlayWindow
         bitmap.Freeze();
         var brush = new ImageBrush(bitmap) { Stretch = Stretch.UniformToFill };
         brush.Freeze();
-        return brush;
+        var colors = new FormatConvertedBitmap(bitmap, PixelFormats.Bgra32, null, 0);
+        int stride = colors.PixelWidth * 4;
+        var buffer = new byte[stride * colors.PixelHeight];
+        colors.CopyPixels(buffer, stride, 0);
+        int red = 0, green = 0, blue = 0, total = 0;
+        for (int i = 0; i < buffer.Length; i += 4)
+        {
+            if (buffer[i + 3] < 128) continue;
+            blue += buffer[i]; green += buffer[i + 1]; red += buffer[i + 2]; total++;
+        }
+        return (brush, total == 0 ? null : Color.FromRgb((byte)(red / total), (byte)(green / total), (byte)(blue / total)));
     }
 
     private static void Cover(Border frame, TextBlock glyph, ImageBrush? image)
@@ -847,6 +911,35 @@ public partial class NotchWindow : OverlayWindow
                 AutomationProperties.SetItemStatus(link, "");
             }
         }
+    }
+
+    private void PaintModuleMenu()
+    {
+        if (!_showModuleLinks)
+        {
+            NavigationStrip.Height = 44;
+            return;
+        }
+        int visible = 0;
+        foreach (Button button in ModuleLinks.Children)
+        {
+            if (button.Visibility != Visibility.Visible) continue;
+            visible++;
+            string label = AutomationProperties.GetName(button);
+            if (button.Content is string glyph)
+            {
+                var row = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(5, 0, 3, 0) };
+                row.Children.Add(new TextBlock { Text = glyph, FontFamily = new FontFamily("Segoe MDL2 Assets"), FontSize = 13, Margin = new Thickness(0, 0, 7, 0) });
+                row.Children.Add(new TextBlock { FontFamily = new FontFamily("Segoe UI Variable, Segoe UI"), FontSize = 11,
+                    TextWrapping = TextWrapping.NoWrap, TextTrimming = TextTrimming.CharacterEllipsis, MaxWidth = 94 });
+                button.Content = row;
+                button.HorizontalContentAlignment = HorizontalAlignment.Left;
+            }
+            if (button.Content is StackPanel content && content.Children[1] is TextBlock heading)
+                heading.Text = label;
+            if (!Equals(button.ToolTip, label)) button.ToolTip = label;
+        }
+        NavigationStrip.Height = 8 + 34 * Math.Max(1, (visible + 2) / 3);
     }
 
     internal void ShowWidget(WidgetWorkspace work, ProductivityWorkspace productivity, WidgetView view, bool keyboard)

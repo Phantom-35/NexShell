@@ -29,6 +29,8 @@ public sealed record WidgetOptions
     public int ShortMinutes { get; init; } = 5;
     public int LongMinutes { get; init; } = 15;
     public bool AutoAdvance { get; init; }
+    public bool QuietFocus { get; init; } = true;
+    public bool HideDockDuringFocus { get; init; }
 
     public bool Shows(WidgetView view) => Enabled && view switch
     {

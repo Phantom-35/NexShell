@@ -107,12 +107,13 @@ public partial class AppLibrary : UserControl
 
     private void SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
-        if (OpenButton is null)
+        if (PinButton is null)
             return;
         var row = Results.SelectedItem as Row;
-        OpenButton.Content = Ui.Text(row is { Windows: > 0 } && (RunningOnly.IsChecked == true || !row.CanLaunch) ? "Fenster öffnen" : "App starten");
-        OpenButton.IsEnabled = row is { CanLaunch: true } || row?.Windows > 0;
-        PinButton.Content = Ui.Text(row?.Pin is null ? "Anpinnen" : "Vom Dock lösen");
+        string pin = Ui.Text(row?.Pin is null ? "Anpinnen" : "Vom Dock lösen");
+        PinButton.Content = row?.Pin is null ? "\uE718" : "\uE77A";
+        PinButton.ToolTip = pin;
+        System.Windows.Automation.AutomationProperties.SetName(PinButton, pin);
         PinButton.IsEnabled = row is not null && row.Key != LocalProgram.Explorer && (row.CanLaunch || row.Pin is not null);
     }
 
@@ -124,11 +125,13 @@ public partial class AppLibrary : UserControl
             TogglePin?.Invoke(row.Pin ?? row.Key);
     }
 
-    private void OpenClicked(object sender, RoutedEventArgs e) => OpenSelection();
-    private void DoubleClickRow(object sender, MouseButtonEventArgs e)
+    private void ResultClicked(object sender, MouseButtonEventArgs e)
     {
-        if (e.OriginalSource is DependencyObject source && ItemsControl.ContainerFromElement(Results, source) is ListBoxItem)
-            OpenSelection();
+        if (e.OriginalSource is not DependencyObject source ||
+            ItemsControl.ContainerFromElement(Results, source) is not ListBoxItem { DataContext: Row row }) return;
+        Results.SelectedItem = row;
+        e.Handled = true;
+        OpenSelection();
     }
 
     private void SearchKey(object sender, KeyEventArgs e)

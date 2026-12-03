@@ -1,5 +1,7 @@
 # Designsystem
 
+0.10.6 bevorzugt gemeinsame Flächen, freistehende Icons bei klaren Aktionen, sichtbaren Tastaturfokus und Höhe nach Inhalt. Schutzbedürftige Interaktionen folgen bewusst einem anderen Schließverhalten als gewöhnliche Details. [Bedienung und Fokus](UX_REFINEMENT_0.10.6.md)
+
 0.10.5 verwendet bei Controls mit eigenem Tastaturfokus keine zusätzliche WPF-Standardmarkierung. Tastaturfokus erscheint im jeweiligen Template. Schnellaktionen, aktive Informationen und Details besitzen unterschiedliche visuelle Gewichtung. [Interaktion](INTERACTION_STABILITY.md)
 
 ## 0.10.4 · Bühne und gemeinsame Controls

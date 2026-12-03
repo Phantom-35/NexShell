@@ -15,6 +15,15 @@ internal sealed class DockWorkspace(Action openSettings, Action<AppSettings> sav
     private DockWindow? _window;
     private AppLibrary? _library;
     private AppSettings _settings = new();
+    private bool _focusHidden;
+
+    internal void SetFocusHidden(bool hidden)
+    {
+        if (_focusHidden == hidden) return;
+        _focusHidden = hidden;
+        if (hidden) _window?.DismissLibrary();
+        Render();
+    }
     private TrackedWindow[] _windows = [];
     private PixelRect? _fullscreen;
     private Display? _display;
@@ -191,7 +200,8 @@ internal sealed class DockWorkspace(Action openSettings, Action<AppSettings> sav
         if ((_settings.ShowDock || _library is not null) && _display is { } display)
         {
             _window ??= CreateDock();
-            bool hide = _library is null && _settings.DockHideInFullscreen && _fullscreen is { } area && OverlayPlacement.ContainsCenter(area, display.WorkArea);
+            bool hide = _library is null && (_focusHidden || _settings.DockHideInFullscreen &&
+                _fullscreen is { } area && OverlayPlacement.ContainsCenter(area, display.WorkArea));
             var presentation = _library is not null && !_settings.ShowDock ? _settings with { ShowDock = true } : _settings;
             try { _window.Update(display, presentation, entries, _animate, hide, Icons, reloadIcons); }
             catch (System.ComponentModel.Win32Exception ex)

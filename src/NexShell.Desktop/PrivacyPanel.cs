@@ -37,6 +37,7 @@ internal sealed class PrivacyPanel : UserControl, IDisposable
     private string[]? _shownScenes, _shownInputs;
     public event Action? LayoutChanged;
     public int PreferredHeight => _page switch { 1 => _preview.Visibility == Visibility.Visible ? 303 : 151, 2 => _connectedLayout ? 383 : 150, 3 => 289, _ => 168 };
+    internal bool ProtectOutsideDismiss => _allow.Visibility == Visibility.Visible;
 
     public PrivacyPanel(PrivacyWorkspace work, Action close)
     {

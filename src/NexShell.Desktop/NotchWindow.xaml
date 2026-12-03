@@ -63,6 +63,8 @@
                         <RowDefinition x:Name="HeaderRow" Height="46" />
                         <RowDefinition Height="Auto" /><RowDefinition Height="*" />
                     </Grid.RowDefinitions>
+                    <Border x:Name="AlbumAtmosphere" Grid.RowSpan="3" IsHitTestVisible="False"
+                            Visibility="Collapsed" CornerRadius="21"/>
                     <Button x:Name="Toggle" Click="ToggleClicked" Padding="12,0,13,0" Background="Transparent"
                             BorderThickness="0" HorizontalContentAlignment="Stretch"
                             AutomationProperties.Name="{DynamicResource Ui.ExpandNotch}">
@@ -113,7 +115,7 @@
                             Margin="12,0,0,1" HorizontalAlignment="Left" CornerRadius="1" IsHitTestVisible="False"
                             Background="{DynamicResource Accent}" />
                     <Border Grid.Row="1" x:Name="NavigationStrip" Visibility="Collapsed" Height="44" Margin="13,0,13,0"
-                            Background="{DynamicResource Raised}" CornerRadius="{StaticResource CapsuleRadius}" Padding="3,0">
+                            Padding="3,0">
                         <Grid>
                         <UniformGrid x:Name="QuickLinks" Rows="1" VerticalAlignment="Center">
                             <Button x:Name="QuickMic" Style="{StaticResource IslandQuickAction}" Click="QuickMicClicked" />
@@ -127,7 +129,7 @@
                             <Button x:Name="BackLink" Style="{StaticResource IslandQuickAction}" Click="BackClicked" />
                             <Button x:Name="DetailMoreLink" Style="{StaticResource IslandQuickAction}" Click="MoreClicked" />
                         </UniformGrid>
-                        <UniformGrid x:Name="ModuleLinks" Rows="1" VerticalAlignment="Center">
+                        <UniformGrid x:Name="ModuleLinks" Columns="3" VerticalAlignment="Center">
                             <Button x:Name="HomeLink" Style="{StaticResource DockIconButton}" Height="34" MinHeight="0" Padding="0"
                                     FontFamily="Segoe MDL2 Assets" FontSize="14" Content="&#xE189;" Click="HomeClicked"
                                     AutomationProperties.Name="Dynamic Island" />
@@ -175,6 +177,13 @@
                     </Border>
                     <StackPanel Grid.Row="2" x:Name="Details" Width="406" HorizontalAlignment="Center" VerticalAlignment="Top"
                                 Visibility="Collapsed" Opacity="0">
+                        <DockPanel x:Name="FocusMoment" Height="48" Visibility="Collapsed">
+                            <Button x:Name="FocusDetails" DockPanel.Dock="Right" Style="{StaticResource DockIconButton}" Width="36"
+                                    FontFamily="Segoe MDL2 Assets" Content="&#xE916;" Click="WidgetsClicked" Tag="Focus"
+                                    AutomationProperties.Name="{DynamicResource Ui.WidgetText4}"/>
+                            <TextBlock x:Name="FocusMomentLabel" FontSize="20" FontWeight="SemiBold" VerticalAlignment="Center"
+                                       Typography.NumeralAlignment="Tabular"/>
+                        </DockPanel>
                         <Border x:Name="DropZone" Visibility="Collapsed" Height="69" Margin="0,8,0,0" CornerRadius="11"
                                 Background="{DynamicResource AccentFill}" BorderBrush="{DynamicResource Accent}" BorderThickness="1">
                             <TextBlock Text="{DynamicResource Ui.DropFilesHere}" Foreground="{DynamicResource Accent}"
@@ -187,7 +196,7 @@
                                 <TextBlock x:Name="ExpandedTime" FontSize="28" FontWeight="SemiBold" Typography.NumeralAlignment="Tabular" />
                                 <TextBlock x:Name="DateText" Style="{StaticResource SecondaryText}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
                             </StackPanel>
-                            <Button Content="&#xE713;" FontFamily="Segoe MDL2 Assets" Width="36" Height="36"
+                            <Button Style="{StaticResource DockIconButton}" Content="&#xE713;" FontFamily="Segoe MDL2 Assets" Width="36" Height="36"
                                     HorizontalAlignment="Right" VerticalAlignment="Center" Click="SettingsClicked"
                                     AutomationProperties.Name="{DynamicResource Ui.OpenNexShellSettings}" />
                         </Grid>
@@ -223,22 +232,22 @@
                             </Grid>
                             <Grid Height="44">
                                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
-                                    <Button x:Name="Previous" Width="38" Margin="0,0,6,0" FontFamily="Segoe MDL2 Assets" Content="&#xE892;"
+                                    <Button x:Name="Previous" Style="{StaticResource DockIconButton}" Width="38" Margin="0,0,6,0" FontFamily="Segoe MDL2 Assets" Content="&#xE892;"
                                             Click="PreviousClicked" AutomationProperties.Name="{DynamicResource Ui.PreviousTrack}" />
-                                    <Button x:Name="PlayPause" Width="49" Style="{StaticResource AccentButton}" FontFamily="Segoe MDL2 Assets"
+                                    <Button x:Name="PlayPause" Width="49" Style="{StaticResource DockIconButton}" FontSize="21" FontFamily="Segoe MDL2 Assets"
                                             Click="PlayClicked" AutomationProperties.Name="{DynamicResource Ui.StartPlayback}" />
-                                    <Button x:Name="Next" Width="38" Margin="6,0,0,0" FontFamily="Segoe MDL2 Assets" Content="&#xE893;"
+                                    <Button x:Name="Next" Style="{StaticResource DockIconButton}" Width="38" Margin="6,0,0,0" FontFamily="Segoe MDL2 Assets" Content="&#xE893;"
                                             Click="NextClicked" AutomationProperties.Name="{DynamicResource Ui.NextTrack}" />
                                 </StackPanel>
                                 <Button x:Name="SourcePicker" Content="{DynamicResource Ui.Sources}" HorizontalAlignment="Left" VerticalAlignment="Center" Click="SourceClicked"
                                         Visibility="Collapsed" />
-                                <Button HorizontalAlignment="Right" VerticalAlignment="Center" Width="35" Content="&#xE713;"
+                                <Button Style="{StaticResource DockIconButton}" HorizontalAlignment="Right" VerticalAlignment="Center" Width="35" Content="&#xE713;"
                                         FontFamily="Segoe MDL2 Assets" Click="SettingsClicked" AutomationProperties.Name="{DynamicResource Ui.OpenNexShellSettings}" />
                             </Grid>
                         </StackPanel>
                         <Grid x:Name="VolumePanel" Height="40" Visibility="Collapsed">
                             <Grid.ColumnDefinitions><ColumnDefinition Width="42" /><ColumnDefinition Width="*" /><ColumnDefinition Width="44" /></Grid.ColumnDefinitions>
-                            <Button x:Name="Mute" Width="35" Height="31" MinHeight="31" HorizontalAlignment="Left" VerticalAlignment="Center"
+                            <Button x:Name="Mute" Style="{StaticResource DockIconButton}" Width="35" Height="31" MinHeight="31" HorizontalAlignment="Left" VerticalAlignment="Center"
                                     FontFamily="Segoe MDL2 Assets" Click="MuteClicked" AutomationProperties.Name="{DynamicResource Ui.Mute}" />
                             <Slider x:Name="Volume" Grid.Column="1" Minimum="0" Maximum="100" TickFrequency="1" IsMoveToPointEnabled="True"
                                     AutomationProperties.Name="{DynamicResource Ui.SystemVolume}" VerticalAlignment="Center" ValueChanged="VolumeChanged" />

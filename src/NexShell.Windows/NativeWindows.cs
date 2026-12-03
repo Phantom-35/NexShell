@@ -39,6 +39,20 @@ public static class NativeWindows
     }
 
     public static nint ForegroundWindow => GetForegroundWindow();
+    public static bool PointerButtonDown => (GetAsyncKeyState(1) & 0x8000) != 0 ||
+        (GetAsyncKeyState(2) & 0x8000) != 0 || (GetAsyncKeyState(4) & 0x8000) != 0;
+    public static bool PointerOnWindow(nint window) =>
+        GetCursorPos(out var point) && BelongsToWindow(WindowFromPoint(point), window);
+    public static bool BelongsToWindow(nint candidate, nint window) =>
+        candidate != 0 && window != 0 &&
+        (candidate == window || GetAncestor(candidate, 2) == window || GetAncestor(candidate, 3) == window);
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct PointerPoint { public int X, Y; }
+    [DllImport("user32.dll")] private static extern short GetAsyncKeyState(int key);
+    [DllImport("user32.dll")] private static extern bool GetCursorPos(out PointerPoint point);
+    [DllImport("user32.dll")] private static extern nint WindowFromPoint(PointerPoint point);
+    [DllImport("user32.dll")] private static extern nint GetAncestor(nint window, uint flags);
 
     public static void RestoreForeground(nint overlay, nint previous)
     {

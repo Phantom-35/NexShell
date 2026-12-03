@@ -9,6 +9,8 @@
 
 ## Verbindliche Oberflächenregeln
 
+- Bevorzuge eine gemeinsame Oberfläche, freistehende Icons bei klaren Aktionen, sichtbaren Tastaturfokus und Höhe nach Inhalt. Prüfe neue und geänderte Module im echten Desktop sowie auf wiederkehrende UX-Probleme. [Interaktion und Fokus](docs/UX_REFINEMENT_0.10.6.md)
+
 - Unterscheide direkte Schnellaktionen, laufende Aktivitäten und komplexere Detailmodule. Dock-Klickflächen bleiben unabhängig von Icon-Animationen. [Interaktionsbericht](docs/INTERACTION_STABILITY.md)
 
 - Neue UI verwendet die gemeinsamen Rollen, Controls und Bewegungsregeln des [Design Overhauls](docs/DESIGN_OVERHAUL.md). Atmosphärische Motive gehören ins Settings Center. Native Windows-Integration und lesbare Kontrastalternativen bleiben Teil der Gestaltung.

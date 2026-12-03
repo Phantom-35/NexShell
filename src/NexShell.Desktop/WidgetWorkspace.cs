@@ -41,6 +41,8 @@ internal sealed class WidgetWorkspace : IDisposable
     public string? CalendarMessage { get; private set; }
     public bool TimerActive => _open && Options.Shows(WidgetView.Focus) && _focus.Active;
     public bool TimerRunning => _focus.Running;
+    public bool InFocus => TimerActive && TimerRunning && TimerPhase == FocusPhase.Focus;
+    public bool HideDockInFocus => InFocus && Options.HideDockDuringFocus;
     public FocusPhase TimerPhase => _focus.Phase;
     public int TimerSeconds => _focus.Remaining(NativeWindows.ElapsedMilliseconds);
     public double Progress => _focus.TotalSeconds > 0 ? 1 - TimerSeconds / (double)_focus.TotalSeconds : 0;

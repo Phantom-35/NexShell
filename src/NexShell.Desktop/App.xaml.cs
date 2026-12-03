@@ -94,6 +94,7 @@ public partial class App : Application
             _notch = new NotchWorkspace(Dispatcher, OpenSettings, ReportAction, _productivity, _widgets, _phone, _gaming, _privacy);
             _notch.ControlsChanged += (media, count) => _settingsWindow?.UpdateMediaControls(media, count);
             _dock = new DockWorkspace(OpenSettings, Change, ReportAction);
+            _widgets.TimerChanged += RefreshFocusDock;
             _dock.CatalogChanged += Render;
             _dock.FullscreenChanged += _notch.FullscreenChanged;
             _dock.FullscreenChanged += _ =>
@@ -172,6 +173,7 @@ public partial class App : Application
         _tray?.SetLanguage(Ui.German);
 
         _productivity?.Update(_settings);
+        RefreshFocusDock();
         _dock?.Update(_settings, dock, notch is not null, animate);
         _notch?.Update(_settings, notch, dock, animate, _dock?.Fullscreen, _dock?.Catalog ?? []);
         UpdateShortcuts();
@@ -180,6 +182,8 @@ public partial class App : Application
             _settingsWindow?.UpdateMediaControls(selection.Item, selection.Count);
         ReportStatus();
     }
+
+    private void RefreshFocusDock() => _dock?.SetFocusHidden(_widgets?.HideDockInFocus == true);
 
     private void OpenSettings()
     {

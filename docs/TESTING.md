@@ -1,5 +1,9 @@
 # Tests und Messungen
 
+## 0.10.6 · Desktop und Fokus
+
+Windows 11 x64. Mit neutralem Vorschauprofil geprüft: konstante Dock-Geometrie beim Überfahren von sechs Slot-Positionen, App-Suche und Escape, Klick auf das Dock-Zahnrad, Gaming und Fokus, Dock beim Fokusstart ausgeblendet und nach Pause wieder sichtbar, Schließen der Weltuhr durch Außenklick, Wechsel zwischen Weltuhr, Dateiablage und Aufgaben sowie Quick Note. Screenshots zeigen Suche, Fokus und Notizeditor. Die reale Windows-Wiedergabe wurde bei dieser Probe nicht gestartet. Mikrofon, WLAN-Namensabfrage und Bluetooth-Hardware wurden nicht bedient.
+
 ## 0.10.5 · Interaktion und Stabilität
 
 Windows 11 x64 Build 26300. Release-Build mit 0 Warnungen und 0 Fehlern. Alle 74 Prüfungen bestanden, einschließlich zusätzlicher Fälle für Paketname/-quelle, Kanal, Größe und Digest. Mit neutralem Vorschauprofil waren im Windows-Desktop die Dock-Fenstergrenzen bei zwölf Zeigerbewegungen konstant. Die Suche blieb bei verlassenem Panel an ihrer Position geöffnet. Ein tatsächlicher Klick auf das Zahnrad in der Schnellsteuerung öffnete das Settings Center. Gaming und Fokus wurden direkt in der Island umgeschaltet. Weltuhr, Dateiablage, Aufgaben und Quick Note wurden über die integrierte Navigation geöffnet und als Fensterausschnitte geprüft. Kein Schreibzugriff auf persönliche Produktivitätsdaten.

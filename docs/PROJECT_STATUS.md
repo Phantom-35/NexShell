@@ -1,5 +1,7 @@
 # Projektstatus
 
+**3. Dezember 2026 · 0.10.6.** Beta mit Außenklick für gewöhnliche Overlay-Ansichten, kompakten Schnellsteuerungen, Fokusphase mit optional ausgeblendetem Dock und Albumtönung. [Entwicklungsbericht](UX_REFINEMENT_0.10.6.md)
+
 **3. Dezember 2026 · 0.10.5.** Als stabiles [GitHub-Release](https://github.com/Phantom-35/NexShell/releases/tag/0.10.5) veröffentlicht. Das Interaktionspaket enthält stabile Dock-Klickflächen, fest bemessene App-Suche, Island-Schnellaktionen und die eingebaute Installation für nachfolgende signierte Updates. Setup aus Commit `2903c8f`. Öffentlicher Release-Endpunkt und Paketsignatur sind geprüft. [Entwicklungsbericht](INTERACTION_STABILITY.md) · [Vertrauensmodell](UPDATE_SYSTEM.md)
 
 **3. Dezember 2026.** 0.10.4 ist als stabiles GitHub-Release zur visuellen Nutzerabnahme veröffentlicht. Der öffentliche Update-Endpunkt meldet das Windows-x64-Setup und dessen SHA-256-Prüfsumme. Auf 0.10.3 folgen eine eigene Settings-Bühne, Live-Größenvorschauen, übergreifende Controls und ein optionaler Kopierhinweis ohne Inhalte. [Design Overhaul](DESIGN_OVERHAUL.md) · [Release](https://github.com/Phantom-35/NexShell/releases/tag/0.10.4)

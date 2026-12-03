@@ -60,6 +60,7 @@ using NexShell.Core;
     ("Focus actions and delayed completion use monotonic deadlines exactly once", FocusTiming),
     ("Focus restart restores remaining time and handles clock skew and phase changes", FocusRecovery),
     ("Focus completion and media share the Island without disrupting drag or hiding", WidgetNotch),
+    ("Focus quiet mode hides routine notices while retaining urgent and pairing notices", QuietFocusNotices),
     ("Phone setup defaults to disabled and stays outside design profiles", PhoneTests.Options),
     ("Pairing approval, rejection, expiry, replay, permissions and revocation", PhoneTests.Pairing),
     ("Transfer names, no overwriting, staged data, stream bounds and cancellation", PhoneTests.Transfers),
@@ -1067,6 +1068,21 @@ static void FocusRecovery()
     Equal<FocusPhase?>(FocusPhase.Focus, next.Advance(10801, new() { AutoAdvance = true }));
     Equal(FocusPhase.LongBreak, next.Phase);
     Equal(900, next.Remaining(10801));
+}
+
+static void QuietFocusNotices()
+{
+    var state = new NotchState { QuietFocus = true };
+    state.Notify(NotchNoticeKind.Bluetooth, "Bluetooth", "", 0, 1000);
+    state.Notify(NotchNoticeKind.Clipboard, "Clipboard", "", 0, 1000);
+    Equal<NotchNotice?>(null, state.Present(100, true).Notice);
+    state.Notify(NotchNoticeKind.Phone, "Pairing", "", 100, 1000);
+    state.Notify(NotchNoticeKind.CriticalBattery, "Battery", "", 100, 300);
+    Equal(NotchNoticeKind.CriticalBattery, state.Present(200, true).Notice?.Kind);
+    Equal(NotchNoticeKind.Phone, state.Present(400, true).Notice?.Kind);
+    state.Clear(NotchNoticeKind.Phone);
+    state.QuietFocus = false;
+    Equal(NotchNoticeKind.Bluetooth, state.Present(450, true).Notice?.Kind);
 }
 
 static void WidgetNotch()

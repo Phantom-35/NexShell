@@ -7,6 +7,7 @@ using System.Windows.Controls.Primitives;
 using System.Windows.Threading;
 using NexShell.Core;
 using NexShell.Windows;
+using Windows.Networking.Connectivity;
 
 namespace NexShell.Desktop;
 
@@ -39,7 +40,7 @@ internal sealed class DockUtilities : UserControl, IDisposable
         _position = position;
         var root = new StackPanel();
         var heading = new DockPanel { Margin = new Thickness(0, 0, 0, 7) };
-        var settings = Button("NexShell-Einstellungen", _openSettings, "⚙");
+        var settings = Icon("NexShell-Einstellungen", "\uE713", _openSettings);
         DockPanel.SetDock(settings, Dock.Right);
         heading.Children.Add(settings);
         heading.Children.Add(new TextBlock
@@ -48,17 +49,15 @@ internal sealed class DockUtilities : UserControl, IDisposable
             VerticalAlignment = VerticalAlignment.Center
         });
         root.Children.Add(heading);
-        var categories = new UniformGrid { Rows = 1 };
-        foreach (var (page, label) in new[] { (Page.Sound, "Audio"), (Page.Connections, "Verbindungen"), (Page.Display, "Anzeige") })
+        var categories = new UniformGrid { Rows = 1, Margin = new Thickness(0, 1, 0, 8) };
+        foreach (var (page, label, glyph) in new[] { (Page.Sound, "Audio", "\uE767"),
+            (Page.Connections, "Verbindungen", "\uE701"), (Page.Display, "Anzeige", "\uE7F4") })
         {
-            var tab = Button(label, () => ShowPage(page));
+            var tab = Icon(label, glyph, () => ShowPage(page));
             _tabs.Add(tab);
             categories.Children.Add(tab);
         }
-        var rail = new Border { Child = categories, CornerRadius = new CornerRadius(17),
-            Padding = new Thickness(4), Margin = new Thickness(0, 2, 0, 11) };
-        rail.SetResourceReference(Border.BackgroundProperty, "Raised");
-        root.Children.Add(rail);
+        root.Children.Add(categories);
         root.Children.Add(_body);
         Content = new ScrollViewer { Content = root, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled };
         ShowPage(Page.Sound);
@@ -69,8 +68,11 @@ internal sealed class DockUtilities : UserControl, IDisposable
         ReleasePage();
         _page = new();
         var token = _page.Token;
-        foreach (var tab in _tabs) tab.Background = System.Windows.Media.Brushes.Transparent;
-        _tabs[(int)page].SetResourceReference(Control.BackgroundProperty, "AccentFill");
+        for (int i = 0; i < _tabs.Count; i++)
+        {
+            ((TextBlock)_tabs[i].Content).SetResourceReference(TextBlock.ForegroundProperty, i == (int)page ? "Accent" : "Muted");
+            AutomationProperties.SetItemStatus(_tabs[i], i == (int)page ? Ui.Text("aktiv") : "");
+        }
         _body.Children.Clear();
         switch (page)
         {
@@ -86,15 +88,16 @@ internal sealed class DockUtilities : UserControl, IDisposable
         var value = Line("");
         var slider = new Slider { Minimum = 0, Maximum = 100, IsMoveToPointEnabled = true, Margin = new Thickness(0, 5, 0, 6) };
         AutomationProperties.SetName(slider, Ui.Text("Systemlautstärke"));
-        _body.Children.Add(slider);
-        var footer = new WrapPanel();
-        var mute = Button("Stumm", () =>
+        var volume = new DockPanel { Margin = new Thickness(0, 1, 0, 7) };
+        var mute = Icon("Stumm", "\uE767", () =>
         {
             if (_audio?.Read() is { } current) _audio.SetMuted(!current.Muted);
         });
-        footer.Children.Add(mute);
-        footer.Children.Add(Button("Windows-Soundeinstellungen", () => _openSystem(SystemPage.Sound)));
-        _body.Children.Add(footer);
+        DockPanel.SetDock(mute, Dock.Left);
+        volume.Children.Add(mute);
+        volume.Children.Add(slider);
+        _body.Children.Add(volume);
+        _body.Children.Add(Secondary("Windows-Soundeinstellungen", () => _openSystem(SystemPage.Sound)));
         try
         {
             _audio = new SystemAudio(() => Post(token, () => Refresh(rebind: true)), () => Post(token, () => Refresh(rebind: false)));
@@ -119,17 +122,23 @@ internal sealed class DockUtilities : UserControl, IDisposable
             _refreshing = false;
             value.Text = state is null ? Ui.Text("Keine Audioausgabe verfügbar")
                 : Ui.Format("Standardausgabe · {0} %", state.Percent);
-            mute.Content = Ui.Text(state?.Muted == true ? "Ton einschalten" : "Stumm");
-            AutomationProperties.SetName(mute, mute.Content.ToString());
+            ((TextBlock)mute.Content).Text = state?.Muted == true ? "\uE74F" : "\uE767";
+            mute.ToolTip = Ui.Text(state?.Muted == true ? "Ton einschalten" : "Stumm");
+            AutomationProperties.SetName(mute, (string)mute.ToolTip);
         }
     }
 
     private void Connections(CancellationToken token)
     {
         var network = Line(Ui.Text("Netzwerkstatus wird geladen …"));
-        _body.Children.Add(Button("Windows-Netzwerkeinstellungen", () => _openSystem(SystemPage.Network)));
         var bluetooth = Line(Ui.Text("Bluetooth-Status wird geladen …"));
-        _body.Children.Add(Button("Windows-Bluetooth-Einstellungen", () => _openSystem(SystemPage.Bluetooth)));
+        var devices = new StackPanel();
+        _body.Children.Add(devices);
+        var links = new WrapPanel();
+        links.Children.Add(Secondary("WLAN-Name anzeigen", () => _ = ReadWifiName(token, network)));
+        links.Children.Add(Secondary("Windows-Netzwerkeinstellungen", () => _openSystem(SystemPage.Network)));
+        links.Children.Add(Secondary("Windows-Bluetooth-Einstellungen", () => _openSystem(SystemPage.Bluetooth)));
+        _body.Children.Add(links);
         try
         {
             _bluetooth = new ConnectedBluetooth(action => Post(token, action));
@@ -138,6 +147,9 @@ internal sealed class DockUtilities : UserControl, IDisposable
                 if (!snapshot.Ready || token.IsCancellationRequested) return;
                 bluetooth.Text = snapshot.Devices.Length == 0 ? Ui.Text("Keine verbundenen Bluetooth-Geräte erkannt")
                     : Ui.Format("Bluetooth · {0} verbunden", snapshot.Devices.Length);
+                devices.Children.Clear();
+                foreach (var device in snapshot.Devices.Take(8))
+                    devices.Children.Add(new TextBlock { Text = device.Name, FontSize = 12, Margin = new Thickness(2, 1, 0, 3) });
             };
             _bluetooth.Start();
         }
@@ -160,6 +172,23 @@ internal sealed class DockUtilities : UserControl, IDisposable
         _networkChanged = (_, _) => Post(token, Refresh);
         NetworkChange.NetworkAddressChanged += _networkChanged;
         Refresh();
+    }
+
+    private static async Task ReadWifiName(CancellationToken token, TextBlock output)
+    {
+        string? name;
+        try
+        {
+            name = await Task.Run(() => NetworkInformation.GetConnectionProfiles()
+                .FirstOrDefault(profile => profile.IsWlanConnectionProfile &&
+                    profile.GetNetworkConnectivityLevel() != NetworkConnectivityLevel.None)
+                ?.WlanConnectionProfileDetails?.GetConnectedSsid(), token);
+        }
+        catch (OperationCanceledException) { return; }
+        catch (Exception ex) when (ex is COMException or UnauthorizedAccessException or InvalidOperationException) { name = null; }
+        if (!token.IsCancellationRequested)
+            output.Text = string.IsNullOrWhiteSpace(name) ? Ui.Text("WLAN-Name nicht verfügbar oder von Windows geschützt.")
+                : Ui.Format("WLAN · {0}", new string(name.Where(c => !char.IsControl(c)).Take(64).ToArray()));
     }
 
     private async Task ReadNetwork(CancellationToken token, TextBlock output)
@@ -188,7 +217,7 @@ internal sealed class DockUtilities : UserControl, IDisposable
         if (SystemPower.Read() is { Percent: int percent } battery)
             Line(Ui.Format(battery.Charging ? "Akku · {0} % · lädt" : "Akku · {0} %", percent));
         var brightness = Line(Ui.Text("Helligkeit wird geprüft …"));
-        _body.Children.Add(Button("Windows-Anzeigeeinstellungen", () => _openSystem(SystemPage.Display)));
+        _body.Children.Add(Secondary("Windows-Anzeigeeinstellungen", () => _openSystem(SystemPage.Display)));
         BrightnessStatus? state;
         try { state = await InternalBrightness.ReadAsync(_display.Id, token); }
         catch (OperationCanceledException) { return; }
@@ -240,10 +269,21 @@ internal sealed class DockUtilities : UserControl, IDisposable
         return line;
     }
 
-    private static Button Button(string label, Action action, string? content = null)
+    private Button Icon(string label, string glyph, Action action)
     {
-        var button = new Button { Content = content ?? Ui.Text(label), MinHeight = 28, FontSize = 12,
-            Margin = new Thickness(0, 0, 4, 3), Padding = new Thickness(8, 3, 8, 3), HorizontalAlignment = HorizontalAlignment.Stretch };
+        var button = Secondary(label, action);
+        button.MinWidth = 31;
+        button.Content = new TextBlock { Text = glyph, FontFamily = new System.Windows.Media.FontFamily("Segoe MDL2 Assets"),
+            FontSize = 16, HorizontalAlignment = HorizontalAlignment.Center };
+        button.ToolTip = Ui.Text(label);
+        return button;
+    }
+
+    private static Button Secondary(string label, Action action)
+    {
+        var button = new Button { Content = Ui.Text(label), MinHeight = 28, FontSize = 12,
+            Margin = new Thickness(0, 0, 4, 3), Padding = new Thickness(6, 3, 6, 3) };
+        button.SetResourceReference(StyleProperty, "DockIconButton");
         AutomationProperties.SetName(button, Ui.Text(label));
         button.Click += (_, _) => action();
         return button;

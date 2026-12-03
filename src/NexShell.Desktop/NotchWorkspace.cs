@@ -21,6 +21,7 @@ internal sealed class NotchWorkspace : IDisposable
     private bool _phoneActive;
     private bool _phonePairing;
     private bool _timerActive;
+    private bool _focusRunning;
     private readonly DispatcherTimer _expiry = new(DispatcherPriority.Background);
     private readonly DispatcherTimer _volumeWrite = new(DispatcherPriority.Input) { Interval = TimeSpan.FromMilliseconds(55) };
     private readonly NotchState _state = new();
@@ -138,7 +139,7 @@ internal sealed class NotchWorkspace : IDisposable
     }
 
     private bool Enabled => !_disposed && _settings.ShowNotch && _display is not null;
-    private bool DockHasSystemControls => _settings.ShowDock && _settings.Customization.Dock.ShowSystem && _dockDisplay is { } display
+    private bool DockHasSystemControls => !_widgets.HideDockInFocus && _settings.ShowDock && _settings.Customization.Dock.ShowSystem && _dockDisplay is { } display
         && !(_settings.DockHideInFullscreen && _fullscreen is { } area && OverlayPlacement.ContainsCenter(area, display.WorkArea));
 
     private NotchWindow CreateWindow()
@@ -146,12 +147,17 @@ internal sealed class NotchWorkspace : IDisposable
         var window = new NotchWindow();
         window.OpenSettings += _openSettings;
         window.ToggleRequested += ToggleExpanded;
+        window.OutsideDismissed += explicitRequest =>
+        {
+            if (_pinned && !explicitRequest) return;
+            _pinned = false;
+            _hovered = false;
+            Render();
+        };
         window.HoverChanged += hovered =>
         {
             if (!hovered && _hovered && !_settings.NotchAutoCollapse) _pinned = true;
             _hovered = hovered;
-            if (!hovered && (window.GamingOpen || window.PrivacyOpen && _settings.NotchAutoCollapse) && !_state.FileDrag) window.DismissModule();
-            if (!hovered && window.PhoneOpen && !_phone.Pairing && !window.IsKeyboardFocusWithin) window.DismissModule();
             Render();
         };
         window.ModuleLayoutChanged += Render;
@@ -303,10 +309,13 @@ internal sealed class NotchWorkspace : IDisposable
 
     private void OnTimerChanged()
     {
-        if (_timerActive == _widgets.TimerActive) _window?.PaintTimer(_widgets);
+        bool quiet = _widgets.InFocus && _widgets.Options.QuietFocus;
+        if (_timerActive == _widgets.TimerActive && _state.QuietFocus == quiet && _focusRunning == _widgets.InFocus) _window?.PaintTimer(_widgets);
         else
         {
             _timerActive = _widgets.TimerActive;
+            _focusRunning = _widgets.InFocus;
+            _state.QuietFocus = quiet;
             Render();
         }
     }
@@ -733,6 +742,7 @@ internal sealed class NotchWorkspace : IDisposable
             return;
 
         long now = Environment.TickCount64;
+        _state.QuietFocus = _widgets.InFocus && _widgets.Options.QuietFocus;
         _state.Expanded = IslandLayout.IsExpanded(_hovered, _pinned, _window.HasModule,
             _settings.NotchOpenOnHover);
         var presentation = _state.Present(now, _settings.NotchAutomaticMedia);
@@ -748,8 +758,7 @@ internal sealed class NotchWorkspace : IDisposable
             bool dockSharesDisplay = dockControls && _dockDisplay?.Id == _display.Id;
             _window.Update(_display, _settings, _animate, presentation, _state.Sessions, SourceName,
                 dockControls ? null : _volume, dockControls ? null : _battery,
-                dockSharesDisplay ? null : _brightness, dockControls ? null : _devices, _gaming, _privacy);
-            _window.PaintTimer(_widgets);
+                dockSharesDisplay ? null : _brightness, dockControls ? null : _devices, _gaming, _privacy, _widgets);
             _window.PaintPhone(_phone);
         }
         catch (System.ComponentModel.Win32Exception ex)

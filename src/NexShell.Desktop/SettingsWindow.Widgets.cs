@@ -23,6 +23,8 @@ public partial class SettingsWindow
         Switch(card, "Weltuhr aktivieren", value => value.WorldClock, (options, value) => options with { WorldClock = value });
         Source("Ausgewählte Weltuhren", value => value.Zones.Length > 0 ? Ui.Format("{0} ausgewählt", value.Zones.Length) : null, WidgetView.WorldClock, "Weltuhr öffnen");
         Switch(card, "Fokus-Timer aktivieren", value => value.Focus, (options, value) => options with { Focus = value });
+        Switch(card, "Weniger NexShell-Hinweise im Fokus", value => value.QuietFocus, (options, value) => options with { QuietFocus = value });
+        Switch(card, "Dock während Fokus ausblenden", value => value.HideDockDuringFocus, (options, value) => options with { HideDockDuringFocus = value });
         Duration(card, "Standarddauer Fokus", 180, value => value.FocusMinutes, (options, value) => options with { FocusMinutes = value });
         var advanced = Disclosure(card, "Widget-Optionen");
         Duration(advanced, "Kurze Pause", 60, value => value.ShortMinutes, (options, value) => options with { ShortMinutes = value });

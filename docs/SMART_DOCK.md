@@ -1,5 +1,7 @@
 # Smart Dock · Entwicklungsbericht Phase 2
 
+0.10.6 schließt gewöhnliche Panels bei Fokuswechsel, Außenklick oder Escape im aktiven Panel. Die Suche öffnet Treffer mit einem Klick oder Enter. Lautstärke und Verbindungsstatus nutzen kompakte Systemansichten. [Bedienung und Fokus](UX_REFINEMENT_0.10.6.md)
+
 0.10.5 trennt Klickflächen und Icon-Animation und reserviert den Fenstertitel im Grundzustand. Die App-Suche hält ihre Größe bis zum Schließen. [Interaktion und Stabilität](INTERACTION_STABILITY.md)
 
 **Stand 2026-12-02 · Windows 11 x64**

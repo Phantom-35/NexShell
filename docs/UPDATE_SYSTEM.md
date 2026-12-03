@@ -1,5 +1,7 @@
 # Update-Hinweis
 
+0.10.6 verwendet denselben öffentlichen NexShell-Schlüssel wie 0.10.5. Für Releases mit Beta-Tag muss bei der Suche **Vorabversionen einbeziehen** aktiviert werden. Release-Paket, SHA-256 und abgetrennte Signatur werden zusammen veröffentlicht.
+
 ## 0.10.5 · Integrierter Download
 
 Das Settings Center zeigt installierte und verfügbare Version, Kanal, Datum, Größe und Release-Text. **Herunterladen und installieren** steht für neuere Releases mit Signatur in der regulär installierten App bereit. Fortschritt und Abbruch gehören zur Ansicht. Andere Pakete bleiben als manuelle Downloads verfügbar. Wenn die Vorabversionsliste keinen Treffer enthält, fragt die App zusätzlich die stabile Route ab.

@@ -6,6 +6,8 @@ aliases:
 
 # Integrated Widgets · Phase 6
 
+0.10.6 erweitert die Fokusphase um weniger NexShell-Hinweise und optionales vorübergehendes Ausblenden des Docks. Pausen und Ende stellen die temporäre Dock-Sichtbarkeit wieder her. [Bedienung und Fokus](UX_REFINEMENT_0.10.6.md)
+
 Seit 0.10.5 kann die Schnellaktion den Fokus-Timer starten, pausieren oder fortsetzen. Die Weltuhr misst ihren Inhalt bis zur Obergrenze und stellt Zeiten in einer eigenen Spalte dar. [Interaktion](INTERACTION_STABILITY.md)
 
 **Stand 2026-12-02.** Version 0.6.0 ist für lokale Nutzerabnahme vorbereitet und verwendet das vollständige [Redesign 0.5.1](VISUAL_REDESIGN.md). Die vier Widget-Ansichten teilen die Dynamic Island, ihre Navigation und das neutrale Glasmaterial.
