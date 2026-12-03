@@ -1,6 +1,6 @@
 # NexShell 0.10.4 · Design Overhaul
 
-Stand 3. Dezember 2026. **Status: lokale Nutzerabnahme.** Der Auftrag verwendet 0.10.2. Diese Version und die Startkorrektur 0.10.3 wurden bereits veröffentlicht. 0.10.4 erhält den Upgrade-Pfad und die Korrektur für eingefrorene WPF-Transforms.
+Stand 3. Dezember 2026. **Status: zur Nutzerabnahme veröffentlicht.** Das stabile GitHub-Release 0.10.4 enthält das Windows-x64-Setup aus Commit `8bc5f45`. Es erhält den Upgrade-Pfad und die Korrektur für eingefrorene WPF-Transforms. [Release](https://github.com/Phantom-35/NexShell/releases/tag/0.10.4)
 
 ## Recherche und Entwurf
 
