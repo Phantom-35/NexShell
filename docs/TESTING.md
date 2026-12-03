@@ -6,6 +6,8 @@ Windows 11 x64 Build 26300. Release-Build mit 0 Warnungen und 0 Fehlern. Alle 74
 
 Der integrierte Downloadpfad übertrug das veröffentlichte 0.10.4-Paket real von GitHub. Dateigröße, SHA-256 und Windows-Internetmarkierung waren korrekt. Ein kontrollierter falscher SHA-256 bei realer Übertragung erzeugte keine Setup-Datei und ließ keine Teildatei zurück. Ein vorab abgebrochener Request erzeugte ebenfalls kein Setup. Automatische Installation und Neustart sind mangels unabhängigem Vertrauensanker nicht freigegeben.
 
+Mit separater QA-AppId praktisch geprüft: 0.10.4 installieren, auf 0.10.5 aktualisieren, Settings Center über das Ziel der Startmenü-Verknüpfung starten und die QA-Installation wieder entfernen. Die neutrale Konfiguration und die Einstellungsdatei der regulären Installation blieben bytegleich. Das normale Inno-Paket verwendet denselben 0.10.5-Payload.
+
 Offen sind eine belastbare Frameanalyse, längere Wechselzyklen, echte Mikrofon-Hardware, Store-Icon-Matrix, gemischte DPI, Drag-and-drop, Fensterwechsel/Minimieren und die visuellen Gerätefälle früherer Phasen.
 
 ## 0.10.4 · Design Overhaul
