@@ -1,5 +1,7 @@
 # Projektstatus
 
+**4. Dezember 2026 · 0.10.8 Beta 1.** Glas mit stärkerer Linsenkante und durchlässigerer Mitte, schwarz wählbare Island und integriertes Control Center. [Glas](LIQUID_GLASS_RENDERER.md) · [Control Center](NATIVE_CONTROL_CENTER.md) · [Interaktionsaudit](INTERACTION_QUALITY_AUDIT.md)
+
 **3. Dezember 2026 · 0.10.7 Beta 1.** Aus Commit `5b5227a` auf GitHub veröffentlicht. Die installierte 0.10.6 fand die Beta und bot die direkte Installation an. Download und Paketsignatur waren gültig. Das Upgrade auf 0.10.7 gelang mit Datenerhalt in einer getrennten Windows-Installation. Release-Build und GitHub Actions bestanden mit 78 automatisierten Prüfungen. [Release](https://github.com/Phantom-35/NexShell/releases/tag/0.10.7-beta.1) · [Launcher](INTELLIGENT_LAUNCHER.md) · [Audit](VISUAL_QUALITY_AUDIT.md)
 
 **3. Dezember 2026 · 0.10.6 Beta 1.** Aus Commit `628208c` auf GitHub veröffentlicht. Die Beta enthält Außenklick für gewöhnliche Overlay-Ansichten, kompakte Schnellsteuerungen, Fokusphase mit optional ausgeblendetem Dock und Albumtönung. Release-Build mit 0 Warnungen und 0 Fehlern, 75 von 75 Prüfungen sowie öffentlicher Download und getrenntes Windows-Upgrade geprüft. [Release](https://github.com/Phantom-35/NexShell/releases/tag/0.10.6-beta.1) · [Entwicklungsbericht](UX_REFINEMENT_0.10.6.md) · [Prüfprotokoll](TESTING.md)

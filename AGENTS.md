@@ -9,6 +9,9 @@
 
 ## Verbindliche Oberflächenregeln
 
+- Die allgemeine Oberfläche verwendet freie Aktionen und Apple-inspirierte Bewegung. Das Control Center im Dock übernimmt Windows-Schnellsteuerungslogik als eigene, zusammenhängende NexShell-Oberfläche. Nur bestätigte Systemwerte sind aktiv markiert. [Control Center](docs/NATIVE_CONTROL_CENTER.md)
+- Für Glas zwischen Wallpaper-Brechung, Alpha-Komposition und nativem Backdrop unterscheiden. Capture und Lesezugriff auf fremde Fensterpuffer gehören nicht zum Produktpfad. [Material](docs/LIQUID_GLASS_RENDERER.md)
+
 - Verwende freistehende Icon- und Textaktionen mit festem Hit-Test, eigenständigen Hover-/Pressed-Zuständen und sichtbarem Tastaturfokus. Nutze Zeilenhervorhebungen für Listen und Flächen für funktionale Gruppierung oder bewusst hervorgehobene Aktionen. Prüfe neue gemeinsame Styles am tatsächlichen Desktop. [Visueller Audit](docs/VISUAL_QUALITY_AUDIT.md)
 - NexShell Start bleibt ein Dock-Zustand. App-Empfehlungen lernen lokal nach Opt-in, bleiben während der Nutzung stabil und erlauben Ausschluss und Löschung. [Launcher](docs/INTELLIGENT_LAUNCHER.md) · [Empfehlungen](docs/APP_RECOMMENDATIONS.md)
 

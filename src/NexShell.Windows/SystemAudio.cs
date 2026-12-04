@@ -3,6 +3,8 @@ using NexShell.Core;
 
 namespace NexShell.Windows;
 
+public sealed record AudioOutput(string Id, string Name, bool Default);
+
 public sealed class SystemAudio : IDisposable
 {
     private static readonly Guid EnumeratorClass = new("BCDE0395-E52F-467C-8E3D-C4579291692E");
@@ -86,6 +88,41 @@ public sealed class SystemAudio : IDisposable
     public bool SetVolume(int percent) => !_capture && _endpoint?.SetMasterVolumeLevelScalar(Math.Clamp(percent, 0, 100) / 100f, 0) >= 0;
     public bool SetMuted(bool muted) => _endpoint?.SetMute(muted, 0) >= 0;
 
+    public AudioOutput[] RenderDevices()
+    {
+        if (_disposed || _capture || _devices.EnumAudioEndpoints(0, 1, out var devices) < 0 || devices is null) return [];
+        try
+        {
+            if (devices.GetCount(out uint count) < 0) return [];
+            var result = new List<AudioOutput>();
+            for (uint index = 0; index < Math.Min(count, 64); index++)
+            {
+                if (devices.Item(index, out var device) < 0 || device is null) continue;
+                try
+                {
+                    if (device.GetId(out string id) >= 0 && NameOf(device) is { Length: > 0 } name)
+                        result.Add(new(id, name, StringComparer.OrdinalIgnoreCase.Equals(id, _endpointId)));
+                }
+                finally { Marshal.ReleaseComObject(device); }
+            }
+            return result.OrderByDescending(item => item.Default).ThenBy(item => item.Name, StringComparer.CurrentCultureIgnoreCase).ToArray();
+        }
+        finally { Marshal.ReleaseComObject(devices); }
+    }
+
+    private static string? NameOf(IMMDevice device)
+    {
+        if (device.OpenPropertyStore(0, out var properties) < 0 || properties is null) return null;
+        try
+        {
+            var key = new PropertyKey { Format = new("A45C254E-DF1C-4EFD-8020-67D146A850E0"), Id = 14 };
+            int status = properties.GetValue(in key, out var value);
+            try { return status >= 0 && value.Kind == 31 ? Marshal.PtrToStringUni(value.Pointer) : null; }
+            finally { PropVariantClear(ref value); }
+        }
+        finally { Marshal.ReleaseComObject(properties); }
+    }
+
     private void ReleaseEndpoint()
     {
         if (_endpoint is { } endpoint)
@@ -126,11 +163,34 @@ public sealed class SystemAudio : IDisposable
     }
 
     [StructLayout(LayoutKind.Sequential)] private struct PropertyKey { public Guid Format; public uint Id; }
+    [StructLayout(LayoutKind.Explicit, Size = 24)]
+    private struct PropVariant
+    {
+        [FieldOffset(0)] public ushort Kind;
+        [FieldOffset(8)] public nint Pointer;
+    }
+
+    [DllImport("ole32.dll")] private static extern int PropVariantClear(ref PropVariant value);
+
+    [ComImport, Guid("886D8EEB-8CF2-4446-8D02-CDBA1DBDCF99"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    private interface IPropertyStore
+    {
+        [PreserveSig] int GetCount(out uint count);
+        [PreserveSig] int GetAt(uint index, out PropertyKey key);
+        [PreserveSig] int GetValue(in PropertyKey key, out PropVariant value);
+    }
+
+    [ComImport, Guid("0BD7A1BE-7A1A-44DB-8397-CC5392387B5E"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    private interface IMMDeviceCollection
+    {
+        [PreserveSig] int GetCount(out uint count);
+        [PreserveSig] int Item(uint index, out IMMDevice? device);
+    }
 
     [ComImport, Guid("A95664D2-9614-4F35-A746-DE8DB63617E6"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
     private interface IMMDeviceEnumerator
     {
-        [PreserveSig] int EnumAudioEndpoints(int flow, uint mask, out nint devices);
+        [PreserveSig] int EnumAudioEndpoints(int flow, uint mask, out IMMDeviceCollection? devices);
         [PreserveSig] int GetDefaultAudioEndpoint(int flow, int role, out IMMDevice? device);
         [PreserveSig] int GetDevice([MarshalAs(UnmanagedType.LPWStr)] string id, out IMMDevice device);
         [PreserveSig] int RegisterEndpointNotificationCallback(IMMNotificationClient callback);
@@ -141,7 +201,7 @@ public sealed class SystemAudio : IDisposable
     private interface IMMDevice
     {
         [PreserveSig] int Activate(in Guid id, uint context, nint parameters, [MarshalAs(UnmanagedType.IUnknown)] out object? instance);
-        [PreserveSig] int OpenPropertyStore(uint access, out nint properties);
+        [PreserveSig] int OpenPropertyStore(uint access, out IPropertyStore? properties);
         [PreserveSig] int GetId([MarshalAs(UnmanagedType.LPWStr)] out string id);
     }
 

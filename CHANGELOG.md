@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.10.8 · Liquid Glass und Control Center · Beta
+
+- Geometrieabhängige Glasbrechung mit kräftigerer Hintergrundfarbe, klarer Kante und kurzem Materialübergang.
+- Eigenständige schwarze Island-Grundfläche mit unverändertem bildbasiertem Medienplayer und Vorschau.
+- Größeres Control Center mit geteilten Funkaktionen, eingebetteten Geräte- und Systemansichten sowie gemeinsamen Windows-Audiowerten.
+- Settings-Fokus am Schalter statt auf der ganzen Zeile. Flachere Widget-Links, Auswahllisten, Navigation und Größenwahl.
+
 ## 0.10.7 · NexShell Start · Beta
 
 - Integrierter Dock-Launcher mit A–Z-Übersicht, Tippfehlersuche, Tastaturbedienung und ruhigem Pixel-Scrollen.

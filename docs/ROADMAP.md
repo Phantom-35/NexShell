@@ -1,5 +1,7 @@
 # Roadmap
 
+0.10.8 führt das integrierte Control Center sowie zwei Island-Grundmaterialien zur Nutzerabnahme. Nächste technische Prüfpunkte sind geräteabhängige Funk- und Helligkeitsaktionen, Framezeiten und eine geeignete Live-Backdrop-Quelle ohne Capture. [Material](LIQUID_GLASS_RENDERER.md) · [System-Capabilities](NATIVE_CONTROL_CENTER.md)
+
 0.10.7 Beta 1 liefert NexShell Start im Koexistenzmodus. Eine spätere optionale Taskleisten-Alternative benötigt geprüfte Arbeitsflächenreservierung und einen sicheren Rückweg, vollständige Multi-Monitor- und DPI-Tests sowie Konzepte für Tray und Windows-Benachrichtigungszugriff. [Launcher](INTELLIGENT_LAUNCHER.md)
 
 0.10.5 liefert die [Interaktionsiteration](INTERACTION_STABILITY.md) zur Abnahme. Authentifizierung und Neustart eines automatisch gestarteten Installers sind weitere Schritte. Der lokale Installer bleibt nutzbar.

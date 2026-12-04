@@ -38,6 +38,7 @@ public partial class App : Application
     private bool _ending;
     private bool _dirty;
     private bool _readOnly;
+    private readonly OutputAudio _outputAudio = new();
 
     protected override void OnStartup(StartupEventArgs e)
     {
@@ -91,9 +92,9 @@ public partial class App : Application
             _gaming = new GamingWorkspace(Dispatcher, options => Change(_settings with { Gaming = options }));
             _gaming.ActivityChanged += () => Queue(Render);
             _privacy = new PrivacyWorkspace(Dispatcher, _profile);
-            _notch = new NotchWorkspace(Dispatcher, OpenSettings, ReportAction, _productivity, _widgets, _phone, _gaming, _privacy);
+            _notch = new NotchWorkspace(Dispatcher, OpenSettings, ReportAction, _productivity, _widgets, _phone, _gaming, _privacy, _outputAudio);
             _notch.ControlsChanged += (media, count) => _settingsWindow?.UpdateMediaControls(media, count);
-            _dock = new DockWorkspace(_profile, OpenSettings,
+            _dock = new DockWorkspace(_profile, _outputAudio, OpenSettings,
                 () => { OpenSettings(); _settingsWindow?.ShowLauncherPreferences(); }, Change, ReportAction);
             _widgets.TimerChanged += RefreshFocusDock;
             _dock.CatalogChanged += Render;

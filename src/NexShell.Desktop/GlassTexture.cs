@@ -135,28 +135,46 @@ internal static class GlassTexture
                     || u is >= 0 and <= 1 && v is >= 0 and <= 1);
                 double sx = u * (image?.Width ?? 1);
                 double sy = v * (image?.Height ?? 1);
-                double transmission = !hasTexture ? 0 : (dark ? .12 : .23) + .24 * rim;
-                double highlight = Math.Max(0, light) * (dark ? 60 : 38) + rim * 11;
-                double contact = Math.Min(0, light) * (dark ? 15 : 39);
-                double alpha = Math.Clamp(opacity + rim * 9, 78, 100) / 100;
+                double blue = 0, green = 0, red = 0;
+                if (hasTexture && image is not null)
+                {
+                    blue = Refract(image, sx, sy, dx, dy, drawnWidth, drawnHeight, 0, .07);
+                    green = Refract(image, sx, sy, dx, dy, drawnWidth, drawnHeight, 1, 0);
+                    red = Refract(image, sx, sy, dx, dy, drawnWidth, drawnHeight, 2, -.07);
+                }
+                double lightness = (red * .21 + green * .72 + blue * .07) / 255;
+                double risk = !hasTexture ? .96 : dark ? lightness : 1 - lightness;
+                double alpha = GlassOptics.SurfaceAlpha(opacity, rim, area.Height, risk);
+                double highlight = Math.Max(0, light) * (dark ? 108 : 62);
+                double contact = Math.Min(0, light) * (dark ? 36 : 47);
+                double transmission = hasTexture ? .64 + .28 * rim : 0;
                 int index = (row * width + column) * 4;
-                pixels[index] = Channel(tint.B, 0, .35 * rim);
-                pixels[index + 1] = Channel(tint.G, 1, 0);
-                pixels[index + 2] = Channel(tint.R, 2, -.35 * rim);
+                pixels[index] = Channel(tint.B, blue, 3);
+                pixels[index + 1] = Channel(tint.G, green, 0);
+                pixels[index + 2] = Channel(tint.R, red, -2);
                 pixels[index + 3] = (byte)Math.Round(alpha * 255);
 
-                byte Channel(byte shade, int channel, double dispersion)
+                byte Channel(byte shade, double source, int spectral)
                 {
-                    if (!hasTexture || image is null) return (byte)(Math.Clamp(shade + highlight + contact, 0, 255) * alpha);
-                    double through = (2 * Read(image, sx + dispersion, sy, channel)
-                        + Read(image, sx - 1.15, sy - .85, channel) + Read(image, sx + 1.15, sy + .85, channel)) / 4;
-                    return (byte)(Math.Clamp(shade * (1 - transmission) + through * transmission + highlight + contact, 0, 255) * alpha);
+                    // Modulate exposure while preserving the relationships between color channels.
+                    double exposed = dark ? source * (.43 + .35 * rim) : 255 - (255 - source) * (.39 + .30 * rim);
+                    double value = shade * (1 - transmission) + exposed * transmission;
+                    return (byte)(Math.Clamp(value + highlight + contact + spectral * rim, 0, 255) * alpha);
                 }
             }
         }
         var bitmap = BitmapSource.Create(width, height, 96, 96, PixelFormats.Pbgra32, null, pixels, width * 4);
         bitmap.Freeze();
         return bitmap;
+    }
+
+    private static double Refract(Source image, double x, double y, double dx, double dy,
+        double width, double height, int channel, double dispersion)
+    {
+        double driftX = dispersion * dx * image.Width / width;
+        double driftY = dispersion * dy * image.Height / height;
+        return .84 * Read(image, x + driftX, y + driftY, channel)
+            + .08 * Read(image, x - .85, y - .61, channel) + .08 * Read(image, x + .85, y + .61, channel);
     }
 
     private static double Read(Source source, double x, double y, int channel)

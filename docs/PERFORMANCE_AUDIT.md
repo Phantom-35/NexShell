@@ -1,5 +1,7 @@
 # Performance-Audit
 
+0.10.8 begrenzt die optische Arbeit weiterhin auf die bestehende Geometrie und die begrenzte Texturgröße. Ein kurzes CPU-Sampling-Mikrobenchmark zeigte bei gleicher Rastergeometrie rund 4,5 ms statt 6,4 ms Median. Die Messung erfasst weder DWM noch GPU-Durchsatz. Ein neuer Langzeitvergleich bleibt offen. [Mikrobenchmark und Prototypen](LIQUID_GLASS_RENDERER.md)
+
 0.10.7 virtualisiert App-Zeilen und Buchstabenmarken in derselben Liste. Animiertes Mausrad-Scrollen hängt nur während der kurzen Bewegung am Renderereignis. Bilddekodierung für Medien ist auf eine gleichzeitige Arbeitseinheit und 360 Pixel Kantenlänge begrenzt. Der Übergang hält höchstens zwei dekodierte Cover im Bildhintergrund. Die Desktop-Stichprobe prüfte funktionale Übergänge. Eine vergleichbare CPU-, GPU- und Frametime-Messreihe steht aus. [Launcher](INTELLIGENT_LAUNCHER.md) · [Prüfprotokoll](TESTING.md)
 
 Die Settings-Zeichnung in 0.10.4 besteht aus statischen Geometrien und Verläufen. Seitenwechsel nutzen eine begrenzte WPF-Animation. Die bestehenden Overlay-Caches ändern sich dadurch nicht. Der Testbericht trennt Startstichproben von längeren Messreihen. [Design Overhaul](DESIGN_OVERHAUL.md) · [Tests](TESTING.md)

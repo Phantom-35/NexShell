@@ -53,6 +53,8 @@ using NexShell.Core;
     ("Island hover immediately reverses and explicit views stay open", IslandInteraction),
     ("Dock distance magnification is smooth and packs without overlap", DockLens),
     ("Glass bevel bends light at edges and retains a calm center", GlassBevel),
+    ("Glass thickness and optical alpha adapt without darkening the whole surface", GlassThickness),
+    ("Black Island material round-trips independently of the Dock and preserves advanced glass settings", IslandMaterial),
     ("Version 5 receives neutral defaults while custom data and profiles survive", RedesignMigration),
     ("Schema 6 keeps glass settings and local widget options stay outside profiles", WidgetMigration),
     ("Weather parses temperatures, forecast intervals and optional rain", WeatherForecast),
@@ -904,6 +906,39 @@ static void GlassBevel()
     Equal(true, edge.Light > 0 && bottom.Light < 0);
     Equal(true, GlassOptics.Distance(0, 0, 200, 80, 19) > 0);
 }
+
+static void GlassThickness()
+{
+    var compact = GlassOptics.Bevel(100, 8, 200, 46, 22);
+    var expanded = GlassOptics.Bevel(100, 8, 200, 220, 22);
+    Equal(true, expanded.Rim > compact.Rim && Math.Abs(expanded.Y) > Math.Abs(compact.Y));
+    double center = GlassOptics.SurfaceAlpha(88, 0, 46);
+    Equal(true, center is > .52 and < .68);
+    Equal(true, GlassOptics.SurfaceAlpha(88, 1, 46) > center);
+    Equal(true, GlassOptics.SurfaceAlpha(88, 0, 220) > center);
+    Equal(true, GlassOptics.SurfaceAlpha(88, 0, 46, 1) > GlassOptics.SurfaceAlpha(88, 0, 46, 0));
+}
+
+static void IslandMaterial() => WithStore((folder, store) =>
+{
+    File.WriteAllText(Path.Combine(folder, "settings.json"), """
+        {"version":11,"customization":{"notch":{"surface":{"material":"Glass","background":"#182838","radius":27}}}}
+        """);
+    var previous = store.Load().Value;
+    Equal(false, previous.Customization.Notch.BlackMaterial);
+    var notch = previous.Customization.Notch with { BlackMaterial = true };
+    var next = previous with { Customization = previous.Customization with { Notch = notch } };
+    store.Save(next);
+    var loaded = store.Load().Value;
+    var effective = loaded.Customization.Notch.EffectiveSurface;
+    Equal("#000000", effective.Background);
+    Equal(100, effective.Opacity);
+    Equal(0, effective.BorderWidth);
+    Equal(27, effective.Radius);
+    Equal(SurfaceMaterial.Glass, loaded.Customization.Dock.Surface.Material);
+    Equal("#182838", (loaded.Customization.Notch with { BlackMaterial = false }).EffectiveSurface.Background);
+    Equal(false, File.ReadAllText(Path.Combine(folder, "settings.json")).Contains("effectiveSurface", StringComparison.OrdinalIgnoreCase));
+});
 
 static void RedesignMigration() => WithStore((folder, store) =>
 {

@@ -1,5 +1,17 @@
 # Tests und Messungen
 
+## 0.10.8 · Glas, Control Center und Interaktion
+
+Windows 11 x64 Build 26300. Release-Build mit 0 Warnungen und 0 Fehlern. 80 automatisierte Prüfungen einschließlich Glasdichte, kompakter und erweiterter Linse, Konfigurationsmigration sowie unabhängig gespeichertem iPhone-Black-Modus.
+
+Mit neutralem Vorschauprofil im Windows-Desktop geprüft: Control Center, zwei echte aktive Audioausgänge mit markiertem Standardgerät, Bluetooth-Funkstatus und Detailseite, fehlender WLAN-Funkpfad, Rücknavigation und Escape, Barrierefreiheitsansicht, Anzeigezielwahl auf zwei Bildschirmen, manueller Wechsel zu Schwarz sowie Maus- und Tastaturinteraktion an einem Settings-Schalter. Die Audioeinstellungen wurden nur gelesen. Funk, Barrierefreiheit und Hardwarehelligkeit wurden während dieser Prüfung nicht umgeschaltet.
+
+Mit eigener stummer Browser-Mediensitzung wurden in der schwarzen Island zwei unterschiedliche echte Cover, Quellenwahl, vorheriger und nächster Titel sowie ein Sprung auf Sekunde 60 geprüft. Windows lieferte für ein Medium ohne eigenes Cover das Browserlogo. Das dient als gemeldeter Quelleneingang. Die Glashülle sowie der Schwarzmodus wurden visuell mit neutralen Vergleichsdaten geprüft.
+
+Die kurze Prozessstichprobe mit Settings und beiden Overlays lag bei 191,0 MiB Working Set und 130,3 MiB Private Bytes vor dem Öffnen, bei 204,9/146,2 MiB mit offenem Control Center und bei 236,3/197,9 MiB nach mehreren Ansichtswechseln und der Settings-Vorschau. Das sind Zustände innerhalb einer einzelnen Bedienfolge, keine Leckaussage. Nicht verifiziert sind Langzeitverhalten, GPU-Framezeiten, gemischte DPI, WLAN-Verbindungswechsel und DDC/CI-Schreibvorgänge.
+
+Der Vergleich am neutralen Raster und DWM-Attributversuch sind separat dokumentiert. Win+A ließ sich in der Desktop-Sitzung auslösen, der transiente Windows-Systemhost war für die gezielte Fensterinspektion nicht adressierbar. Der Layoutvergleich verwendet die Benutzerreferenz und die dokumentierte Windows-Bedienlogik. [Render- und Prototypbericht](LIQUID_GLASS_RENDERER.md) · [Control Center](NATIVE_CONTROL_CENTER.md)
+
 ## 0.10.7 · Launcher und Medien
 
 Windows 11 x64 Build 26300. Der Release-Build hatte 0 Warnungen und 0 Fehler. 78 von 78 automatisierten Prüfungen bestanden, darunter benannte, abgekürzte und fehlertolerante Suche, zeitabhängige Rangfolge, erlernte Übergänge, ausgeschlossene oder entfernte Apps, begrenzte Historie und Löschung. Die Rangfolgenprüfung verwendete kontrollierte lokale Testdaten.

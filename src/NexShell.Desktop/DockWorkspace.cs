@@ -5,7 +5,7 @@ using NexShell.Windows;
 
 namespace NexShell.Desktop;
 
-internal sealed class DockWorkspace(string profile, Action openSettings, Action openLauncherSettings,
+internal sealed class DockWorkspace(string profile, OutputAudio outputAudio, Action openSettings, Action openLauncherSettings,
     Action<AppSettings> save, Action<string, Exception?> report) : IDisposable
 {
     private readonly LauncherLearning _learning = new(profile, () => report("Launcher-Nutzungsdaten sind nicht verfügbar.", null));
@@ -238,7 +238,7 @@ internal sealed class DockWorkspace(string profile, Action openSettings, Action 
 
     private DockWindow CreateDock()
     {
-        var window = new DockWindow();
+        var window = new DockWindow(outputAudio);
         window.OpenLibrary += ShowLibrary;
         window.LibraryClosed += library =>
         {

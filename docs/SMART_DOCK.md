@@ -1,5 +1,7 @@
 # Smart Dock · Entwicklungsbericht Phase 2
 
+0.10.8 ersetzt die verstreuten Systemaktionen durch ein eingebettetes Control Center. Die Bedienlogik orientiert sich an den Windows-Schnelleinstellungen. Die übrigen Dock-Ansichten folgen dem NexShell-Design. [Funktionsmatrix und technische Grenzen](NATIVE_CONTROL_CENTER.md)
+
 0.10.7 erweitert die Suche zu **NexShell Start** im bestehenden Dock. Einstieg über das Raster, den Infobereich, das Settings Center oder das Suchkürzel. Geöffnete Ansichten zeigen Vorschläge, die Übersicht A–Z und laufende oder angeheftete Apps als Filter. Rechtsklick und die Kontextmenütaste öffnen integrierte Aktionen. Das kompakte Dock behält Abmessungen, Material und Magnification. [Launcher](INTELLIGENT_LAUNCHER.md)
 
 0.10.6 schließt gewöhnliche Panels bei Fokuswechsel, Außenklick oder Escape im aktiven Panel. Die Suche öffnet Treffer mit einem Klick oder Enter. Lautstärke und Verbindungsstatus nutzen kompakte Systemansichten. [Bedienung und Fokus](UX_REFINEMENT_0.10.6.md)

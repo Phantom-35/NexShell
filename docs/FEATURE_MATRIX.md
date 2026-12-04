@@ -1,5 +1,7 @@
 # Feature-Matrix
 
+0.10.8 ergänzt optisch stärkeres Wallpaper-Glas und deckendes Schwarz. Das Control Center integriert verfügbare lokale Funk-, Audio-, Helligkeits- und Barrierefreiheitsfunktionen. Der Entwicklungsbericht führt dokumentierte APIs, fehlende Hardware und Windows-Übergaben auf. [Rendergrenzen](LIQUID_GLASS_RENDERER.md) · [System-Capabilities](NATIVE_CONTROL_CENTER.md)
+
 0.10.7 Beta 1 enthält einen größeren Dock-Launcher mit A–Z, toleranter App-Suche, lokalem Lernmodell nach Opt-in und virtueller Liste. Medienansichten nutzen tatsächliche Cover, sofern Windows sie liefert. [Launcher](INTELLIGENT_LAUNCHER.md) · [Oberflächen-Audit](VISUAL_QUALITY_AUDIT.md)
 
 0.10.5 bietet Dock-Panels mit stabiler Geometrie, Island-Schnellaktionen und verifizierte Downloads. Die vertrauensbasierte automatische Installation bleibt offen. [Umfang und Ergebnisse](INTERACTION_STABILITY.md)

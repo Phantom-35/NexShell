@@ -4,6 +4,8 @@ NexShell läuft als Standardbenutzer und bleibt innerhalb dokumentierter Windows
 
 ## Lokale Anwendung
 
+0.10.8 bricht ausschließlich lokal gelesene Wallpaper-Pixel. Live-Transparenz ist Windows-Komposition. Das Control Center fragt WLAN-Listen explizit ab und nutzt vorhandene Windows-Profile. Es speichert keine Netzwerknamen, Gerätezustände, Zugangsdaten oder Captures. Hardware- und Systemänderungen brauchen eine konkrete Nutzeraktion in der geöffneten Oberfläche. [Glas](LIQUID_GLASS_RENDERER.md) · [Control Center](NATIVE_CONTROL_CENTER.md)
+
 NexShell Start erfasst für Vorschläge nach Opt-in bestätigte App-Wechsel. App-Schlüssel und Zeitpunkte liegen begrenzt und mit Benutzer-DPAPI geschützt im lokalen Launcher-Speicher. Suchtexte, Titel und Inhalte sind aus Lernspeicher, Logs und Profilen ausgeschlossen. Die Suche startet nur zulässige katalogisierte Apps oder bestehende Pins. [Datenmodell und Löschung](APP_RECOMMENDATIONS.md)
 
 Der Update-Download in 0.10.5 verlangt die erwartete Paketadresse, Länge und SHA-256 und speichert das Ergebnis mit Internet-Herkunftsmarkierung. Die Installation aus der App benötigt zusätzlich eine gültige abgetrennte RSA-PSS-Signatur für Tag und Paket. Der öffentliche Vertrauensanker ist in der App eingebettet. [Updates](UPDATE_SYSTEM.md)

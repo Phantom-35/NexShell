@@ -42,6 +42,7 @@ public partial class DockWindow : OverlayWindow
     private bool _reloadAfterInteraction;
     private Point? _dragStart;
     private DockUtilities? _utilities;
+    private readonly OutputAudio _outputAudio;
     private AppLibrary? _libraryPanel;
     private Button? _searchButton;
     private Button? _overflowButton;
@@ -72,8 +73,9 @@ public partial class DockWindow : OverlayWindow
     internal event Action<SystemPage>? OpenSystemPage;
     internal event Action<string>? Report;
 
-    public DockWindow()
+    internal DockWindow(OutputAudio outputAudio)
     {
+        _outputAudio = outputAudio;
         InitializeComponent();
         _reveal.Tick += (_, _) =>
         {
@@ -130,6 +132,7 @@ public partial class DockWindow : OverlayWindow
         _display = display;
         _settings = settings;
         _animate = animate;
+        _chrome.TransitionMs = _inlineChrome.TransitionMs = animate ? Theme.Motion(settings, 115) : 0;
         _suspended = fullscreen;
         _entries = entries;
         _icons = icons;
@@ -143,7 +146,7 @@ public partial class DockWindow : OverlayWindow
 
         var dock = settings.Customization.Dock;
         _chrome.Apply(Surface, dock.Surface);
-        if (InlinePanel.Visibility == Visibility.Visible) _inlineChrome.Apply(InlinePanel, dock.Surface);
+        if (InlinePanel.Visibility == Visibility.Visible) _inlineChrome.Apply(InlinePanel, InlineMaterial);
         if (_collapse.Interval.TotalMilliseconds != dock.CollapseDelay)
             _collapse.Interval = TimeSpan.FromMilliseconds(dock.CollapseDelay);
         var candidates = entries.Where(entry => dock.ShowRunning || entry.Pin is not null || entry.Key == LocalProgram.Explorer).ToArray();
@@ -234,11 +237,11 @@ public partial class DockWindow : OverlayWindow
         var dpiScale = VisualTreeHelper.GetDpi(this).DpiScaleX;
         double available = _display.WorkArea.Width / (dpiScale * scale);
         bool library = _libraryPanel is not null;
-        InlinePanel.MaxWidth = Math.Min(library ? 616 : 420, Math.Max(100, available - 16));
-        InlinePanel.MaxHeight = Math.Max(100, Math.Min(library ? 620 : 320, _display.WorkArea.Height / (dpiScale * scale) - 115));
         bool utilities = _utilities is not null;
-        int width = library ? 600 : utilities ? 352 : _windowGroup is not null ? 340 : 0;
-        int height = library ? 594 : utilities ? 226 : _windowGroupData is { } group
+        InlinePanel.MaxWidth = Math.Min(library ? 616 : utilities ? 505 : 420, Math.Max(100, available - 16));
+        InlinePanel.MaxHeight = Math.Max(100, Math.Min(library ? 620 : utilities ? 460 : 320, _display.WorkArea.Height / (dpiScale * scale) - 115));
+        int width = library ? 600 : utilities ? 482 : _windowGroup is not null ? 340 : 0;
+        int height = library ? 594 : utilities ? 352 : _windowGroupData is { } group
             ? 66 + 34 * Math.Max(1, group.Windows.Length) + (_windowActions ? 32 : 0) : 0;
         InlinePanel.Width = width > 0 ? Math.Min(width, InlinePanel.MaxWidth) : double.NaN;
         InlinePanel.Height = height > 0 ? Math.Min(height, InlinePanel.MaxHeight) : double.NaN;
@@ -260,7 +263,7 @@ public partial class DockWindow : OverlayWindow
             int dockHeight = (int)Math.Round(Surface.DesiredSize.Height * scale * dpi / 96d);
             var area = new PixelRect(outer.X + Offset(dockWidth) + side,
                 outer.Y + outer.Height - dockHeight + side, Math.Max(2, dockWidth - 2 * side), Math.Max(2, dockHeight - side - low));
-            _chrome.PlaceGlass(Surface, _display.WorkArea, area, (int)dpi);
+            _chrome.PlaceGlass(Surface, _display.WorkArea, area, (int)Math.Round(dpi * scale));
             if (InlinePanel.Visibility == Visibility.Visible)
             {
                 int panelWidth = (int)Math.Round((InlinePanel.DesiredSize.Width - InlinePanel.Margin.Left - InlinePanel.Margin.Right) * scale * dpi / 96d);
@@ -268,7 +271,7 @@ public partial class DockWindow : OverlayWindow
                 int panelMargin = (int)Math.Round(InlinePanel.Margin.Left * scale * dpi / 96d);
                 var panelArea = new PixelRect(outer.X + Offset(panelWidth + 2 * panelMargin) + panelMargin,
                     outer.Y + (int)Math.Round(InlinePanel.Margin.Top * scale * dpi / 96d), Math.Max(2, panelWidth), Math.Max(2, panelHeight));
-                _inlineChrome.PlaceGlass(InlinePanel, _display.WorkArea, panelArea, (int)dpi);
+                _inlineChrome.PlaceGlass(InlinePanel, _display.WorkArea, panelArea, (int)Math.Round(dpi * scale));
             }
 
             int Offset(int width) => layout.Alignment switch
@@ -697,13 +700,14 @@ public partial class DockWindow : OverlayWindow
         if (_utilities is not null) { CloseInline(); return; }
         if (_display is null) return;
         CloseInline(reposition: false);
-        _utilities = new DockUtilities(_display, page => { CloseInline(); OpenSystemPage?.Invoke(page); },
+        _utilities = new DockUtilities(_display, _outputAudio, page => { CloseInline(); OpenSystemPage?.Invoke(page); },
             () =>
             {
                 CloseInline();
                 Dispatcher.BeginInvoke(DispatcherPriority.Input, () => OpenSettings?.Invoke());
-            }, Position);
+            }, _animate ? Theme.Motion(_settings, 145) : 0);
         OpenInline(anchor, _utilities);
+        SetKeyboardMode(true);
     }
 
     private void OpenInline(Button anchor, FrameworkElement content)
@@ -714,7 +718,7 @@ public partial class DockWindow : OverlayWindow
         _panelAnchor = anchor;
         anchor.SetResourceReference(Control.ForegroundProperty, "Accent");
         InlineContent.Content = content;
-        _inlineChrome.Apply(InlinePanel, _settings.Customization.Dock.Surface);
+        _inlineChrome.Apply(InlinePanel, InlineMaterial);
         InlinePanel.Visibility = Visibility.Visible;
         WatchDismiss(true);
         if (_animate)
@@ -722,6 +726,9 @@ public partial class DockWindow : OverlayWindow
             { FillBehavior = FillBehavior.Stop });
         Position();
     }
+
+    private SurfaceStyle InlineMaterial => _utilities is null ? _settings.Customization.Dock.Surface
+        : new() { Material = SurfaceMaterial.Tinted, Opacity = 96, Radius = 19, BorderWidth = 1 };
 
     private void CloseInline(bool reposition = true)
     {
@@ -731,7 +738,11 @@ public partial class DockWindow : OverlayWindow
         InlinePanel.BeginAnimation(OpacityProperty, null);
         _panelAnchor?.ClearValue(Control.ForegroundProperty);
         _panelAnchor = null;
-        _utilities?.Dispose();
+        if (_utilities is not null)
+        {
+            _utilities.Dispose();
+            SetKeyboardMode(false);
+        }
         _utilities = null;
         _inlineChrome.Dispose();
         _windowGroup = null;

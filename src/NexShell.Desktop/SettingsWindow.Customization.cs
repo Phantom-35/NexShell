@@ -148,6 +148,13 @@ public partial class SettingsWindow
 
     private void BuildNotch()
     {
+        var material = Card(Host(IslandMaterialHost), "Island-Material");
+        Pick(material, "Grundmaterial der Island", Choices((false, "Liquid Glass"), (true, "iPhone Black")),
+            s => s.Customization.Notch.BlackMaterial, (s, v) => WithNotch(s, s.Customization.Notch with
+            {
+                BlackMaterial = v,
+                Surface = v ? s.Customization.Notch.Surface : s.Customization.Notch.Surface with { Material = SurfaceMaterial.Glass }
+            }));
         var host = Host(NotchLayoutHost);
         var shape = Card(host, "Form und Position", "Ein Randabstand von 0 verankert die Notch am Arbeitsbereich.");
         Number(shape, "Kompakte Breite", 200, 400, 1, " DIP", s => s.Customization.Notch.CompactWidth,

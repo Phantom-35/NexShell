@@ -1,5 +1,7 @@
 # Dynamic Notch · Entwicklungsbericht Phase 3
 
+0.10.8 verwendet wahlweise Glas oder deckendes Schwarz unabhängig vom Dock. Cover und Mediensteuerung gehören in beiden Fällen zur erweiterten Island. Die Medienquellen stehen in flachen Einträgen innerhalb derselben Ansicht. [Material](LIQUID_GLASS_RENDERER.md)
+
 0.10.7 zeichnet das von GSMTC gelieferte Medienbild im Thumbnail und als weich auslaufenden Hintergrund. Das alte Cover wird beim Wechsel kurz überblendet. Fortschritt und Restzeit bleiben an die tatsächliche Timeline gebunden. Zeiger-Seek hält den aktuellen Titel fest und löst den Sprung bei Freigabe aus. [Oberflächen-Audit](VISUAL_QUALITY_AUDIT.md)
 
 0.10.5 trennt Schnellaktionen, laufende Aktivitäten und Detailmodule. Im Hover-Zustand sind die konfigurierten Umschalter direkt erreichbar. Die Modulübersicht übernimmt die übrigen Ziele. [Interaktion](INTERACTION_STABILITY.md)

@@ -80,6 +80,8 @@ public partial class SettingsWindow : Window
             thumb.BeginAnimation(TranslateTransform.XProperty, Motion.Curve(previous, target, Theme.Motion(_value, 135)));
     }
 
+    private readonly OverlayChrome _sampleChrome = new();
+
     private void SettingsButtonPress(object sender, MouseButtonEventArgs e) => SettingsButtonMotion(sender, e);
 
     private void SettingsButtonMotion(object sender, MouseEventArgs e)
@@ -106,6 +108,7 @@ public partial class SettingsWindow : Window
             ReduceMotion.IsChecked = settings.ReduceMotion;
             NotchScale.Value = settings.NotchScale;
             IslandSampleScale.ScaleX = IslandSampleScale.ScaleY = settings.NotchScale / 100d;
+            _sampleChrome.Apply(IslandMaterialSample, settings.Customization.Notch.EffectiveSurface);
             UpdateIslandSizePresets(settings.NotchScale);
             NotchMedia.IsChecked = settings.NotchMedia;
             NotchAutomaticMedia.IsChecked = settings.NotchAutomaticMedia;
@@ -288,8 +291,8 @@ public partial class SettingsWindow : Window
 
         static void SetPreset(Button button, bool selected)
         {
-            if (selected) button.SetResourceReference(Control.BackgroundProperty, "AccentFill");
-            else button.Background = Brushes.Transparent;
+            button.SetResourceReference(Control.ForegroundProperty, selected ? "Accent" : "Muted");
+            button.FontWeight = selected ? FontWeights.SemiBold : FontWeights.Normal;
             System.Windows.Automation.AutomationProperties.SetItemStatus(button, selected ? Ui.Text("aktiv") : "");
         }
     }

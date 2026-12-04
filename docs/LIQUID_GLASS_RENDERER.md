@@ -1,0 +1,22 @@
+# Liquid Glass und iPhone Black
+
+Stand 4. Dezember 2026 · 0.10.8 Beta. Die frühere Abtastung mischte im dunklen Modus in der Mitte nur etwa zwölf Prozent der Wallpaper-Textur in eine nahezu deckende Grundfläche. Der neutrale Farbanteil ließ die Form wie einen grauen Filter erscheinen.
+
+Die aktuelle Fassung verwendet eine Linsenbreite, die mit der Fläche wächst. Die Normale der vorzeichenbehafteten Rundrechteckdistanz verschiebt die Bildprobe und gibt die Richtung der Lichtkante vor. Helle Kantenreflexe und ein dunkler Gegenrand machen die geometrische Brechung sichtbar. Die Tönung bewahrt deutlich mehr Farbe aus der jeweiligen Wallpaper-Probe. Eine kontrastabhängige Belichtung und Deckkraft lassen die Mitte transparenter, während die Kante die versetzte Textur stärker trägt. Der Pointer bewegt einen separaten Rahmenreflex. Bei neuer Geometrie überblendet der Renderer die berechneten Texturen kurz. Reduzierte Bewegung verwendet den direkten Wechsel.
+
+## Aktuelle technische und visuelle Nachweise
+
+| Versuch | Ergebnis und Entscheidung |
+| --- | --- |
+| Gleiches neutral erzeugtes Raster mit schrägen Linien, hellen Farbflächen, Kreis und Schrift über 0.10.7 und 0.10.8 | Die fertige 0.10.8-Fassung zeigt deutlichere Linienbiegung und mehr Farben. Beide Proben nutzten 295 × 118 Materialpixel. Bei jeweils zwölf warmen Stichproben lag der Median in dieser Ausführung bei etwa 6,4 ms für 0.10.7 und 4,5 ms für 0.10.8. Das misst nur die CPU-Abtastung dieser Geometrie. |
+| Eigener neutraler DWM-Test mit per-Pixel-WPF-Fenster und normalem HWND | DWM war aktiv. Beide HWNDs akzeptierten Acrylic und gaben denselben gesetzten Attributwert zurück. Der Wert bestätigt die Konfiguration. Er belegt keine als Textur nutzbare Brechung. Der ältere visuelle Versuch am echten Overlay dokumentiert einen deckenden rechteckigen Ausschnitt. |
+| Windows Composition und DirectComposition | HostBackdrop ist ein Systempinsel für Inhalte hinter dem Fenster. DirectComposition kann erlaubte Visuals und bereitgestellte Texturen bearbeiten. Eine dokumentierte frei lesbare Pixelquelle für beliebige fremde Fenster im bestehenden Layered-HWND wurde für diese Anwendung nicht nachgewiesen. |
+| Desktop Capture | Eine Bildschirmaufnahme würde eine andere Datenschutzgrenze überschreiten. Der Produktpfad verwendet weiterhin das lokal zugängliche Wallpaper und die gewöhnliche Windows-Transparenz. |
+
+Die Hybridvariante bleibt zurückgestellt, bis ein isolierter Versuch eine sauber geclippte Live-Komposition ohne Capture, passende Fokus- und Hit-Test-Eigenschaften sowie stabile Kosten nachweist. Andere Fenster sind durch das Material sichtbar. Ihre Pixel werden von NexShell weder gelesen noch gebrochen. Apple setzt Lensing und Materialstärke gemeinsam mit animierter Geometrie ein. Die Umsetzung unter Windows ist eigenständig. [Apple WWDC · Meet Liquid Glass](https://developer.apple.com/videos/play/wwdc2025/219/) · [DWM-Attribute](https://learn.microsoft.com/en-us/windows/win32/api/dwmapi/ne-dwmapi-dwmwindowattribute) · [Microsoft HostBackdrop](https://learn.microsoft.com/en-us/uwp/api/windows.ui.composition.compositor.createhostbackdropbrush) · [DirectComposition-Effekte](https://learn.microsoft.com/en-us/windows/win32/directcomp/effects)
+
+## Materialwahl und Albumcover
+
+**Settings Center → Dynamic Island → Island-Material** schaltet die sichtbare Island sofort um. **iPhone Black** verwendet eine deckende schwarze Grundfläche und bewahrt Radius, Text und Bedienung. Die erweiterten Glasparameter bleiben gespeichert und wirken nach dem Wechsel zurück. Beide Modi lassen das tatsächliche Mediencover in der erweiterten Island erscheinen. Im schwarzen Modus blendet das Bild in Schwarz aus. Windows-Kontrastdesigns verwenden ihre Systemfarben.
+
+Maximal drei vorberechnete Texturen je Hülle, bis zu vier lokale Wallpaper-Quellen und die begrenzte WIC-Dekodierung bleiben erhalten. Die Rendering-Aufträge lassen sich abbrechen. Rechte, Taskleiste und persönliches Wallpaper werden vom Materialpfad nicht geändert. [Rendergrenzen](RENDERING_RESEARCH.md) · [Tests](TESTING.md)

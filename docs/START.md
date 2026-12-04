@@ -9,6 +9,9 @@ Das ist der Einstieg in den Obsidian-Vault. [Projektstatus](PROJECT_STATUS.md) z
 
 | Notiz | Inhalt |
 | --- | --- |
+| [Liquid Glass und iPhone Black](LIQUID_GLASS_RENDERER.md) | Optisches Modell, Prototypen, Datenschutzgrenzen und Materialwahl |
+| [Control Center](NATIVE_CONTROL_CENTER.md) | Dock-Ansicht und System-Capability-Matrix |
+| [Interaktionsqualität 0.10.8](INTERACTION_QUALITY_AUDIT.md) | Gemeinsame Styles, Schalter, Fokus und sichtbare Zustände |
 | [NexShell Start](INTELLIGENT_LAUNCHER.md) | Launcher, Katalog, Suche und Scrollen |
 | [Lokale App-Vorschläge](APP_RECOMMENDATIONS.md) | Lernsignale, Datenschutz, Speicherung und Löschen |
 | [Visuelle Qualität 0.10.7](VISUAL_QUALITY_AUDIT.md) | Schaltflächen, Symbole, Medien und Desktop-Audit |

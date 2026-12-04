@@ -17,6 +17,7 @@ internal sealed class NotchWorkspace : IDisposable
     private readonly PhoneWorkspace _phone;
     private readonly GamingWorkspace _gaming;
     private readonly PrivacyWorkspace _privacy;
+    private readonly OutputAudio _outputAudio;
     private bool _privacyBadge;
     private bool _phoneActive;
     private bool _phonePairing;
@@ -32,7 +33,7 @@ internal sealed class NotchWorkspace : IDisposable
     private InstalledApp[] _catalog = [];
     private NotchWindow? _window;
     private MediaSessions? _media;
-    private SystemAudio? _audio;
+    private OutputAudio.Lease? _audio;
     private SystemPower? _power;
     private ConnectedBluetooth? _bluetooth;
     private CancellationTokenSource? _brightnessLifetime;
@@ -51,7 +52,8 @@ internal sealed class NotchWorkspace : IDisposable
     private bool _pinned;
     public (MediaItem? Item, int Count) Selection => (_state.Selected, _state.Sessions.Count);
 
-    public NotchWorkspace(Dispatcher dispatcher, Action openSettings, Action<string, Exception?> report, ProductivityWorkspace productivity, WidgetWorkspace widgets, PhoneWorkspace phone, GamingWorkspace gaming, PrivacyWorkspace privacy)
+    public NotchWorkspace(Dispatcher dispatcher, Action openSettings, Action<string, Exception?> report, ProductivityWorkspace productivity,
+        WidgetWorkspace widgets, PhoneWorkspace phone, GamingWorkspace gaming, PrivacyWorkspace privacy, OutputAudio outputAudio)
     {
         _dispatcher = dispatcher;
         _openSettings = openSettings;
@@ -61,6 +63,7 @@ internal sealed class NotchWorkspace : IDisposable
         _phone = phone;
         _gaming = gaming;
         _privacy = privacy;
+        _outputAudio = outputAudio;
         _privacy.Changed += PrivacyChanged;
         _privacy.MicInvoked += MicInvoked;
         _gaming.Changed += GamingValues;
@@ -350,7 +353,7 @@ internal sealed class NotchWorkspace : IDisposable
         {
             try
             {
-                _audio = new SystemAudio(() => QueueAudio(rebind: true), () => QueueAudio(rebind: false));
+                _audio = _outputAudio.Attach(() => QueueAudio(rebind: true), () => QueueAudio(rebind: false));
                 _volume = _audio.Rebind();
             }
             catch (Exception ex) when (ex is COMException or InvalidCastException or UnauthorizedAccessException)

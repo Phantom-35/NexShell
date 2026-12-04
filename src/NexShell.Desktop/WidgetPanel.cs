@@ -182,6 +182,7 @@ internal sealed class WidgetPanel : UserControl, IDisposable
             var row = Line(Glyph(view), Ui.Text(Title(view)), Summary(view));
             var button = new Button { Content = row, HorizontalContentAlignment = HorizontalAlignment.Stretch, MinHeight = 32, Padding = new Thickness(7, 2, 7, 2),
                 Margin = new Thickness(0, 0, 0, 4) };
+            button.SetResourceReference(StyleProperty, "TextAction");
             AutomationProperties.SetName(button, Ui.Text(Title(view)));
             button.Click += (_, _) => Show(view);
             _data.Children.Add(button);

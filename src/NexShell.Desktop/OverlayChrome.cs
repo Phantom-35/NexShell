@@ -2,6 +2,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Media.Effects;
+using System.Windows.Media.Animation;
 using NexShell.Core;
 
 namespace NexShell.Desktop;
@@ -17,6 +18,7 @@ internal sealed class OverlayChrome : IDisposable
     private CancellationTokenSource? _sampling;
     private RadialGradientBrush? _reflection;
     private bool _renderGlass;
+    public double TransitionMs { get; set; }
 
     public void Light(Border surface, Point pointer)
     {
@@ -33,11 +35,11 @@ internal sealed class OverlayChrome : IDisposable
             reflection.GradientOrigin = reflection.Center = new Point(.28, 0);
     }
 
-    public void PlaceGlass(Border surface, PixelRect screen, PixelRect area, int dpi)
+    public void PlaceGlass(Border surface, PixelRect screen, PixelRect area, int effectiveDpi)
     {
         if (!_renderGlass || _previous is not { } current)
             return;
-        var key = new TextureKey(screen, area, dpi, GlassTexture.Revision);
+        var key = new TextureKey(screen, area, effectiveDpi, GlassTexture.Revision);
         if (_sample == key) return;
         if (_textureRevision != key.Revision)
         {
@@ -48,13 +50,13 @@ internal sealed class OverlayChrome : IDisposable
         _sampling?.Cancel();
         if (_textures.TryGetValue(key, out var cached))
         {
-            surface.Background = cached;
+            PresentTexture(surface, cached);
             return;
         }
         var request = new CancellationTokenSource();
         _sampling = request;
         Color tint = current.Style.Background is { } color ? Theme.Parse(color) : current.Base;
-        _ = ApplyTexture(surface, key, (int)Math.Round(current.Style.Radius * dpi / 96d), current.Style, tint, request);
+        _ = ApplyTexture(surface, key, (int)Math.Round(current.Style.Radius * effectiveDpi / 96d), current.Style, tint, request);
     }
 
     private async Task ApplyTexture(Border surface, TextureKey key, int radius, SurfaceStyle style,
@@ -68,7 +70,7 @@ internal sealed class OverlayChrome : IDisposable
             brush.Freeze();
             if (_textures.Count == 3) _textures.Remove(_textures.Keys.First());
             _textures[key] = brush;
-            surface.Background = brush;
+            PresentTexture(surface, brush);
         }
         catch (OperationCanceledException) when (request.IsCancellationRequested) { }
         catch (Exception ex) when (ex is InvalidOperationException or ArgumentException or System.Runtime.InteropServices.COMException)
@@ -82,11 +84,39 @@ internal sealed class OverlayChrome : IDisposable
         }
     }
 
+    private ImageBrush? _shown;
+
+    private void PresentTexture(Border surface, ImageBrush brush)
+    {
+        var old = _shown;
+        _shown = brush;
+        if (TransitionMs <= 0 || old is null || old == brush)
+        {
+            surface.Background = brush;
+            return;
+        }
+
+        var bounds = new RectangleGeometry(new Rect(0, 0, 1, 1));
+        var incoming = new DrawingGroup();
+        incoming.Children.Add(new GeometryDrawing(brush, null, bounds));
+        var outgoing = new DrawingGroup();
+        outgoing.Children.Add(new GeometryDrawing(old, null, bounds));
+        var stack = new DrawingGroup();
+        stack.Children.Add(outgoing);
+        stack.Children.Add(incoming);
+        var blend = new DrawingBrush(stack);
+        surface.Background = blend;
+        var fade = Motion.Curve(0, 1, TransitionMs);
+        fade.Completed += (_, _) => { if (ReferenceEquals(surface.Background, blend)) surface.Background = brush; };
+        incoming.BeginAnimation(DrawingGroup.OpacityProperty, fade, HandoffBehavior.SnapshotAndReplace);
+    }
+
     public void Dispose()
     {
         _sampling?.Cancel();
         _sample = null;
         _textures.Clear();
+        _shown = null;
     }
 
     public static int Margin(SurfaceStyle style) => SystemParameters.HighContrast ? 0 : style.Shadow;
@@ -105,13 +135,15 @@ internal sealed class OverlayChrome : IDisposable
         _renderGlass = !highContrast && style.Material == SurfaceMaterial.Glass;
         _reflection = null;
         var baseColor = !highContrast && style.Background is { } background ? Theme.Parse(background) : global;
-        byte alpha = highContrast ? (byte)255 : (byte)Math.Round(style.Opacity * 2.55);
+        byte alpha = highContrast ? (byte)255 : _renderGlass
+            ? (byte)Math.Round(GlassOptics.SurfaceAlpha(style.Opacity, 0, 48) * 255)
+            : (byte)Math.Round(style.Opacity * 2.55);
         surface.CornerRadius = new CornerRadius(style.Radius);
         surface.BorderThickness = new Thickness(highContrast ? Math.Max(1, style.BorderWidth) : style.BorderWidth);
         surface.BorderBrush = Theme.Brush(!highContrast && style.Border is { } border ? Theme.Parse(border) : defaultBorder);
         if (_renderGlass && style.Border is null)
         {
-            _reflection = new RadialGradientBrush(Color.FromArgb(190, 245, 249, 255), Color.FromArgb(36, 180, 193, 214))
+            _reflection = new RadialGradientBrush(Color.FromArgb(226, 244, 249, 255), Color.FromArgb(54, 153, 182, 223))
             {
                 RadiusX = .74, RadiusY = .85
             };
@@ -135,7 +167,7 @@ internal sealed class OverlayChrome : IDisposable
         };
 
         // Local colors follow the card's contrast when it differs from the application palette.
-        string[] localKeys = ["Text", "Muted", "Accent", "AccentFill", "Raised", "Hover", "Outline", "Warning"];
+        string[] localKeys = ["Text", "Muted", "Accent", "AccentFill", "Raised", "Hover", "Outline", "Warning", "ListHover", "ListSelected"];
         if (highContrast || style.Background is null && style.Opacity == 100)
         {
             foreach (var key in localKeys)
@@ -153,6 +185,8 @@ internal sealed class OverlayChrome : IDisposable
         Apply("Raised", raised);
         Apply("Hover", Theme.Mix(raised, foreground, .10));
         Apply("Outline", Theme.Mix(baseColor, foreground, .27));
+        Apply("ListHover", Theme.Mix(baseColor, foreground, .075));
+        Apply("ListSelected", Theme.Mix(baseColor, foreground, .14));
         Apply("Warning", Theme.WithContrast(Theme.Parse("#FFD190"), worst, 4.5));
 
         void Apply(string key, Color color) => surface.Resources[key] = Theme.Brush(color);

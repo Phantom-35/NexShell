@@ -1,5 +1,7 @@
 # Glass-Rendering unter Windows
 
+0.10.8 dokumentiert die neu abgestimmte Lichtbrechung, den Vergleich am neutralen Raster und den isolierten DWM-Gegenversuch. Der Renderer kompensiert Deckkraft und Tönung abhängig von der Helligkeit des Wallpaper-Samples. [Technischer Vergleich und Anzeigegrenzen](LIQUID_GLASS_RENDERER.md)
+
 0.10.4 ergänzt eine separat gezeichnete, statische Settings-Komposition. Die Zeichenebene benötigt weder Zugriff auf Bildschirmbilder noch ein zusätzliches Fenster. Grenzen für Glassampling in Island und Dock gelten unverändert. [Entscheidung](DESIGN_OVERHAUL.md)
 
 **2026-12-01 · Technischer Stand der lokalen Vorschau 0.5.1.**

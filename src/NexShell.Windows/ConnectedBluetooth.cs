@@ -19,6 +19,24 @@ public sealed class ConnectedBluetooth : IDisposable
 
     public event Action<BluetoothSnapshot>? Changed;
 
+    public static async Task<BluetoothDeviceStatus[]> ReadPaired(CancellationToken token)
+    {
+        var classic = await DeviceInformation.FindAllAsync(BluetoothDevice.GetDeviceSelectorFromPairingState(true),
+            [Container], DeviceInformationKind.AssociationEndpoint).AsTask(token);
+        var lowEnergy = await DeviceInformation.FindAllAsync(BluetoothLEDevice.GetDeviceSelectorFromPairingState(true),
+            [Container], DeviceInformationKind.AssociationEndpoint).AsTask(token);
+        return classic.Select(info => From(info, false)).Concat(lowEnergy.Select(info => From(info, true)))
+            .Where(item => !string.IsNullOrWhiteSpace(item.Name)).DistinctBy(item => item.Key)
+            .OrderBy(item => item.Name, StringComparer.CurrentCultureIgnoreCase).Take(32).ToArray();
+    }
+
+    private static BluetoothDeviceStatus From(DeviceInformation information, bool lowEnergy)
+    {
+        string key = information.Properties.TryGetValue(Container, out var value) && value is Guid id && id != Guid.Empty
+            ? id.ToString() : information.Id;
+        return new(key, information.Name, lowEnergy);
+    }
+
     public ConnectedBluetooth(Action<Action> post)
     {
         _post = post;
@@ -101,9 +119,7 @@ public sealed class ConnectedBluetooth : IDisposable
     {
         if (string.IsNullOrWhiteSpace(information.Name))
             return;
-        string key = information.Properties.TryGetValue(Container, out var value) && value is Guid id && id != Guid.Empty
-            ? id.ToString() : information.Id;
-        var status = new BluetoothDeviceStatus(key, information.Name, watcher == _watchers[1]);
+        var status = From(information, watcher == _watchers[1]);
         if (status != _connected.GetValueOrDefault(information.Id))
         {
             _connected[information.Id] = status;

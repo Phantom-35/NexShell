@@ -28,6 +28,12 @@ public sealed record SurfaceStyle
 public sealed record NotchLayout
 {
     public SurfaceStyle Surface { get; init; } = new() { Radius = 23, Opacity = 88, Material = SurfaceMaterial.Glass };
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public bool BlackMaterial { get; init; }
+    [System.Text.Json.Serialization.JsonIgnore]
+    public SurfaceStyle EffectiveSurface => BlackMaterial
+        ? Surface with { Material = SurfaceMaterial.Solid, Background = "#000000", Opacity = 100, BorderWidth = 0, Shadow = 0 }
+        : Surface;
     public int CompactWidth { get; init; } = 244;
     public int CompactHeight { get; init; } = 48;
     public int ExpandedWidth { get; init; } = 444;

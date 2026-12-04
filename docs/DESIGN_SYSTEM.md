@@ -1,5 +1,7 @@
 # Designsystem
 
+0.10.8 lässt den Tastaturfokus am Schalter sichtbar und hält den umgebenden Settings-Text ruhig. Die Widget-Navigation, Settings-Zeilen und die Größenstufen nutzen flachere Rollen. Das Control Center benutzt als eigene funktionale Ausnahme kompakte Systemkacheln nach Windows-Bedienlogik. [Interaktionsaudit](INTERACTION_QUALITY_AUDIT.md)
+
 0.10.7 gibt Symbolaktionen, Textaktionen, Listenzeilen, Filtern und wichtigen Bestätigungen eigene Rollen. Hover-Farbe und leichte Opacity-Bewegung betreffen kompakte Symbole direkt. Die Hitbox bleibt fest und Tastaturfokus erhält eine eigene Markierung. Das Launchermenü gliedert sich über Suche, Vorschlagszeile, Buchstaben und flache Zeilen. Der Medienplayer zeigt tatsächliche Cover hinter Inhalt und Text mit weich auslaufender Maske. [Oberflächen-Audit](VISUAL_QUALITY_AUDIT.md)
 
 0.10.6 bevorzugt gemeinsame Flächen, freistehende Icons bei klaren Aktionen, sichtbaren Tastaturfokus und Höhe nach Inhalt. Schutzbedürftige Interaktionen folgen bewusst einem anderen Schließverhalten als gewöhnliche Details. [Bedienung und Fokus](UX_REFINEMENT_0.10.6.md)

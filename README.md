@@ -1,6 +1,6 @@
 # NexShell
 
-0.10.7 Beta 1 erweitert das Dock um **NexShell Start** mit alphabetischer App-Liste, Tippfehlersuche und optionalen lokalen Vorschlägen. In der Dynamic Island erscheinen freistehende Aktionen und echte Albumcover im Player. [Launcher](docs/INTELLIGENT_LAUNCHER.md) · [Oberflächen-Audit](docs/VISUAL_QUALITY_AUDIT.md)
+0.10.8 Beta 1 bringt ein neu abgestimmtes Glasmaterial, die schwarze Island als Option und ein Windows-inspiriertes Control Center im Smart Dock. [Glas und Material](docs/LIQUID_GLASS_RENDERER.md) · [Control Center](docs/NATIVE_CONTROL_CENTER.md) · [Launcher](docs/INTELLIGENT_LAUNCHER.md)
 
 NexShell erweitert den Windows-11-Desktop um zwei unabhängig nutzbare Oberflächen. Die **Dynamic Notch** zeigt Medien und Systemhinweise und öffnet Dateiablage, Notizen, Aufgaben sowie den optionalen Zwischenablageverlauf. Die erweiterte Island integriert auch Wetter, Kalender, Weltuhren und einen Fokus-Timer. Das **Smart Dock** sucht und startet Windows-Apps und verwaltet Fenster. Im **Settings Center** lassen sich Darstellung, Bildschirmwahl, Tastenkürzel und Module einstellen.
 

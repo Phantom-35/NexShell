@@ -215,8 +215,10 @@ public partial class NotchWindow : OverlayWindow
         _sources = sources;
         _sourceName = sourceName;
         _animate = animate;
-        _chrome.Apply(Surface, layout.Surface);
-        int shadow = OverlayChrome.Margin(layout.Surface);
+        _chrome.TransitionMs = animate ? Theme.Motion(settings, 115) : 0;
+        var material = layout.EffectiveSurface;
+        _chrome.Apply(Surface, material);
+        int shadow = OverlayChrome.Margin(material);
         AllowDrop = Surface.AllowDrop = settings.Productivity.Shelf && settings.Productivity.ShelfDrop;
         ShelfLink.Visibility = LinkVisibility(settings.Productivity.Shelf);
         ClipboardLink.Visibility = LinkVisibility(settings.Productivity.Clipboard);
@@ -255,7 +257,7 @@ public partial class NotchWindow : OverlayWindow
         SourcesPanel.Visibility = LinkVisibility(_showSources && !view.FileDrag && !moduleVisible);
         NotchContent.Visibility = LinkVisibility(!view.FileDrag && !_showSources && !moduleVisible && !_showModuleLinks);
         Surface.Margin = new Thickness(shadow, shadow, shadow, 0);
-        HeaderRow.Height = new GridLength(layout.CompactHeight - 2 * layout.Surface.BorderWidth);
+        HeaderRow.Height = new GridLength(layout.CompactHeight - 2 * material.BorderWidth);
         Details.Width = layout.ExpandedWidth - 38;
         if (_showSources && !ReferenceEquals(_listedSources, sources)) PaintSources();
 
@@ -281,7 +283,7 @@ public partial class NotchWindow : OverlayWindow
         WatchDismiss(view.Expanded && !view.FileDrag);
         uint dpi = (uint)Math.Round(VisualTreeHelper.GetDpi(this).PixelsPerInchX);
         var area = OverlayPlacement.Calculate(display.WorkArea, _shape.Width * ratio, _shape.Height * ratio, dpi, OverlayEdge.Top, layout.EdgeGap + (int)(shadow * ratio));
-        _chrome.PlaceGlass(Surface, display.WorkArea, area, (int)dpi);
+        _chrome.PlaceGlass(Surface, display.WorkArea, area, (int)Math.Round(dpi * ratio));
 
         bool liveProgress = view.Expanded && !view.FileDrag && !moduleVisible && !_showSources && view.Media is { Status: Playback.Playing, Timeline: not null };
         if (liveProgress && !_progress.IsEnabled) _progress.Start();
@@ -737,7 +739,7 @@ public partial class NotchWindow : OverlayWindow
     private void PaintAtmosphere(bool focus)
     {
         _focusAtmosphere = focus;
-        bool show = _view.Expanded && (_view.Media is not null || focus) && !_showSources && !_showModuleLinks &&
+        bool show = _view.Expanded && (_view.Media is not null || focus && !_settings.Customization.Notch.BlackMaterial) && !_showSources && !_showModuleLinks &&
             !HasModule && !_view.FileDrag && !SystemParameters.HighContrast;
         AlbumAtmosphere.Visibility = LinkVisibility(show);
         bool showCover = show && _view.Media is not null;
@@ -745,7 +747,7 @@ public partial class NotchWindow : OverlayWindow
         if (!showCover || _cover is not null || _decoding is null)
             SwapAlbumImage(showCover ? _cover : null);
         if (!show) return;
-        var baseColor = ((SolidColorBrush)FindResource("Overlay")).Color;
+        var baseColor = _settings.Customization.Notch.BlackMaterial ? Colors.Black : ((SolidColorBrush)FindResource("Overlay")).Color;
         var color = focus ? Color.FromRgb(123, 108, 166) : _albumTint ?? Color.FromRgb(92, 113, 143);
         if (_paintedAlbum == (color, baseColor)) return;
         _paintedAlbum = (color, baseColor);
@@ -963,13 +965,11 @@ public partial class NotchWindow : OverlayWindow
         {
             if (ReferenceEquals(link, selected))
             {
-                link.SetResourceReference(Control.BackgroundProperty, "AccentFill");
                 link.SetResourceReference(Control.ForegroundProperty, "Accent");
                 AutomationProperties.SetItemStatus(link, Ui.Text("aktiv"));
             }
             else
             {
-                link.ClearValue(Control.BackgroundProperty);
                 link.ClearValue(Control.ForegroundProperty);
                 AutomationProperties.SetItemStatus(link, "");
             }
@@ -1215,6 +1215,7 @@ public partial class NotchWindow : OverlayWindow
         _listedSources = _sources;
         SourcesPanel.Children.Clear();
         var back = new Button { Content = Ui.Text("Zurück zu Medien"), HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 7, 0, 5) };
+        back.SetResourceReference(StyleProperty, "TextAction");
         back.Click += (_, _) => Finish();
         SourcesPanel.Children.Add(back);
         var list = new StackPanel();
@@ -1232,6 +1233,7 @@ public partial class NotchWindow : OverlayWindow
         void Add(string label, long? id)
         {
             var choice = new Button { HorizontalContentAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 0, 5, 3) };
+            choice.SetResourceReference(StyleProperty, "TextAction");
             choice.Content = new TextBlock { Text = label, TextWrapping = TextWrapping.NoWrap, TextTrimming = TextTrimming.CharacterEllipsis };
             AutomationProperties.SetName(choice, label);
             choice.Click += (_, _) => { Finish(); SourceChanged?.Invoke(id); };

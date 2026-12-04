@@ -110,6 +110,15 @@ public sealed class ShellApps : IDisposable
             SystemPage.Bluetooth => "ms-settings:bluetooth",
             SystemPage.DateTime => "ms-settings:dateandtime",
             SystemPage.Display => "ms-settings:display",
+            SystemPage.Wifi => "ms-settings:network-wifi",
+            SystemPage.Airplane => "ms-settings:network-airplanemode",
+            SystemPage.Hotspot => "ms-settings:network-mobilehotspot",
+            SystemPage.Vpn => "ms-settings:network-vpn",
+            SystemPage.Energy => "ms-settings:batterysaver",
+            SystemPage.NightLight => "ms-settings:nightlight",
+            SystemPage.Accessibility => "ms-settings:easeofaccess",
+            SystemPage.Captions => "ms-settings:easeofaccess-closedcaptioning",
+            SystemPage.Projection => "ms-settings:project",
             _ => throw new ArgumentOutOfRangeException(nameof(page))
         };
         using var launch = Process.Start(new ProcessStartInfo(uri) { UseShellExecute = true });
@@ -182,4 +191,5 @@ public sealed class ShellApps : IDisposable
     [DllImport("gdi32.dll")] private static extern bool DeleteObject(nint handle);
 }
 
-public enum SystemPage { Network, Sound, Bluetooth, DateTime, Display }
+public enum SystemPage { Network, Sound, Bluetooth, DateTime, Display, Wifi, Airplane, Hotspot, Vpn, Energy,
+    NightLight, Accessibility, Captions, Projection }
