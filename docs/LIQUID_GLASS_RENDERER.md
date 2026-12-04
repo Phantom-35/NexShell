@@ -1,5 +1,7 @@
 # Liquid Glass und iPhone Black
 
+Für die Island ersetzt 0.10.9 die Wallpaper-Textur durch neutrale, getrennte WPF-Glasdichten. Das Dock behält den im Folgenden dokumentierten 0.10.8-Pfad. [Vergleich und Architektur](VISUAL_QUALITY_AUDIT_0.10.9.md#island-material)
+
 Stand 4. Dezember 2026 · 0.10.8 Beta. Die frühere Abtastung mischte im dunklen Modus in der Mitte nur etwa zwölf Prozent der Wallpaper-Textur in eine nahezu deckende Grundfläche. Der neutrale Farbanteil ließ die Form wie einen grauen Filter erscheinen.
 
 Die aktuelle Fassung verwendet eine Linsenbreite, die mit der Fläche wächst. Die Normale der vorzeichenbehafteten Rundrechteckdistanz verschiebt die Bildprobe und gibt die Richtung der Lichtkante vor. Helle Kantenreflexe und ein dunkler Gegenrand machen die geometrische Brechung sichtbar. Die Tönung bewahrt deutlich mehr Farbe aus der jeweiligen Wallpaper-Probe. Eine kontrastabhängige Belichtung und Deckkraft lassen die Mitte transparenter, während die Kante die versetzte Textur stärker trägt. Der Pointer bewegt einen separaten Rahmenreflex. Bei neuer Geometrie überblendet der Renderer die berechneten Texturen kurz. Reduzierte Bewegung verwendet den direkten Wechsel.

@@ -39,6 +39,7 @@ public static class NativeWindows
     }
 
     public static nint ForegroundWindow => GetForegroundWindow();
+    public static bool EscapeDown => (GetAsyncKeyState(0x1B) & 0x8000) != 0;
     public static bool PointerButtonDown => (GetAsyncKeyState(1) & 0x8000) != 0 ||
         (GetAsyncKeyState(2) & 0x8000) != 0 || (GetAsyncKeyState(4) & 0x8000) != 0;
     public static bool PointerOnWindow(nint window) =>
@@ -100,6 +101,12 @@ public static class NativeWindows
     {
         int value = dark ? 1 : 0;
         _ = DwmSetWindowAttribute(window, 20, ref value, sizeof(int));
+    }
+
+    public static void PreferRoundedCorners(nint window)
+    {
+        int rounded = 2;
+        _ = DwmSetWindowAttribute(window, 33, ref rounded, sizeof(int));
     }
 
     internal static PixelRect MonitorBounds(nint window)

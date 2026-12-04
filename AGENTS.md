@@ -9,6 +9,8 @@
 
 ## Verbindliche Oberflächenregeln
 
+- Minimalistische Interaktion braucht sichtbares Hover-, Druck-, Fokus- und Auswahlsignal an der betätigten Funktion. Optische Prototypen werden zusätzlich in der installierbaren Anwendung über echten Fenstern geprüft. DWM-Vorschauen bleiben passive Dock-Flächen. [Audit 0.10.9](docs/VISUAL_QUALITY_AUDIT_0.10.9.md)
+
 - Die allgemeine Oberfläche verwendet freie Aktionen und Apple-inspirierte Bewegung. Das Control Center im Dock übernimmt Windows-Schnellsteuerungslogik als eigene, zusammenhängende NexShell-Oberfläche. Nur bestätigte Systemwerte sind aktiv markiert. [Control Center](docs/NATIVE_CONTROL_CENTER.md)
 - Für Glas zwischen Wallpaper-Brechung, Alpha-Komposition und nativem Backdrop unterscheiden. Capture und Lesezugriff auf fremde Fensterpuffer gehören nicht zum Produktpfad. [Material](docs/LIQUID_GLASS_RENDERER.md)
 

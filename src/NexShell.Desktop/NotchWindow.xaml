@@ -135,9 +135,15 @@
                             <ControlTemplate TargetType="Button">
                                 <Border x:Name="HeaderFocus" Background="{TemplateBinding Background}" CornerRadius="22"
                                         BorderThickness="1" BorderBrush="Transparent" Padding="{TemplateBinding Padding}">
-                                    <ContentPresenter VerticalAlignment="Center" HorizontalAlignment="Stretch" />
+                                    <ContentPresenter x:Name="HeaderContent" VerticalAlignment="Center" HorizontalAlignment="Stretch" />
                                 </Border>
                                 <ControlTemplate.Triggers>
+                                    <Trigger Property="IsMouseOver" Value="True">
+                                        <Setter Property="Foreground" Value="{DynamicResource Accent}" />
+                                    </Trigger>
+                                    <Trigger Property="IsPressed" Value="True">
+                                        <Setter TargetName="HeaderContent" Property="Opacity" Value=".72" />
+                                    </Trigger>
                                     <Trigger Property="IsKeyboardFocused" Value="True">
                                         <Setter TargetName="HeaderFocus" Property="BorderBrush" Value="{DynamicResource Accent}" />
                                     </Trigger>

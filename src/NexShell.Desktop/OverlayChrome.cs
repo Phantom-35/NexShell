@@ -9,7 +9,7 @@ namespace NexShell.Desktop;
 
 internal sealed class OverlayChrome : IDisposable
 {
-    private (SurfaceStyle Style, bool HighContrast, Color Base, Color Accent, Color Border)? _previous;
+    private (SurfaceStyle Style, bool HighContrast, Color Base, Color Accent, Color Border, IslandGlassDensity? Island)? _previous;
 
     private readonly record struct TextureKey(PixelRect Screen, PixelRect Area, int Dpi, int Revision);
     private readonly Dictionary<TextureKey, ImageBrush> _textures = [];
@@ -37,7 +37,7 @@ internal sealed class OverlayChrome : IDisposable
 
     public void PlaceGlass(Border surface, PixelRect screen, PixelRect area, int effectiveDpi)
     {
-        if (!_renderGlass || _previous is not { } current)
+        if (!_renderGlass || _previous is not { Island: null } current)
             return;
         var key = new TextureKey(screen, area, effectiveDpi, GlassTexture.Revision);
         if (_sample == key) return;
@@ -121,36 +121,74 @@ internal sealed class OverlayChrome : IDisposable
 
     public static int Margin(SurfaceStyle style) => SystemParameters.HighContrast ? 0 : style.Shadow;
 
-    public void Apply(Border surface, SurfaceStyle style)
+    public void Apply(Border surface, SurfaceStyle style, IslandGlassDensity? island = null)
     {
         Color global = Global("Overlay");
         Color accent = Global("Accent");
         Color defaultBorder = Global("Outline");
         bool highContrast = SystemParameters.HighContrast;
-        var state = (style, highContrast, global, accent, defaultBorder);
+        if (highContrast || style.Material != SurfaceMaterial.Glass) island = null;
+        var state = (style, highContrast, global, accent, defaultBorder, island);
         if (_previous == state)
             return;
+        var previousGlass = island.HasValue && _previous?.Island is not null ? surface.Background as LinearGradientBrush : null;
         _previous = state;
         Dispose();
         _renderGlass = !highContrast && style.Material == SurfaceMaterial.Glass;
         _reflection = null;
         var baseColor = !highContrast && style.Background is { } background ? Theme.Parse(background) : global;
+        bool islandGlass = _renderGlass && island.HasValue;
+        bool lightGlass = Theme.Readable(baseColor) == Colors.Black;
+        if (islandGlass)
+        {
+            Color neutral = lightGlass ? Color.FromRgb(248, 250, 254) : Color.FromRgb(8, 11, 17);
+            baseColor = style.Background is null ? neutral : Theme.Mix(neutral, baseColor, .27);
+        }
         byte alpha = highContrast ? (byte)255 : _renderGlass
-            ? (byte)Math.Round(GlassOptics.SurfaceAlpha(style.Opacity, 0, 48) * 255)
+            ? (byte)Math.Round((islandGlass
+                ? IslandGlass.Opacity(island!.Value, style.Opacity, lightGlass)
+                : GlassOptics.SurfaceAlpha(style.Opacity, 0, 48)) * 255)
             : (byte)Math.Round(style.Opacity * 2.55);
         surface.CornerRadius = new CornerRadius(style.Radius);
         surface.BorderThickness = new Thickness(highContrast ? Math.Max(1, style.BorderWidth) : style.BorderWidth);
         surface.BorderBrush = Theme.Brush(!highContrast && style.Border is { } border ? Theme.Parse(border) : defaultBorder);
         if (_renderGlass && style.Border is null)
         {
-            _reflection = new RadialGradientBrush(Color.FromArgb(226, 244, 249, 255), Color.FromArgb(54, 153, 182, 223))
+            _reflection = new RadialGradientBrush(Color.FromArgb(islandGlass ? (byte)214 : (byte)226, 244, 249, 255),
+                islandGlass ? Color.FromArgb(65, 224, 232, 247) : Color.FromArgb(54, 153, 182, 223))
             {
                 RadiusX = .74, RadiusY = .85
             };
             ResetLight();
             surface.BorderBrush = _reflection;
         }
-        if (!highContrast && style.Material == SurfaceMaterial.Tinted)
+        if (islandGlass)
+        {
+            // These are optical layers on the actual translucent border. Using the
+            // wallpaper as a second backdrop would ghost across overlapping windows.
+            var brush = new LinearGradientBrush
+            {
+                StartPoint = new Point(0, 0),
+                EndPoint = new Point(.12, 1)
+            };
+            brush.GradientStops.Add(new GradientStop(Alpha(Theme.Mix(baseColor, Colors.White, .23), (byte)Math.Min(235, alpha + 38)), 0));
+            brush.GradientStops.Add(new GradientStop(Alpha(Theme.Mix(baseColor, Colors.White, .045), alpha), .16));
+            brush.GradientStops.Add(new GradientStop(Alpha(baseColor, alpha), .53));
+            brush.GradientStops.Add(new GradientStop(Alpha(Theme.Mix(baseColor, Colors.Black, .06), (byte)Math.Min(238, alpha + 21)), .93));
+            brush.GradientStops.Add(new GradientStop(Alpha(Theme.Mix(baseColor, Colors.White, .18), (byte)Math.Min(240, alpha + 26)), 1));
+            if (TransitionMs > 0 && previousGlass?.GradientStops.Count == brush.GradientStops.Count)
+            {
+                for (int i = 0; i < brush.GradientStops.Count; i++)
+                {
+                    var stop = brush.GradientStops[i];
+                    stop.BeginAnimation(GradientStop.ColorProperty, new ColorAnimation(previousGlass.GradientStops[i].Color, stop.Color,
+                        TimeSpan.FromMilliseconds(TransitionMs)) { FillBehavior = FillBehavior.Stop });
+                }
+            }
+            else brush.Freeze();
+            surface.Background = brush;
+        }
+        else if (!highContrast && style.Material == SurfaceMaterial.Tinted)
         {
             var top = Theme.Mix(baseColor, Theme.Mix(baseColor, accent, .22), .45);
             var brush = new LinearGradientBrush(Alpha(top, alpha), Alpha(baseColor, alpha), 90);
@@ -168,7 +206,7 @@ internal sealed class OverlayChrome : IDisposable
 
         // Local colors follow the card's contrast when it differs from the application palette.
         string[] localKeys = ["Text", "Muted", "Accent", "AccentFill", "Raised", "Hover", "Outline", "Warning", "ListHover", "ListSelected"];
-        if (highContrast || style.Background is null && style.Opacity == 100)
+        if (highContrast || !islandGlass && style.Background is null && style.Opacity == 100)
         {
             foreach (var key in localKeys)
                 surface.Resources.Remove(key);

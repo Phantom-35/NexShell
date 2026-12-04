@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.10.9 · Glas, Interaktion und Fenstervorschau · Beta
+
+- Neutrales Island-Glas mit eigenen Materialdichten für Kapsel, Module und Player. Wallpaper-Brechung bleibt im Dock.
+- Beleuchtung und Druckanimation für freistehende Aktionen. Sichtbare Schalter für WLAN, Bluetooth und unterstützte Bedienungshilfen.
+- Passive DWM-Live-Vorschauen über laufenden Dock-Apps, mehrere Fenster mit direkten Aktionen und Fallback bei nicht verfügbarer Bildquelle.
+
 ## 0.10.8 · Liquid Glass und Control Center · Beta
 
 - Geometrieabhängige Glasbrechung mit kräftigerer Hintergrundfarbe, klarer Kante und kurzem Materialübergang.

@@ -1,5 +1,7 @@
 # Designsystem
 
+Freistehende Aktionen reagieren am Inhalt mit Licht, kurzem Druck und ruhigem Loslassen. Hit-Ziel und Tastaturfokus sind unabhängig von der optischen Bewegung. Kompaktes und erweitertes Island-Glas haben eigene Dichten. Prüfe neutrale Prototypen und das installierbare Produkt über realen Fenstern. [Design-Audit 0.10.9](VISUAL_QUALITY_AUDIT_0.10.9.md)
+
 0.10.8 lässt den Tastaturfokus am Schalter sichtbar und hält den umgebenden Settings-Text ruhig. Die Widget-Navigation, Settings-Zeilen und die Größenstufen nutzen flachere Rollen. Das Control Center benutzt als eigene funktionale Ausnahme kompakte Systemkacheln nach Windows-Bedienlogik. [Interaktionsaudit](INTERACTION_QUALITY_AUDIT.md)
 
 0.10.7 gibt Symbolaktionen, Textaktionen, Listenzeilen, Filtern und wichtigen Bestätigungen eigene Rollen. Hover-Farbe und leichte Opacity-Bewegung betreffen kompakte Symbole direkt. Die Hitbox bleibt fest und Tastaturfokus erhält eine eigene Markierung. Das Launchermenü gliedert sich über Suche, Vorschlagszeile, Buchstaben und flache Zeilen. Der Medienplayer zeigt tatsächliche Cover hinter Inhalt und Text mit weich auslaufender Maske. [Oberflächen-Audit](VISUAL_QUALITY_AUDIT.md)

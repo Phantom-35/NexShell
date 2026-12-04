@@ -31,6 +31,7 @@ internal sealed class DockUtilities : UserControl, IDisposable
     private readonly DispatcherTimer _brightnessDelay = new() { Interval = TimeSpan.FromMilliseconds(225) };
     private readonly Dictionary<RadioKind, Radio[]> _radios = [];
     private readonly Dictionary<RadioKind, Button> _radioButtons = [];
+    private readonly Dictionary<RadioKind, ReportedSwitch> _radioSwitches = [];
     private readonly Button _back;
     private OutputAudio.Lease? _audio;
     private ConnectedBluetooth? _bluetooth;
@@ -108,6 +109,7 @@ internal sealed class DockUtilities : UserControl, IDisposable
         });
         _back.Visibility = page == Page.Home ? Visibility.Collapsed : Visibility.Visible;
         _content.Children.Clear();
+        if (page != Page.Home) _content.Children.Add(Divider());
         Message("");
         switch (page)
         {
@@ -233,7 +235,7 @@ internal sealed class DockUtilities : UserControl, IDisposable
 
     private void PaintRadios()
     {
-        foreach (var (kind, button) in _radioButtons)
+        foreach (var kind in _radioButtons.Keys.Concat(_radioSwitches.Keys))
         {
             var devices = _radios.GetValueOrDefault(kind) ?? [];
             var state = devices.Length == 1 ? devices[0].State : RadioState.Unknown;
@@ -242,23 +244,31 @@ internal sealed class DockUtilities : UserControl, IDisposable
             {
                 RadioState.On => "Ein", RadioState.Off => "Aus", RadioState.Disabled => "Von Windows gesperrt", _ => "Funkstatus nicht verfügbar"
             });
-            button.IsEnabled = !_changingRadio && state is RadioState.On or RadioState.Off;
-            button.ToolTip = $"{label} · {status}";
-            ToolTipService.SetShowOnDisabled(button, true);
-            AutomationProperties.SetName(button, label);
-            AutomationProperties.SetItemStatus(button, status);
+            Control target = _radioSwitches.TryGetValue(kind, out var toggle) ? toggle : _radioButtons[kind];
+            target.IsEnabled = !_changingRadio && state is RadioState.On or RadioState.Off;
+            target.ToolTip = $"{label} · {status}";
+            ToolTipService.SetShowOnDisabled(target, true);
+            AutomationProperties.SetName(target, label);
+            AutomationProperties.SetItemStatus(target, status);
+            if (toggle is not null)
+            {
+                toggle.IsChecked = state switch { RadioState.On => true, RadioState.Off => false, _ => null };
+                toggle.Content = _changingRadio ? Ui.Text("Wird geändert …") : status;
+                continue;
+            }
+            var button = (Button)target;
             button.SetResourceReference(ForegroundProperty, state == RadioState.On ? "Accent" : "Text");
             if (button.Parent is DockPanel { Parent: Border shell })
             {
                 shell.SetResourceReference(Border.BackgroundProperty, state == RadioState.On ? "ControlTileOn" : "Raised");
             }
-            else button.Content = status;
         }
     }
 
     private void Wifi()
     {
         RadioRow("WLAN", "IconWifi", RadioKind.WiFi);
+        Heading(_content, "Netzwerke");
         ConnectionProfile? active = null;
         try { active = NetworkInformation.GetInternetConnectionProfile(); }
         catch (Exception ex) when (AccessError(ex)) { }
@@ -348,8 +358,7 @@ internal sealed class DockUtilities : UserControl, IDisposable
         var devices = new StackPanel();
         _content.Children.Add(devices);
         BluetoothDeviceStatus[] connected = [], paired = [];
-        bool ready = false;
-        Line(devices, "Bluetooth-Status wird geladen …");
+        bool ready = false, connectedFailed = false, pairedLoaded = false, pairedFailed = false;
         try
         {
             _bluetooth = new ConnectedBluetooth(action => Post(action, token));
@@ -358,45 +367,68 @@ internal sealed class DockUtilities : UserControl, IDisposable
                 if (token.IsCancellationRequested) return;
                 connected = snapshot.Devices;
                 ready = snapshot.Ready;
+                connectedFailed = snapshot.Failed;
                 RenderDevices();
             };
             _bluetooth.Start();
         }
-        catch (Exception ex) when (AccessError(ex)) { Message("Bluetooth-Status nicht verfügbar"); }
-        _content.Children.Add(Button("Gekoppelte Geräte anzeigen", () => _ = ReadPaired()));
-        SystemLink("Geräte in Windows verwalten", SystemPage.Bluetooth);
+        catch (Exception ex) when (AccessError(ex)) { connectedFailed = true; }
+        RenderDevices();
+        _ = ReadPaired();
+        _content.Children.Add(Divider());
+        SystemLink("Gerät in Windows hinzufügen oder verwalten", SystemPage.Bluetooth);
 
         async Task ReadPaired()
         {
             try
             {
                 paired = await ConnectedBluetooth.ReadPaired(token);
-                if (!token.IsCancellationRequested) RenderDevices();
             }
             catch (OperationCanceledException) { }
-            catch (Exception ex) when (AccessError(ex)) { Message("Bluetooth-Status nicht verfügbar"); }
+            catch (Exception ex) when (AccessError(ex)) { pairedFailed = true; }
+            finally
+            {
+                pairedLoaded = true;
+                if (!token.IsCancellationRequested) RenderDevices();
+            }
         }
 
         void RenderDevices()
         {
             devices.Children.Clear();
-            foreach (var item in connected.Concat(paired).DistinctBy(item => item.Key).Take(24))
-            {
-                string state = connected.Any(current => current.Key == item.Key) ? "Verbunden" : ready ? "Gekoppelt" : "Verbindung unbekannt";
-                devices.Children.Add(Row(item.Name, Ui.Text(state), "IconBluetooth"));
-            }
-            if (connected.Length + paired.Length == 0) Line(devices,
-                ready ? "Keine verbundenen Bluetooth-Geräte erkannt" : "Bluetooth-Status nicht verfügbar");
+            Heading(devices, "Verbundene Geräte");
+            foreach (var item in connected.Take(24))
+                devices.Children.Add(Row(item.Name, Ui.Text("Verbunden"), BluetoothIcon(item.Kind)));
+            if (connected.Length == 0) Line(devices,
+                ready ? "Keine verbundenen Bluetooth-Geräte erkannt" : connectedFailed
+                    ? "Bluetooth-Status nicht verfügbar" : "Bluetooth-Status wird geladen …");
+
+            Heading(devices, "Gekoppelte Geräte");
+            var others = paired.Where(item => !connected.Any(current => StringComparer.OrdinalIgnoreCase.Equals(current.Key, item.Key))).Take(24).ToArray();
+            foreach (var item in others)
+                devices.Children.Add(Row(item.Name, Ui.Text(ready ? "Gekoppelt" : "Verbindung unbekannt"), BluetoothIcon(item.Kind)));
+            if (others.Length == 0) Line(devices, !pairedLoaded ? "Bluetooth-Status wird geladen …" :
+                pairedFailed ? "Bluetooth-Status nicht verfügbar" : "Keine weiteren gekoppelten Geräte");
         }
     }
+
+    private static string BluetoothIcon(BluetoothDeviceKind kind) => kind switch
+    {
+        BluetoothDeviceKind.Audio => "IconVolume", BluetoothDeviceKind.Phone => "IconPhone",
+        BluetoothDeviceKind.Gamepad => "IconGame", BluetoothDeviceKind.Keyboard => "IconKeyboard",
+        BluetoothDeviceKind.Mouse => "IconMouse", _ => "IconBluetooth"
+    };
 
     private void RadioRow(string title, string glyph, RadioKind kind)
     {
         var row = Row(Ui.Text(title), "", glyph);
-        var toggle = Button("Umschalten", () => _ = ChangeRadio(kind));
+        var toggle = new ReportedSwitch { IsThreeState = true, IsChecked = null, FontSize = 12 };
+        toggle.SetResourceReference(StyleProperty, "ReportedSwitch");
+        toggle.Requested += (_, _) => _ = ChangeRadio(kind);
         RowAction(row, toggle);
-        _radioButtons[kind] = toggle;
+        _radioSwitches[kind] = toggle;
         _content.Children.Add(row);
+        _content.Children.Add(Divider());
     }
 
     private void Volume(StackPanel? outputDevices = null)
@@ -450,7 +482,18 @@ internal sealed class DockUtilities : UserControl, IDisposable
                 AudioOutput[] entries;
                 try { entries = _audio?.RenderDevices() ?? []; }
                 catch (COMException) { entries = []; }
-                foreach (var item in entries) outputDevices.Children.Add(Row(item.Name, item.Default ? Ui.Text("Standardausgabe") : "", "IconVolume"));
+                foreach (var item in entries)
+                {
+                    var device = Row(item.Name, item.Default ? Ui.Text("Standardausgabe") : "", "IconVolume");
+                    if (item.Default)
+                    {
+                        var check = InterfaceIcon.Create("IconCheck", 16);
+                        check.SetResourceReference(System.Windows.Shapes.Path.StrokeProperty, "Accent");
+                        DockPanel.SetDock(check, Dock.Right);
+                        device.Children.Insert(1, check);
+                    }
+                    outputDevices.Children.Add(device);
+                }
                 if (entries.Length == 0) Line(outputDevices, "Keine Audioausgabe verfügbar");
             };
         }
@@ -470,7 +513,10 @@ internal sealed class DockUtilities : UserControl, IDisposable
     private void AudioDetails()
     {
         var devices = new StackPanel();
+        Heading(_content, "Systemlautstärke");
         Volume(devices);
+        _content.Children.Add(Divider());
+        Heading(_content, "Ausgabegeräte");
         _content.Children.Add(devices);
         Line(_content, "Standardgerät und App-Mixer werden in Windows verwaltet.");
         SystemLink("Windows-Soundeinstellungen", SystemPage.Sound);
@@ -564,19 +610,23 @@ internal sealed class DockUtilities : UserControl, IDisposable
         void AddFeature(string label, Func<bool?> read, Func<bool, bool> write)
         {
             var row = Row(Ui.Text(label), "", "IconAccessibility");
-            var toggle = Button("Umschalten", () =>
+            var toggle = new ReportedSwitch { IsThreeState = true, FontSize = 12 };
+            toggle.SetResourceReference(StyleProperty, "ReportedSwitch");
+            AutomationProperties.SetName(toggle, Ui.Text(label));
+            toggle.Requested += (_, _) =>
             {
                 if (read() is bool state && !write(!state)) Message("Windows hat die Änderung abgelehnt.");
                 _accessibilityRefresh?.Invoke();
-            });
+            };
             RowAction(row, toggle);
             _content.Children.Add(row);
             _accessibilityRefresh += () =>
             {
                 bool? state = read();
                 toggle.IsEnabled = state.HasValue;
+                toggle.IsChecked = state;
                 toggle.Content = Ui.Text(state.HasValue ? state.Value ? "Ein" : "Aus" : "Nicht verfügbar");
-                AutomationProperties.SetName(toggle, Ui.Text(label) + " · " + toggle.Content);
+                AutomationProperties.SetItemStatus(toggle, (string)toggle.Content);
             };
         }
     }
@@ -609,7 +659,19 @@ internal sealed class DockUtilities : UserControl, IDisposable
         SystemLink("Windows-Projektion", SystemPage.Projection);
     }
 
-    private void SystemLink(string label, SystemPage page) => _content.Children.Add(Button(label, () => _openSystem(page)));
+    private void SystemLink(string label, SystemPage page)
+    {
+        var link = Button(label, () => _openSystem(page));
+        link.HorizontalAlignment = link.HorizontalContentAlignment = HorizontalAlignment.Stretch;
+        var row = new DockPanel();
+        var arrow = InterfaceIcon.Create("IconExternal", 13);
+        arrow.Margin = new Thickness(12, 0, 0, 0);
+        DockPanel.SetDock(arrow, Dock.Right);
+        row.Children.Add(arrow);
+        row.Children.Add(new TextBlock { Text = Ui.Text(label), TextTrimming = TextTrimming.CharacterEllipsis });
+        link.Content = row;
+        _content.Children.Add(link);
+    }
 
     private static Border Divider()
     {
@@ -630,18 +692,26 @@ internal sealed class DockUtilities : UserControl, IDisposable
         body.Children.Add(new TextBlock { Text = title, FontSize = 13, TextTrimming = TextTrimming.CharacterEllipsis });
         var caption = new TextBlock { Text = details, FontSize = 11 };
         ForegroundResource(caption, "Muted");
-        body.Children.Add(caption);
+        if (details.Length > 0) body.Children.Add(caption);
         row.Children.Add(body);
         return row;
     }
 
-    private static void RowAction(DockPanel row, Button action)
+    private static void RowAction(DockPanel row, Control action)
     {
         DockPanel.SetDock(action, Dock.Right);
         row.Children.Insert(1, action);
     }
 
     private static void ForegroundResource(TextBlock text, string key) => text.SetResourceReference(TextBlock.ForegroundProperty, key);
+
+    private static void Heading(Panel panel, string title)
+    {
+        var text = new TextBlock { Text = Ui.Text(title), FontSize = 12, FontWeight = FontWeights.SemiBold,
+            Margin = new Thickness(4, 8, 4, 3) };
+        ForegroundResource(text, "Muted");
+        panel.Children.Add(text);
+    }
 
     private static void Line(Panel panel, string label, bool localize = true)
     {
@@ -697,6 +767,7 @@ internal sealed class DockUtilities : UserControl, IDisposable
         _wifiRequest?.Cancel();
         _wifiDisclosed = false;
         _radioButtons.Clear();
+        _radioSwitches.Clear();
         _audioRefresh = _audioCatalog = _accessibilityRefresh = null;
         _bluetooth?.Dispose();
         _bluetooth = null;

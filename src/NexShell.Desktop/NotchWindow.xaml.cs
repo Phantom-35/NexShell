@@ -215,9 +215,11 @@ public partial class NotchWindow : OverlayWindow
         _sources = sources;
         _sourceName = sourceName;
         _animate = animate;
-        _chrome.TransitionMs = animate ? Theme.Motion(settings, 115) : 0;
         var material = layout.EffectiveSurface;
-        _chrome.Apply(Surface, material);
+        _chrome.TransitionMs = animate ? Theme.Motion(settings, 125) : 0;
+        _chrome.Apply(Surface, material, !view.Expanded ? IslandGlassDensity.Compact
+            : view.Media is not null && !HasModule && !_showModuleLinks && !_showSources && !view.FileDrag
+                ? IslandGlassDensity.Media : IslandGlassDensity.Expanded);
         int shadow = OverlayChrome.Margin(material);
         AllowDrop = Surface.AllowDrop = settings.Productivity.Shelf && settings.Productivity.ShelfDrop;
         ShelfLink.Visibility = LinkVisibility(settings.Productivity.Shelf);
@@ -281,10 +283,6 @@ public partial class NotchWindow : OverlayWindow
         double ratio = settings.NotchScale / 100d;
         Present(display, Envelope.Width * ratio, Envelope.Height * ratio, OverlayEdge.Top, layout.EdgeGap);
         WatchDismiss(view.Expanded && !view.FileDrag);
-        uint dpi = (uint)Math.Round(VisualTreeHelper.GetDpi(this).PixelsPerInchX);
-        var area = OverlayPlacement.Calculate(display.WorkArea, _shape.Width * ratio, _shape.Height * ratio, dpi, OverlayEdge.Top, layout.EdgeGap + (int)(shadow * ratio));
-        _chrome.PlaceGlass(Surface, display.WorkArea, area, (int)Math.Round(dpi * ratio));
-
         bool liveProgress = view.Expanded && !view.FileDrag && !moduleVisible && !_showSources && view.Media is { Status: Playback.Playing, Timeline: not null };
         if (liveProgress && !_progress.IsEnabled) _progress.Start();
         else if (!liveProgress) _progress.Stop();

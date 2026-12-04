@@ -1,5 +1,7 @@
 # Roadmap
 
+0.10.9 prüft ein neutrales Island-Glas, gemeinsame Interaktionszustände und passive DWM-Live-Vorschauen. Die praktische Abnahme für geschützte Quellen, gemischte DPI und weitere Funkhardware bleibt offen. Eine geclippte Live-Hintergrundbrechung für beliebige Fenster braucht einen getrennten Machbarkeitsnachweis. [Audit 0.10.9](VISUAL_QUALITY_AUDIT_0.10.9.md)
+
 0.10.8 führt das integrierte Control Center sowie zwei Island-Grundmaterialien zur Nutzerabnahme. Nächste technische Prüfpunkte sind geräteabhängige Funk- und Helligkeitsaktionen, Framezeiten und eine geeignete Live-Backdrop-Quelle ohne Capture. [Material](LIQUID_GLASS_RENDERER.md) · [System-Capabilities](NATIVE_CONTROL_CENTER.md)
 
 0.10.7 Beta 1 liefert NexShell Start im Koexistenzmodus. Eine spätere optionale Taskleisten-Alternative benötigt geprüfte Arbeitsflächenreservierung und einen sicheren Rückweg, vollständige Multi-Monitor- und DPI-Tests sowie Konzepte für Tray und Windows-Benachrichtigungszugriff. [Launcher](INTELLIGENT_LAUNCHER.md)

@@ -1,5 +1,9 @@
 # Tests und Messungen
 
+## 0.10.9 · Glas und Vorschauen
+
+Release-Build und 82 automatisierte Prüfungen einschließlich Island-Dichte und Vorschauanordnung. Desktop-Vergleich des installierten 0.10.8-Programms und des 0.10.9-Builds. Der native DWM-Test mit drei neutralen WPF-Fenstern bestätigte zwei sichtbare Bilder, eine Live-Aktualisierung des Bildinhalts, einen Titel-Fallback für das minimierte Fenster sowie Fokus- und Ressourcenverhalten. [Versuchsaufbau und offene Abnahme](VISUAL_QUALITY_AUDIT_0.10.9.md#abnahme)
+
 ## 0.10.8 · Glas, Control Center und Interaktion
 
 Windows 11 x64 Build 26300. Release-Build mit 0 Warnungen und 0 Fehlern. 80 automatisierte Prüfungen einschließlich Glasdichte, kompakter und erweiterter Linse, Konfigurationsmigration sowie unabhängig gespeichertem iPhone-Black-Modus.

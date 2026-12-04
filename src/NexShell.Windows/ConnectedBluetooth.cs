@@ -3,12 +3,14 @@ using Windows.Devices.Enumeration;
 
 namespace NexShell.Windows;
 
-public sealed record BluetoothDeviceStatus(string Key, string Name, bool LowEnergy);
-public sealed record BluetoothSnapshot(BluetoothDeviceStatus[] Devices, bool Ready);
+public enum BluetoothDeviceKind { Unknown, Audio, Phone, Keyboard, Mouse, Gamepad }
+public sealed record BluetoothDeviceStatus(string Key, string Name, bool LowEnergy, BluetoothDeviceKind Kind = BluetoothDeviceKind.Unknown);
+public sealed record BluetoothSnapshot(BluetoothDeviceStatus[] Devices, bool Ready, bool Failed = false);
 
 public sealed class ConnectedBluetooth : IDisposable
 {
     private const string Container = "System.Devices.Aep.ContainerId";
+    private const string Category = "System.Devices.Aep.Category";
     private readonly Action<Action> _post;
     private readonly List<DeviceWatcher> _watchers = [];
     private readonly HashSet<DeviceWatcher> _pending = [];
@@ -22,11 +24,11 @@ public sealed class ConnectedBluetooth : IDisposable
     public static async Task<BluetoothDeviceStatus[]> ReadPaired(CancellationToken token)
     {
         var classic = await DeviceInformation.FindAllAsync(BluetoothDevice.GetDeviceSelectorFromPairingState(true),
-            [Container], DeviceInformationKind.AssociationEndpoint).AsTask(token);
+            [Container, Category], DeviceInformationKind.AssociationEndpoint).AsTask(token);
         var lowEnergy = await DeviceInformation.FindAllAsync(BluetoothLEDevice.GetDeviceSelectorFromPairingState(true),
-            [Container], DeviceInformationKind.AssociationEndpoint).AsTask(token);
+            [Container, Category], DeviceInformationKind.AssociationEndpoint).AsTask(token);
         return classic.Select(info => From(info, false)).Concat(lowEnergy.Select(info => From(info, true)))
-            .Where(item => !string.IsNullOrWhiteSpace(item.Name)).DistinctBy(item => item.Key)
+            .Where(item => !string.IsNullOrWhiteSpace(item.Name)).DistinctBy(item => item.Key, StringComparer.OrdinalIgnoreCase)
             .OrderBy(item => item.Name, StringComparer.CurrentCultureIgnoreCase).Take(32).ToArray();
     }
 
@@ -34,8 +36,21 @@ public sealed class ConnectedBluetooth : IDisposable
     {
         string key = information.Properties.TryGetValue(Container, out var value) && value is Guid id && id != Guid.Empty
             ? id.ToString() : information.Id;
-        return new(key, information.Name, lowEnergy);
+        var kind = information.Properties.TryGetValue(Category, out value) && value is string[] categories
+            ? categories.Select(Classify).FirstOrDefault(candidate => candidate != BluetoothDeviceKind.Unknown)
+            : BluetoothDeviceKind.Unknown;
+        return new(key, information.Name, lowEnergy, kind);
     }
+
+    private static BluetoothDeviceKind Classify(string value) => value.ToUpperInvariant() switch
+    {
+        "AUDIO" or "HEADPHONES" or "HEADSET" or "SPEAKER" => BluetoothDeviceKind.Audio,
+        "PHONE" or "MOBILEPHONE" => BluetoothDeviceKind.Phone,
+        "KEYBOARD" => BluetoothDeviceKind.Keyboard,
+        "MOUSE" => BluetoothDeviceKind.Mouse,
+        "GAMEPAD" or "GAMECONTROLLER" => BluetoothDeviceKind.Gamepad,
+        _ => BluetoothDeviceKind.Unknown
+    };
 
     public ConnectedBluetooth(Action<Action> post)
     {
@@ -60,7 +75,7 @@ public sealed class ConnectedBluetooth : IDisposable
 
     private void AddWatcher(string selector)
     {
-        var watcher = DeviceInformation.CreateWatcher(selector, [Container], DeviceInformationKind.AssociationEndpoint);
+        var watcher = DeviceInformation.CreateWatcher(selector, [Container, Category], DeviceInformationKind.AssociationEndpoint);
         _watchers.Add(watcher);
         _pending.Add(watcher);
         watcher.Added += Added;
@@ -130,7 +145,7 @@ public sealed class ConnectedBluetooth : IDisposable
     private void Publish() => Changed?.Invoke(new(
         _connected.Values.DistinctBy(item => item.Key, StringComparer.OrdinalIgnoreCase)
             .OrderBy(item => item.Name, StringComparer.CurrentCultureIgnoreCase).ToArray(),
-        !_aborted && _pending.Count == 0));
+        !_aborted && _pending.Count == 0, _aborted));
 
     public void Dispose()
     {

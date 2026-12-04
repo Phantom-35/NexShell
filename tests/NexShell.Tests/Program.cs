@@ -54,6 +54,8 @@ using NexShell.Core;
     ("Dock distance magnification is smooth and packs without overlap", DockLens),
     ("Glass bevel bends light at edges and retains a calm center", GlassBevel),
     ("Glass thickness and optical alpha adapt without darkening the whole surface", GlassThickness),
+    ("Island density distinguishes compact, album and detail surfaces", IslandGlassProfiles),
+    ("Dock thumbnails fit negative monitor coordinates and preserve source aspect", ThumbnailPlacement),
     ("Black Island material round-trips independently of the Dock and preserves advanced glass settings", IslandMaterial),
     ("Version 5 receives neutral defaults while custom data and profiles survive", RedesignMigration),
     ("Schema 6 keeps glass settings and local widget options stay outside profiles", WidgetMigration),
@@ -102,6 +104,34 @@ foreach (var (name, run) in tests)
 }
 Console.WriteLine($"{tests.Length - failures}/{tests.Length} checks passed.");
 return failures == 0 ? 0 : 1;
+
+static void IslandGlassProfiles()
+{
+    foreach (bool light in new[] { false, true })
+    {
+        double compact = IslandGlass.Opacity(IslandGlassDensity.Compact, 85, light);
+        double media = IslandGlass.Opacity(IslandGlassDensity.Media, 85, light);
+        double expanded = IslandGlass.Opacity(IslandGlassDensity.Expanded, 85, light);
+        Equal(true, compact < media && media < expanded);
+        double min = IslandGlass.Opacity(IslandGlassDensity.Compact, 0, light);
+        Equal(true, min >= (light ? .60 : .55) && min < compact);
+        Equal(true, IslandGlass.Opacity(IslandGlassDensity.Expanded, 999, light) <= .88);
+    }
+}
+
+static void ThumbnailPlacement()
+{
+    var area = new PixelRect(-900, -450, 900, 850);
+    var left = DockPreviewPlacement.Fit(area, -890, 325, 1.5, 12);
+    Equal(3, left.Count);
+    Equal(new PixelRect(-900, 76, 843, 237), left.Bounds);
+    var right = DockPreviewPlacement.Fit(area, -5, 325, 1.5, 2);
+    Equal(-570, right.Bounds.X);
+    Equal(0, DockPreviewPlacement.Fit(area, -200, -390, 1.5, 3).Count);
+    Equal(0, DockPreviewPlacement.Fit(area, -200, 325, 1.5, 0).Count);
+    Equal(new PixelRect(20, 33, 180, 90), DockPreviewPlacement.Letterbox(new(20, 20, 180, 116), 1440, 720));
+    Equal(default, DockPreviewPlacement.Letterbox(new(0, 0, 100, 100), 0, 300));
+}
 
 static void LauncherSearch()
 {

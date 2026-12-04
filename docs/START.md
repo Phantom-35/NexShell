@@ -9,6 +9,7 @@ Das ist der Einstieg in den Obsidian-Vault. [Projektstatus](PROJECT_STATUS.md) z
 
 | Notiz | Inhalt |
 | --- | --- |
+| [Visuelle Qualität 0.10.9](VISUAL_QUALITY_AUDIT_0.10.9.md) | Island-Material, gemeinsames Symbolfeedback, Control Center, Fenstervorschauen und Abnahme |
 | [Liquid Glass und iPhone Black](LIQUID_GLASS_RENDERER.md) | Optisches Modell, Prototypen, Datenschutzgrenzen und Materialwahl |
 | [Control Center](NATIVE_CONTROL_CENTER.md) | Dock-Ansicht und System-Capability-Matrix |
 | [Interaktionsqualität 0.10.8](INTERACTION_QUALITY_AUDIT.md) | Gemeinsame Styles, Schalter, Fokus und sichtbare Zustände |

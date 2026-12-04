@@ -207,6 +207,12 @@ public sealed class WindowTracker : IDisposable
         return IsCurrent(window) && (IsIconic(window.Handle) || ShowWindowAsync(window.Handle, 6));
     }
 
+    public static bool RequestClose(TrackedWindow window) =>
+        IsCurrent(window) && PostMessageW(window.Handle, 0x0010, 0, 0);
+
+    [DllImport("user32.dll")] [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool PostMessageW(nint window, uint message, nint wParam, nint lParam);
+
     private static string ClassName(nint hwnd)
     {
         var text = new StringBuilder(128);

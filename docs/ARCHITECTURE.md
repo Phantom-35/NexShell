@@ -1,5 +1,7 @@
 # Architektur
 
+0.10.9 trennt die analytischen Glasdichten der Island von der Dock-Wallpaper-Textur. Native Live-Vorschaubilder hat ein passiver technischer Dock-Host mit begrenzten, ausschließlich temporären DWM-Beziehungen. [Audit](VISUAL_QUALITY_AUDIT_0.10.9.md)
+
 0.10.8 verwendet eine gemeinsame OutputAudio-Lease für Island und Dock. Das Control Center hängt an derselben Dock-Oberfläche wie der Launcher. Funk- und Gerätezustände lesen dokumentierte Windows-Adapter. Der Glassampler und seine begrenzten Texturen laufen im bestehenden WPF-Compositor. [Control Center](NATIVE_CONTROL_CENTER.md) · [Rendering](LIQUID_GLASS_RENDERER.md)
 
 0.10.5 hält die Dock-Slots im Layout stabil und animiert ausschließlich das Bild im jeweiligen Slot. Das Settings Center lädt passende GitHub-Pakete über einen begrenzten, vom Start des Installers getrennten Downloadpfad. [Interaktion](INTERACTION_STABILITY.md) · [Updates](UPDATE_SYSTEM.md)
