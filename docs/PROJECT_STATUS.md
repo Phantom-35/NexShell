@@ -1,6 +1,6 @@
 # Projektstatus
 
-**4. Dezember 2026 · 0.10.9 Beta 1.** Neutraler Island-Renderer, Interaktionsfeedback, Control-Center-Details und native Live-Fenstervorschau. Praktische Hardwaregrenzen und ausstehende Abnahmen stehen im [Design-Audit](VISUAL_QUALITY_AUDIT_0.10.9.md).
+**4. Dezember 2026 · 0.10.9 Beta 1.** Setup aus Commit `d06834e` veröffentlicht. Die installierte 0.10.8 bot die direkte Installation an. Öffentlicher Download und Update-Signatur wurden mit der 0.10.8-Implementierung geprüft. Ein isoliertes Upgrade startete 0.10.9 mit bytegenau erhaltenen Einstellungen. Release und CI bestanden mit 82 automatisierten Prüfungen. Der stabile Kanal bleibt bei 0.10.5. [Release](https://github.com/Phantom-35/NexShell/releases/tag/0.10.9-beta.1) · [Design-Audit](VISUAL_QUALITY_AUDIT_0.10.9.md)
 
 **4. Dezember 2026 · 0.10.8 Beta 1.** Setup aus Commit `02827f4` auf GitHub veröffentlicht. Die installierte 0.10.7 bot den direkten Updatepfad an. Öffentlicher Download, Signatur und isoliertes Upgrade mit Neustart wurden geprüft. 80 automatisierte Prüfungen bestanden. [Release](https://github.com/Phantom-35/NexShell/releases/tag/0.10.8-beta.1) · [Glas](LIQUID_GLASS_RENDERER.md) · [Control Center](NATIVE_CONTROL_CENTER.md) · [Interaktionsaudit](INTERACTION_QUALITY_AUDIT.md)
 
