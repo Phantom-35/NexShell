@@ -5,7 +5,7 @@ public enum AccentTone { Jade, Blue, Lilac, Coral, Amber, Neutral }
 
 public sealed record AppSettings
 {
-    public const int CurrentVersion = 11;
+    public const int CurrentVersion = 12;
     public const int MinScale = 80;
     public const int MaxScale = 140;
     public const int MaxPins = 32;
@@ -18,7 +18,8 @@ public sealed record AppSettings
     public bool ReduceMotion { get; init; }
     public bool DockAutoHide { get; init; }
     public bool DockHideInFullscreen { get; init; } = true;
-    public bool DockPreviews { get; init; }
+    public bool DockPreviews { get; init; } = true;
+    public TaskbarMode TaskbarIntegration { get; init; }
     public bool LauncherLearning { get; init; }
     public bool NotchMedia { get; init; } = true;
     public bool NotchAutomaticMedia { get; init; } = true;
@@ -71,6 +72,7 @@ public sealed record AppSettings
         Accent = Enum.IsDefined(Accent) ? Accent : AccentTone.Neutral,
         NotchScale = Math.Clamp(NotchScale, MinScale, MaxScale),
         DockScale = Math.Clamp(DockScale, MinScale, MaxScale),
+        TaskbarIntegration = Enum.IsDefined(TaskbarIntegration) ? TaskbarIntegration : TaskbarMode.Coexist,
         NotchNoticeSeconds = Math.Clamp(NotchNoticeSeconds, 1, 8),
         MonitorId = string.IsNullOrWhiteSpace(MonitorId) ? null : MonitorId,
         NotchMonitorId = OverlayPlacement.NormalizeMonitor(NotchMonitorId),

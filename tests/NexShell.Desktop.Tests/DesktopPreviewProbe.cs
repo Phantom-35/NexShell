@@ -1,0 +1,264 @@
+using System.Diagnostics;
+using System.IO;
+using System.Runtime.InteropServices;
+using System.Windows;
+using System.Windows.Automation;
+using System.Windows.Controls;
+using System.Windows.Interop;
+using System.Windows.Media;
+using System.Windows.Threading;
+using NexShell.Core;
+using NexShell.Desktop;
+using NexShell.Windows;
+
+internal static class DesktopPreviewProbe
+{
+    private const string FirstTitle = "NexShell QA preview orange";
+    private const string SecondTitle = "NexShell QA preview blue";
+
+    public static int Run(Application app) => Run(app, () => Check(app));
+    public static int RunGlass(Application app) => Run(app, CheckGlass);
+
+    private static int Run(Application app, Func<Task> check)
+    {
+        int result = 1;
+        app.Dispatcher.InvokeAsync(async () =>
+        {
+            try { await check(); result = 0; }
+            catch (Exception ex) { Console.Error.WriteLine(ex.Message); }
+            finally { app.Shutdown(); }
+        });
+        app.Run();
+        return result;
+    }
+
+    private static async Task CheckGlass()
+    {
+        var display = NativeWindows.GetDisplays().First(d => d.Primary);
+        using var shell = new ShellApps();
+        var icons = new DockIcons(shell);
+        var behind = new Window
+        {
+            Title = "NexShell QA — neutral material colors",
+            WindowStyle = WindowStyle.None,
+            ResizeMode = ResizeMode.NoResize,
+            ShowInTaskbar = false,
+            Topmost = true
+        };
+        var dock = new DockWindow(new OutputAudio());
+        var island = new NotchWindow();
+        string profile = Path.Combine(Path.GetTempPath(), "NexShell-QA", Guid.NewGuid().ToString("N"));
+        using var gaming = new GamingWorkspace(island.Dispatcher, _ => { });
+        using var privacy = new PrivacyWorkspace(island.Dispatcher, profile);
+        using var widgets = new WidgetWorkspace(profile, _ => { }, (_, _) => { });
+        var launcher = new AppLibrary(_ => false, _ => false);
+        var settings = new AppSettings();
+        try
+        {
+            behind.Background = Brushes.MidnightBlue;
+            behind.Show();
+            behind.WindowState = WindowState.Maximized;
+            dock.Owner = behind;
+            island.Owner = behind;
+            dock.OpenLibrary += overflow => dock.PresentLibrary(launcher, overflow);
+            dock.Update(display, settings, [], animate: false, fullscreen: false, icons, reloadIcons: false);
+            await Task.Delay(180);
+            var surface = (Border)dock.FindName("Surface");
+            var panel = (Border)dock.FindName("InlinePanel");
+            var buttons = (Panel)dock.FindName("Items");
+            var start = buttons.Children.OfType<Button>().Single(button => AutomationProperties.GetName(button) == "NexShell Start");
+            var quick = buttons.Children.OfType<Button>().Single(button => AutomationProperties.GetName(button) ==
+                Ui.Text("System-Schnellzugriffe"));
+            await CheckColors("Dock", dock, surface, .50, .94);
+            start.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            await Until(() => launcher.IsVisible && launcher.IsKeyboardFocusWithin, "The launcher did not open with search focus.");
+            await CheckColors("Launcher", dock, panel, .91, .68);
+            dock.DismissLibrary();
+            quick.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            await Until(() => panel.Child is ContentControl { Content: DockUtilities } && panel.IsVisible,
+                "The control center did not open.");
+            await CheckColors("Control Center", dock, panel, .50, .80);
+            var bluetooth = Descendants<Button>(panel).Single(button => AutomationProperties.GetName(button) ==
+                Ui.Format("{0} · Details", Ui.Text("Bluetooth")));
+            bluetooth.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            await Until(() => Descendants<ReportedSwitch>(panel).Any(), "The Bluetooth detail did not open.");
+            await CheckColors("Bluetooth detail", dock, panel, .96, .76);
+            dock.Close();
+
+            var islandFrame = (Border)island.FindName("Surface");
+            PresentIsland(false, settings);
+            await CheckColors("Compact Island", island, islandFrame, .50, .82);
+            PresentIsland(true, settings);
+            await CheckColors("Expanded Island", island, islandFrame, .97, .68);
+            var look = settings.Customization;
+            PresentIsland(false, settings with { Customization = look with { Notch = look.Notch with { BlackMaterial = true } } });
+            await Task.Delay(150);
+            if (islandFrame.Background is not SolidColorBrush { Color: var black } || black != Colors.Black)
+                throw new InvalidOperationException("The selected black Island must remain opaque black.");
+            Console.WriteLine("PASS black Island remains opaque by preference.");
+        }
+        finally { if (!dock.IsClosing) dock.Close(); island.Close(); behind.Close(); }
+
+        void PresentIsland(bool expanded, AppSettings options) =>
+            island.Update(display, options, animate: false, new NotchPresentation(expanded, false, null, null),
+                [], _ => "", null, null, null, null, gaming, privacy, widgets);
+
+        async Task CheckColors(string name, Window host, FrameworkElement element, double x, double y)
+        {
+            await Task.Delay(135);
+            var handle = new WindowInteropHelper(host).Handle;
+            nint background = new WindowInteropHelper(behind).Handle;
+            if (!SetWindowPos(background, handle, 0, 0, 0, 0, 0x0013))
+                throw new InvalidOperationException("The neutral backdrop could not be placed immediately behind the Dock.");
+            var point = element.PointToScreen(new Point(element.ActualWidth * x, element.ActualHeight * y));
+            var probe = new NativePoint((int)point.X, (int)point.Y);
+            uint dark = await Sample(Brushes.MidnightBlue);
+            uint light = await Sample(Brushes.WhiteSmoke);
+            uint cool = await Sample(Brushes.DeepSkyBlue);
+            if (Channel(light, 0) - Channel(dark, 0) < 40 ||
+                Channel(cool, 8) - Channel(dark, 8) < 36 ||
+                Channel(cool, 16) <= Channel(cool, 0))
+                throw new InvalidOperationException($"{name}: no adequate background response ({dark:x6}/{light:x6}/{cool:x6}).");
+            Console.WriteLine($"PASS {name} actual composed background changes ({dark:x6}/{light:x6}/{cool:x6}).");
+
+            async Task<uint> Sample(Brush color)
+            {
+                behind.Background = color;
+                await Task.Delay(165);
+                if (WindowFromPoint(probe) != handle) throw new InvalidOperationException($"{name} sample is covered.");
+                nint dc = GetDC(0);
+                try { return GetPixel(dc, probe.X, probe.Y); }
+                finally { ReleaseDC(0, dc); }
+            }
+        }
+
+        static int Channel(uint pixel, int shift) => (int)(pixel >> shift & 255);
+    }
+
+    private static async Task Check(Application app)
+    {
+        if (!GetCursorPos(out var cursor)) throw new InvalidOperationException("Interactive desktop unavailable.");
+        using var fixture = Process.Start(new ProcessStartInfo(Environment.ProcessPath!, "--preview-fixture")
+            { UseShellExecute = false }) ?? throw new InvalidOperationException("Fixture process unavailable.");
+        using var tracker = new WindowTracker();
+        using var shell = new ShellApps();
+        var dock = new DockWindow(new OutputAudio());
+        try
+        {
+            TrackedWindow[] windows = [];
+            await Until(() =>
+            {
+                windows = tracker.Capture().Windows.Where(w => w.ProcessId == fixture.Id &&
+                    w.Title is FirstTitle or SecondTitle).ToArray();
+                return windows.Length == 2;
+            }, "Windows did not report both neutral fixture windows.");
+            var display = NativeWindows.GetDisplays().First(d => d.Primary);
+            string path = fixture.MainModule!.FileName;
+            const string key = "NexShell QA";
+            var entry = new DockEntry(path, key, path, true, path, windows);
+            var settings = new AppSettings { DockAutoHide = false };
+            var icons = new DockIcons(shell);
+            TrackedWindow? activated = null;
+            dock.WindowAction += (window, minimize) =>
+            {
+                if (!minimize && WindowTracker.Activate(window)) activated = window;
+            };
+            dock.Update(display, settings, [entry], animate: true, fullscreen: false, icons, reloadIcons: false);
+            await Task.Delay(260);
+            var items = (StackPanel)dock.FindName("Items");
+            var tile = items.Children.OfType<Button>().Single(button => AutomationProperties.GetName(button).StartsWith(key, StringComparison.Ordinal));
+            var center = tile.PointToScreen(new Point(tile.ActualWidth / 2, tile.ActualHeight / 2));
+            SetCursorPos((int)center.X, (int)center.Y);
+            Window? preview = null;
+            await Until(() =>
+            {
+                preview = app.Windows.Cast<Window>().FirstOrDefault(w => w.Title == Ui.Text("Dock-Fenstervorschau") && w.IsVisible);
+                return preview is not null;
+            }, "Physical hover over the real Dock icon did not open a preview.");
+            var host = preview!;
+            var handle = new WindowInteropHelper(host).Handle;
+            var liveTiles = Descendants<Button>(host).Where(button => AutomationProperties.GetItemStatus(button) ==
+                Ui.Text("Live-Vorschau")).ToArray();
+            if (liveTiles.Length != 2 || host.ShowInTaskbar || NativeWindows.ForegroundWindow == handle)
+                throw new InvalidOperationException("Expected two live previews in a passive host.");
+            await Task.Delay(180);
+            foreach (var button in liveTiles)
+            {
+                var middle = button.PointToScreen(new Point(button.ActualWidth / 2, button.ActualHeight / 2));
+                var sample = new NativePoint((int)middle.X, (int)middle.Y);
+                if (WindowFromPoint(sample) != handle) throw new InvalidOperationException("Neutral preview is covered.");
+                nint dc = GetDC(0);
+                uint value;
+                try { value = GetPixel(dc, sample.X, sample.Y); }
+                finally { ReleaseDC(0, dc); }
+                uint expected = AutomationProperties.GetName(button) == FirstTitle ? 0x0045ffu : 0xffbf00u;
+                if (value != expected) throw new InvalidOperationException($"Actual preview pixel {value:x6} did not match {expected:x6}.");
+            }
+            var target = liveTiles[0].PointToScreen(new Point(liveTiles[0].ActualWidth / 2, liveTiles[0].ActualHeight / 2));
+            SetCursorPos((int)target.X, (int)target.Y);
+            await Task.Delay(380);
+            if (!host.IsVisible) throw new InvalidOperationException("Preview closed while moving from the dock onto the neutral image.");
+
+            if (WindowFromPoint(new NativePoint((int)target.X, (int)target.Y)) != handle)
+                throw new InvalidOperationException("Neutral preview click blocked.");
+            mouse_event(0x0002, 0, 0, 0, 0);
+            mouse_event(0x0004, 0, 0, 0, 0);
+            await Until(() => activated is not null && NativeWindows.ForegroundWindow == activated.Handle && !host.IsVisible,
+                "The preview did not activate its neutral source and close.");
+            SetCursorPos((int)center.X, (int)center.Y);
+            await Until(() => app.Windows.Cast<Window>().Any(w => w.Title == Ui.Text("Dock-Fenstervorschau") && w.IsVisible),
+                "Returning to the dock did not reopen the preview.");
+
+            dock.Update(display, settings with { DockPreviews = false }, [entry], true, false, icons, false);
+            if (app.Windows.Cast<Window>().Any(w => w.Title == Ui.Text("Dock-Fenstervorschau") && w.IsVisible))
+                throw new InvalidOperationException("Disabling previews did not close the host.");
+            Console.WriteLine("PASS real Dock hover with magnification, two external native thumbnails, pointer transit, window activation and disposal.");
+        }
+        finally
+        {
+            dock.Close();
+            foreach (var source in tracker.Capture().Windows.Where(window => window.ProcessId == fixture.Id &&
+                         window.Title is FirstTitle or SecondTitle))
+                _ = WindowTracker.RequestClose(source);
+            SetCursorPos(cursor.X, cursor.Y);
+            if (!fixture.WaitForExit(3000)) fixture.Kill();
+        }
+    }
+
+    private static async Task Until(Func<bool> ready, string failure)
+    {
+        for (int attempt = 0; attempt < 40; attempt++)
+        {
+            if (ready()) return;
+            await Task.Delay(75);
+        }
+        throw new InvalidOperationException(failure);
+    }
+
+    private static IEnumerable<T> Descendants<T>(DependencyObject obj) where T : DependencyObject
+    {
+        if (obj is T match) yield return match;
+        for (int i = 0; i < VisualTreeHelper.GetChildrenCount(obj); i++)
+            foreach (var item in Descendants<T>(VisualTreeHelper.GetChild(obj, i))) yield return item;
+    }
+
+    public static int Fixture()
+    {
+        var app = new Application();
+        new Window { Title = FirstTitle, Background = Brushes.OrangeRed, Width = 390, Height = 250, Left = 120, Top = 170,
+            ShowActivated = false }.Show();
+        new Window { Title = SecondTitle, Background = Brushes.DeepSkyBlue, Width = 390, Height = 250, Left = 445, Top = 230,
+            ShowActivated = false }.Show();
+        return app.Run();
+    }
+
+    [StructLayout(LayoutKind.Sequential)] private readonly record struct NativePoint(int X, int Y);
+    [DllImport("user32.dll")] private static extern bool SetCursorPos(int x, int y);
+    [DllImport("user32.dll")] private static extern void mouse_event(uint flags, uint x, uint y, uint data, nuint extra);
+    [DllImport("user32.dll")] private static extern bool GetCursorPos(out NativePoint point);
+    [DllImport("user32.dll")] private static extern nint WindowFromPoint(NativePoint point);
+    [DllImport("user32.dll")] private static extern bool SetWindowPos(nint window, nint after, int x, int y, int width, int height, uint flags);
+    [DllImport("user32.dll")] private static extern nint GetDC(nint window);
+    [DllImport("user32.dll")] private static extern int ReleaseDC(nint window, nint context);
+    [DllImport("gdi32.dll")] private static extern uint GetPixel(nint context, int x, int y);
+}

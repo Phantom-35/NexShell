@@ -119,6 +119,8 @@ public sealed class ShellApps : IDisposable
             SystemPage.Accessibility => "ms-settings:easeofaccess",
             SystemPage.Captions => "ms-settings:easeofaccess-closedcaptioning",
             SystemPage.Projection => "ms-settings:project",
+            SystemPage.Account => "ms-settings:yourinfo",
+            SystemPage.Taskbar => "ms-settings:taskbar",
             _ => throw new ArgumentOutOfRangeException(nameof(page))
         };
         using var launch = Process.Start(new ProcessStartInfo(uri) { UseShellExecute = true });
@@ -191,5 +193,5 @@ public sealed class ShellApps : IDisposable
     [DllImport("gdi32.dll")] private static extern bool DeleteObject(nint handle);
 }
 
-public enum SystemPage { Network, Sound, Bluetooth, DateTime, Display, Wifi, Airplane, Hotspot, Vpn, Energy,
+public enum SystemPage { Network, Sound, Bluetooth, DateTime, Display, Wifi, Airplane, Hotspot, Vpn, Energy, Account, Taskbar,
     NightLight, Accessibility, Captions, Projection }

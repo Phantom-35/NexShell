@@ -1,5 +1,7 @@
 # NexShell Control Center
 
+0.11.0 ersetzt den nahezu deckenden Panelgrund durch adaptives Glas und verwendet transparente Kacheln. Textaktionen bleiben bei Hover in ihrer Größe stabil. Detailseiten wechseln per kurzer Überblendung. [Produktabnahme](PRODUCT_ACCEPTANCE_0.11.0.md)
+
 0.10.9 verwendet bestätigte Schalter für WLAN, Bluetooth und unterstützte Bedienungshilfen. Bluetooth gruppiert verbundene und gekoppelte Geräte. Die Audioseite zeigt den vom System bestätigten Standardausgang. [Detaildesign und Grenzen](VISUAL_QUALITY_AUDIT_0.10.9.md#control-center)
 
 Stand 4. Dezember 2026 · 0.10.8 Beta. Rechts im Dock öffnet das Reglersymbol eine Windows-inspirierte Schnellsteuerung im bestehenden Dock-HWND. Raster, geteilte Funkaktionen, Audioleiste und Rücknavigation folgen dem Windows-Bedienmuster. Proportionen, Beschriftungen, Grafik und Farben gehören zum NexShell-Design. Die eigene dichte Paneloberfläche hält lange Geräte- und Netzwerknamen lesbar. Escape, Außenklick und Rücknavigation bleiben erreichbar.

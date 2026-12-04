@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.11.0 · Adaptives Glas, Dock-Zuverlässigkeit und NexShell Start · Beta
+
+- Adaptives Island- und Dock-Glas über der tatsächlich sichtbaren Desktop-Komposition. Der Wallpaper-Samplingpfad entfällt.
+- Überarbeiteter Hover-Pfad für native Fenstervorschauen mit realen Fenstern, App-Icons und beibehaltener Vorschauwahl für bestehende Profile.
+- Stabile Text- und Gerätezeilen im Control Center. NexShell Start bietet Pins, Empfehlungen, die App-Liste, Konto und bestätigte Energieaktionen.
+- Optionale Koordination mit Windows-Auto-Hide. Der vollständige experimentelle Ersatz bleibt gesperrt.
+
 ## 0.10.10 · Control-Center-Korrektur · Beta
 
 - WLAN-, Bluetooth- und Barrierefreiheitsseiten verwenden jetzt einen animierbaren Transform pro Schalter. Das behebt einen WPF-Absturz beim Öffnen dieser Ansichten in 0.10.9 Beta 1.

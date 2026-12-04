@@ -107,7 +107,6 @@ public partial class App : Application
             _signals = new DesktopSignals();
             _signals.DisplaysChanged += () => Queue(RefreshDisplays);
             _signals.AppearanceChanged += () => Queue(Render);
-            _signals.WallpaperChanged += () => Queue(() => { GlassTexture.RefreshWallpaper(); Render(); });
             _signals.Suspending += () => Queue(() => { _gaming.Suspend(true); _privacy.StopPreview(); _dock.ResetLearningContext(); });
             _signals.SessionLocked += () => Queue(() => { _privacy.StopPreview(); _dock.ResetLearningContext(); });
             _signals.Resumed += () => Queue(() =>
@@ -155,7 +154,6 @@ public partial class App : Application
     private void RefreshDisplays()
     {
         var displays = NativeWindows.GetDisplays();
-        if (!_displays.SequenceEqual(displays)) GlassTexture.RefreshWallpaper();
         _displays = displays;
         Render();
     }

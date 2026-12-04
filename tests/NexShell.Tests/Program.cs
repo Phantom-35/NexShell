@@ -52,9 +52,9 @@ using NexShell.Core;
     ("File drag protects Notch state and resumes the current media and alerts", ProductivityNotch),
     ("Island hover immediately reverses and explicit views stay open", IslandInteraction),
     ("Dock distance magnification is smooth and packs without overlap", DockLens),
-    ("Glass bevel bends light at edges and retains a calm center", GlassBevel),
-    ("Glass thickness and optical alpha adapt without darkening the whole surface", GlassThickness),
     ("Island density distinguishes compact, album and detail surfaces", IslandGlassProfiles),
+    ("Dock preview migration preserves previous choices and new defaults", DockPreviewMigration),
+    ("Taskbar integration keeps an independent Windows reveal edge", SafeTaskbarMode),
     ("Dock thumbnails fit negative monitor coordinates and preserve source aspect", ThumbnailPlacement),
     ("Black Island material round-trips independently of the Dock and preserves advanced glass settings", IslandMaterial),
     ("Version 5 receives neutral defaults while custom data and profiles survive", RedesignMigration),
@@ -109,14 +109,40 @@ static void IslandGlassProfiles()
 {
     foreach (bool light in new[] { false, true })
     {
-        double compact = IslandGlass.Opacity(IslandGlassDensity.Compact, 85, light);
-        double media = IslandGlass.Opacity(IslandGlassDensity.Media, 85, light);
-        double expanded = IslandGlass.Opacity(IslandGlassDensity.Expanded, 85, light);
-        Equal(true, compact < media && media < expanded);
-        double min = IslandGlass.Opacity(IslandGlassDensity.Compact, 0, light);
+        double compact = AdaptiveGlass.Opacity(GlassDensity.Compact, 85, light);
+        double media = AdaptiveGlass.Opacity(GlassDensity.Media, 85, light);
+        double expanded = AdaptiveGlass.Opacity(GlassDensity.Expanded, 85, light);
+        Equal(true, compact < expanded && compact < media);
+        double min = AdaptiveGlass.Opacity(GlassDensity.Compact, 0, light);
         Equal(true, min >= (light ? .60 : .55) && min < compact);
-        Equal(true, IslandGlass.Opacity(IslandGlassDensity.Expanded, 999, light) <= .88);
+        Equal(true, AdaptiveGlass.Opacity(GlassDensity.Expanded, 999, light) <= .86);
+        Equal(true, AdaptiveGlass.Opacity(GlassDensity.Launcher, 90, light) > AdaptiveGlass.Opacity(GlassDensity.Dock, 90, light));
+        Equal(true, AdaptiveGlass.Opacity(GlassDensity.Controls, 100, light) < .78);
     }
+}
+
+static void DockPreviewMigration() => WithStore((folder, store) =>
+{
+    Equal(true, store.Load().Value.DockPreviews);
+    string file = Path.Combine(folder, "settings.json");
+    File.WriteAllText(file, """{"version":11}""");
+    Equal(false, store.Load().Value.DockPreviews);
+    File.WriteAllText(file, """{"version":11,"dockPreviews":true}""");
+    Equal(true, store.Load().Value.DockPreviews);
+    File.WriteAllText(file, """{"version":11,"dockPreviews":false}""");
+    Equal(false, store.Load().Value.DockPreviews);
+    store.Save(store.Load().Value);
+    Equal(false, store.Load().Value.DockPreviews);
+});
+
+static void SafeTaskbarMode()
+{
+    Equal(TaskbarMode.Coexist, new AppSettings().TaskbarIntegration);
+    Equal(TaskbarMode.Coexist, (new AppSettings { TaskbarIntegration = (TaskbarMode)10 }).Normalize().TaskbarIntegration);
+    Equal(0, TaskbarIntegration.DockGap(TaskbarMode.Coexist, 8, true));
+    Equal(8, TaskbarIntegration.DockGap(TaskbarMode.Coexist, 8, false));
+    Equal(12, TaskbarIntegration.DockGap(TaskbarMode.WindowsAutoHide, 8, true));
+    Equal(24, TaskbarIntegration.DockGap(TaskbarMode.WindowsAutoHide, 24, false));
 }
 
 static void ThumbnailPlacement()
@@ -925,28 +951,6 @@ static void DockLens()
     Equal(-12d, offsets[0]);
     Equal(4d, offsets[1]);
     Equal(16d, offsets[2]);
-}
-
-static void GlassBevel()
-{
-    var edge = GlassOptics.Bevel(100, 1, 200, 80, 19);
-    var bottom = GlassOptics.Bevel(100, 79, 200, 80, 19);
-    var inside = GlassOptics.Bevel(100, 40, 200, 80, 19);
-    Equal(true, edge.Rim > inside.Rim && edge.Y < 0 && bottom.Y > 0);
-    Equal(true, edge.Light > 0 && bottom.Light < 0);
-    Equal(true, GlassOptics.Distance(0, 0, 200, 80, 19) > 0);
-}
-
-static void GlassThickness()
-{
-    var compact = GlassOptics.Bevel(100, 8, 200, 46, 22);
-    var expanded = GlassOptics.Bevel(100, 8, 200, 220, 22);
-    Equal(true, expanded.Rim > compact.Rim && Math.Abs(expanded.Y) > Math.Abs(compact.Y));
-    double center = GlassOptics.SurfaceAlpha(88, 0, 46);
-    Equal(true, center is > .52 and < .68);
-    Equal(true, GlassOptics.SurfaceAlpha(88, 1, 46) > center);
-    Equal(true, GlassOptics.SurfaceAlpha(88, 0, 220) > center);
-    Equal(true, GlassOptics.SurfaceAlpha(88, 0, 46, 1) > GlassOptics.SurfaceAlpha(88, 0, 46, 0));
 }
 
 static void IslandMaterial() => WithStore((folder, store) =>

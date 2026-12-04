@@ -1,0 +1,25 @@
+namespace NexShell.Core;
+
+public enum GlassDensity { Compact, Expanded, Media, Dock, Launcher, Controls, Preview, Hint, SettingsRail }
+
+public static class AdaptiveGlass
+{
+    // At the darkest point of a light surface and the brightest point of a dark
+    // surface, the material still has to support legible foreground controls.
+    public static double Opacity(GlassDensity density, int preference, bool light)
+    {
+        double baseline = density switch
+        {
+            GlassDensity.Compact or GlassDensity.Dock => light ? .66 : .60,
+            GlassDensity.Media => light ? .72 : .70,
+            GlassDensity.Controls => light ? .70 : .64,
+            GlassDensity.Launcher => light ? .73 : .67,
+            GlassDensity.Expanded => light ? .73 : .69,
+            GlassDensity.Preview => .80,
+            GlassDensity.SettingsRail => .64,
+            _ => .73
+        };
+        return Math.Clamp(baseline + (Math.Clamp(preference, 78, 100) - 88) / 180d,
+            light ? .60 : .57, .86);
+    }
+}

@@ -13,7 +13,7 @@
                 <ContentControl x:Name="InlineContent" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" />
             </Border>
             <Border x:Name="HoverLabel" Visibility="Hidden" HorizontalAlignment="Center" IsHitTestVisible="False"
-                    Height="30" CornerRadius="{StaticResource CapsuleRadius}" Padding="13,4" Margin="8,2,8,0" Background="{DynamicResource Overlay}"
+                    Height="30" CornerRadius="{StaticResource CapsuleRadius}" Padding="13,4" Margin="8,2,8,0" Background="{DynamicResource GlassHint}"
                     BorderBrush="{DynamicResource Outline}" BorderThickness="1">
                 <TextBlock x:Name="HoverText" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" FontSize="12" />
             </Border>
@@ -22,7 +22,7 @@
                 <StackPanel x:Name="Items" Orientation="Horizontal" VerticalAlignment="Center" Background="Transparent" />
             </Border>
             <Button x:Name="Reveal" Visibility="Collapsed" Height="13" Width="114" MinHeight="0" Padding="0"
-                    Background="{DynamicResource Overlay}" BorderBrush="{DynamicResource Outline}"
+                    Background="{DynamicResource GlassHint}" BorderBrush="{DynamicResource Outline}"
                     AutomationProperties.Name="{DynamicResource Ui.RevealSmartDock}" MouseEnter="QueueReveal" MouseLeave="CancelReveal" Click="RevealDock">
                 <Border Height="2" Width="34" CornerRadius="1" Background="{DynamicResource Accent}" />
             </Button>

@@ -1,5 +1,7 @@
 # Glass-Rendering unter Windows
 
+0.11.0 vereinheitlicht die visuelle Komposition über sechs praktisch geprüfte Dock- und Island-Ansichten. Windows komponiert den Live-Hintergrund per Alpha, zusätzlich sind analytische Kantenlichter aktiv. Ein verifizierter, geclippter Live-Acrylic-Host bleibt offen. Frühere Wallpaper-Prototypen sind historische Entscheidungen. [Aktueller Stand](PRODUCT_ACCEPTANCE_0.11.0.md#adaptives-glas)
+
 0.10.8 dokumentiert die neu abgestimmte Lichtbrechung, den Vergleich am neutralen Raster und den isolierten DWM-Gegenversuch. Der Renderer kompensiert Deckkraft und Tönung abhängig von der Helligkeit des Wallpaper-Samples. [Technischer Vergleich und Anzeigegrenzen](LIQUID_GLASS_RENDERER.md)
 
 0.10.4 ergänzt eine separat gezeichnete, statische Settings-Komposition. Die Zeichenebene benötigt weder Zugriff auf Bildschirmbilder noch ein zusätzliches Fenster. Grenzen für Glassampling in Island und Dock gelten unverändert. [Entscheidung](DESIGN_OVERHAUL.md)

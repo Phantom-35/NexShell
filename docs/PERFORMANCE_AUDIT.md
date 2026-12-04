@@ -1,5 +1,7 @@
 # Performance-Audit
 
+0.11.0 entfernt Wallpaper-Decoding, Abtastung und Oberflächentextur-Caches aus dem normalen Betrieb. Hintergründe verwenden lokale WPF-Pinsel und zeitlich begrenzte Animationen. Das belegt den entfallenen Arbeitspfad. GPU-, DWM- und Langzeit-Messungen bleiben offen. [Materialtest](PRODUCT_ACCEPTANCE_0.11.0.md#adaptives-glas)
+
 0.10.9 erzeugt im Island-Glaspfad keine Wallpaper-Bitmaps mehr. Materialstopps animieren nur während eines Zustandswechsels. Vorschauen halten höchstens fünf DWM-Beziehungen und nutzen einen Zeigertimer nur während der Hover-Sequenz. Der native Test prüfte Aktualisierung und Freigabe. Ein isolierter CPU-/GPU-/DWM-Langzeitvergleich bleibt offen. [Audit](VISUAL_QUALITY_AUDIT_0.10.9.md)
 
 0.10.8 begrenzt die optische Arbeit weiterhin auf die bestehende Geometrie und die begrenzte Texturgröße. Ein kurzes CPU-Sampling-Mikrobenchmark zeigte bei gleicher Rastergeometrie rund 4,5 ms statt 6,4 ms Median. Die Messung erfasst weder DWM noch GPU-Durchsatz. Ein neuer Langzeitvergleich bleibt offen. [Mikrobenchmark und Prototypen](LIQUID_GLASS_RENDERER.md)

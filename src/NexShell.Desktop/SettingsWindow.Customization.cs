@@ -7,6 +7,7 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using Microsoft.Win32;
 using NexShell.Core;
+using NexShell.Windows;
 
 namespace NexShell.Desktop;
 
@@ -184,6 +185,31 @@ public partial class SettingsWindow
         var launcher = Card(Host(LauncherPreferencesHost), "NexShell Start", "Vorschläge können lokal aus App-Wechseln lernen. NexShell speichert keine Fenstertitel oder Suchtexte.");
         Check(launcher, "App-Vorschläge personalisieren", s => s.LauncherLearning, (s, v) => s with { LauncherLearning = v });
         ActionButton(launcher, "Nutzungsdaten und Ausschlüsse löschen", () => ClearLauncherLearning?.Invoke());
+        var taskbar = Card(Host(TaskbarIntegrationHost), "Windows-Taskleiste",
+            "Windows steuert sein automatisches Ausblenden. Der abgestimmte Dock-Modus lässt am Rand Platz zum Einblenden der Taskleiste.");
+        Pick(taskbar, "Taskleistenintegration", Choices((TaskbarMode.Coexist, "Windows-Taskleiste beibehalten"),
+            (TaskbarMode.WindowsAutoHide, "Mit Windows-Auto-Hide abstimmen")),
+            s => s.TaskbarIntegration, (s, v) => s with { TaskbarIntegration = v });
+        var status = new TextBlock { Margin = new Thickness(0, 7, 0, 0) };
+        status.SetResourceReference(StyleProperty, "SecondaryText");
+        taskbar.Children.Add(status);
+        var action = ActionButton(taskbar, "Windows-Taskleisteneinstellungen öffnen", () =>
+        {
+            try { ShellApps.OpenSetting(SystemPage.Taskbar); }
+            catch (System.ComponentModel.Win32Exception) { Report(Ui.Text("Die Windows-Einstellungen konnten nicht geöffnet werden.")); }
+        });
+        taskbar.IsVisibleChanged += (_, _) => { if (taskbar.IsVisible) PaintTaskbarStatus(); };
+        action.GotKeyboardFocus += (_, _) => PaintTaskbarStatus();
+        var restriction = new TextBlock { Text = Ui.Text("Experimenteller Ersatz gesperrt · Windows-Wiederherstellung noch nicht abgenommen."),
+            TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 7, 0, 0) };
+        restriction.SetResourceReference(StyleProperty, "SecondaryText");
+        taskbar.Children.Add(restriction);
+        void PaintTaskbarStatus() => status.Text = Ui.Text(WindowsTaskbar.AutoHide switch
+        {
+            true => "Windows-Auto-Hide ist aktiv.",
+            false => "Windows-Auto-Hide ist aus.",
+            null => "Windows-Taskleistenstatus nicht verfügbar."
+        });
         var shape = Card(host, "Form und Position", "Weitere Pins bleiben über die App-Suche erreichbar.");
         Pick(shape, "Ausrichtung am unteren Rand", Choices((OverlayAlignment.Center, "Zentriert"), (OverlayAlignment.Left, "Links"), (OverlayAlignment.Right, "Rechts")),
             s => s.Customization.Dock.Alignment, (s, v) => WithDock(s, s.Customization.Dock with { Alignment = v }));
@@ -221,7 +247,7 @@ public partial class SettingsWindow
     private void Surface(Panel host, Func<AppSettings, SurfaceStyle> read, Func<AppSettings, SurfaceStyle, AppSettings> write)
     {
         var block = Card(host, "Fläche und Rahmen", "Getönt verwendet einen Farbverlauf. Leere Farbfelder übernehmen das Theme.");
-        Pick(block, "Material", Choices((SurfaceMaterial.Glass, "Lichtbrechendes Glas"), (SurfaceMaterial.Solid, "Einfarbig"), (SurfaceMaterial.Tinted, "Getönt")),
+        Pick(block, "Material", Choices((SurfaceMaterial.Glass, "Adaptives Glas"), (SurfaceMaterial.Solid, "Einfarbig"), (SurfaceMaterial.Tinted, "Getönt")),
             s => read(s).Material, (s, v) => write(s, read(s) with { Material = v }));
         ColorBox(block, "Hintergrundfarbe", s => read(s).Background, (s, v) => write(s, read(s) with { Background = v }), optional: true);
         ColorBox(block, "Rahmenfarbe", s => read(s).Border, (s, v) => write(s, read(s) with { Border = v }), optional: true);

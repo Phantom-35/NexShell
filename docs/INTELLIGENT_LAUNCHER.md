@@ -1,5 +1,7 @@
 # NexShell Start
 
+0.11.0 verwendet bis zu 636 × 610 DIP. Das neue Raster enthält die vorhandenen Dock-Pins. Die Empfehlungen bleiben ein eigener Bereich für lokale Lernsignale. Unten öffnen Benutzerkonto und Energieaktionen eingebettete Ansichten. [Startmenü und Capabilities](PRODUCT_ACCEPTANCE_0.11.0.md#start-und-control-center)
+
 Stand 3. Dezember 2026 · Ziel 0.10.7 Beta 1.
 
 Öffne **NexShell Start** über das Raster am Dock, den Infobereich, das Settings Center oder das konfigurierbare Kürzel für die App-Suche. Der Launcher gehört zum bestehenden Dock-Fenster. Das Suchfeld erhält beim Öffnen den Fokus. Pfeil nach unten wechselt in die Liste, Enter und Klick öffnen den ausgewählten Eintrag. Escape und Außenklick schließen den Launcher. Rechtsklick oder die Kontextmenütaste öffnet die zugehörigen Aktionen am Fuß derselben Ansicht. So lassen sich Apps anpinnen, lösen oder bei aktivierter Personalisierung aus Vorschlägen ausblenden.

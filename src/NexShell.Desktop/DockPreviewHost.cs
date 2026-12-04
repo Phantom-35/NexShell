@@ -23,8 +23,10 @@ internal sealed class DockPreviewHost : IDisposable
     private DockPreviewHost(Window owner)
     {
         var frame = new Border { Child = _grid, Padding = new Thickness(8, 6, 8, 8), BorderThickness = new Thickness(1) };
-        frame.SetResourceReference(Border.BackgroundProperty, "Overlay");
-        frame.SetResourceReference(Border.BorderBrushProperty, "Outline");
+        // DWM thumbnails need a normal HWND. Its fallback brush blends into an
+        // opaque neutral base, independent of the translucent dock host.
+        new OverlayChrome().Apply(frame, new SurfaceStyle { Material = SurfaceMaterial.Glass, Opacity = 100, Radius = 9, BorderWidth = 1 },
+            GlassDensity.Preview);
         _window = new Window
         {
             Owner = owner, ShowInTaskbar = false, ShowActivated = false, Topmost = true,
@@ -32,13 +34,14 @@ internal sealed class DockPreviewHost : IDisposable
             Title = Ui.Text("Dock-Fenstervorschau"), UseLayoutRounding = true
         };
         _window.SetResourceReference(Window.FontFamilyProperty, "InterfaceFont");
+        _window.SetResourceReference(Window.BackgroundProperty, "Overlay");
         _window.Closed += (_, _) => Release();
     }
 
     public bool PointerInside => _handle != 0 && NativeWindows.PointerOnWindow(_handle);
 
     public static DockPreviewHost? Open(Window owner, Button anchor, FrameworkElement dock, Display display,
-        IReadOnlyList<TrackedWindow> windows, Action<TrackedWindow> activate, Action<TrackedWindow> close)
+        IReadOnlyList<TrackedWindow> windows, DockIcons? icons, DockEntry entry, Action<TrackedWindow> activate, Action<TrackedWindow> close)
     {
         var dpi = VisualTreeHelper.GetDpi(anchor);
         var center = anchor.PointToScreen(new Point(anchor.ActualWidth / 2, 0));
@@ -60,6 +63,7 @@ internal sealed class DockPreviewHost : IDisposable
             NativeWindows.SetBounds(preview._handle, placement.Bounds);
             preview._window.UpdateLayout();
             preview.RenderThumbnails();
+            if (icons is not null) _ = preview.LoadIcons(icons, entry);
             return preview;
         }
         catch (Exception ex) when (ex is Win32Exception or InvalidOperationException)
@@ -67,6 +71,15 @@ internal sealed class DockPreviewHost : IDisposable
             preview.Dispose();
             return null;
         }
+    }
+
+    private readonly List<Image> _images = [];
+
+    private async Task LoadIcons(DockIcons icons, DockEntry entry)
+    {
+        var source = await icons.Get(entry.Key, entry.Executable);
+        if (_disposed || _handle == 0 || source is null) return;
+        foreach (var image in _images) image.Source = source;
     }
 
     private static nint NoActivate(nint hwnd, int message, nint wparam, nint lparam, ref bool handled)
@@ -89,10 +102,18 @@ internal sealed class DockPreviewHost : IDisposable
         tile.Children.Add(labelRow);
         var dismiss = ActionButton(Ui.Format("{0} schließen", source.Title), () => close(source));
         dismiss.Width = 28;
+        dismiss.MinHeight = 0;
         dismiss.SetResourceReference(FrameworkElement.StyleProperty, "DockIconButton");
         InterfaceIcon.Set(dismiss, "IconClose", 12);
         DockPanel.SetDock(dismiss, Dock.Right);
         labelRow.Children.Add(dismiss);
+        var appIcon = new Grid { Width = 18, Margin = new Thickness(0, 0, 6, 0) };
+        appIcon.Children.Add(InterfaceIcon.Create("IconApp", 13));
+        var icon = new Image { Width = 16, Height = 16 };
+        appIcon.Children.Add(icon);
+        _images.Add(icon);
+        DockPanel.SetDock(appIcon, Dock.Left);
+        labelRow.Children.Add(appIcon);
         var title = new TextBlock { Text = source.Title, TextTrimming = TextTrimming.CharacterEllipsis,
             VerticalAlignment = VerticalAlignment.Center, FontSize = 12 };
         title.SetResourceReference(TextBlock.ForegroundProperty, "Text");
@@ -141,6 +162,7 @@ internal sealed class DockPreviewHost : IDisposable
     {
         foreach (var link in _links) link.Dispose();
         _links.Clear();
+        _images.Clear();
         _handle = 0;
     }
 

@@ -1,5 +1,7 @@
 # Sicherheit und Datenschutz
 
+0.11.0 entfernt den Wallpaper-Pfad aus dem Produkt und verwendet Live-Alpha-Komposition ohne Capture. Energieaktionen sind lokal, erfordern Bestätigung und nutzen reguläre Windows-Schutzabläufe. Die Taskleistenkoordination ändert keine Windows-Präferenz. [Sicherheitsgrenzen](PRODUCT_ACCEPTANCE_0.11.0.md)
+
 0.10.9 zeichnet Island-Glas ohne Desktop-Capture. Im Opt-in für Dock-Vorschauen komponiert Windows die zugelassenen Fenster direkt über DWM. Die App speichert keine Vorschaupuffer. Fensterschließaktionen validieren HWND und Prozess-ID erneut und verwenden die normale Windows-Schließanfrage unter den vorhandenen Integritätsgrenzen. [Design-Audit](VISUAL_QUALITY_AUDIT_0.10.9.md#dock-vorschau)
 
 NexShell läuft als Standardbenutzer und bleibt innerhalb dokumentierter Windows-Schnittstellen. Das Sicherheitsmodell umfasst lokale Dateiquellen, fremde Windows-Anwendungen, Geräte im lokalen Netz und optionale externe Dienste. Jede Integration erhält nur die für ihre sichtbare Funktion notwendigen Daten und Rechte.

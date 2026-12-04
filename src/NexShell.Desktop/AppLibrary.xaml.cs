@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Input;
 using NexShell.Core;
@@ -30,18 +31,39 @@ public partial class AppLibrary : UserControl
     private Row[] _suggestions = [];
     private Row? _context;
     private bool _canExclude;
-    private bool _personalized;
+    private Point? _pinDrag;
+    private bool _busyAction;
+    private bool _shortPanel;
+    private readonly Func<SessionAction, bool> _available;
+    private readonly Func<SessionAction, bool> _execute;
+    private const string StartPin = "NexShell.Start.Pin";
 
     internal event Action? RefreshRequested;
     internal event Action<string>? LaunchProgram;
     internal event Action<string>? TogglePin;
+    internal event Action<string, string, bool>? MovePin;
+    internal event Action? AccountSettings;
     internal event Action? PreferencesRequested;
     internal event Action<string>? ExcludeRequested;
     internal event Action<TrackedWindow, bool>? WindowAction;
 
-    public AppLibrary()
+    public AppLibrary() : this(SessionActions.Available, SessionActions.Execute) { }
+
+    internal AppLibrary(Func<SessionAction, bool> available, Func<SessionAction, bool> execute)
     {
+        _available = available;
+        _execute = execute;
         InitializeComponent();
+        AccountLabel.Text = SessionActions.DisplayName;
+        AccountButton.ToolTip = AccountLabel.Text;
+        AutomationProperties.SetName(AccountButton, Ui.Text("Benutzerkonto"));
+        PreviewKeyDown += (_, e) =>
+        {
+            if (e.Key != Key.Escape || !SessionView.IsVisible) return;
+            e.Handled = true;
+            CloseSessionMenu();
+            Query.Focus();
+        };
         _scroll = new(Results);
         _groupScroll = new(Group);
         _scroll.Attach();
@@ -52,9 +74,9 @@ public partial class AppLibrary : UserControl
 
     internal void SetSuggestions(LauncherSuggestion[] suggestions, bool personalized, bool canExclude)
     {
-        _personalized = personalized;
         _canExclude = canExclude;
-        _suggestions = suggestions.Select(item => new Row(item.App.Key, item.App.Name, item.App.Executable, null, true, 0,
+        _suggestions = suggestions.Where(item => personalized && item.Reason != LauncherReason.Pinned)
+            .Select(item => new Row(item.App.Key, item.App.Name, item.App.Executable, null, true, 0,
             Reason: Ui.Text(item.Reason switch
             {
                 LauncherReason.Sequence => "Häufig nach der vorherigen App geöffnet",
@@ -74,11 +96,19 @@ public partial class AppLibrary : UserControl
 
     private void PaintSuggestions()
     {
-        Suggestions.ItemsSource = _suggestions;
-        SuggestionTitle.Text = Ui.Text(_personalized && _suggestions.Any(row => row.Reason != Ui.Text("Im Dock angeheftet"))
-            ? "Für dich" : "Angeheftet");
-        SuggestionSection.Visibility = _suggestions.Length > 0 && string.IsNullOrWhiteSpace(Query.Text)
-            && RunningOnly.IsChecked != true && PinnedOnly.IsChecked != true ? Visibility.Visible : Visibility.Collapsed;
+        bool home = string.IsNullOrWhiteSpace(Query.Text) && RunningOnly.IsChecked != true &&
+            PinnedOnly.IsChecked != true && SessionView.Visibility != Visibility.Visible;
+        int pinCount = _shortPanel ? 4 : 8;
+        var pins = _pinned.Take(pinCount).ToArray();
+        if (PinnedApps.ItemsSource is not Row[] old || !old.SequenceEqual(pins)) PinnedApps.ItemsSource = pins;
+        PinnedSection.Visibility = home && _pinned.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+        AllPins.Content = Ui.Format("Alle {0} anzeigen", _pinned.Length);
+        AllPins.Visibility = _pinned.Length > pinCount ? Visibility.Visible : Visibility.Collapsed;
+        var recommendations = _suggestions.Take(_shortPanel ? 2 : 4).ToArray();
+        if (Suggestions.ItemsSource is not Row[] shown || !shown.SequenceEqual(recommendations))
+            Suggestions.ItemsSource = recommendations;
+        SuggestionTitle.Text = Ui.Text("Empfohlen");
+        SuggestionSection.Visibility = home && _suggestions.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
     }
 
     internal void Update(InstalledApp[] catalog, DockEntry[] entries, DockIcons icons, string status)
@@ -108,12 +138,14 @@ public partial class AppLibrary : UserControl
         _running = running;
         _pinned = pinned;
         if (changed) Filter();
+        else PaintSuggestions();
     }
 
     internal void Message(string status) => Feedback.Text = Ui.Text(status);
 
     internal void FocusSearch(bool overflow)
     {
+        CloseSessionMenu();
         ClearContext();
         PinnedOnly.IsChecked = overflow;
         if (overflow)
@@ -133,6 +165,7 @@ public partial class AppLibrary : UserControl
     {
         if (_scroll is not null)
         {
+            CloseSessionMenu();
             ClearGroup();
             ClearContext();
             Filter(resetScroll: true);
@@ -194,8 +227,141 @@ public partial class AppLibrary : UserControl
 
     private void SuggestionClicked(object sender, RoutedEventArgs e)
     {
-        if (sender is Button { DataContext: Row row }) LaunchProgram?.Invoke(row.Key);
+        if (sender is not Button { DataContext: Row row }) return;
+        if (row.CanLaunch) LaunchProgram?.Invoke(row.Key);
+        else Message("Diese App ist im aktuellen Windows-Katalog nicht verfügbar.");
     }
+
+    internal void UpdateViewport(double height)
+    {
+        bool shortPanel = height < 445;
+        if (_shortPanel == shortPanel) return;
+        _shortPanel = shortPanel;
+        PaintSuggestions();
+    }
+
+    private void AllPinsClicked(object sender, RoutedEventArgs e) => FocusSearch(overflow: true);
+
+    private void PinnedContext(object sender, MouseButtonEventArgs e)
+    {
+        if (sender is not Button { DataContext: Row row }) return;
+        ShowContext(row);
+        e.Handled = true;
+    }
+
+    private void PinnedKey(object sender, KeyEventArgs e)
+    {
+        if (sender is not Button { DataContext: Row row } ||
+            e.Key != Key.Apps && (e.Key != Key.F10 || Keyboard.Modifiers != ModifierKeys.Shift)) return;
+        ShowContext(row);
+        e.Handled = true;
+    }
+
+    private void PinnedDown(object sender, MouseButtonEventArgs e) => _pinDrag = e.GetPosition(this);
+
+    private void PinnedMove(object sender, MouseEventArgs e)
+    {
+        if (e.LeftButton != MouseButtonState.Pressed || _pinDrag is not { } start ||
+            sender is not Button { DataContext: Row { Pin: { } key }, IsMouseCaptured: true } button) return;
+        var point = e.GetPosition(this);
+        if (Math.Abs(point.X - start.X) < SystemParameters.MinimumHorizontalDragDistance &&
+            Math.Abs(point.Y - start.Y) < SystemParameters.MinimumVerticalDragDistance) return;
+        _pinDrag = null;
+        button.ReleaseMouseCapture();
+        _ = DragDrop.DoDragDrop(button, new DataObject(StartPin, key), DragDropEffects.Move);
+    }
+
+    private void PinnedDragOver(object sender, DragEventArgs e)
+    {
+        e.Effects = e.Data.GetDataPresent(StartPin, false) ? DragDropEffects.Move : DragDropEffects.None;
+        e.Handled = true;
+    }
+
+    private void PinnedDrop(object sender, DragEventArgs e)
+    {
+        if (sender is Button { DataContext: Row { Pin: { } target } } button && e.Data.GetData(StartPin, false) is string source)
+        {
+            bool after = e.GetPosition(button).X >= button.ActualWidth / 2;
+            Dispatcher.BeginInvoke(() => MovePin?.Invoke(source, target, after));
+        }
+        e.Handled = true;
+    }
+
+    private void AccountClicked(object sender, RoutedEventArgs e) => ShowSessionMenu(account: true);
+    private void PowerClicked(object sender, RoutedEventArgs e) => ShowSessionMenu(account: false);
+
+    private void ShowSessionMenu(bool account, SessionAction? confirm = null)
+    {
+        ClearContext();
+        ClearGroup();
+        SessionView.Visibility = Visibility.Visible;
+        Results.Visibility = Visibility.Collapsed;
+        PaintSuggestions();
+        SessionContent.Children.Clear();
+        var back = AddSessionButton(SessionContent, "Zurück", () => { CloseSessionMenu(); (account ? AccountButton : PowerButton).Focus(); });
+        var heading = new TextBlock { Text = Ui.Text(account ? "Benutzerkonto" : "Energieaktionen"),
+            FontWeight = FontWeights.SemiBold, Margin = new Thickness(6, 8, 0, 5) };
+        SessionContent.Children.Add(heading);
+        if (confirm is { } action)
+        {
+            SessionContent.Children.Add(new TextBlock { Text = Ui.Text("Speichere offene Arbeit vor dieser Aktion."),
+                TextWrapping = TextWrapping.Wrap, Margin = new Thickness(6, 2, 0, 5) });
+            AddSessionButton(SessionContent, Label(action), () => _ = Execute(action, account), primary: true);
+            AddSessionButton(SessionContent, "Abbrechen", () => ShowSessionMenu(account));
+        }
+        else
+        {
+            SessionAction[] items = account ? [SessionAction.Lock, SessionAction.SignOut] :
+                [SessionAction.Lock, SessionAction.Sleep, SessionAction.Hibernate, SessionAction.ShutDown, SessionAction.Restart];
+            foreach (var item in items.Where(_available))
+                AddSessionButton(SessionContent, Label(item), () => ShowSessionMenu(account, item));
+            if (account) AddSessionButton(SessionContent, "Kontoeinstellungen öffnen", () => AccountSettings?.Invoke());
+        }
+        back.Focus();
+    }
+
+    private static Button AddSessionButton(Panel panel, string title, Action run, bool primary = false)
+    {
+        var button = new Button { Content = Ui.Text(title), MinHeight = 32, HorizontalContentAlignment = HorizontalAlignment.Left };
+        button.SetResourceReference(StyleProperty, primary ? "AccentButton" : "TextAction");
+        button.Click += (_, _) => run();
+        panel.Children.Add(button);
+        return button;
+    }
+
+    private async Task Execute(SessionAction action, bool account)
+    {
+        if (_busyAction) return;
+        _busyAction = true;
+        try
+        {
+            bool accepted = await Task.Run(() => _execute(action));
+            if (!IsLoaded) return;
+            ShowSessionMenu(account);
+            if (!accepted) Message("Windows hat die Energieaktion nicht angenommen.");
+        }
+        catch (System.ComponentModel.Win32Exception) { if (IsLoaded) Message("Windows hat die Energieaktion nicht angenommen."); }
+        finally { _busyAction = false; }
+    }
+
+    private void CloseSessionMenu()
+    {
+        if (SessionView?.Visibility != Visibility.Visible) return;
+        SessionView.Visibility = Visibility.Collapsed;
+        SessionContent.Children.Clear();
+        Results.Visibility = Visibility.Visible;
+        PaintSuggestions();
+    }
+
+    private static string Label(SessionAction action) => action switch
+    {
+        SessionAction.Lock => "Sperren",
+        SessionAction.SignOut => "Abmelden",
+        SessionAction.Sleep => "Energie sparen",
+        SessionAction.Hibernate => "Ruhezustand",
+        SessionAction.ShutDown => "Herunterfahren",
+        _ => "Neu starten"
+    };
 
     private void RowContext(object sender, MouseButtonEventArgs e)
     {

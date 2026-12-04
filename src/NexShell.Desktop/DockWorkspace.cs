@@ -269,6 +269,8 @@ internal sealed class DockWorkspace(string profile, OutputAudio outputAudio, Act
                 _ = Launch(key);
             };
             library.TogglePin += TogglePin;
+            library.MovePin += MovePin;
+            library.AccountSettings += () => { _window?.DismissLibrary(); OpenPage(SystemPage.Account); };
             library.PreferencesRequested += () => { _window?.DismissLibrary(); openLauncherSettings(); };
             library.ExcludeRequested += key =>
             {

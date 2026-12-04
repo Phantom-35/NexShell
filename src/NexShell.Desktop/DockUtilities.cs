@@ -24,7 +24,6 @@ internal sealed class DockUtilities : UserControl, IDisposable
     private readonly double _motion;
     private readonly DockPanel _frame = new() { LastChildFill = true };
     private readonly StackPanel _content = new();
-    private readonly TranslateTransform _pageOffset = new();
     private readonly TextBlock _title = new() { FontSize = 17, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center };
     private readonly TextBlock _notice = new() { FontSize = 11, TextWrapping = TextWrapping.Wrap, Visibility = Visibility.Collapsed };
     private readonly CancellationTokenSource _lifetime = new();
@@ -52,7 +51,6 @@ internal sealed class DockUtilities : UserControl, IDisposable
         _motion = motion;
         HorizontalContentAlignment = HorizontalAlignment.Stretch;
         VerticalContentAlignment = VerticalAlignment.Stretch;
-        _content.RenderTransform = _pageOffset;
         ForegroundResource(_notice, "Muted");
 
         var header = new DockPanel { Margin = new Thickness(0, 0, 0, 8) };
@@ -83,7 +81,8 @@ internal sealed class DockUtilities : UserControl, IDisposable
         _frame.Children.Add(new ScrollViewer
         {
             Content = _content, VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
-            HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, PanningMode = PanningMode.VerticalOnly
+            HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, PanningMode = PanningMode.VerticalOnly,
+            ClipToBounds = true
         });
         Content = _frame;
         try { _audio = outputAudio.Attach(() => Post(() => RefreshAudio(true)), () => Post(() => RefreshAudio(false))); }
@@ -126,12 +125,8 @@ internal sealed class DockUtilities : UserControl, IDisposable
         }
         PaintRadios();
         _content.BeginAnimation(OpacityProperty, null);
-        _pageOffset.BeginAnimation(TranslateTransform.XProperty, null);
         if (_motion > 0)
-        {
-            _content.BeginAnimation(OpacityProperty, Motion.Curve(.76, 1, _motion));
-            _pageOffset.BeginAnimation(TranslateTransform.XProperty, Motion.Curve(page == Page.Home ? -5 : 5, 0, _motion));
-        }
+            _content.BeginAnimation(OpacityProperty, Motion.Curve(.85, 1, _motion));
     }
 
     private void Home(CancellationToken token)
@@ -155,8 +150,9 @@ internal sealed class DockUtilities : UserControl, IDisposable
     private FrameworkElement Tile(string label, string icon, Page destination, RadioKind? radio = null)
     {
         var tile = new StackPanel { Margin = new Thickness(3, 0, 3, 8) };
-        var shell = new Border { CornerRadius = new CornerRadius(8), Height = 37 };
-        shell.SetResourceReference(Border.BackgroundProperty, "Raised");
+        var shell = new Border { CornerRadius = new CornerRadius(8), Height = 37, BorderThickness = new Thickness(1) };
+        shell.SetResourceReference(Border.BackgroundProperty, "ControlTile");
+        shell.SetResourceReference(Border.BorderBrushProperty, "Outline");
         var buttons = new DockPanel();
         shell.Child = buttons;
         if (radio is { } kind)
@@ -260,7 +256,7 @@ internal sealed class DockUtilities : UserControl, IDisposable
             button.SetResourceReference(ForegroundProperty, state == RadioState.On ? "Accent" : "Text");
             if (button.Parent is DockPanel { Parent: Border shell })
             {
-                shell.SetResourceReference(Border.BackgroundProperty, state == RadioState.On ? "ControlTileOn" : "Raised");
+                shell.SetResourceReference(Border.BackgroundProperty, state == RadioState.On ? "ControlTileOn" : "ControlTile");
             }
         }
     }

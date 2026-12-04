@@ -49,6 +49,7 @@ internal sealed class Theme(ResourceDictionary resources)
         Set("ListHover", Mix(surface, text, .052), SystemColors.ControlColor);
         Set("ListSelected", Mix(surface, text, .105), SystemColors.HighlightColor);
         Set("ControlTileOn", Mix(raised, accent, .30), SystemColors.ControlColor);
+        Set("ControlTile", raised, SystemColors.ControlColor);
         Set("Outline", customCanvas is not null ? Mix(surface, text, .24) : Parse(dark ? "#3B3E49" : "#C5CAD6"), SystemColors.WindowTextColor);
         Set("Text", text, SystemColors.WindowTextColor);
         Set("Muted", customCanvas is not null ? WithContrast(Mix(text, surface, .24), surface, 4.5)
@@ -57,6 +58,10 @@ internal sealed class Theme(ResourceDictionary resources)
         Set("AccentFill", choice.AccentSource == AccentSource.Palette && customCanvas is null
             ? Parse(dark ? "#343E51" : "#DFE5F0") : Mix(surface, accent, .14), SystemColors.ControlColor);
         Set("Overlay", customCanvas is not null ? surface : Parse(dark ? "#171920" : "#F7F9FD"), SystemColors.WindowColor);
+        var hint = OverlayChrome.GlassBrush(dark ? Parse("#0E1521") : Parse("#F8FAFE"),
+            (byte)Math.Round(AdaptiveGlass.Opacity(GlassDensity.Hint, 100, !dark) * 255));
+        hint.Freeze();
+        resources["GlassHint"] = highContrast ? Brush(SystemColors.WindowColor) : hint;
         Set("Warning", WithContrast(Parse(dark ? "#FFD190" : "#7C4E0C"), surface, 4.5), SystemColors.WindowTextColor);
         Set("Stage", Mix(canvas, dark ? Parse("#18263B") : Parse("#DCE9F9"), .44), SystemColors.WindowColor);
         Set("StageRail", Mix(surface, dark ? Parse("#283B56") : Parse("#CEDDF0"), .18), SystemColors.WindowColor);

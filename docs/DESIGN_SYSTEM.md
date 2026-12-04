@@ -1,5 +1,7 @@
 # Designsystem
 
+0.11.0 verwendet Glasdichten für kompakte Flächen, Detailansichten und große Panels. Unterflächen lassen die Hauptfläche durchscheinen. Textaktionen verwenden Zeilenfeedback bei unveränderter Größe. [Material- und Interaktionsabnahme](PRODUCT_ACCEPTANCE_0.11.0.md)
+
 Freistehende Aktionen reagieren am Inhalt mit Licht, kurzem Druck und ruhigem Loslassen. Hit-Ziel und Tastaturfokus sind unabhängig von der optischen Bewegung. Kompaktes und erweitertes Island-Glas haben eigene Dichten. Prüfe neutrale Prototypen und das installierbare Produkt über realen Fenstern. [Design-Audit 0.10.9](VISUAL_QUALITY_AUDIT_0.10.9.md)
 
 0.10.8 lässt den Tastaturfokus am Schalter sichtbar und hält den umgebenden Settings-Text ruhig. Die Widget-Navigation, Settings-Zeilen und die Größenstufen nutzen flachere Rollen. Das Control Center benutzt als eigene funktionale Ausnahme kompakte Systemkacheln nach Windows-Bedienlogik. [Interaktionsaudit](INTERACTION_QUALITY_AUDIT.md)

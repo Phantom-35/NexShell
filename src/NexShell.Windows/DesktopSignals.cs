@@ -8,7 +8,6 @@ public sealed class DesktopSignals : IDisposable
     private readonly UISettings _ui = new();
     public event Action? DisplaysChanged;
     public event Action? AppearanceChanged;
-    public event Action? WallpaperChanged;
     public event Action? TimeChanged;
     public event Action? Resumed;
     public event Action? Suspending;
@@ -61,10 +60,8 @@ public sealed class DesktopSignals : IDisposable
     {
         switch (e.Category)
         {
-            case UserPreferenceCategory.Desktop: WallpaperChanged?.Invoke(); break;
             case UserPreferenceCategory.Window:
             case UserPreferenceCategory.General:
-                WallpaperChanged?.Invoke();
                 DisplaysChanged?.Invoke();
                 break;
             case UserPreferenceCategory.Accessibility:

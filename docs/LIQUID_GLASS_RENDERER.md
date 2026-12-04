@@ -1,5 +1,7 @@
 # Liquid Glass und iPhone Black
 
+0.11.0 nutzt für alle Overlay-Hüllen eine gemeinsame analytische Glaskonstruktion. Die großen Panels und ihre Unterflächen lassen den sichtbaren Hintergrund durch. Das frühere Wallpaper-Sampling ist aus dem Produkt entfernt. Die unten dokumentierte Abtastung ist eine historische Entscheidung. [Aktueller Materialpfad und Desktop-Prüfung](PRODUCT_ACCEPTANCE_0.11.0.md#adaptives-glas)
+
 Für die Island ersetzt 0.10.9 die Wallpaper-Textur durch neutrale, getrennte WPF-Glasdichten. Das Dock behält den im Folgenden dokumentierten 0.10.8-Pfad. [Vergleich und Architektur](VISUAL_QUALITY_AUDIT_0.10.9.md#island-material)
 
 Stand 4. Dezember 2026 · 0.10.8 Beta. Die frühere Abtastung mischte im dunklen Modus in der Mitte nur etwa zwölf Prozent der Wallpaper-Textur in eine nahezu deckende Grundfläche. Der neutrale Farbanteil ließ die Form wie einen grauen Filter erscheinen.

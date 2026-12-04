@@ -138,7 +138,7 @@ public partial class DockWindow : OverlayWindow
         bool fullscreen, DockIcons icons, bool reloadIcons)
     {
         bool changeInHideMode = _settings.DockAutoHide != settings.DockAutoHide;
-        if (_display != display || settings.DockScale != _settings.DockScale || !settings.DockPreviews)
+        if (_display != display || settings.DockScale != _settings.DockScale || _settings.DockPreviews && !settings.DockPreviews)
             StopPreview();
         if (_display?.Id != display.Id || _languageRevision != Ui.Revision && _libraryPanel is null
             || _utilities is not null && !settings.Customization.Dock.ShowSystem || !settings.ShowDock)
@@ -161,7 +161,7 @@ public partial class DockWindow : OverlayWindow
 
         var dock = settings.Customization.Dock;
         _chrome.Apply(Surface, dock.Surface);
-        if (InlinePanel.Visibility == Visibility.Visible) _inlineChrome.Apply(InlinePanel, InlineMaterial);
+        if (InlinePanel.Visibility == Visibility.Visible) _inlineChrome.Apply(InlinePanel, InlineMaterial, InlineDensity);
         if (_collapse.Interval.TotalMilliseconds != dock.CollapseDelay)
             _collapse.Interval = TimeSpan.FromMilliseconds(dock.CollapseDelay);
         var candidates = entries.Where(entry => dock.ShowRunning || entry.Pin is not null || entry.Key == LocalProgram.Explorer).ToArray();
@@ -254,47 +254,23 @@ public partial class DockWindow : OverlayWindow
         double available = _display.WorkArea.Width / (dpiScale * scale);
         bool library = _libraryPanel is not null;
         bool utilities = _utilities is not null;
-        InlinePanel.MaxWidth = Math.Min(library ? 616 : utilities ? 505 : 420, Math.Max(100, available - 16));
-        InlinePanel.MaxHeight = Math.Max(100, Math.Min(library ? 620 : utilities ? 460 : 320, _display.WorkArea.Height / (dpiScale * scale) - 115));
-        int width = library ? 600 : utilities ? 482 : _windowGroup is not null ? 340 : 0;
-        int height = library ? 594 : utilities ? 352 : _windowGroupData is { } group
+        InlinePanel.MaxWidth = Math.Min(library ? 652 : utilities ? 505 : 420, Math.Max(100, available - 16));
+        InlinePanel.MaxHeight = Math.Max(100, Math.Min(library ? 640 : utilities ? 460 : 320, _display.WorkArea.Height / (dpiScale * scale) - 115));
+        int width = library ? 636 : utilities ? 482 : _windowGroup is not null ? 340 : 0;
+        int height = library ? 610 : utilities ? 352 : _windowGroupData is { } group
             ? 66 + 34 * Math.Max(1, group.Windows.Length) + (_windowActions ? 32 : 0) : 0;
         InlinePanel.Width = width > 0 ? Math.Min(width, InlinePanel.MaxWidth) : double.NaN;
         InlinePanel.Height = height > 0 ? Math.Min(height, InlinePanel.MaxHeight) : double.NaN;
+        _libraryPanel?.UpdateViewport(InlinePanel.Height);
         Surface.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
         HoverLabel.Visibility = small || InlinePanel.Visibility == Visibility.Visible ? Visibility.Collapsed
+            : _preview is not null ? Visibility.Hidden
             : _hoverButton is null ? Visibility.Hidden : Visibility.Visible;
         if (!small) HoverLabel.MaxWidth = Math.Max(40, Math.Min(360, Surface.DesiredSize.Width - 16));
         DockFrame.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
         var size = DockFrame.DesiredSize;
         Present(_display, size.Width * scale, size.Height * scale, OverlayEdge.Bottom,
-            small && layout.RevealOnHover ? 0 : layout.EdgeGap, layout.Alignment);
-        if (!small)
-        {
-            uint dpi = (uint)Math.Round(VisualTreeHelper.GetDpi(this).PixelsPerInchX);
-            var outer = OverlayPlacement.Calculate(_display.WorkArea, size.Width * scale, size.Height * scale, dpi, OverlayEdge.Bottom, layout.EdgeGap, layout.Alignment);
-            int side = (int)Math.Round((shadow + reserve) * scale * dpi / 96);
-            int low = (int)Math.Round(shadow * scale * dpi / 96);
-            int dockWidth = (int)Math.Round(Surface.DesiredSize.Width * scale * dpi / 96d);
-            int dockHeight = (int)Math.Round(Surface.DesiredSize.Height * scale * dpi / 96d);
-            var area = new PixelRect(outer.X + Offset(dockWidth) + side,
-                outer.Y + outer.Height - dockHeight + side, Math.Max(2, dockWidth - 2 * side), Math.Max(2, dockHeight - side - low));
-            _chrome.PlaceGlass(Surface, _display.WorkArea, area, (int)Math.Round(dpi * scale));
-            if (InlinePanel.Visibility == Visibility.Visible)
-            {
-                int panelWidth = (int)Math.Round((InlinePanel.DesiredSize.Width - InlinePanel.Margin.Left - InlinePanel.Margin.Right) * scale * dpi / 96d);
-                int panelHeight = (int)Math.Round((InlinePanel.DesiredSize.Height - InlinePanel.Margin.Top - InlinePanel.Margin.Bottom) * scale * dpi / 96d);
-                int panelMargin = (int)Math.Round(InlinePanel.Margin.Left * scale * dpi / 96d);
-                var panelArea = new PixelRect(outer.X + Offset(panelWidth + 2 * panelMargin) + panelMargin,
-                    outer.Y + (int)Math.Round(InlinePanel.Margin.Top * scale * dpi / 96d), Math.Max(2, panelWidth), Math.Max(2, panelHeight));
-                _inlineChrome.PlaceGlass(InlinePanel, _display.WorkArea, panelArea, (int)Math.Round(dpi * scale));
-            }
-
-            int Offset(int width) => layout.Alignment switch
-            {
-                OverlayAlignment.Left => 0, OverlayAlignment.Right => outer.Width - width, _ => (outer.Width - width) / 2
-            };
-        }
+            TaskbarIntegration.DockGap(_settings.TaskbarIntegration, layout.EdgeGap, small && layout.RevealOnHover), layout.Alignment);
         if (_wasSmall is bool previous && previous != small && _animate)
             shown.BeginAnimation(OpacityProperty, new DoubleAnimation(0.55, 1, TimeSpan.FromMilliseconds(Theme.Motion(_settings, 115)))
                 { FillBehavior = FillBehavior.Stop });
@@ -579,6 +555,7 @@ public partial class DockWindow : OverlayWindow
 
     private void UseEntry(string key, Button anchor)
     {
+        StopPreview();
         var entry = FindEntry(key);
         if (entry is null)
             return;
@@ -736,7 +713,7 @@ public partial class DockWindow : OverlayWindow
         _panelAnchor = anchor;
         anchor.SetResourceReference(Control.ForegroundProperty, "Accent");
         InlineContent.Content = content;
-        _inlineChrome.Apply(InlinePanel, InlineMaterial);
+        _inlineChrome.Apply(InlinePanel, InlineMaterial, InlineDensity);
         InlinePanel.Visibility = Visibility.Visible;
         WatchDismiss(true);
         if (_animate)
@@ -745,8 +722,12 @@ public partial class DockWindow : OverlayWindow
         Position();
     }
 
-    private SurfaceStyle InlineMaterial => _utilities is null ? _settings.Customization.Dock.Surface
-        : new() { Material = SurfaceMaterial.Tinted, Opacity = 96, Radius = 19, BorderWidth = 1 };
+    private GlassDensity InlineDensity => _utilities is null ? GlassDensity.Launcher : GlassDensity.Controls;
+    private SurfaceStyle InlineMaterial => new()
+    {
+        Material = SurfaceMaterial.Glass, Opacity = _settings.Customization.Dock.Surface.Opacity,
+        Radius = _utilities is null ? 21 : 19, BorderWidth = 1
+    };
 
     private void CloseInline(bool reposition = true)
     {
@@ -786,7 +767,6 @@ public partial class DockWindow : OverlayWindow
             if (InlinePanel.Visibility == Visibility.Visible || _dragging) return;
             _hoverButton = button;
             _hoverKey = app;
-            RefreshLabel();
             if (_settings.DockPreviews && app is not null && FindEntry(app)?.Windows.Length > 0)
             {
                 if (_previewKey != app) StopPreview();
@@ -794,6 +774,7 @@ public partial class DockWindow : OverlayWindow
                 _previewPulse.Start();
             }
             else StopPreview();
+            RefreshLabel();
         };
         button.MouseLeave += (_, _) =>
         {
@@ -827,6 +808,11 @@ public partial class DockWindow : OverlayWindow
             {
                 StopPreview();
                 RefreshLabel();
+                if (sourceChanged && _hoverButton?.IsMouseOver == true && _hoverKey is { } hovered && FindEntry(hovered)?.Windows.Length > 0)
+                {
+                    _previewDeadline = now + 130;
+                    _previewPulse.Start();
+                }
             }
             _previewPointerDown = down;
             return;
@@ -843,7 +829,8 @@ public partial class DockWindow : OverlayWindow
 
         _previewForeground = NativeWindows.ForegroundWindow;
         _previewPointerDown = down;
-        _preview = DockPreviewHost.Open(this, button, Surface, display, candidate.Windows,
+        var sources = candidate.Windows.OrderByDescending(window => window.Active).ThenBy(window => window.Minimized).ToArray();
+        _preview = DockPreviewHost.Open(this, button, Surface, display, sources, _icons, candidate,
             source =>
             {
                 StopPreview();

@@ -1,5 +1,7 @@
 # Projektstatus
 
+**4. Dezember 2026 · 0.11.0 Beta 1.** Gemeinsames adaptives Glas, korrigierter Dock-Hover, erweitertes NexShell Start und opt-in Koordination mit Windows-Auto-Hide. Der vollständige experimentelle Ersatz bleibt gesperrt. [Produktabnahme](PRODUCT_ACCEPTANCE_0.11.0.md)
+
 **4. Dezember 2026 · 0.10.10 Beta 1.** Setup aus Commit `165d64c` veröffentlicht. Korrigiert den Absturz der WPF-Schaltervorlage in 0.10.9 Beta 1. Alle Control-Center-Seiten mit der Produktkomponente geöffnet. 82 Regressionstests und der WPF-Template-Test bestanden lokal und in GitHub Actions. Die produktiv installierte 0.10.8 bot die direkte Installation an. Öffentlicher Download und Signatur sowie der isolierte Neustart nach Upgrade von 0.10.9 wurden geprüft. [Release](https://github.com/Phantom-35/NexShell/releases/tag/0.10.10-beta.1) · [Desktop-Prüfung](TESTING.md)
 
 **4. Dezember 2026 · 0.10.9 Beta 1.** Setup aus Commit `d06834e` veröffentlicht. Die installierte 0.10.8 bot die direkte Installation an. Öffentlicher Download und Update-Signatur wurden mit der 0.10.8-Implementierung geprüft. Ein isoliertes Upgrade startete 0.10.9 mit bytegenau erhaltenen Einstellungen. Release und CI bestanden mit 82 automatisierten Prüfungen. Der stabile Kanal bleibt bei 0.10.5. [Release](https://github.com/Phantom-35/NexShell/releases/tag/0.10.9-beta.1) · [Design-Audit](VISUAL_QUALITY_AUDIT_0.10.9.md)

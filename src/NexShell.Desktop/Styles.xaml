@@ -65,6 +65,8 @@
     <Geometry x:Key="IconClose">M 5,5 L 17,17 M 17,5 L 5,17</Geometry>
     <Geometry x:Key="IconCheck">M 4,11 L 9,16 L 18,6</Geometry>
     <Geometry x:Key="IconExternal">M 11,4 H 18 V 11 M 18,4 L 10,12 M 8,5 H 4 V 18 H 17 V 14</Geometry>
+    <Geometry x:Key="IconPower">M 11,2 V 11 M 6,5 A 8,8 0 1 0 16,5</Geometry>
+    <Geometry x:Key="IconUser">M 11,11 A 4,4 0 1 0 11,3 A 4,4 0 1 0 11,11 M 3,19 Q 4,13 11,13 Q 18,13 19,19 Z</Geometry>
     <Geometry x:Key="IconProfiles">M 6,3 L 20,3 20,15 M 2,7 L 16,7 16,19 2,19 Z M 5,11 L 13,11 M 5,15 L 11,15</Geometry>
     <Geometry x:Key="IconPulse">M 2,8 V 14 M 8,4 V 18 M 14,1 V 21 M 20,6 V 16</Geometry>
     <Style x:Key="InterfaceGlyph" TargetType="Path">
@@ -95,7 +97,7 @@
     </Style>
 
     <Style TargetType="ToolTip">
-        <Setter Property="Background" Value="{DynamicResource Raised}" />
+        <Setter Property="Background" Value="{DynamicResource GlassHint}" />
         <Setter Property="Foreground" Value="{DynamicResource Text}" />
         <Setter Property="BorderBrush" Value="{DynamicResource Outline}" />
         <Setter Property="Padding" Value="8,4,8,4" />
@@ -284,6 +286,34 @@
     <Style x:Key="TextAction" TargetType="Button" BasedOn="{StaticResource DockIconButton}">
         <Setter Property="Padding" Value="6,2" />
         <Setter Property="MinHeight" Value="27" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Grid x:Name="Hit" Background="Transparent" SnapsToDevicePixels="True">
+                        <Border x:Name="Shade" Background="{DynamicResource ListHover}" CornerRadius="6" Opacity="0" />
+                        <ContentPresenter x:Name="Label" Margin="{TemplateBinding Padding}"
+                                          HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                          VerticalAlignment="{TemplateBinding VerticalContentAlignment}" RecognizesAccessKey="True" />
+                        <Border x:Name="Focus" BorderBrush="Transparent" BorderThickness="1" CornerRadius="6" />
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Shade" Property="Opacity" Value="1" />
+                        </Trigger>
+                        <Trigger Property="IsPressed" Value="True">
+                            <Setter TargetName="Shade" Property="Background" Value="{DynamicResource ListSelected}" />
+                            <Setter TargetName="Label" Property="Opacity" Value=".76" />
+                        </Trigger>
+                        <Trigger Property="IsKeyboardFocused" Value="True">
+                            <Setter TargetName="Focus" Property="BorderBrush" Value="{DynamicResource Accent}" />
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter TargetName="Hit" Property="Opacity" Value=".48" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
     </Style>
     <Style x:Key="TextFilter" TargetType="ToggleButton">
         <Setter Property="Foreground" Value="{DynamicResource Muted}" />

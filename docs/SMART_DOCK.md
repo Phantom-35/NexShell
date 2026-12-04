@@ -1,5 +1,7 @@
 # Smart Dock · Entwicklungsbericht Phase 2
 
+0.11.0 aktiviert Live-Fenstervorschauen für neue Profile. Bestehende Werte bleiben erhalten. NexShell Start verwendet die gleiche Pin-Reihenfolge wie das Dock. Der Windows-Auto-Hide-Modus lässt am Rand Raum für den nativen Zugriff. [Produktabnahme](PRODUCT_ACCEPTANCE_0.11.0.md)
+
 0.10.8 ersetzt die verstreuten Systemaktionen durch ein eingebettetes Control Center. Die Bedienlogik orientiert sich an den Windows-Schnelleinstellungen. Die übrigen Dock-Ansichten folgen dem NexShell-Design. [Funktionsmatrix und technische Grenzen](NATIVE_CONTROL_CENTER.md)
 
 0.10.7 erweitert die Suche zu **NexShell Start** im bestehenden Dock. Einstieg über das Raster, den Infobereich, das Settings Center oder das Suchkürzel. Geöffnete Ansichten zeigen Vorschläge, die Übersicht A–Z und laufende oder angeheftete Apps als Filter. Rechtsklick und die Kontextmenütaste öffnen integrierte Aktionen. Das kompakte Dock behält Abmessungen, Material und Magnification. [Launcher](INTELLIGENT_LAUNCHER.md)

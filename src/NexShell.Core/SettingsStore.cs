@@ -109,6 +109,11 @@ public sealed class SettingsStore(string folder)
             if (settings is { Version: < 10 } previous && (previous.Shortcuts ?? []).All(item => item?.Action != ShortcutAction.Microphone))
                 settings = previous with { Shortcuts = [.. previous.Shortcuts ?? [], new(ShortcutAction.Microphone, ShortcutModifiers.Control | ShortcutModifiers.Alt, 'M')] };
             if (settings is { Version: < 11 }) settings = settings with { WelcomeDismissed = true };
+            // Version 11 and older did not record whether false was a preference or a default.
+            if (settings is { } previousDock && !document.RootElement.TryGetProperty("dockPreviews", out _) &&
+                (!document.RootElement.TryGetProperty("version", out var dockSchema) ||
+                    dockSchema.TryGetInt32(out int dockVersion) && dockVersion < 12))
+                settings = previousDock with { DockPreviews = false };
             return (settings?.Normalize(), SettingsLoadStatus.Ready);
         }
         catch (FileNotFoundException) { return (null, SettingsLoadStatus.Ready); }

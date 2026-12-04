@@ -217,9 +217,9 @@ public partial class NotchWindow : OverlayWindow
         _animate = animate;
         var material = layout.EffectiveSurface;
         _chrome.TransitionMs = animate ? Theme.Motion(settings, 125) : 0;
-        _chrome.Apply(Surface, material, !view.Expanded ? IslandGlassDensity.Compact
+        _chrome.Apply(Surface, material, !view.Expanded ? GlassDensity.Compact
             : view.Media is not null && !HasModule && !_showModuleLinks && !_showSources && !view.FileDrag
-                ? IslandGlassDensity.Media : IslandGlassDensity.Expanded);
+                ? GlassDensity.Media : GlassDensity.Expanded);
         int shadow = OverlayChrome.Margin(material);
         AllowDrop = Surface.AllowDrop = settings.Productivity.Shelf && settings.Productivity.ShelfDrop;
         ShelfLink.Visibility = LinkVisibility(settings.Productivity.Shelf);

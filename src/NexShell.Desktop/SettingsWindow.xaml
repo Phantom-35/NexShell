@@ -124,7 +124,7 @@
             <Image Source="{StaticResource SpectrumArtwork}" Stretch="Uniform"
                    Width="590" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,12,-158,0" Opacity=".68"/>
         </Grid>
-        <Border Background="{DynamicResource StageRail}" BorderBrush="{DynamicResource Outline}" BorderThickness="1"
+        <Border x:Name="SettingsGlassRail" Background="{DynamicResource StageRail}" BorderBrush="{DynamicResource Outline}" BorderThickness="1"
                 CornerRadius="23" Margin="17,15,0,17">
             <DockPanel Margin="12,17,12,12" LastChildFill="True">
                 <StackPanel DockPanel.Dock="Top" Margin="7,0,0,20">
@@ -376,7 +376,7 @@
                         <TextBlock Text="{DynamicResource Ui.ManageAppLaunchWindowGroups}" Style="{StaticResource SecondaryText}" />
                         <Border Background="{DynamicResource StagePreview}" CornerRadius="25" Margin="0,20,0,8" Padding="14,17,14,13">
                             <StackPanel>
-                                <Border Background="{DynamicResource Overlay}" BorderBrush="{DynamicResource Outline}" BorderThickness="1"
+                                <Border x:Name="DockMaterialSample" Background="{DynamicResource Overlay}" BorderBrush="{DynamicResource Outline}" BorderThickness="1"
                                         CornerRadius="18" HorizontalAlignment="Center" Padding="7">
                                     <Border.LayoutTransform><ScaleTransform x:Name="DockSampleScale"/></Border.LayoutTransform>
                                     <StackPanel Orientation="Horizontal">
@@ -399,6 +399,7 @@
                             </StackPanel>
                         </Border>
                         <ContentControl x:Name="LauncherPreferencesHost" />
+                        <ContentControl x:Name="TaskbarIntegrationHost" />
                         <Expander Style="{StaticResource SettingsDisclosure}" Header="{DynamicResource Ui.AdvancedSettings}">
                             <StackPanel>
                                 <ContentControl x:Name="DockLayoutHost" />

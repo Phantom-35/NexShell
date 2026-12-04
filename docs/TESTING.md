@@ -1,5 +1,9 @@
 # Tests und Messungen
 
+## 0.11.0 · Gemeinsames Glas und echter Dock-Hover
+
+Windows 11 x64. Der echte Dock-Slot mit Magnification öffnete eine Live-Vorschau mit zwei externen neutralen HWNDs. Zwei unterschiedliche Bildfarben, Zeigerübergang, Klick-Aktivierung und Host-Freigabe wurden geprüft. Der Glasversuch prüfte kompakte und erweiterte Island, Dock, Launcher, Control Center und Bluetooth unter drei Live-Hintergründen. Automatische Tests materialisieren WPF-Schalter und Launcher und verwenden für Energieaktionen Testadapter. Gemischte DPI, geschützte Vorschauquellen und isolierter Windows-Crash bleiben offen. [Ablauf](PRODUCT_ACCEPTANCE_0.11.0.md)
+
 ## 0.10.10 · Korrigierter WPF-Schalter
 
 Eine praktische Kontrolle der Control-Center-Komponente mit dem Windows-Bluetooth-Adapter reproduzierte in 0.10.9 den Zugriff auf einen durch die WPF-Vorlage eingefrorenen TranslateTransform. Jede Schalterinstanz erzeugt ihren Transform nach dem Anwenden der Vorlage. Der neue WPF-Test instanziiert das tatsächliche Template, prüft den unbekannten Zustand, bestätigte Statuswechsel und die Accessible-Toggle-Aktion. Der Regressionstest ist Teil von Beta-Build und CI.

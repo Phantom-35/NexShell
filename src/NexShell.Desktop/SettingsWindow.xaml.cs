@@ -81,6 +81,8 @@ public partial class SettingsWindow : Window
     }
 
     private readonly OverlayChrome _sampleChrome = new();
+    private readonly OverlayChrome _dockSampleChrome = new();
+    private readonly OverlayChrome _railChrome = new();
 
     private void SettingsButtonPress(object sender, MouseButtonEventArgs e) => SettingsButtonMotion(sender, e);
 
@@ -108,7 +110,9 @@ public partial class SettingsWindow : Window
             ReduceMotion.IsChecked = settings.ReduceMotion;
             NotchScale.Value = settings.NotchScale;
             IslandSampleScale.ScaleX = IslandSampleScale.ScaleY = settings.NotchScale / 100d;
-            _sampleChrome.Apply(IslandMaterialSample, settings.Customization.Notch.EffectiveSurface);
+            _sampleChrome.Apply(IslandMaterialSample, settings.Customization.Notch.EffectiveSurface, GlassDensity.Compact);
+            _railChrome.Apply(SettingsGlassRail, new SurfaceStyle { Material = SurfaceMaterial.Glass, Radius = 23, Opacity = 91 },
+                GlassDensity.SettingsRail);
             UpdateIslandSizePresets(settings.NotchScale);
             NotchMedia.IsChecked = settings.NotchMedia;
             NotchAutomaticMedia.IsChecked = settings.NotchAutomaticMedia;
@@ -125,6 +129,7 @@ public partial class SettingsWindow : Window
             NotchDuration.Value = settings.NotchNoticeSeconds;
             DockScale.Value = settings.DockScale;
             DockSampleScale.ScaleX = DockSampleScale.ScaleY = settings.DockScale / 100d;
+            _dockSampleChrome.Apply(DockMaterialSample, settings.Customization.Dock.Surface);
             AutoHide.IsChecked = settings.DockAutoHide;
             HideFullscreen.IsChecked = settings.DockHideInFullscreen;
             ShowPreviews.IsChecked = settings.DockPreviews;

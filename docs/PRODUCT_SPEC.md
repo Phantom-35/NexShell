@@ -1,5 +1,7 @@
 # Produktspezifikation
 
+NexShell Start, App-Kontextaktionen und Schnellsteuerung bleiben in der Dock-Hülle. Island First und Dock Second gelten. Die Windows-Taskleiste bleibt der unabhängige Rückweg. Der experimentelle Ersatz bleibt bis zur isolierten Recovery-Abnahme gesperrt. [Produktabnahme](PRODUCT_ACCEPTANCE_0.11.0.md)
+
 **NexShell Start** erweitert das Smart Dock um lokale Suche, Vorschläge und eine vollständige A–Z-Übersicht des Windows-App-Katalogs. Personalisierung beginnt mit Zustimmung und lässt sich im Smart-Dock-Bereich des Settings Centers löschen. [Launcher](INTELLIGENT_LAUNCHER.md)
 
 NexShell ist eine Windows-Desktop-Anwendung mit Dynamic Notch, Smart Dock und Settings Center. Notch und Dock lassen sich unabhängig ein- und ausschalten. Windows 11 x64 ist das erste Ziel. Die genaue unterstützte Build-Matrix wird vor der MVP-Abnahme bestätigt. Windows 10 und Arm64 sind optionale spätere Prüfungen.
