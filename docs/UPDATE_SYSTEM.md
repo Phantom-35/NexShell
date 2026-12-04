@@ -1,5 +1,7 @@
 # Update-Hinweis
 
+0.11.0 Beta 1 verwendet den bisherigen RSA-PSS-Updateschlüssel. Die reguläre 0.10.10 bot die direkte Installation an. Öffentlicher Download und Signaturprüfung aus 0.10.10 sowie ein isoliertes Upgrade mit Neustart und Datenerhalt bestanden. Stable bleibt 0.10.5. [Release](https://github.com/Phantom-35/NexShell/releases/tag/0.11.0-beta.1) · [Tests](TESTING.md)
+
 Der Beta-Tag für Liquid Glass und Control Center lautet `0.10.8-beta.1`. Der bestehende eingebettete RSA-PSS-Schlüssel gilt weiterhin. Stable bleibt 0.10.5. [Aktuelle GitHub-Releases](https://github.com/Phantom-35/NexShell/releases)
 
 Für den Wechsel von 0.10.6 Beta 1 wurde die Dateiversion auf 0.10.7 erhöht. Ältere Clients vergleichen die dreiteilige Dateiversion und würden ein Paket mit erneutem 0.10.6 nur wegen eines höheren Beta-Suffixes nicht als neuer behandeln. Die regulär installierte 0.10.6 hat das neue Release in der Oberfläche erkannt und die direkte Installation angeboten. Öffentlicher Download, RSA-PSS und getrenntes QA-Upgrade bestanden. Stable bleibt 0.10.5. [Release](https://github.com/Phantom-35/NexShell/releases/tag/0.10.7-beta.1) · [Prüfprotokoll](TESTING.md)
