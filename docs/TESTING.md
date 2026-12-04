@@ -4,6 +4,8 @@
 
 `--desktop-glass` prüft zusätzlich die erste Host-Platzierung, die tatsächliche Flyout-Geometrie, drei Audio-Themes und eine einzige Fokus-Anzeige. `--desktop-launch` prüft Start und Windows-Fensterübergang mit einem zeitverzögerten neutralen Prozess sowie Fehler und reduzierte Bewegung mit einem Testadapter. Energieaktionen werden automatisiert über einen Adapter geprüft. [Abnahme](PRODUCT_ACCEPTANCE_0.12.1.md)
 
+Der installierte Ausgangsbuild 0.12.0 zeigte die Beta im Settings Center. Der öffentliche Download bestand die Signatur- und SHA-256-Prüfung mit dem Code aus 0.12.0. Das getrennte Setup-Upgrade erhielt das Testprofil und startete 0.12.1 automatisch. NexShell Start wurde dort über das reguläre Suchkürzel geöffnet. [Installierte Anwendung](PRODUCT_ACCEPTANCE_0.12.1.md#installierte-anwendung-und-veröffentlichung)
+
 ## 0.12.0 · Nachprüfung nach Beta 1
 
 `--desktop-glass-placement` reproduzierte auf dem Beta-Stand eine verzögerte bzw. fehlende Positionsaktualisierung ohne Größenänderung. Nach der Korrektur stimmten die Windows-Rechtecke auf beiden angeschlossenen Bildschirmen mit 96 DPI, beim Verschieben ohne Resize, beim Bildschirmwechsel und nach erneutem Einblenden. `--desktop-glass-soak` kontrollierte bei 90 animierten Wechseln native Fensteranzahl, Identität, Sichtbarkeit und Freigabe. Die separate Produktabnahme von gemischter DPI, mehreren Windows-Versionen und VM-Recovery bleibt offen. [Versuchsaufbau](PRODUCT_ACCEPTANCE_0.12.0.md#nachprüfung-nach-beta-1) · [Ressourcen](PERFORMANCE_AUDIT.md#0120--nachprüfung-mit-90-wechseln)
