@@ -6,6 +6,8 @@ Eine praktische Kontrolle der Control-Center-Komponente mit dem Windows-Bluetoot
 
 Mit der korrigierten Produktkomponente wurden Bluetooth, WLAN, Audio, Barrierefreiheit, Anzeige, Energie, Flugzeugmodus, Nachtmodus, weitere Aktionen und die Startseite auf Windows geöffnet. Bluetooth meldete einen bestätigten Funkzustand. WLAN zeigte in der Testumgebung seinen nicht verfügbaren Zustand. Keine Funk-, Lautstärke- oder Berechtigungsänderungen ausgelöst.
 
+Der installierte 0.10.8-Build zeigte „Vorabversion 0.10.10-beta.1 verfügbar“ und „Herunterladen und installieren“. Dessen Update-Code prüfte die veröffentlichte RSA-PSS-Signatur und lud alle 66.474.326 Byte mit passendem SHA-256. Der getrennte QA-Installer aktualisierte 0.10.9 auf 0.10.10, wartete auf die Freigabe des Setup-Guards, startete die App neu und bewahrte die Testeinstellungen bytegenau. [GitHub Actions](https://github.com/Phantom-35/NexShell/actions/runs/47305761331)
+
 ## 0.10.9 · Glas und Vorschauen
 
 Release-Build und 82 automatisierte Prüfungen einschließlich Island-Dichte und Vorschauanordnung. Desktop-Vergleich des installierten 0.10.8-Programms und des 0.10.9-Builds. Der native DWM-Test mit drei neutralen WPF-Fenstern bestätigte zwei sichtbare Bilder, eine Live-Aktualisierung des Bildinhalts, einen Titel-Fallback für das minimierte Fenster sowie Fokus- und Ressourcenverhalten. [Versuchsaufbau und offene Abnahme](VISUAL_QUALITY_AUDIT_0.10.9.md#abnahme)
