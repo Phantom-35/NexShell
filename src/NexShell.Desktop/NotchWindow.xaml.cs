@@ -283,6 +283,7 @@ public partial class NotchWindow : OverlayWindow
 
         double ratio = settings.NotchScale / 100d;
         Present(display, Envelope.Width * ratio, Envelope.Height * ratio, OverlayEdge.Top, layout.EdgeGap);
+        _chrome.PresentBackdrop();
         WatchDismiss(view.Expanded && !view.FileDrag);
         bool liveProgress = view.Expanded && !view.FileDrag && !moduleVisible && !_showSources && view.Media is { Status: Playback.Playing, Timeline: not null };
         if (liveProgress && !_progress.IsEnabled) _progress.Start();
@@ -641,15 +642,19 @@ public partial class NotchWindow : OverlayWindow
 
     internal void PaintTimer(WidgetWorkspace widgets)
     {
-        SetQuick(QuickFocus, "IconFocus", "Fokus", widgets.TimerRunning,
-            widgets.TimerRunning ? "Fokus pausieren" : "Fokus starten oder fortsetzen");
         bool visible = widgets.TimerActive && !_view.FileDrag && !_view.Hidden;
-        FocusBadge.Visibility = LinkVisibility(visible);
-        FocusMoment.Visibility = LinkVisibility(visible && !HasModule && !_showModuleLinks && !_showSources && _view.Expanded);
+        bool showAction = _view.Expanded && QuickFocus.Visibility == Visibility.Visible &&
+            !HasModule && !_showModuleLinks && !_showSources;
+        string remaining = visible ? WidgetPanel.Duration(widgets.TimerSeconds) : "";
+        var action = widgets.TimerRunning ? "Fokus pausieren" : widgets.TimerActive ? "Fortsetzen" : "Fokus starten oder fortsetzen";
+        SetQuick(QuickFocus, visible ? widgets.TimerRunning ? "IconPause" : "IconPlay" : "IconFocus",
+            visible && showAction ? remaining : "Fokus", widgets.TimerRunning, action);
+        FocusBadge.Visibility = LinkVisibility(visible && !_view.Expanded);
+        FocusMoment.Visibility = LinkVisibility(visible && !showAction && !HasModule && !_showModuleLinks && !_showSources && _view.Expanded);
         if (FocusMoment.Visibility == Visibility.Visible)
-            FocusMomentLabel.Text = $"{Ui.Text(WidgetPanel.PhaseName(widgets.TimerPhase))}  ·  {WidgetPanel.Duration(widgets.TimerSeconds)}";
+            FocusMomentLabel.Text = $"{Ui.Text(WidgetPanel.PhaseName(widgets.TimerPhase))}  ·  {remaining}";
         if (!visible) return;
-        FocusBadge.Text = (widgets.TimerRunning ? "◷ " : "Ⅱ ") + WidgetPanel.Duration(widgets.TimerSeconds);
+        FocusBadge.Text = (widgets.TimerRunning ? "◷ " : "Ⅱ ") + remaining;
         FocusBadge.ToolTip = Ui.Text("Fokus-Timer");
     }
 

@@ -1,5 +1,7 @@
 # Architektur
 
+0.12.1 bereitet den nativen Layer der Dock-Inline-Fläche auf dem UI-Dispatcher vor und platziert ihn synchron zum ersten WPF-Layout. Launcher und Control Center teilen den Host. Der App-Start wartet auf dieselben Fensteridentitäten wie der Dock-Tracker. [Abnahme](PRODUCT_ACCEPTANCE_0.12.1.md)
+
 0.12.0 kombiniert WPF-Eingaben mit einem passiven Windows-Composition-Backdrop pro sichtbarer Glashülle. Die Fenstergeometrie kommt aus dem bestehenden Layout. Das System komponiert und clippt den Hintergrund ohne Pixelquelle für NexShell. Island First und Dock Second gelten für Inhalte und Navigation. [Rendererentscheidung](PRODUCT_ACCEPTANCE_0.12.0.md)
 
 0.11.0 verwendet für Island und Dock einen gemeinsamen Renderer aus analytischen Verläufen und WPF-Alpha-Komposition. Start, Control Center und Kontextaktionen bleiben Dock-Zustände. Die Taskleistenkoordination verändert nur die Position des eigenen Docks. [Produktabnahme](PRODUCT_ACCEPTANCE_0.11.0.md)

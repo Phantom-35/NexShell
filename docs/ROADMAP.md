@@ -1,5 +1,7 @@
 # Roadmap
 
+0.12.1 prüft sofort verfügbare native Materialfenster und überarbeitet Start, Fokus sowie Dock-App-Start. Die Taskleistenprobe erhält einen zweiten Rückweg über ein Sitzungsjournal. VM-Abnahme und dauerhafte Dock-Arbeitsflächenreservierung bleiben eigene Freigabepunkte. [Abnahme](PRODUCT_ACCEPTANCE_0.12.1.md) · [Testmatrix](TASKBAR_RECOVERY_LAB.md)
+
 0.12.0 bringt echten Live-Blur per Windows Composition. Weitere GPU-Messungen und eine dokumentierte Möglichkeit für geometrische Verzerrung des HostBackdrop bleiben offen. Das Taskleisten-Labor braucht echte VM-Prüfungen für Guard-Ausfall, Sichtbarkeit, Arbeitsfläche und Sitzungswechsel. [Produktabnahme](PRODUCT_ACCEPTANCE_0.12.0.md) · [Recovery-Matrix](TASKBAR_RECOVERY_LAB.md)
 
 0.11.0 liefert eine Windows-Auto-Hide-Koordination ohne Windows-Mutation. AppBar-Reservierung, vollständiges Ausblenden und unabhängiger Recovery-Prozess bleiben an eine isolierte Crash- und Explorer-Testmatrix gebunden. [Taskleistenmatrix](PRODUCT_ACCEPTANCE_0.11.0.md#taskleistenintegration-und-rückweg)

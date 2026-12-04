@@ -27,6 +27,12 @@ Die Wallpaper-Grenze und das Speicherziel ändern diese Abnahmekriterien nicht. 
 
 Die Surface-Prüfungen laufen mit `--desktop-glass`, `--desktop-preview` und `--desktop-displacement` auf dem Testprogramm `NexShell.Desktop.Tests.exe`. Eine zweite laufende NexShell-Instanz kann die Zeigerprüfung am selben Desktop überlagern. Zur persönlichen Abnahme ein helles Fenster mit feiner Schrift hinter Dock oder Island bewegen. Anschließend NexShell Start, das Control Center und die Fenstervorschau öffnen. **Allgemein → Updates** führt auf dem Beta-Kanal zur signierten Vorschau.
 
+## Nachprüfung nach Beta 1
+
+Am 4. Dezember 2026 reproduzierte `--desktop-glass-placement` eine stehen gebliebene Glasebene beim Verschieben eines Fensters ohne Größenänderung. Der Renderer beobachtet jetzt Positions- und DPI-Ereignisse des WPF-Fensters zusätzlich zum Layout. Der Desktop-Test prüft die tatsächlichen Fensterrechtecke über Windows-Handles und kontrolliert den vorgesehenen Ein-Pixel-Rand. Verschieben bei unveränderter Größe, Monitorwechsel in beide Richtungen, Verbergen, Wiedereinblenden und Schließen bestanden auf zwei aktiven Monitoren mit jeweils 96 DPI. Gemischte DPI und Remote Desktop sind offene Prüffälle.
+
+Das Dock blendet den nativen Layer eines geschlossenen Panels aus und verwendet ihn beim nächsten Öffnen wieder. Beim Deaktivieren oder Schließen des Docks wird die Ressource freigegeben. Das betrifft die gemeinsame Dock-Fläche für Launcher, Control Center und Kontextaktionen. [Leistungsmessung](PERFORMANCE_AUDIT.md)
+
 ## Paket und Update
 
 GitHub Actions und lokaler Release-Build für Commit `0300944` waren erfolgreich. Der Updater aus 0.11.0 wählte die Beta aus den öffentlichen GitHub-Metadaten, akzeptierte die NexShell-Signatur und lud den vollständigen Installer mit passendem SHA-256. Das Settings Center der installierten 0.11.0 zeigte die Aktion „Herunterladen und installieren“. Der Upgrade-Test mit separater Produkt-ID bestätigte Guard, automatischen Neustart, unveränderte Einstellungen und echte native Material-HWNDs aus dem installierten Build. Die öffentliche Beta verwendet die bestehende separate NexShell-Update-Signatur. Stable bleibt auf 0.10.5. [Beta-Release](https://github.com/Phantom-35/NexShell/releases/tag/0.12.0-beta.1) · [GitHub Actions](https://github.com/Phantom-35/NexShell/actions/runs/47356972354)

@@ -1,5 +1,21 @@
 # Performance-Audit
 
+## 0.12.0 · Nachprüfung mit 90 Wechseln
+
+Am 4. Dezember 2026 lief auf Windows 11 Home Build 26300 und RTX 4060 ein eigener Desktop-Testprozess mit echten NexShell-Overlays. Ein Zyklus erweitert und verkleinert die Island animiert, öffnet den Launcher mit dessen bestehendem Klickpfad und schließt ihn wieder. `--desktop-glass-soak` zählt eigene native Materialfenster und prüft, dass der Launcher denselben HWND wiederverwendet. Bei geschlossenem Launcher ist nur dieser Layer verborgen. Das Deaktivieren des Docks und Schließen der Island gibt alle nativen Materialfenster frei.
+
+| Stichprobe | Working Set | Private Bytes | Managed belegt | GDI / USER |
+| --- | ---: | ---: | ---: | ---: |
+| Nach erstem Wechsel | 145,5 MiB | 139,0 MiB | 12,5 MiB | 45 / 41 |
+| 30 Zyklen | 181,9 MiB | 180,7 MiB | 6,4 MiB | 45 / 43 |
+| 60 Zyklen | 184,3 MiB | 185,8 MiB | 12,9 MiB | 47 / 43 |
+| 90 Zyklen | 180,3 MiB | 187,7 MiB | 18,9 MiB | 48 / 44 |
+| Nach 30 Sekunden Ruhe | 181,3 MiB | 192,4 MiB | 8,9 MiB | 50 / 41 |
+
+Die 2.951 Intervalle der WPF-Render-Callbacks hatten einen Median von 13,3 ms und ein 95. Perzentil von 13,5 ms. Diese Zeitbasis misst WPF-Callbacks. Die Zeit bis zur tatsächlichen Bildschirmpräsentation bleibt offen. Acht begleitende Windows-Stichproben ergaben für den Testprozess 0,44–1,05 % CPU, normiert auf alle logischen Prozessoren, und 0–1 % für dessen jeweils am stärksten ausgelastete GPU-Engine. Sekundengenaue Treiberzähler erfassen keine kurzen Spitzen. Die CPU-Zeit des DWM war aus dieser Sitzung nicht lesbar. Ein plattformübergreifender oder direkter DWM/GPU-Kostenvergleich ist damit nicht belastbar.
+
+Die vorangegangene Vergleichsausführung mit dem unveränderten Beta-Renderer erreichte 30 Zyklen mit 188,0 MiB Working Set und 175,1 MiB Private Bytes und brach danach an der Prüfung der sichtbaren Layerzahl ab. Die Ursache dafür ist offen. Die Modi sind daher nur für die nachgewiesene Wiederverwendung des Layers vergleichbar. Private Bytes stiegen im vollständigen Lauf trotz rückläufigem Managed-Speicher in der Ruhephase weiter. Die Messung belegt weder ein Plateau noch ein Leak. Einen belastbaren Nachweis würde eine längere Messreihe mit nativer Heap-Auswertung liefern. [Produktabnahme](PRODUCT_ACCEPTANCE_0.12.0.md#nachprüfung-nach-beta-1)
+
 ## 0.12.0 · Live-Backdrop-Stichprobe
 
 Windows 11 Home Build 26300, RTX 4060. Der eigenständige Desktop-Testprozess öffnete zuerst Dock, Launcher, Control Center, Detail und Island. Im warmen erweiterten Island-Zustand lagen Working Set und Private Bytes bei 191,9 und 121,0 MiB. Nach zwölf animierten Wechseln kompakt/erweitert und 0,7 Sekunden Ruhe lagen sie bei 201,5 und 168,1 MiB. Der verwaltete belegte Speicher stieg von 7,8 auf 19,2 MiB. GDI 32 und USER 59 blieben konstant. Erfassung mit Prozesszählern und `GC.GetTotalMemory(false)`, ohne Trimmen oder erzwungene GC. Das ist eine kurze Stichprobe des Testprozesses mit WPF und nativen Komponenten. Ursache und längerfristiges Plateau des Private-Bytes-Anstiegs sind offen. Eine vergleichbare Messreihe für DWM-/GPU-Kosten, Framezeiten und kompletten Produktprozess folgt. [Testaufbau](PRODUCT_ACCEPTANCE_0.12.0.md)

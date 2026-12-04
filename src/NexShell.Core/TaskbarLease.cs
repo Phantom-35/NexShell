@@ -15,7 +15,7 @@ public sealed class TaskbarLease(ITaskbarVisibility windows)
     private readonly List<TaskbarIdentity> _restore = [];
     private IDisposable? _reservation;
 
-    public bool TryAcquire(Func<IDisposable?> reserve)
+    public bool TryAcquire(Func<IDisposable?> reserve, Action<TaskbarIdentity[]>? checkpoint = null)
     {
         if (_reservation is not null || _restore.Count != 0) return false;
         var targets = windows.Snapshot();
@@ -28,6 +28,7 @@ public sealed class TaskbarLease(ITaskbarVisibility windows)
                 if (windows.CurrentVisibility(target.Identity) != true) return false;
                 // Record before issuing the request. A timed-out request may still apply.
                 _restore.Add(target.Identity);
+                checkpoint?.Invoke(_restore.ToArray());
                 if (!windows.SetVisibility(target.Identity, false) || windows.CurrentVisibility(target.Identity) != false)
                     return false;
             }
@@ -51,9 +52,12 @@ public sealed class TaskbarLease(ITaskbarVisibility windows)
         try { reservation?.Dispose(); }
         finally
         {
-            _restore.RemoveAll(target => windows.CurrentVisibility(target) is not false ||
-                windows.SetVisibility(target, true) && windows.CurrentVisibility(target) != false);
+            _restore.RemoveAll(target => RestoreWindow(windows, target));
         }
         return _restore.Count == 0;
     }
+
+    public static bool RestoreWindow(ITaskbarVisibility windows, TaskbarIdentity target) =>
+        windows.CurrentVisibility(target) is not false ||
+        windows.SetVisibility(target, true) && windows.CurrentVisibility(target) != false;
 }

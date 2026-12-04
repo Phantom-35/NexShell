@@ -329,7 +329,7 @@ internal sealed class DockWorkspace(string profile, OutputAudio outputAudio, Act
 
     public async Task Launch(string key)
     {
-        if (_disposed)
+        if (_disposed || _window?.IsLaunching(key) == true)
             return;
         if (DockModel.IsCatalogKey(key) && !Catalog.Any(app => StringComparer.OrdinalIgnoreCase.Equals(app.Key, key)))
         {
@@ -338,6 +338,7 @@ internal sealed class DockWorkspace(string profile, OutputAudio outputAudio, Act
         }
         try
         {
+            _window?.BeginLaunch(key);
             await Shell.LaunchAsync(key);
             // Some packaged apps expose their frame before the application window is attached.
             await Task.Delay(700);
@@ -349,6 +350,7 @@ internal sealed class DockWorkspace(string profile, OutputAudio outputAudio, Act
         }
         catch (Exception ex) when (!_disposed)
         {
+            _window?.FinishLaunch(key);
             ActionFailed("Die ausgewählte App konnte nicht gestartet werden.", ex);
         }
     }

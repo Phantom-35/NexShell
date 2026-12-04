@@ -30,6 +30,7 @@ public partial class AppLibrary : UserControl
     private readonly FluidScroll _groupScroll;
     private Row[] _suggestions = [];
     private Row? _context;
+    private FrameworkElement? _menuAnchor;
     private bool _canExclude;
     private Point? _pinDrag;
     private bool _busyAction;
@@ -59,10 +60,14 @@ public partial class AppLibrary : UserControl
         AutomationProperties.SetName(AccountButton, Ui.Text("Benutzerkonto"));
         PreviewKeyDown += (_, e) =>
         {
-            if (e.Key != Key.Escape || !SessionView.IsVisible) return;
+            if (e.Key == Key.Escape) e.Handled = DismissFlyout();
+        };
+        PreviewMouseDown += (_, e) =>
+        {
+            if (SessionView.Visibility != Visibility.Visible || e.OriginalSource is not DependencyObject source ||
+                SessionView.IsAncestorOf(source) || _menuAnchor?.IsAncestorOf(source) == true) return;
+            DismissFlyout();
             e.Handled = true;
-            CloseSessionMenu();
-            Query.Focus();
         };
         _scroll = new(Results);
         _groupScroll = new(Group);
@@ -191,39 +196,12 @@ public partial class AppLibrary : UserControl
         Results.ItemsSource = rows;
         Results.SelectedItem = resetScroll ? matches.FirstOrDefault() :
             matches.FirstOrDefault(row => row.Key == current?.Key) ?? matches.FirstOrDefault();
-        ResultCount.Text = matches.Length == 0 && search ? Ui.Text("Keine passenden Apps") :
-            Ui.Format(matches.Length == 1 ? "{0} App" : "{0} Apps", matches.Length);
+        Message(matches.Length == 0 && search ? "Keine passenden Apps" : _loadStatus ?? "");
         PaintSuggestions();
-    }
-
-    private void SelectionChanged(object sender, SelectionChangedEventArgs e) => UpdatePinAction();
-
-    private void UpdatePinAction()
-    {
-        if (PinButton is null)
-            return;
-        var row = _context ?? Results.SelectedItem as Row;
-        string pin = Ui.Text(row?.Pin is null ? "Anpinnen" : "Vom Dock lösen");
-        PinGlyph.Data = (System.Windows.Media.Geometry)FindResource(row?.Pin is null ? "IconPin" : "IconUnpin");
-        PinButton.ToolTip = pin;
-        System.Windows.Automation.AutomationProperties.SetName(PinButton, pin);
-        PinButton.IsEnabled = row is not null && row.Key != LocalProgram.Explorer && (row.CanLaunch || row.Pin is not null);
     }
 
     private void RefreshClicked(object sender, RoutedEventArgs e) => RefreshRequested?.Invoke();
     private void PreferencesClicked(object sender, RoutedEventArgs e) => PreferencesRequested?.Invoke();
-
-    private void PinClicked(object sender, RoutedEventArgs e)
-    {
-        if ((_context ?? Results.SelectedItem as Row) is { Header: false } row)
-            TogglePin?.Invoke(row.Pin ?? row.Key);
-        ClearContext();
-    }
-
-    private void ExcludeClicked(object sender, RoutedEventArgs e)
-    {
-        if (_canExclude && _context is { Header: false } row) ExcludeRequested?.Invoke(row.Key);
-    }
 
     private void SuggestionClicked(object sender, RoutedEventArgs e)
     {
@@ -245,7 +223,7 @@ public partial class AppLibrary : UserControl
     private void PinnedContext(object sender, MouseButtonEventArgs e)
     {
         if (sender is not Button { DataContext: Row row }) return;
-        ShowContext(row);
+        ShowContext(row, (Button)sender);
         e.Handled = true;
     }
 
@@ -253,7 +231,7 @@ public partial class AppLibrary : UserControl
     {
         if (sender is not Button { DataContext: Row row } ||
             e.Key != Key.Apps && (e.Key != Key.F10 || Keyboard.Modifiers != ModifierKeys.Shift)) return;
-        ShowContext(row);
+        ShowContext(row, (Button)sender);
         e.Handled = true;
     }
 
@@ -290,55 +268,77 @@ public partial class AppLibrary : UserControl
     private void AccountClicked(object sender, RoutedEventArgs e) => ShowSessionMenu(account: true);
     private void PowerClicked(object sender, RoutedEventArgs e) => ShowSessionMenu(account: false);
 
-    private void ShowSessionMenu(bool account, SessionAction? confirm = null)
+    private void ShowSessionMenu(bool account)
     {
-        ClearContext();
-        ClearGroup();
-        SessionView.Visibility = Visibility.Visible;
-        Results.Visibility = Visibility.Collapsed;
-        PaintSuggestions();
-        SessionContent.Children.Clear();
-        var back = AddSessionButton(SessionContent, "Zurück", () => { CloseSessionMenu(); (account ? AccountButton : PowerButton).Focus(); });
-        var heading = new TextBlock { Text = Ui.Text(account ? "Benutzerkonto" : "Energieaktionen"),
-            FontWeight = FontWeights.SemiBold, Margin = new Thickness(6, 8, 0, 5) };
-        SessionContent.Children.Add(heading);
-        if (confirm is { } action)
+        var anchor = account ? AccountButton : PowerButton;
+        bool toggling = _menuAnchor == anchor;
+        CloseSessionMenu();
+        if (toggling) return;
+        SessionAction[] items = account ? [SessionAction.Lock, SessionAction.SignOut] :
+            [SessionAction.Sleep, SessionAction.Hibernate, SessionAction.ShutDown, SessionAction.Restart];
+        foreach (var item in items.Where(_available))
+            AddMenuRow(Label(item), item switch
+            {
+                SessionAction.Sleep or SessionAction.Hibernate => "IconFocus",
+                SessionAction.Lock => "IconShield",
+                SessionAction.SignOut => "IconSignOut",
+                SessionAction.Restart => "IconRefresh",
+                _ => "IconPower"
+            }, () => _ = Execute(item));
+        if (account) AddMenuRow("Kontoeinstellungen öffnen", "IconSettings", () =>
         {
-            SessionContent.Children.Add(new TextBlock { Text = Ui.Text("Speichere offene Arbeit vor dieser Aktion."),
-                TextWrapping = TextWrapping.Wrap, Margin = new Thickness(6, 2, 0, 5) });
-            AddSessionButton(SessionContent, Label(action), () => _ = Execute(action, account), primary: true);
-            AddSessionButton(SessionContent, "Abbrechen", () => ShowSessionMenu(account));
-        }
-        else
-        {
-            SessionAction[] items = account ? [SessionAction.Lock, SessionAction.SignOut] :
-                [SessionAction.Lock, SessionAction.Sleep, SessionAction.Hibernate, SessionAction.ShutDown, SessionAction.Restart];
-            foreach (var item in items.Where(_available))
-                AddSessionButton(SessionContent, Label(item), () => ShowSessionMenu(account, item));
-            if (account) AddSessionButton(SessionContent, "Kontoeinstellungen öffnen", () => AccountSettings?.Invoke());
-        }
-        back.Focus();
+            CloseSessionMenu();
+            AccountSettings?.Invoke();
+        });
+        OpenFlyout(anchor, account ? HorizontalAlignment.Left : HorizontalAlignment.Right);
     }
 
-    private static Button AddSessionButton(Panel panel, string title, Action run, bool primary = false)
+    private void AddMenuRow(string title, string glyph, Action run)
     {
-        var button = new Button { Content = Ui.Text(title), MinHeight = 32, HorizontalContentAlignment = HorizontalAlignment.Left };
-        button.SetResourceReference(StyleProperty, primary ? "AccentButton" : "TextAction");
+        var button = new Button { MinHeight = 34, HorizontalContentAlignment = HorizontalAlignment.Stretch, Padding = new(7, 3, 7, 3) };
+        var row = new DockPanel();
+        var icon = InterfaceIcon.Create(glyph, 15);
+        icon.Margin = new(0, 0, 10, 0);
+        DockPanel.SetDock(icon, Dock.Left);
+        row.Children.Add(icon);
+        row.Children.Add(new TextBlock { Text = Ui.Text(title), VerticalAlignment = VerticalAlignment.Center });
+        button.Content = row;
+        AutomationProperties.SetName(button, Ui.Text(title));
+        button.SetResourceReference(StyleProperty, "TextAction");
         button.Click += (_, _) => run();
-        panel.Children.Add(button);
-        return button;
+        SessionContent.Children.Add(button);
     }
 
-    private async Task Execute(SessionAction action, bool account)
+    private void OpenFlyout(FrameworkElement anchor, HorizontalAlignment alignment, bool nearRow = false)
+    {
+        if (SessionContent.Children.Count == 0) return;
+        _menuAnchor = anchor;
+        SessionView.HorizontalAlignment = alignment;
+        double bottom = 47;
+        if (nearRow && IsVisible && LauncherLayout.ActualHeight > 0)
+        {
+            SessionContent.Measure(new Size(222, double.PositiveInfinity));
+            double y = anchor.TranslatePoint(new Point(), LauncherLayout).Y;
+            double room = SessionContent.DesiredSize.Height + 14;
+            double top = y >= room ? y - room : y + anchor.ActualHeight + 4;
+            bottom = Math.Max(0, LauncherLayout.ActualHeight - Math.Max(0, top) - room);
+        }
+        SessionView.Margin = new Thickness(0, 0, 0, bottom);
+        SessionView.Visibility = Visibility.Visible;
+        if (_scroll.Animate && Equals(FindResource("InterfaceMotion"), "animate"))
+            SessionView.BeginAnimation(OpacityProperty, Motion.Curve(.6, 1, 105));
+        (SessionContent.Children[0] as Button)?.Focus();
+    }
+
+    private async Task Execute(SessionAction action)
     {
         if (_busyAction) return;
         _busyAction = true;
+        DismissFlyout();
         try
         {
             bool accepted = await Task.Run(() => _execute(action));
-            if (!IsLoaded) return;
-            ShowSessionMenu(account);
-            if (!accepted) Message("Windows hat die Energieaktion nicht angenommen.");
+            if (IsLoaded && !accepted) Message("Windows hat die Energieaktion nicht angenommen.");
         }
         catch (System.ComponentModel.Win32Exception) { if (IsLoaded) Message("Windows hat die Energieaktion nicht angenommen."); }
         finally { _busyAction = false; }
@@ -348,9 +348,18 @@ public partial class AppLibrary : UserControl
     {
         if (SessionView?.Visibility != Visibility.Visible) return;
         SessionView.Visibility = Visibility.Collapsed;
+        SessionView.BeginAnimation(OpacityProperty, null);
         SessionContent.Children.Clear();
-        Results.Visibility = Visibility.Visible;
-        PaintSuggestions();
+        _menuAnchor = null;
+        _context = null;
+    }
+
+    internal bool DismissFlyout()
+    {
+        if (_menuAnchor is not { } anchor) return false;
+        CloseSessionMenu();
+        anchor.Focus();
+        return true;
     }
 
     private static string Label(SessionAction action) => action switch
@@ -366,29 +375,34 @@ public partial class AppLibrary : UserControl
     private void RowContext(object sender, MouseButtonEventArgs e)
     {
         if (e.OriginalSource is DependencyObject source &&
-            ItemsControl.ContainerFromElement(Results, source) is ListBoxItem { DataContext: Row { Header: false } row })
+            ItemsControl.ContainerFromElement(Results, source) is ListBoxItem { DataContext: Row { Header: false } row } anchor)
         {
             Results.SelectedItem = row;
-            ShowContext(row);
+            ShowContext(row, anchor);
             e.Handled = true;
         }
     }
 
-    private void ShowContext(Row row)
+    private void ShowContext(Row row, FrameworkElement anchor)
     {
+        CloseSessionMenu();
         _context = row;
-        ContextActions.Visibility = Visibility.Visible;
-        ExcludeButton.Visibility = _canExclude && row.CanLaunch ? Visibility.Visible : Visibility.Collapsed;
-        UpdatePinAction();
-        if (PinButton.IsEnabled) PinButton.Focus();
-        else if (ExcludeButton.IsVisible) ExcludeButton.Focus();
+        if (row.CanLaunch)
+            AddMenuRow("App starten", "IconApp", () => { DismissFlyout(); LaunchProgram?.Invoke(row.Key); });
+        if (row.Key != LocalProgram.Explorer && (row.CanLaunch || row.Pin is not null))
+            AddMenuRow(row.Pin is null ? "Anpinnen" : "Vom Dock lösen", row.Pin is null ? "IconPin" : "IconUnpin", () =>
+            {
+                DismissFlyout();
+                TogglePin?.Invoke(row.Pin ?? row.Key);
+            });
+        if (_canExclude && row.Reason is not null)
+            AddMenuRow((string)FindResource("Ui.HideLauncherSuggestion"), "IconHide", () => { DismissFlyout(); ExcludeRequested?.Invoke(row.Key); });
+        if (SessionContent.Children.Count > 0) OpenFlyout(anchor, HorizontalAlignment.Right, nearRow: true);
     }
 
     private void ClearContext()
     {
-        if (ContextActions is null || _context is null) return;
-        _context = null;
-        ContextActions.Visibility = Visibility.Collapsed;
+        if (_context is not null) CloseSessionMenu();
     }
 
     private void ResultClicked(object sender, MouseButtonEventArgs e)
@@ -418,7 +432,8 @@ public partial class AppLibrary : UserControl
         if ((e.Key == Key.Apps || e.Key == Key.F10 && Keyboard.Modifiers == ModifierKeys.Shift)
             && Results.SelectedItem is Row { Header: false } row)
         {
-            ShowContext(row);
+            if (Results.ItemContainerGenerator.ContainerFromItem(row) is ListBoxItem anchor)
+                ShowContext(row, anchor);
             e.Handled = true;
             return;
         }

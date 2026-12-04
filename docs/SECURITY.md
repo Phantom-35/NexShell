@@ -1,5 +1,7 @@
 # Sicherheit und Datenschutz
 
+0.12.1 leitet einen ausdrücklichen Klick auf eine Energieaktion über die bestehende, von Windows geprüfte Schnittstelle weiter. Der separat kompilierte Taskleistenversuch führt sein temporäres Journal innerhalb des lokalen Testprofils und überprüft Explorer-HWND, Prozess-ID und Prozessstartzeit vor einer Rückkehr. [Taskleisten-Labor](TASKBAR_RECOVERY_LAB.md)
+
 0.12.0 nutzt einen vom System verwalteten HostBackdrop ohne App-seitigen Zugriff auf fremde Fensterpuffer. Der produktive Taskleistenpfad verändert nur die Position des NexShell-Docks. Der AppBar- und Sichtbarkeitsversuch ist separat kompilierter Laborcode. [Rendering-Grenzen](PRODUCT_ACCEPTANCE_0.12.0.md) · [Taskleisten-Recovery](TASKBAR_RECOVERY_LAB.md)
 
 0.11.0 entfernt den Wallpaper-Pfad aus dem Produkt und verwendet Live-Alpha-Komposition ohne Capture. Energieaktionen sind lokal, erfordern Bestätigung und nutzen reguläre Windows-Schutzabläufe. Die Taskleistenkoordination ändert keine Windows-Präferenz. [Sicherheitsgrenzen](PRODUCT_ACCEPTANCE_0.11.0.md)

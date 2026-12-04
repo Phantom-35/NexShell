@@ -3,7 +3,7 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     FontFamily="{StaticResource InterfaceFont}" FontSize="13" Foreground="{DynamicResource Text}" UseLayoutRounding="True"
     HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch">
-    <Grid Margin="8,2,8,1">
+    <Grid x:Name="LauncherLayout" Margin="8,2,8,1">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
@@ -30,7 +30,8 @@
                             AutomationProperties.Name="{DynamicResource Ui.Refresh}" ToolTip="{DynamicResource Ui.Refresh}">
                         <Path Style="{StaticResource InterfaceGlyph}" Data="{StaticResource IconRefresh}"/>
                     </Button>
-                    <Path DockPanel.Dock="Left" Style="{StaticResource InterfaceGlyph}" Data="{StaticResource IconSearch}" Margin="3,0,12,0" />
+                    <Path DockPanel.Dock="Left" Style="{StaticResource InterfaceGlyph}" Data="{StaticResource IconSearch}"
+                          Stroke="{DynamicResource Muted}" Margin="3,0,12,0" />
                     <Grid>
                         <TextBox x:Name="Query" MaxLength="120" FontSize="19" MinHeight="40" Padding="0,5" BorderThickness="0" Background="Transparent"
                                  Foreground="{DynamicResource Text}" CaretBrush="{DynamicResource Accent}"
@@ -89,6 +90,7 @@
                     <ItemsControl.ItemTemplate>
                         <DataTemplate>
                             <Button Style="{StaticResource TextAction}" Click="SuggestionClicked" HorizontalContentAlignment="Stretch"
+                                    PreviewMouseRightButtonUp="PinnedContext" PreviewKeyDown="PinnedKey"
                                     AutomationProperties.Name="{Binding Name}" ToolTip="{Binding Reason}" MinHeight="42" Padding="4,3">
                                 <DockPanel>
                                     <Grid DockPanel.Dock="Left" Width="29" Height="28" Margin="0,0,8,0">
@@ -118,7 +120,7 @@
                  ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.VerticalScrollBarVisibility="Auto"
                  ScrollViewer.PanningMode="VerticalOnly" VirtualizingPanel.ScrollUnit="Pixel"
                  VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling"
-                 AutomationProperties.Name="{DynamicResource Ui.AllLauncherApps}" SelectionChanged="SelectionChanged" PreviewKeyDown="ResultsKey"
+                 AutomationProperties.Name="{DynamicResource Ui.AllLauncherApps}" PreviewKeyDown="ResultsKey"
                  PreviewMouseRightButtonUp="RowContext" PreviewMouseLeftButtonUp="ResultClicked">
             <ListBox.ItemTemplate>
                 <DataTemplate>
@@ -149,9 +151,6 @@
         <ListBox Grid.Row="1" x:Name="Group" Visibility="Collapsed" Background="Transparent"
                  BorderThickness="0" DisplayMemberPath="Title" ItemContainerStyle="{StaticResource LauncherRow}"
                  PreviewKeyDown="GroupKey" MouseDoubleClick="GroupDoubleClick" />
-        <ScrollViewer Grid.Row="1" x:Name="SessionView" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
-            <StackPanel x:Name="SessionContent" Margin="0,9,0,4" />
-        </ScrollViewer>
         <Border Grid.Row="2" Margin="0,4,0,0" BorderBrush="{DynamicResource Outline}" BorderThickness="0,1,0,0" Padding="0,5,0,0">
             <DockPanel>
                 <Button x:Name="PowerButton" DockPanel.Dock="Right" Style="{StaticResource DockIconButton}" Width="40"
@@ -165,20 +164,16 @@
                         <TextBlock x:Name="AccountLabel" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
                     </DockPanel>
                 </Button>
-                <StackPanel DockPanel.Dock="Right" x:Name="ContextActions" Orientation="Horizontal" Visibility="Collapsed">
-                    <Button x:Name="ExcludeButton" Style="{StaticResource DockIconButton}" Width="34" Height="33" MinHeight="0"
-                            AutomationProperties.Name="{DynamicResource Ui.HideLauncherSuggestion}" ToolTip="{DynamicResource Ui.HideLauncherSuggestion}" Click="ExcludeClicked">
-                        <Path Style="{StaticResource InterfaceGlyph}" Data="{StaticResource IconHide}" />
-                    </Button>
-                    <Button x:Name="PinButton" Style="{StaticResource DockIconButton}" Width="34" Height="33" MinHeight="0" Click="PinClicked" IsEnabled="False">
-                        <Path x:Name="PinGlyph" Style="{StaticResource InterfaceGlyph}" Data="{StaticResource IconPin}" />
-                    </Button>
-                </StackPanel>
-                <StackPanel VerticalAlignment="Center" Margin="2,0,0,0">
-                    <TextBlock x:Name="ResultCount" Style="{StaticResource SecondaryText}"/>
-                    <TextBlock x:Name="Feedback" Style="{StaticResource SecondaryText}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
-                </StackPanel>
+                <TextBlock x:Name="Feedback" VerticalAlignment="Center" Margin="2,0,0,0"
+                           Style="{StaticResource SecondaryText}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
             </DockPanel>
+        </Border>
+        <Border Grid.RowSpan="3" x:Name="SessionView" Visibility="Collapsed" Panel.ZIndex="1"
+                Background="{DynamicResource MenuSurface}" BorderBrush="{DynamicResource Outline}" BorderThickness="1"
+                CornerRadius="11" Padding="5" Width="232" HorizontalAlignment="Right" VerticalAlignment="Bottom"
+                Margin="0,0,0,47">
+            <StackPanel x:Name="SessionContent" KeyboardNavigation.TabNavigation="Cycle"
+                        KeyboardNavigation.DirectionalNavigation="Cycle" />
         </Border>
     </Grid>
 </UserControl>

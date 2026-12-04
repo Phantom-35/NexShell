@@ -61,6 +61,7 @@ internal sealed class DockPreviewHost : IDisposable
             preview._window.Show();
             NativeWindows.SetBounds(preview._handle, placement.Bounds);
             preview._window.UpdateLayout();
+            preview._chrome.PresentBackdrop();
             preview.RenderThumbnails();
             if (icons is not null) _ = preview.LoadIcons(icons, entry);
             return preview;

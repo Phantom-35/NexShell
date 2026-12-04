@@ -7,7 +7,7 @@ public static class AdaptiveGlass
     public static double BackdropTint(GlassDensity density, int preference, bool light)
     {
         double fallback = Opacity(density, preference, light);
-        return Math.Max(light ? .52 : .56, fallback - (light ? .12 : .09));
+        return Math.Max(light ? .57 : .61, fallback - (light ? .12 : .09));
     }
 
     // At the darkest point of a light surface and the brightest point of a dark

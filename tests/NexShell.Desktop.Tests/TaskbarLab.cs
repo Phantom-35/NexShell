@@ -1,7 +1,9 @@
 #if NEXSHELL_TASKBAR_LAB
 using System.Diagnostics;
+using System.IO;
 using System.Runtime.InteropServices;
 using System.Text;
+using System.Text.Json;
 using System.Windows.Interop;
 using NexShell.Core;
 using NexShell.Windows;
@@ -9,13 +11,24 @@ using NexShell.Windows;
 internal static class TaskbarLab
 {
     private const string StopName = @"Local\NexShell.TaskbarLab.Restore";
+    private const string OwnerName = @"Local\NexShell.TaskbarLab.Operator";
+    private static string Journal => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+        "NexShell-TaskbarLab", $"restore-{Process.GetCurrentProcess().SessionId}.json");
+    private sealed record JournalWindow(long Handle, uint Pid, long Started)
+    {
+        public TaskbarIdentity Identity => new((nint)Handle, Pid, Started);
+    }
 
     public static int Run(string[] args)
     {
         if (args is ["--taskbar-lab-restore"])
         {
-            if (!EventWaitHandle.TryOpenExisting(StopName, out var signal)) return 1;
-            using (signal) return signal.Set() ? 0 : 1;
+            if (EventWaitHandle.TryOpenExisting(StopName, out var signal))
+                using (signal) return signal.Set() ? 0 : 1;
+            using var owner = new Mutex(true, OwnerName, out bool newOwner);
+            if (!newOwner) return 2;
+            try { return RestoreJournal() ? 0 : 3; }
+            finally { owner.ReleaseMutex(); }
         }
         if (args is not ["--taskbar-lab-guard", var pid] || !int.TryParse(pid, out int parentId))
             return 2;
@@ -44,7 +57,7 @@ internal static class TaskbarLab
         int result = 2;
         try
         {
-            if (lease.TryAcquire(() => BottomAppBar.TryRegister(display.WorkArea, 74)))
+            if (lease.TryAcquire(() => BottomAppBar.TryRegister(display.WorkArea, 74), Checkpoint))
             {
                 Console.WriteLine("Taskbar lab active. Press Enter in the parent console or use --taskbar-lab-restore.");
                 heartbeat.Start();
@@ -65,7 +78,11 @@ internal static class TaskbarLab
     {
         for (int attempt = 0; attempt < 20; attempt++)
         {
-            if (lease.Restore()) return result;
+            if (lease.Restore())
+            {
+                if (File.Exists(Journal)) File.Delete(Journal);
+                return result;
+            }
             Thread.Sleep(125);
         }
         Console.Error.WriteLine("CRITICAL: taskbar restoration was not confirmed.");
@@ -74,6 +91,16 @@ internal static class TaskbarLab
 
     internal static int Start()
     {
+        using var owner = new Mutex(true, OwnerName, out bool newOwner);
+        if (!newOwner) return 2;
+        try { return StartGuard(); }
+        finally { owner.ReleaseMutex(); }
+    }
+
+    private static int StartGuard()
+    {
+        if (EventWaitHandle.TryOpenExisting(StopName, out var existing)) { existing.Dispose(); return 2; }
+        if (!RestoreJournal()) return 3;
         using var guard = Process.Start(new ProcessStartInfo(Environment.ProcessPath!, $"--taskbar-lab-guard {Environment.ProcessId}")
             { UseShellExecute = false })!;
         Console.WriteLine("Isolated taskbar test, maximum 60 seconds. Press Enter to restore the shell.");
@@ -83,7 +110,50 @@ internal static class TaskbarLab
             if (EventWaitHandle.TryOpenExisting(StopName, out var stop)) using (stop) _ = stop.Set();
         });
         guard.WaitForExit();
+        if (!RestoreJournal()) return 3;
         return guard.ExitCode;
+    }
+
+    private static void Checkpoint(TaskbarIdentity[] targets)
+    {
+        string path = Journal;
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        string temporary = path + ".tmp";
+        var records = targets.Select(item => new JournalWindow(item.Window, item.ProcessId, item.ProcessStart)).ToArray();
+        using (var stream = new FileStream(temporary, FileMode.Create, FileAccess.Write, FileShare.None))
+        {
+            JsonSerializer.Serialize(stream, records);
+            stream.Flush(flushToDisk: true);
+        }
+        File.Move(temporary, path, overwrite: true);
+    }
+
+    private static bool RestoreJournal()
+    {
+        string path = Journal;
+        if (!File.Exists(path)) return true;
+        try
+        {
+            if (new FileInfo(path).Length is <= 0 or > 8192) return false;
+            var targets = JsonSerializer.Deserialize<JournalWindow[]>(File.ReadAllText(path));
+            if (targets is not { Length: > 0 and <= 16 } ||
+                targets.Any(item => item is null || item.Handle == 0 || item.Pid == 0 || item.Started <= 0)) return false;
+            var windows = new ExplorerVisibility();
+            for (int attempt = 0; attempt < 20; attempt++)
+            {
+                if (targets.All(item => TaskbarLease.RestoreWindow(windows, item.Identity)))
+                {
+                    File.Delete(path);
+                    return true;
+                }
+                Thread.Sleep(125);
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
+        {
+            Console.Error.WriteLine("The recovery journal could not be restored.");
+        }
+        return false;
     }
 
     private sealed class ExplorerVisibility : ITaskbarVisibility
@@ -109,8 +179,12 @@ internal static class TaskbarLab
             return targets.ToArray();
         }
 
-        public bool? CurrentVisibility(TaskbarIdentity target) =>
-            Identify(target.Window) == target && IsTray(target.Window) ? IsWindowVisible(target.Window) : null;
+        public bool? CurrentVisibility(TaskbarIdentity target)
+        {
+            GetWindowThreadProcessId(GetShellWindow(), out uint shellProcess);
+            return shellProcess == target.ProcessId && Identify(target.Window) == target && IsTray(target.Window)
+                ? IsWindowVisible(target.Window) : null;
+        }
 
         public bool SetVisibility(TaskbarIdentity target, bool visible)
         {

@@ -18,7 +18,7 @@ internal static partial class DesktopPreviewProbe
     private const string SecondTitle = "NexShell QA preview blue";
 
     public static int Run(Application app) => Run(app, () => Check(app));
-    public static int RunGlass(Application app) => Run(app, CheckGlass);
+    public static int RunGlass(Application app) => Run(app, () => CheckGlass(app));
 
     private static int Run(Application app, Func<Task> check)
     {
@@ -33,7 +33,7 @@ internal static partial class DesktopPreviewProbe
         return result;
     }
 
-    private static async Task CheckGlass()
+    private static async Task CheckGlass(Application app)
     {
         var display = NativeWindows.GetDisplays().First(d => d.Primary);
         using var shell = new ShellApps();
@@ -52,7 +52,7 @@ internal static partial class DesktopPreviewProbe
         using var gaming = new GamingWorkspace(island.Dispatcher, _ => { });
         using var privacy = new PrivacyWorkspace(island.Dispatcher, profile);
         using var widgets = new WidgetWorkspace(profile, _ => { }, (_, _) => { });
-        var launcher = new AppLibrary(_ => false, _ => false);
+        var launcher = new AppLibrary(action => action is SessionAction.Sleep or SessionAction.ShutDown or SessionAction.Restart, _ => false);
         var settings = new AppSettings();
         try
         {
@@ -72,10 +72,21 @@ internal static partial class DesktopPreviewProbe
                 Ui.Text("System-Schnellzugriffe"));
             await CheckColors("Dock", dock, surface, .50, .94);
             start.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            RequireBackdrop("First launcher layout", dock, panel);
             await Until(() => launcher.IsVisible && launcher.IsKeyboardFocusWithin, "The launcher did not open with search focus.");
             await CheckColors("Launcher", dock, panel, .91, .68);
+            var power = (Button)launcher.FindName("PowerButton");
+            var flyout = (Border)launcher.FindName("SessionView");
+            power.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            launcher.UpdateLayout();
+            if (!flyout.IsVisible || !((ListBox)launcher.FindName("Results")).IsVisible ||
+                flyout.PointToScreen(new Point(0, flyout.ActualHeight)).Y >= power.PointToScreen(new Point()).Y)
+                throw new InvalidOperationException("The power flyout must open above its footer anchor with the app list visible.");
+            Console.WriteLine("PASS power flyout is anchored above its button and keeps Start visible.");
+            if (!launcher.DismissFlyout() || !launcher.IsVisible) throw new InvalidOperationException("Dismissing the flyout closed Start.");
             dock.DismissLibrary();
             quick.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            RequireBackdrop("First Control Center layout", dock, panel);
             await Until(() => panel.Child is ContentControl { Content: DockUtilities } && panel.IsVisible,
                 "The control center did not open.");
             await CheckColors("Control Center", dock, panel, .50, .80);
@@ -84,10 +95,33 @@ internal static partial class DesktopPreviewProbe
             bluetooth.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             await Until(() => Descendants<ReportedSwitch>(panel).Any(), "The Bluetooth detail did not open.");
             await CheckColors("Bluetooth detail", dock, panel, .96, .76);
+            var back = Descendants<Button>(panel).Single(button => AutomationProperties.GetName(button) == Ui.Text("Zurück"));
+            back.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            var showAudio = Descendants<Button>(panel).First(button => AutomationProperties.GetName(button) == Ui.Text("Audio-Ausgabe"));
+            showAudio.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            foreach (var mode in new[] { AppearanceMode.Dark, AppearanceMode.Light, AppearanceMode.System })
+            {
+                using var signals = new DesktopSignals();
+                var options = settings with { Theme = mode };
+                new Theme(app.Resources).Apply(options, signals.IsDark, signals.AccentColor);
+                dock.Update(display, options, [], animate: false, fullscreen: false, icons, reloadIcons: false);
+                if (Descendants<Slider>(panel).SingleOrDefault() is not { IsSnapToTickEnabled: false } slider ||
+                    slider.Foreground is not SolidColorBrush fill ||
+                    Descendants<TextBlock>(panel).SingleOrDefault(item => item.Text == Ui.Text("Ausgabegeräte"))?.Foreground is not SolidColorBrush ink)
+                    throw new InvalidOperationException("The real audio view did not resolve its heading and precise slider.");
+                var darkTheme = mode == AppearanceMode.Dark || mode == AppearanceMode.System && signals.IsDark;
+                if ((ink.Color.R > 127) != darkTheme || (fill.Color.R > 127) != darkTheme)
+                    throw new InvalidOperationException($"Audio contrast has wrong polarity: {mode}.");
+                if (((SolidColorBrush)app.Resources["ControlTileOn"]).Color != Theme.Parse(signals.AccentColor))
+                    throw new InvalidOperationException("The Windows radio accent did not survive the theme change.");
+                Console.WriteLine($"PASS audio typography, slider and Windows accent in {mode}.");
+            }
+            new Theme(app.Resources).Apply(settings, systemDark: true, "#CFD9EC");
             dock.Close();
 
             var islandFrame = (Border)island.FindName("Surface");
             PresentIsland(false, settings);
+            RequireBackdrop("First compact Island layout", island, islandFrame);
             await CheckColors("Compact Island", island, islandFrame, .50, .82);
             PresentIsland(true, settings);
             await CheckColors("Expanded Island", island, islandFrame, .97, .68);
@@ -104,15 +138,43 @@ internal static partial class DesktopPreviewProbe
             var look = settings.Customization;
             PresentIsland(false, settings with { Customization = look with { Notch = look.Notch with { BlackMaterial = true } } });
             await Task.Delay(150);
-            if (islandFrame.Background is not SolidColorBrush { Color: var black } || black != Colors.Black)
-                throw new InvalidOperationException("The selected black Island must remain opaque black.");
-            Console.WriteLine("PASS black Island remains opaque by preference.");
+            if (islandFrame.Background is not SolidColorBrush { Color: var black } || black != Colors.Black ||
+                CountNativeBackdrops() != (0, 0))
+                throw new InvalidOperationException("iPhone Black must be opaque and release the native glass layer.");
+            Console.WriteLine("PASS black Island remains opaque and releases native glass.");
+            PresentIsland(false, settings);
+            await CheckColors("Compact Island after switching back to Glass", island, islandFrame, .50, .82);
+
+            widgets.Update(new(), open: true);
+            widgets.Start(FocusPhase.Focus, 120);
+            PresentIsland(false, settings);
+            var focusBadge = (TextBlock)island.FindName("FocusBadge");
+            var focusMoment = (FrameworkElement)island.FindName("FocusMoment");
+            var focusAction = (Button)island.FindName("QuickFocus");
+            if (!focusBadge.IsVisible) throw new InvalidOperationException("The compact Island lost its focus countdown.");
+            PresentIsland(true, settings);
+            if (focusBadge.IsVisible || focusMoment.IsVisible || !focusAction.IsVisible ||
+                !AutomationProperties.GetName(focusAction).Contains(':'))
+                throw new InvalidOperationException("The expanded Island must display the countdown only in the focus quick action.");
+            widgets.Stop();
+            PresentIsland(true, settings);
+            if (AutomationProperties.GetName(focusAction).Contains(':'))
+                throw new InvalidOperationException("The focus countdown survived a stopped session.");
+            Console.WriteLine("PASS one focus countdown per Island state and correct cleanup.");
         }
         finally { if (!dock.IsClosing) dock.Close(); island.Close(); behind.Close(); }
 
         void PresentIsland(bool expanded, AppSettings options, bool animate = false) =>
             island.Update(display, options, animate, new NotchPresentation(expanded, false, null, null),
                 [], _ => "", null, null, null, null, gaming, privacy, widgets);
+
+        static void RequireBackdrop(string name, Window host, FrameworkElement element)
+        {
+            var middle = element.PointToScreen(new Point(element.ActualWidth / 2, element.ActualHeight / 2));
+            if (FindMaterial(new WindowInteropHelper(host).Handle, new((int)middle.X, (int)middle.Y)) == 0)
+                throw new InvalidOperationException($"{name}: no native material window in the first layout pass.");
+            Console.WriteLine($"PASS {name} has a native material window.");
+        }
 
         async Task CheckColors(string name, Window host, FrameworkElement element, double x, double y)
         {
@@ -297,9 +359,10 @@ internal static partial class DesktopPreviewProbe
             foreach (var item in Descendants<T>(VisualTreeHelper.GetChild(obj, i))) yield return item;
     }
 
-    public static int Fixture()
+    public static int Fixture(bool delay = false)
     {
         var app = new Application();
+        if (delay) Thread.Sleep(1250);
         new Window { Title = FirstTitle, Background = Brushes.OrangeRed, Width = 390, Height = 250, Left = 120, Top = 170,
             ShowActivated = false }.Show();
         new Window { Title = SecondTitle, Background = Brushes.DeepSkyBlue, Width = 390, Height = 250, Left = 445, Top = 230,

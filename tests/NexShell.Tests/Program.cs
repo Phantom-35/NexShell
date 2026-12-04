@@ -157,6 +157,17 @@ static void TaskbarLeaseRecovery()
     Equal(false, windows.Windows[hidden]);
     Equal(false, windows.Changes.Contains((replacement, true)));
 
+    TaskbarIdentity[] checkpoint = [];
+    Equal(true, lease.TryAcquire(() => new TaskbarReservation(), targets =>
+    {
+        Equal(true, windows.Windows[replacement]);
+        checkpoint = targets;
+    }));
+    Equal(true, checkpoint.SequenceEqual([replacement]));
+    Equal(true, TaskbarLease.RestoreWindow(windows, checkpoint[0]));
+    Equal(true, windows.Windows[replacement]);
+    Equal(true, lease.Restore());
+
     Equal(false, lease.TryAcquire(() => null));
     Equal(true, windows.Windows[replacement]);
     windows.FailHideAfterApplying = true;
@@ -1246,7 +1257,15 @@ static void QuietFocusNotices()
     Equal(NotchNoticeKind.Phone, state.Present(400, true).Notice?.Kind);
     state.Clear(NotchNoticeKind.Phone);
     state.QuietFocus = false;
-    Equal(NotchNoticeKind.Bluetooth, state.Present(450, true).Notice?.Kind);
+    Equal<NotchNotice?>(null, state.Present(450, true).Notice);
+    state.Notify(NotchNoticeKind.Bluetooth, "Bluetooth", "", 500, 300);
+    Equal(NotchNoticeKind.Bluetooth, state.Present(501, true).Notice?.Kind);
+    state.QuietFocus = true;
+    var media = ExampleTrack(6);
+    state.SetMedia(new([media], media.Id));
+    Equal<MediaItem?>(null, state.Present(510, true).Media);
+    state.Expanded = true;
+    Equal(media, state.Present(510, true).Media);
 }
 
 static void WidgetNotch()

@@ -6,7 +6,7 @@ namespace NexShell.Desktop;
 
 internal sealed class Theme(ResourceDictionary resources)
 {
-    private (bool Dark, bool HighContrast, AccentTone Accent, AccentSource Source, string AccentColor, string? Canvas)? _current;
+    private (bool Dark, bool HighContrast, AccentTone Accent, AccentSource Source, string AccentColor, string WindowsAccent, string? Canvas)? _current;
     public bool IsDark => _current is { Dark: true, HighContrast: false };
 
     public void Apply(AppSettings settings, bool systemDark, string systemAccent)
@@ -19,7 +19,7 @@ internal sealed class Theme(ResourceDictionary resources)
         var motion = Animate(settings) ? "animate" : "static";
         if (!Equals(resources["InterfaceMotion"], motion)) resources["InterfaceMotion"] = motion;
         string accentColor = choice.AccentSource == AccentSource.Windows ? systemAccent : choice.CustomAccent;
-        var state = (dark, highContrast, settings.Accent, choice.AccentSource, accentColor, customCanvas);
+        var state = (dark, highContrast, settings.Accent, choice.AccentSource, accentColor, systemAccent, customCanvas);
         if (_current == state && !highContrast)
             return;
         _current = state;
@@ -48,12 +48,16 @@ internal sealed class Theme(ResourceDictionary resources)
         Set("Hover", customCanvas is not null ? Mix(raised, text, .11) : Parse(dark ? "#333844" : "#DEE2EB"), SystemColors.ControlColor);
         Set("ListHover", Mix(surface, text, .052), SystemColors.ControlColor);
         Set("ListSelected", Mix(surface, text, .105), SystemColors.HighlightColor);
-        Set("ControlTileOn", Mix(raised, accent, .30), SystemColors.ControlColor);
         Set("ControlTile", raised, SystemColors.ControlColor);
+        var windowsAccent = Parse(systemAccent);
+        Set("ControlTileOn", windowsAccent, SystemColors.HighlightColor);
+        Set("ControlTileText", Readable(windowsAccent), SystemColors.HighlightTextColor);
+        Set("MenuSurface", Mix(surface, text, .10), SystemColors.WindowColor);
         Set("Outline", customCanvas is not null ? Mix(surface, text, .24) : Parse(dark ? "#3B3E49" : "#C5CAD6"), SystemColors.WindowTextColor);
         Set("Text", text, SystemColors.WindowTextColor);
         Set("Muted", customCanvas is not null ? WithContrast(Mix(text, surface, .24), surface, 4.5)
             : Parse(dark ? "#B4BAC9" : "#535B6C"), SystemColors.WindowTextColor);
+        Set("DisabledText", Mix(text, surface, .31), SystemColors.GrayTextColor);
         Set("Accent", accent, SystemColors.HighlightColor);
         Set("AccentFill", choice.AccentSource == AccentSource.Palette && customCanvas is null
             ? Parse(dark ? "#343E51" : "#DFE5F0") : Mix(surface, accent, .14), SystemColors.ControlColor);
@@ -95,16 +99,16 @@ internal sealed class Theme(ResourceDictionary resources)
     internal static Color Readable(Color surface) => Contrast(Colors.White, surface) >= Contrast(Colors.Black, surface)
         ? Colors.White : Colors.Black;
 
-    internal static Color WithContrast(Color foreground, Color surface, double minimum)
+    internal static Color WithContrast(Color foreground, Color surface, double minimum, Color? toward = null)
     {
-        var text = Readable(surface);
+        var text = toward ?? Readable(surface);
         var candidate = foreground;
         for (int step = 1; step <= 20 && Contrast(candidate, surface) < minimum; step++)
             candidate = Mix(foreground, text, step / 20d);
         return candidate;
     }
 
-    private static double Contrast(Color a, Color b)
+    internal static double Contrast(Color a, Color b)
     {
         double x = Luminance(a), y = Luminance(b);
         return (Math.Max(x, y) + .05) / (Math.Min(x, y) + .05);

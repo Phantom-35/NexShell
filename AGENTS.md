@@ -9,6 +9,8 @@
 
 ## Verbindliche Oberflächenregeln
 
+- Halte den gewählten Hell-/Dunkel-Kontrast auch in der Glas-Hülle ein. Bestätigt aktive Controls im Control Center verwenden den Windows-Akzent mit lesbarer Kontrastfarbe. Kleine Start-Aktionen öffnen ein verankertes Flyout in derselben Hülle. App-Startanimationen folgen beobachteten Fenstern, Fehlern und einem endlichen Timeout. [Abnahme 0.12.1](docs/PRODUCT_ACCEPTANCE_0.12.1.md)
+
 - Funktionsqualität und visuelle Qualität haben Vorrang vor künstlichen Speicherzielen. Live-Blur braucht sichtbare Weichzeichnung realer Hintergründe. Alpha-Transparenz und analytische Kantenbeleuchtung sind eigene Verfahren. Optische Brechung braucht messbare geometrische Hintergrundverschiebung. Ein vollständiger Taskleisten-Ersatz braucht tatsächliches Ausblenden, Dock-Sichtbarkeit und einen praktisch geprüften unabhängigen Rückweg. Komponentenprüfungen und Produktabnahme auf dem installierten Desktop werden separat dokumentiert. [Produktabnahme 0.12.0](docs/PRODUCT_ACCEPTANCE_0.12.0.md)
 
 - Produktabnahme prüft den realen Interaktionsweg des installierten Builds. Komponententests bleiben eigene Nachweise. Material folgt der sichtbaren Komposition, ohne Wallpaper-Kopie oder Capture. Textzeilen behalten ihre Geometrie bei Eingaben. Systemweite Taskleistenänderungen brauchen einen erfolgreich geprüften, unabhängigen Rückweg. [Abnahme 0.11.0](docs/PRODUCT_ACCEPTANCE_0.11.0.md)

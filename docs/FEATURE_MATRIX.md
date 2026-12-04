@@ -1,5 +1,7 @@
 # Feature-Matrix
 
+0.12.1 ergänzt verankerte Menü-Flyouts, Fenster-beobachtete App-Startanimation, eindeutige Fokus-Anzeige und Windows-Akzent im Control Center. Live-Glass-Host beim ersten Layout geprüft. AppBar und Sichtbarkeitswiederherstellung bleiben getrennte Laborfunktionen. [Abnahme](PRODUCT_ACCEPTANCE_0.12.1.md)
+
 0.12.0 liefert getesteten Windows-Live-Blur, adaptive Hüllendichten und native DWM-Vorschaubilder. Geometrisches Displacement ist für eine kontrollierte Testtextur nachgewiesen. Vollständiger Taskleisten-Ersatz und Live-Brechung im Produkt sind offen. [Desktop-Nachweise](PRODUCT_ACCEPTANCE_0.12.0.md) · [Taskleisten-Labor](TASKBAR_RECOVERY_LAB.md)
 
 0.11.0 ergänzt Start-Pins, Kontozugang, lokale Energieaktionen und eine opt-in Koordination mit Windows-Auto-Hide. Systemtray fremder Apps und weitere Shell-Funktionen bleiben bei Windows. [Taskleistenmatrix](PRODUCT_ACCEPTANCE_0.11.0.md#taskleistenintegration-und-rückweg)

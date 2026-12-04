@@ -52,11 +52,22 @@ public sealed class NotchState
     private readonly Dictionary<NotchNoticeKind, NotchNotice> _notices = [];
     private MediaSnapshot _media = new([], null);
     private long? _chosen;
+    private bool _quietFocus;
 
     public bool Expanded { get; set; }
     public bool Hidden { get; set; }
     public bool FileDrag { get; set; }
-    public bool QuietFocus { get; set; }
+    public bool QuietFocus
+    {
+        get => _quietFocus;
+        set
+        {
+            if (_quietFocus == value) return;
+            _quietFocus = value;
+            if (value)
+                foreach (var kind in _notices.Keys.Where(RoutineInFocus).ToArray()) _notices.Remove(kind);
+        }
+    }
     public int ShelfCount { get; set; }
     public IReadOnlyList<MediaItem> Sessions => _media.Items;
     public long? NextExpiry => _notices.Count == 0 ? null : _notices.Values.Min(notice => notice.Expires);
@@ -80,7 +91,7 @@ public sealed class NotchState
 
     public void Notify(NotchNoticeKind kind, string label, string detail, long now, int durationMs)
     {
-        if (Hidden)
+        if (Hidden || QuietFocus && RoutineInFocus(kind))
             return;
         if (_notices.TryGetValue(kind, out var previous) && previous.Occurred > now)
             return;
@@ -101,15 +112,16 @@ public sealed class NotchState
             _notices.Remove(notice.Kind);
 
         var noticeToShow = Hidden || FileDrag ? null : _notices.Values
-            .Where(notice => !QuietFocus || notice.Kind is not (NotchNoticeKind.Clipboard or NotchNoticeKind.Bluetooth
-                or NotchNoticeKind.Power or NotchNoticeKind.Performance))
             .Where(notice => !Expanded || notice.Kind is NotchNoticeKind.CriticalBattery or NotchNoticeKind.Reminder or NotchNoticeKind.Focus or NotchNoticeKind.Shelf or NotchNoticeKind.Phone)
             .OrderByDescending(notice => notice.Kind).ThenByDescending(notice => notice.Occurred).FirstOrDefault();
 
         var media = Hidden ? null : Selected;
         if (media is not null && !Expanded
-            && (!showMediaAutomatically || media.Status is Playback.Unknown or Playback.Stopped))
+            && (QuietFocus || !showMediaAutomatically || media.Status is Playback.Unknown or Playback.Stopped))
             media = null;
         return new((Expanded || FileDrag) && !Hidden, Hidden, media, noticeToShow, FileDrag && !Hidden, Hidden ? 0 : ShelfCount);
     }
+
+    private static bool RoutineInFocus(NotchNoticeKind kind) => kind is NotchNoticeKind.Clipboard or NotchNoticeKind.Bluetooth
+        or NotchNoticeKind.Power or NotchNoticeKind.Performance;
 }

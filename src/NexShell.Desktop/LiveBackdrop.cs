@@ -23,6 +23,7 @@ internal sealed class LiveBackdrop(Border surface, Window owner, Action<bool> ch
     private CompositionBackdropBrush? _brush;
     private (int X, int Y, int Width, int Height, float Radius)? _bounds;
     private bool _visible;
+    private bool _active;
     private bool _tracking;
     private bool _failed;
     private bool _stopping;
@@ -50,6 +51,8 @@ internal sealed class LiveBackdrop(Border surface, Window owner, Action<bool> ch
         surface.IsVisibleChanged += VisibilityChanged;
         owner.Activated += OwnerChanged;
         owner.Deactivated += OwnerChanged;
+        owner.LocationChanged += OwnerMoved;
+        owner.DpiChanged += OwnerDpiChanged;
         owner.Closed += OwnerClosed;
         Schedule();
     }
@@ -61,6 +64,8 @@ internal sealed class LiveBackdrop(Border surface, Window owner, Action<bool> ch
         else HideLayer();
     }
     private void LayoutUpdated(object? sender, EventArgs e) => Schedule();
+    private void OwnerMoved(object? sender, EventArgs e) => Schedule();
+    private void OwnerDpiChanged(object sender, DpiChangedEventArgs e) => Schedule();
     private void OwnerChanged(object? sender, EventArgs e)
     {
         _bounds = null;
@@ -76,6 +81,20 @@ internal sealed class LiveBackdrop(Border surface, Window owner, Action<bool> ch
             _scheduled = false;
             if (_tracking) Update();
         });
+    }
+
+    public void Prepare()
+    {
+        if (!_tracking || _host is not null || !owner.IsVisible) return;
+        try { CreateLayer(); }
+        catch (Exception ex) when (CanFallback(ex)) { HandleFailure(ex); }
+    }
+
+    public void Present()
+    {
+        if (!_tracking || _visible || !surface.IsVisible) return;
+        owner.UpdateLayout();
+        Update();
     }
 
     private void Update()
@@ -106,16 +125,20 @@ internal sealed class LiveBackdrop(Border surface, Window owner, Action<bool> ch
             if (!SetWindowPos(_host!.Handle, foreground, bounds.Item1, bounds.Item2, width, height, NoActivateShow))
                 throw new System.ComponentModel.Win32Exception();
             _bounds = bounds;
-            SetVisible(true);
+            _visible = true;
+            SetActive(true);
         }
-        catch (Exception ex) when (ex is COMException or InvalidOperationException or NotSupportedException or
-                                   UnauthorizedAccessException or ArgumentException or
-                                   System.ComponentModel.Win32Exception)
-        {
-            System.Diagnostics.Trace.TraceWarning("NexShell live backdrop failed ({0:X8}).", ex.HResult);
-            _failed = true;
-            Stop();
-        }
+        catch (Exception ex) when (CanFallback(ex)) { HandleFailure(ex); }
+    }
+
+    private static bool CanFallback(Exception ex) => ex is COMException or InvalidOperationException or NotSupportedException or
+        UnauthorizedAccessException or ArgumentException or System.ComponentModel.Win32Exception;
+
+    private void HandleFailure(Exception ex)
+    {
+        System.Diagnostics.Trace.TraceWarning("NexShell live backdrop failed ({0:X8}).", ex.HResult);
+        _failed = true;
+        Stop();
     }
 
     private void CreateLayer()
@@ -151,18 +174,18 @@ internal sealed class LiveBackdrop(Border surface, Window owner, Action<bool> ch
         return 0;
     }
 
-    private void SetVisible(bool visible)
+    private void SetActive(bool active)
     {
-        if (_visible == visible) return;
-        _visible = visible;
-        changed(visible);
+        if (_active == active) return;
+        _active = active;
+        changed(active);
     }
 
     private void HideLayer()
     {
         if (_visible && _host is { IsDisposed: false }) _ = ShowWindow(_host.Handle, 0);
         _bounds = null;
-        SetVisible(false);
+        _visible = false;
     }
 
     private void Stop()
@@ -178,9 +201,12 @@ internal sealed class LiveBackdrop(Border surface, Window owner, Action<bool> ch
                 surface.IsVisibleChanged -= VisibilityChanged;
                 owner.Activated -= OwnerChanged;
                 owner.Deactivated -= OwnerChanged;
+                owner.LocationChanged -= OwnerMoved;
+                owner.DpiChanged -= OwnerDpiChanged;
                 owner.Closed -= OwnerClosed;
             }
             HideLayer();
+            SetActive(false);
             if (_target is not null) _target.Root = null;
             _visual?.Dispose(); _visual = null;
             _brush?.Dispose(); _brush = null;

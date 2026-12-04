@@ -52,6 +52,7 @@ internal sealed class DockUtilities : UserControl, IDisposable
         HorizontalContentAlignment = HorizontalAlignment.Stretch;
         VerticalContentAlignment = VerticalAlignment.Stretch;
         ForegroundResource(_notice, "Muted");
+        ForegroundResource(_title, "Text");
 
         var header = new DockPanel { Margin = new Thickness(0, 0, 0, 8) };
         _back = Icon("Zurück", "IconBack", () => Show(Page.Home), 31);
@@ -253,10 +254,13 @@ internal sealed class DockUtilities : UserControl, IDisposable
                 continue;
             }
             var button = (Button)target;
-            button.SetResourceReference(ForegroundProperty, state == RadioState.On ? "Accent" : "Text");
+            string ink = state == RadioState.On ? "ControlTileText" : button.IsEnabled ? "Text" : "DisabledText";
+            button.SetResourceReference(ForegroundProperty, ink);
             if (button.Parent is DockPanel { Parent: Border shell })
             {
                 shell.SetResourceReference(Border.BackgroundProperty, state == RadioState.On ? "ControlTileOn" : "ControlTile");
+                foreach (var detail in ((DockPanel)shell.Child).Children.OfType<Button>().Where(action => action != button))
+                    detail.SetResourceReference(ForegroundProperty, state == RadioState.On ? "ControlTileText" : "Text");
             }
         }
     }
@@ -439,6 +443,7 @@ internal sealed class DockUtilities : UserControl, IDisposable
         DockPanel.SetDock(mute, Dock.Left);
         row.Children.Add(mute);
         var value = new TextBlock { Width = 43, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center };
+        ForegroundResource(value, "Text");
         DockPanel.SetDock(value, Dock.Right);
         row.Children.Add(value);
         if (outputDevices is null)
@@ -448,6 +453,7 @@ internal sealed class DockUtilities : UserControl, IDisposable
             row.Children.Add(detail);
         }
         var slider = new Slider { Minimum = 0, Maximum = 100, IsMoveToPointEnabled = true, VerticalAlignment = VerticalAlignment.Center };
+        slider.SetResourceReference(StyleProperty, "ControlCenterSlider");
         AutomationProperties.SetName(slider, Ui.Text("Systemlautstärke"));
         row.Children.Add(slider);
         _content.Children.Add(row);
@@ -559,6 +565,7 @@ internal sealed class DockUtilities : UserControl, IDisposable
         var row = Row(Ui.Text("Bildschirmhelligkeit"), state.Percent + " %", "IconAppearance");
         host.Children.Add(row);
         var slider = new Slider { Minimum = 0, Maximum = 100, Value = state.Percent, IsMoveToPointEnabled = true };
+        slider.SetResourceReference(StyleProperty, "ControlCenterSlider");
         AutomationProperties.SetName(slider, Ui.Text("Bildschirmhelligkeit"));
         host.Children.Add(slider);
         bool busy = false;
@@ -685,7 +692,9 @@ internal sealed class DockUtilities : UserControl, IDisposable
         DockPanel.SetDock(glyph, Dock.Left);
         row.Children.Add(glyph);
         var body = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
-        body.Children.Add(new TextBlock { Text = title, FontSize = 13, TextTrimming = TextTrimming.CharacterEllipsis });
+        var name = new TextBlock { Text = title, FontSize = 13, TextTrimming = TextTrimming.CharacterEllipsis };
+        ForegroundResource(name, "Text");
+        body.Children.Add(name);
         var caption = new TextBlock { Text = details, FontSize = 11 };
         ForegroundResource(caption, "Muted");
         if (details.Length > 0) body.Children.Add(caption);
@@ -705,7 +714,7 @@ internal sealed class DockUtilities : UserControl, IDisposable
     {
         var text = new TextBlock { Text = Ui.Text(title), FontSize = 12, FontWeight = FontWeights.SemiBold,
             Margin = new Thickness(4, 8, 4, 3) };
-        ForegroundResource(text, "Muted");
+        ForegroundResource(text, "Text");
         panel.Children.Add(text);
     }
 

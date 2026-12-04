@@ -1,5 +1,7 @@
 # NexShell Control Center
 
+0.12.1 hält die gewählte Kontrastpolarität für Überschriften, sekundäre Texte, Icons und Regler. Bestätigte eingeschaltete Funkkacheln nutzen den vom System gemeldeten Akzent. [Theme-Prüfungen](PRODUCT_ACCEPTANCE_0.12.1.md#lesbarkeit-und-material)
+
 0.11.0 ersetzt den nahezu deckenden Panelgrund durch adaptives Glas und verwendet transparente Kacheln. Textaktionen bleiben bei Hover in ihrer Größe stabil. Detailseiten wechseln per kurzer Überblendung. [Produktabnahme](PRODUCT_ACCEPTANCE_0.11.0.md)
 
 0.10.9 verwendet bestätigte Schalter für WLAN, Bluetooth und unterstützte Bedienungshilfen. Bluetooth gruppiert verbundene und gekoppelte Geräte. Die Audioseite zeigt den vom System bestätigten Standardausgang. [Detaildesign und Grenzen](VISUAL_QUALITY_AUDIT_0.10.9.md#control-center)

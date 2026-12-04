@@ -1,5 +1,15 @@
 # Tests und Messungen
 
+## 0.12.1 · Desktop und Start
+
+`--desktop-glass` prüft zusätzlich die erste Host-Platzierung, die tatsächliche Flyout-Geometrie, drei Audio-Themes und eine einzige Fokus-Anzeige. `--desktop-launch` prüft Start und Windows-Fensterübergang mit einem zeitverzögerten neutralen Prozess sowie Fehler und reduzierte Bewegung mit einem Testadapter. Energieaktionen werden automatisiert über einen Adapter geprüft. [Abnahme](PRODUCT_ACCEPTANCE_0.12.1.md)
+
+## 0.12.0 · Nachprüfung nach Beta 1
+
+`--desktop-glass-placement` reproduzierte auf dem Beta-Stand eine verzögerte bzw. fehlende Positionsaktualisierung ohne Größenänderung. Nach der Korrektur stimmten die Windows-Rechtecke auf beiden angeschlossenen Bildschirmen mit 96 DPI, beim Verschieben ohne Resize, beim Bildschirmwechsel und nach erneutem Einblenden. `--desktop-glass-soak` kontrollierte bei 90 animierten Wechseln native Fensteranzahl, Identität, Sichtbarkeit und Freigabe. Die separate Produktabnahme von gemischter DPI, mehreren Windows-Versionen und VM-Recovery bleibt offen. [Versuchsaufbau](PRODUCT_ACCEPTANCE_0.12.0.md#nachprüfung-nach-beta-1) · [Ressourcen](PERFORMANCE_AUDIT.md#0120--nachprüfung-mit-90-wechseln)
+
+Der lokale Release-Build startete mit eigenem QA-Profil und öffnete Settings Center, Dynamic Island und Smart Dock mit zwei sichtbaren nativen Materialfenstern. Die Desktop-Regressionsprüfungen bestätigten Live-Blur, beide DWM-Fensterbilder und die Freigabe beim Wechsel zu iPhone Black. Beim Zurückschalten kehrte der Live-Blur zurück. 83 Core-Prüfungen und beide WPF-Prüfgruppen bestanden bei einem Build ohne Fehler oder Warnungen.
+
 ## 0.12.0 · Live-Weichzeichnung und Recovery-Modell
 
 83 Core-Prüfungen und beide WPF-Prüfgruppen bestanden. Der Desktop-Test prüfte die Weichzeichnung über neutralen echten Hintergründen sowie zwei native DWM-Livebilder im Dock. Der GPU-Versuch hat Kantenverschiebung einer eigenen Textur nachgewiesen. Der unabhängige Taskleisten-Guard wurde gebaut. Windows-Shell-Wiederherstellung ist weiterhin eine separate VM-Abnahme. [Prüfprotokoll](PRODUCT_ACCEPTANCE_0.12.0.md) · [Recovery-Matrix](TASKBAR_RECOVERY_LAB.md)

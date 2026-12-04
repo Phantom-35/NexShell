@@ -164,7 +164,7 @@ public partial class App : Application
             return;
         Ui.Apply(Resources, _settings.Customization.Language);
         _theme.Apply(_settings, _settings.Theme == AppearanceMode.System && _signals.IsDark,
-            _settings.Customization.AccentSource == AccentSource.Windows ? _signals.AccentColor : _settings.Customization.CustomAccent);
+            _signals.AccentColor);
         _gaming?.Update(_settings.Gaming, _settings.ShowNotch);
         _privacy?.Update(_settings.ShowNotch ? _settings.Privacy : _settings.Privacy with { Camera = false, Obs = false, Indicators = false, Twitch = false, YouTube = false });
         var (notch, dock) = Targets();

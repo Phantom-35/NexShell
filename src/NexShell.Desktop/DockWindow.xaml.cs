@@ -65,7 +65,11 @@ public partial class DockWindow : OverlayWindow
     private Metrics _layout;
     private bool? _wasSmall;
     private readonly List<LensItem> _lens = [];
-    private sealed record LensItem(Button Slot, ScaleTransform Scale, TranslateTransform Offset);
+    private sealed record LensItem(string Key, Button Slot, ScaleTransform Scale, TranslateTransform Offset);
+    private readonly Dictionary<string, long> _launches = new(StringComparer.OrdinalIgnoreCase);
+    private readonly HashSet<string> _launchHoverLocks = new(StringComparer.OrdinalIgnoreCase);
+    private readonly DispatcherTimer _launchPulse = new(DispatcherPriority.Background) { Interval = TimeSpan.FromMilliseconds(200) };
+    private Point _launchPointer;
     private bool _lensRunning;
     private bool _lensHasPointer;
     private double _lensPointer;
@@ -105,10 +109,18 @@ public partial class DockWindow : OverlayWindow
         };
         _clock.Tick += (_, _) => RefreshClock();
         _previewPulse.Tick += (_, _) => UpdatePreview();
+        _launchPulse.Tick += (_, _) =>
+        {
+            long now = NativeWindows.ElapsedMilliseconds;
+            foreach (var key in _launches.Where(item => item.Value <= now).Select(item => item.Key).ToArray())
+                FinishLaunch(key);
+        };
         MouseEnter += (_, _) => _collapse.Stop();
         Surface.MouseMove += (_, e) =>
         {
             _chrome.Light(Surface, e.GetPosition(Surface));
+            if (_launchHoverLocks.Count > 0 && (e.GetPosition(this) - _launchPointer).Length > 3)
+                _launchHoverLocks.Clear();
             _lensHasPointer = true;
             _lensPointer = e.GetPosition(Items).X;
             StartLens();
@@ -134,6 +146,7 @@ public partial class DockWindow : OverlayWindow
             return true;
         }
         if (_dragging || InlinePanel.Visibility != Visibility.Visible) return false;
+        if (_libraryPanel?.DismissFlyout() == true) return true;
         CloseInline();
         return true;
     }
@@ -166,7 +179,7 @@ public partial class DockWindow : OverlayWindow
         var dock = settings.Customization.Dock;
         _chrome.Apply(Surface, dock.Surface);
         _hintChrome.Apply(HoverLabel, dock.Surface with { Radius = 15, Shadow = 0 }, GlassDensity.Hint);
-        if (InlinePanel.Visibility == Visibility.Visible) _inlineChrome.Apply(InlinePanel, InlineMaterial, InlineDensity);
+        _inlineChrome.Apply(InlinePanel, InlineMaterial, InlineDensity);
         if (_collapse.Interval.TotalMilliseconds != dock.CollapseDelay)
             _collapse.Interval = TimeSpan.FromMilliseconds(dock.CollapseDelay);
         var candidates = entries.Where(entry => dock.ShowRunning || entry.Pin is not null || entry.Key == LocalProgram.Explorer).ToArray();
@@ -207,17 +220,22 @@ public partial class DockWindow : OverlayWindow
             if (entry.Active || ReferenceEquals(_panelAnchor, tile.Button)) tile.Button.SetResourceReference(Control.BackgroundProperty, "AccentFill");
             else tile.Button.ClearValue(Control.BackgroundProperty);
             AutomationProperties.SetName(tile.Button, description);
+            if (entry.Windows.Length > 0) FinishLaunch(entry.Key);
+            else if (_launches.ContainsKey(entry.Key)) PaintLaunch(entry.Key);
 
         }
         RefreshInlineWindows();
         RefreshLabel();
         if (!_animate) StopLens(reset: true);
         Position();
+        _chrome.PresentBackdrop();
+        _inlineChrome.PrepareBackdrop();
     }
 
     internal void Suspend()
     {
         _suspended = true;
+        StopLaunches();
         _chrome.Dispose();
         _hintChrome.Dispose();
         StopLens(reset: true);
@@ -225,6 +243,7 @@ public partial class DockWindow : OverlayWindow
         _reveal.Stop();
         _clock.Stop();
         CloseInline(reposition: false);
+        _inlineChrome.Dispose();
         StopPreview();
         ClearLabel();
         Hide();
@@ -432,7 +451,7 @@ public partial class DockWindow : OverlayWindow
             WatchLabel(clock);
             RefreshClock();
         }
-        foreach (var tile in _tiles.Values)
+        foreach (var (key, tile) in _tiles)
         {
             if (tile.Button.Content is not Grid { Children.Count: > 0 } content ||
                 content.Children[0] is not FrameworkElement artwork) continue;
@@ -443,7 +462,7 @@ public partial class DockWindow : OverlayWindow
             transform.Children.Add(offset);
             artwork.RenderTransformOrigin = new Point(.5, 1);
             artwork.RenderTransform = transform;
-            _lens.Add(new(tile.Button, scale, offset));
+            _lens.Add(new(key, tile.Button, scale, offset));
         }
     }
 
@@ -500,7 +519,7 @@ public partial class DockWindow : OverlayWindow
         return path;
     }
 
-    private int MotionReserve(DockLayout dock) => _animate ? (int)Math.Ceiling((dock.IconSize + 22) * dock.HoverZoom / 100d) : 0;
+    private int MotionReserve(DockLayout dock) => _animate ? Math.Max(20, (int)Math.Ceiling((dock.IconSize + 22) * dock.HoverZoom / 100d)) : 0;
 
     private void StartLens()
     {
@@ -529,7 +548,7 @@ public partial class DockWindow : OverlayWindow
         {
             var slot = LayoutInformation.GetLayoutSlot(item.Slot);
             double distance = slot.X + slot.Width / 2 - _lensPointer;
-            double target = _lensHasPointer
+            double target = _lensHasPointer && !_launchHoverLocks.Contains(item.Key) && !_launches.ContainsKey(item.Key)
                 ? DockMagnification.Scale(distance, pitch, _settings.Customization.Dock.HoverZoom / 100d) : 1;
             double scale = Step(item.Scale.ScaleX, target, .001);
             item.Scale.ScaleX = item.Scale.ScaleY = scale;
@@ -575,24 +594,67 @@ public partial class DockWindow : OverlayWindow
         else if (entry.CanLaunch)
         {
             CloseInline();
-            AnimateLaunch(anchor);
             LaunchProgram?.Invoke(key);
         }
         else
             Report?.Invoke("Die angeheftete App ist in Windows nicht verfügbar.");
     }
 
-    private void AnimateLaunch(Button anchor)
+    internal bool IsLaunching(string key) => _launches.ContainsKey(key);
+
+    internal void BeginLaunch(string key)
     {
-        if (!_animate || _lens.FirstOrDefault(item => ReferenceEquals(item.Slot, anchor)) is not { } item)
-            return;
-        var motion = new DoubleAnimationUsingKeyFrames { FillBehavior = FillBehavior.Stop };
-        motion.KeyFrames.Add(new LinearDoubleKeyFrame(0, KeyTime.FromTimeSpan(TimeSpan.Zero)));
-        motion.KeyFrames.Add(new EasingDoubleKeyFrame(-5, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(Theme.Motion(_settings, 85))),
+        if (!_tiles.ContainsKey(key) || FindEntry(key) is not { Windows.Length: 0 }) return;
+        _launches[key] = NativeWindows.ElapsedMilliseconds + 10000;
+        _launchHoverLocks.Add(key);
+        _launchPointer = Mouse.GetPosition(this);
+        _launchPulse.Start();
+        PaintLaunch(key);
+        if (_animate) StartLens();
+    }
+
+    private void PaintLaunch(string key)
+    {
+        if (!_tiles.TryGetValue(key, out var tile)) return;
+        tile.Indicator.Visibility = Visibility.Visible;
+        tile.Indicator.Opacity = .48;
+        AutomationProperties.SetItemStatus(tile.Button, Ui.Text("Wird gestartet …"));
+        if (!_animate || _lens.FirstOrDefault(item => item.Key.Equals(key, StringComparison.OrdinalIgnoreCase)) is not { } item ||
+            item.Offset.HasAnimatedProperties) return;
+        var motion = new DoubleAnimationUsingKeyFrames { RepeatBehavior = RepeatBehavior.Forever };
+        motion.KeyFrames.Add(new LinearDoubleKeyFrame(0, Time(0)));
+        motion.KeyFrames.Add(new EasingDoubleKeyFrame(-19, Time(215),
             new QuadraticEase { EasingMode = EasingMode.EaseOut }));
-        motion.KeyFrames.Add(new EasingDoubleKeyFrame(0, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(Theme.Motion(_settings, 210))),
-            new QuadraticEase { EasingMode = EasingMode.EaseInOut }));
+        motion.KeyFrames.Add(new EasingDoubleKeyFrame(0, Time(410),
+            new QuadraticEase { EasingMode = EasingMode.EaseIn }));
+        motion.KeyFrames.Add(new EasingDoubleKeyFrame(-3, Time(470), new QuadraticEase { EasingMode = EasingMode.EaseOut }));
+        motion.KeyFrames.Add(new EasingDoubleKeyFrame(0, Time(555), new QuadraticEase { EasingMode = EasingMode.EaseIn }));
+        motion.KeyFrames.Add(new LinearDoubleKeyFrame(0, Time(720)));
         item.Offset.BeginAnimation(TranslateTransform.YProperty, motion);
+        KeyTime Time(double duration) => KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(Theme.Motion(_settings, duration)));
+    }
+
+    internal void FinishLaunch(string key)
+    {
+        if (!_launches.Remove(key)) return;
+        if (_launches.Count == 0) _launchPulse.Stop();
+        if (_tiles.TryGetValue(key, out var tile))
+        {
+            if (FindEntry(key) is not { Windows.Length: > 0 }) tile.Indicator.Visibility = Visibility.Hidden;
+            AutomationProperties.SetItemStatus(tile.Button, "");
+        }
+        if (_lens.FirstOrDefault(item => item.Key.Equals(key, StringComparison.OrdinalIgnoreCase)) is not { } pose) return;
+        double from = pose.Offset.Y;
+        pose.Offset.BeginAnimation(TranslateTransform.YProperty, null);
+        if (_animate && from < -1)
+            pose.Offset.BeginAnimation(TranslateTransform.YProperty, Motion.Curve(from, 0, Theme.Motion(_settings, 155)));
+    }
+
+    private void StopLaunches()
+    {
+        _launchPulse.Stop();
+        _launches.Clear();
+        _launchHoverLocks.Clear();
     }
 
     private DockEntry? FindEntry(string key) => _entries.FirstOrDefault(entry =>
@@ -722,10 +784,8 @@ public partial class DockWindow : OverlayWindow
         _inlineChrome.Apply(InlinePanel, InlineMaterial, InlineDensity);
         InlinePanel.Visibility = Visibility.Visible;
         WatchDismiss(true);
-        if (_animate)
-            InlinePanel.BeginAnimation(OpacityProperty, new DoubleAnimation(.68, 1, TimeSpan.FromMilliseconds(Theme.Motion(_settings, 130)))
-            { FillBehavior = FillBehavior.Stop });
         Position();
+        _inlineChrome.PresentBackdrop();
     }
 
     private GlassDensity InlineDensity => _utilities is null ? GlassDensity.Launcher : GlassDensity.Controls;
@@ -749,7 +809,6 @@ public partial class DockWindow : OverlayWindow
             SetKeyboardMode(false);
         }
         _utilities = null;
-        _inlineChrome.Dispose();
         _windowGroup = null;
         _windowGroupData = null;
         InlineContent.Content = null;
@@ -955,6 +1014,7 @@ public partial class DockWindow : OverlayWindow
     protected override void OnClosed(EventArgs e)
     {
         _suspended = true;
+        StopLaunches();
         StopLens(reset: true);
         _chrome.Dispose();
         _hintChrome.Dispose();
@@ -963,6 +1023,7 @@ public partial class DockWindow : OverlayWindow
         _clock.Stop();
         StopPreview();
         CloseInline(reposition: false);
+        _inlineChrome.Dispose();
         base.OnClosed(e);
     }
 }

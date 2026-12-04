@@ -24,6 +24,9 @@ internal sealed class OverlayChrome : IDisposable
                 Apply(surface, current.Style, density);
         });
 
+    public void PrepareBackdrop() => _backdrop?.Prepare();
+    public void PresentBackdrop() => _backdrop?.Present();
+
     public void Light(Border surface, Point pointer)
     {
         if (_reflection is not { } reflection || surface.ActualWidth <= 0 || surface.ActualHeight <= 0)
@@ -100,7 +103,7 @@ internal sealed class OverlayChrome : IDisposable
         if (renderGlass)
         {
             var brush = GlassBrush(baseColor, alpha);
-            if (TransitionMs > 0 && previousGlass?.GradientStops.Count == brush.GradientStops.Count)
+            if (TransitionMs > 0 && previousGlass?.GradientStops.Count == brush.GradientStops.Count && previousGlass.GradientStops[0].Color.A == alpha)
             {
                 for (int i = 0; i < brush.GradientStops.Count; i++)
                 {
@@ -129,7 +132,7 @@ internal sealed class OverlayChrome : IDisposable
         };
 
         // Local colors follow the card's contrast when it differs from the application palette.
-        string[] localKeys = ["Text", "Muted", "Accent", "AccentFill", "Raised", "Hover", "Outline", "Warning", "ListHover", "ListSelected", "ControlTile", "ControlTileOn"];
+        string[] localKeys = ["Text", "Muted", "DisabledText", "Accent", "AccentFill", "Raised", "Hover", "Outline", "Warning", "ListHover", "ListSelected", "ControlTile"];
         if (highContrast || !renderGlass && style.Background is null && style.Opacity == 100)
         {
             foreach (var key in localKeys)
@@ -141,8 +144,9 @@ internal sealed class OverlayChrome : IDisposable
         Color worst = Theme.Mix(baseColor, foreground, 1 - alpha / 255d);
         Color raised = Theme.Mix(baseColor, foreground, .11);
         Apply("Text", foreground);
-        Apply("Muted", Theme.WithContrast(Theme.Mix(foreground, baseColor, .18), worst, 4.5));
-        Apply("Accent", Theme.WithContrast(accent, worst, 4.5));
+        Apply("Muted", Theme.WithContrast(Theme.Mix(foreground, baseColor, .18), worst, 4.5, foreground));
+        Apply("DisabledText", Theme.WithContrast(Theme.Mix(foreground, baseColor, .34), worst, 3, foreground));
+        Apply("Accent", Theme.WithContrast(accent, worst, 4.5, foreground));
         Apply("AccentFill", renderGlass ? Alpha(accent, 57) : Theme.Mix(baseColor, foreground, .12));
         Apply("Raised", renderGlass ? Alpha(foreground, 27) : raised);
         Apply("Hover", renderGlass ? Alpha(foreground, 48) : Theme.Mix(raised, foreground, .10));
@@ -150,8 +154,7 @@ internal sealed class OverlayChrome : IDisposable
         Apply("ListHover", renderGlass ? Alpha(foreground, 24) : Theme.Mix(baseColor, foreground, .075));
         Apply("ListSelected", renderGlass ? Alpha(foreground, 37) : Theme.Mix(baseColor, foreground, .14));
         Apply("ControlTile", renderGlass ? Alpha(foreground, 18) : raised);
-        Apply("ControlTileOn", renderGlass ? Alpha(accent, 76) : Theme.Mix(raised, accent, .30));
-        Apply("Warning", Theme.WithContrast(Theme.Parse("#FFD190"), worst, 4.5));
+        Apply("Warning", Theme.WithContrast(Theme.Parse("#FFD190"), worst, 4.5, foreground));
 
         void Apply(string key, Color color) => surface.Resources[key] = Theme.Brush(color);
     }

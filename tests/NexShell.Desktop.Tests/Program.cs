@@ -4,6 +4,7 @@ using System.Windows.Controls.Primitives;
 using System.Windows.Automation.Peers;
 using System.Windows.Automation.Provider;
 using System.Windows.Media;
+using System.Windows.Threading;
 using NexShell.Core;
 using NexShell.Desktop;
 using NexShell.Windows;
@@ -18,6 +19,7 @@ internal static class Program
         if (args.Length > 0 && args[0].StartsWith("--taskbar-lab-", StringComparison.Ordinal)) return TaskbarLab.Run(args);
 #endif
         if (args is ["--preview-fixture"]) return DesktopPreviewProbe.Fixture();
+        if (args is ["--launch-fixture"]) return DesktopPreviewProbe.Fixture(delay: true);
         var application = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
         application.Resources.MergedDictionaries.Add(new ResourceDictionary
         {
@@ -25,7 +27,10 @@ internal static class Program
         });
         new Theme(application.Resources).Apply(new(), systemDark: true, "#CFD9EC");
         if (args is ["--desktop-preview"]) return DesktopPreviewProbe.Run(application);
+        if (args is ["--desktop-launch"]) return DesktopPreviewProbe.RunLaunch(application);
         if (args is ["--desktop-glass"]) return DesktopPreviewProbe.RunGlass(application);
+        if (args is ["--desktop-glass-placement"]) return DesktopPreviewProbe.RunGlassPlacement(application);
+        if (args is ["--desktop-glass-soak"]) return DesktopPreviewProbe.RunGlassSoak(application);
         if (args is ["--desktop-displacement"]) return DesktopPreviewProbe.RunDisplacement(application);
         VerifySwitch(application);
         VerifyLauncher(application);
@@ -74,13 +79,19 @@ internal static class Program
         power.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
         var menu = (StackPanel)launcher.FindName("SessionContent");
         var choices = menu.Children.OfType<Button>().ToArray();
-        Assert(choices.Length == 5, "The unavailable hibernate action must be absent.");
+        Assert(choices.Length == 3, "The flyout shows only available power actions.");
+        Assert(((ListBox)launcher.FindName("Results")).Visibility == Visibility.Visible,
+            "The application list must stay visible under the flyout.");
+        Assert(effects.Count == 0 && launcher.DismissFlyout() && !launcher.DismissFlyout(),
+            "Dismissing the flyout should consume just one dismiss and execute no action.");
+        power.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+        choices = menu.Children.OfType<Button>().ToArray();
         choices[^1].RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
-        Assert(effects.Count == 0, "Opening and selecting a session action must not execute it.");
-        Assert(menu.Children.OfType<Button>().Any(button => button.Style == application.FindResource("AccentButton")),
-            "The destructive session action must require an in-menu confirmation.");
-        menu.Children.OfType<Button>().Last().RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
-        Assert(effects.Count == 0, "Cancellation must leave the session alone.");
+        var framePump = new DispatcherFrame();
+        _ = Task.Delay(350).ContinueWith(_ => application.Dispatcher.BeginInvoke(() => framePump.Continue = false));
+        Dispatcher.PushFrame(framePump);
+        Assert(effects.SequenceEqual([SessionAction.Restart]) && menu.Children.Count == 0,
+            "Explicitly choosing restart forwards one action directly and closes the flyout.");
 
         var text = new Button { Style = (Style)application.FindResource("TextAction"), Content = "Network description" };
         text.Measure(new Size(180, 36));
@@ -93,7 +104,19 @@ internal static class Program
         chrome.Apply(frame, new SurfaceStyle { Material = SurfaceMaterial.Glass, Opacity = 90 }, GlassDensity.Launcher);
         Assert(frame.Background is LinearGradientBrush brush && brush.GradientStops.Any(stop => stop.Color.A < 255),
             "Launcher material must resolve to a translucent analytic brush.");
-        Console.WriteLine("PASS launcher confirmation, capability filtering, stable text actions and adaptive glass.");
+        var theme = new Theme(application.Resources);
+        foreach (bool dark in new[] { true, false })
+        {
+            theme.Apply(new AppSettings { Theme = AppearanceMode.System }, dark, "#238CD9");
+            chrome.Apply(frame, new SurfaceStyle { Material = SurfaceMaterial.Glass, Opacity = 78 }, GlassDensity.Dock);
+            var textColor = ((SolidColorBrush)frame.Resources["Text"]).Color;
+            var muted = ((SolidColorBrush)frame.Resources["Muted"]).Color;
+            var fill = ((SolidColorBrush)application.Resources["ControlTileOn"]).Color;
+            var on = ((SolidColorBrush)application.Resources["ControlTileText"]).Color;
+            Assert((textColor.R > 127) == dark && (muted.R > 127) == dark, "Secondary glass text must preserve theme polarity.");
+            Assert(fill == Theme.Parse("#238CD9") && Theme.Contrast(fill, on) >= 4.5, "Funk controls use a readable Windows accent.");
+        }
+        Console.WriteLine("PASS direct power flyout, capability filtering, stable text actions, theme and Windows accent.");
     }
 
     private static void Assert(bool condition, string message)

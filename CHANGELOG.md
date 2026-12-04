@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.12.1 · Shell und Bedienung · Beta
+
+- Live-Glas folgt Positions- und DPI-Änderungen auch bei gleichbleibender Fenstergröße.
+- Das Dock pausiert den nativen Layer eines geschlossenen Panels und verwendet ihn beim nächsten Öffnen wieder. Beim Deaktivieren und Beenden des Docks wird die Ressource freigegeben.
+- Vorbereitete Glashülle, lesbarere Audioanzeigen und Windows-Akzent für bestätigt aktive Funkkacheln.
+- Kompakte Flyouts für Energie, Konto und App-Aktionen im Startmenü.
+- Dock-Startanimation mit beobachtetem Fensterwechsel, Fehlerbehandlung und reduziertem Bewegungsmodus.
+- Ein Fokus-Countdown pro Ansicht und ruhiger Fokus für NexShell.
+- Sitzungsjournal für den getrennt gebauten Taskleisten-Recovery-Versuch.
+
 ## 0.12.0 · Live Glass · Beta
 
 - Echtzeit-Weichzeichnung des sichtbaren Hintergrunds auf Island, Dock, Start, Control Center, Fenstervorschau und Overlay-Hinweisen.

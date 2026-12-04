@@ -18,6 +18,7 @@ public sealed class GlassToolTipFrame : Border
             _chrome.TrackBackdrop(this, owner);
             _chrome.Apply(this, new SurfaceStyle
                 { Material = SurfaceMaterial.Glass, Opacity = 100, Radius = 7, BorderWidth = 1 }, GlassDensity.Hint);
+            _chrome.PresentBackdrop();
         };
         Unloaded += (_, _) =>
         {
