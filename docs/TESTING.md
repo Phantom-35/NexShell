@@ -12,6 +12,8 @@ Die kurze Prozessstichprobe mit Settings und beiden Overlays lag bei 191,0 MiB W
 
 Der Vergleich am neutralen Raster und DWM-Attributversuch sind separat dokumentiert. Win+A ließ sich in der Desktop-Sitzung auslösen, der transiente Windows-Systemhost war für die gezielte Fensterinspektion nicht adressierbar. Der Layoutvergleich verwendet die Benutzerreferenz und die dokumentierte Windows-Bedienlogik. [Render- und Prototypbericht](LIQUID_GLASS_RENDERER.md) · [Control Center](NATIVE_CONTROL_CENTER.md)
 
+Automatisierter GitHub-Windows-Build aus `02827f4` erfolgreich. Die installierte Version 0.10.7 fand im Beta-Kanal 0.10.8 und zeigte **Herunterladen und installieren**. Der ausgelieferte 0.10.7-Downloader bezog 66.472.062 Bytes von GitHub, prüfte SHA-256 und setzte die Internetmarkierung. Die abgetrennte RSA-PSS-Signatur wurde mit dem eingebetteten Schlüssel und dem tatsächlichen Tag geprüft. Die getrennte QA-Installation bestätigte Warten auf den Mutex, Upgrade, Neustart und bytegleiche Einstellungen. Die reguläre Installation blieb bei 0.10.7. [Release](https://github.com/Phantom-35/NexShell/releases/tag/0.10.8-beta.1) · [GitHub Actions](https://github.com/Phantom-35/NexShell/actions/runs/47299769646)
+
 ## 0.10.7 · Launcher und Medien
 
 Windows 11 x64 Build 26300. Der Release-Build hatte 0 Warnungen und 0 Fehler. 78 von 78 automatisierten Prüfungen bestanden, darunter benannte, abgekürzte und fehlertolerante Suche, zeitabhängige Rangfolge, erlernte Übergänge, ausgeschlossene oder entfernte Apps, begrenzte Historie und Löschung. Die Rangfolgenprüfung verwendete kontrollierte lokale Testdaten.
