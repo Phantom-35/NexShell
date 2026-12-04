@@ -382,9 +382,7 @@
                                     Background="{DynamicResource Raised}" BorderBrush="{DynamicResource Outline}" BorderThickness="1"
                                     Padding="4" Margin="9,0,0,0" VerticalAlignment="Center">
                                 <Ellipse x:Name="Thumb" Width="14" Height="14" HorizontalAlignment="Left"
-                                         Fill="{DynamicResource Muted}" RenderTransformOrigin=".5,.5">
-                                    <Ellipse.RenderTransform><TranslateTransform /></Ellipse.RenderTransform>
-                                </Ellipse>
+                                         Fill="{DynamicResource Muted}" />
                             </Border>
                             <ContentPresenter VerticalAlignment="Center"/>
                         </DockPanel>

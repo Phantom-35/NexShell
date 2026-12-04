@@ -2,6 +2,8 @@
 
 Stand 4. Dezember 2026. Island First und Dock Second gelten fort.
 
+Die korrigierte Beta 0.10.10 ersetzt 0.10.9 Beta 1. Ein zusätzlicher Test auf dem Windows-Desktop deckte einen eingefrorenen Schalter-Transform in der WPF-Vorlage auf. Der neue Regressionstest benutzt das tatsächlich ausgelieferte Template. [Prüfprotokoll](TESTING.md#01010--korrigierter-wpf-schalter)
+
 ## Island-Material
 
 Die installierte 0.10.8 zeigte im kompakten Betrieb eine braune, weich gezeichnete Kante über einem normalen Anwendungsfenster. Der frühere neutrale Prototyp hatte eine konsistente Texturquelle. Im Produkt wurde eine kleine verzerrte Kopie des Wallpapers über den aktuell sichtbaren Desktop gezeichnet. Über fremden Fenstern weichen beide Bilder ab. Beim Größenwechsel wurde das vorherige Bitmap bis zum Abschluss der asynchronen Abtastung weiter skaliert.

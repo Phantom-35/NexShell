@@ -1,5 +1,11 @@
 # Tests und Messungen
 
+## 0.10.10 · Korrigierter WPF-Schalter
+
+Eine praktische Kontrolle der Control-Center-Komponente mit dem Windows-Bluetooth-Adapter reproduzierte in 0.10.9 den Zugriff auf einen durch die WPF-Vorlage eingefrorenen TranslateTransform. Jede Schalterinstanz erzeugt ihren Transform nach dem Anwenden der Vorlage. Der neue WPF-Test instanziiert das tatsächliche Template, prüft den unbekannten Zustand, bestätigte Statuswechsel und die Accessible-Toggle-Aktion. Der Regressionstest ist Teil von Beta-Build und CI.
+
+Mit der korrigierten Produktkomponente wurden Bluetooth, WLAN, Audio, Barrierefreiheit, Anzeige, Energie, Flugzeugmodus, Nachtmodus, weitere Aktionen und die Startseite auf Windows geöffnet. Bluetooth meldete einen bestätigten Funkzustand. WLAN zeigte in der Testumgebung seinen nicht verfügbaren Zustand. Keine Funk-, Lautstärke- oder Berechtigungsänderungen ausgelöst.
+
 ## 0.10.9 · Glas und Vorschauen
 
 Release-Build und 82 automatisierte Prüfungen einschließlich Island-Dichte und Vorschauanordnung. Desktop-Vergleich des installierten 0.10.8-Programms und des 0.10.9-Builds. Der native DWM-Test mit drei neutralen WPF-Fenstern bestätigte zwei sichtbare Bilder, eine Live-Aktualisierung des Bildinhalts, einen Titel-Fallback für das minimierte Fenster sowie Fokus- und Ressourcenverhalten. [Versuchsaufbau und offene Abnahme](VISUAL_QUALITY_AUDIT_0.10.9.md#abnahme)

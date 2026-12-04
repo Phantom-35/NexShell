@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.10.10 · Control-Center-Korrektur · Beta
+
+- WLAN-, Bluetooth- und Barrierefreiheitsseiten verwenden jetzt einen animierbaren Transform pro Schalter. Das behebt einen WPF-Absturz beim Öffnen dieser Ansichten in 0.10.9 Beta 1.
+- Ein WPF-Regressionstest prüft die tatsächliche Vorlage, den Statuswechsel und die zugängliche Aktion.
+
 ## 0.10.9 · Glas, Interaktion und Fenstervorschau · Beta
 
 - Neutrales Island-Glas mit eigenen Materialdichten für Kapsel, Module und Player. Wallpaper-Brechung bleibt im Dock.

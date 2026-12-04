@@ -1,6 +1,6 @@
 # NexShell
 
-0.10.9 Beta 1 bringt neutrales Island-Glas, direktes Symbolfeedback, sichtbare WLAN- und Bluetooth-Schalter und native Dock-Fenstervorschauen. [Design-Audit](docs/VISUAL_QUALITY_AUDIT_0.10.9.md) · [Control Center](docs/NATIVE_CONTROL_CENTER.md)
+0.10.10 Beta 1 bringt neutrales Island-Glas, direktes Symbolfeedback, sichtbare WLAN- und Bluetooth-Schalter und native Dock-Fenstervorschauen. Diese Beta ersetzt 0.10.9 Beta 1 und korrigiert die WPF-Schalter in den Control-Center-Details. [Design-Audit](docs/VISUAL_QUALITY_AUDIT_0.10.9.md) · [Control Center](docs/NATIVE_CONTROL_CENTER.md)
 
 NexShell erweitert den Windows-11-Desktop um zwei unabhängig nutzbare Oberflächen. Die **Dynamic Notch** zeigt Medien und Systemhinweise und öffnet Dateiablage, Notizen, Aufgaben sowie den optionalen Zwischenablageverlauf. Die erweiterte Island integriert auch Wetter, Kalender, Weltuhren und einen Fokus-Timer. Das **Smart Dock** sucht und startet Windows-Apps und verwaltet Fenster. Im **Settings Center** lassen sich Darstellung, Bildschirmwahl, Tastenkürzel und Module einstellen.
 

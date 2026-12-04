@@ -4,4 +4,5 @@
   <Project Path="src/NexShell.Phone/NexShell.Phone.csproj" />
   <Project Path="src/NexShell.Desktop/NexShell.Desktop.csproj" />
   <Project Path="tests/NexShell.Tests/NexShell.Tests.csproj" />
+  <Project Path="tests/NexShell.Desktop.Tests/NexShell.Desktop.Tests.csproj" />
 </Solution>

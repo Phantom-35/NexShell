@@ -27,3 +27,5 @@ jobs:
         run: dotnet build NexShell.slnx -c Release -warnaserror -p:NuGetAudit=true -p:NuGetAuditMode=all
       - name: Run regression checks
         run: dotnet run --project tests/NexShell.Tests -c Release --no-build
+      - name: Verify the WPF switch template
+        run: dotnet run --project tests/NexShell.Desktop.Tests -c Release --no-build

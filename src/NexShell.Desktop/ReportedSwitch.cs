@@ -8,6 +8,8 @@ namespace NexShell.Desktop;
 // request through the usual mouse, keyboard and accessibility paths.
 public sealed class ReportedSwitch : CheckBox
 {
+    private TranslateTransform? _thumbOffset;
+
     protected override void OnToggle() => RaiseEvent(new RoutedEventArgs(RequestedEvent));
 
     public static readonly RoutedEvent RequestedEvent = EventManager.RegisterRoutedEvent(
@@ -21,6 +23,9 @@ public sealed class ReportedSwitch : CheckBox
     public override void OnApplyTemplate()
     {
         base.OnApplyTemplate();
+        _thumbOffset = null;
+        if (GetTemplateChild("Thumb") is FrameworkElement thumb)
+            thumb.RenderTransform = _thumbOffset = new TranslateTransform();
         MoveThumb(false);
     }
 
@@ -30,7 +35,7 @@ public sealed class ReportedSwitch : CheckBox
 
     private void MoveThumb(bool animate)
     {
-        if (GetTemplateChild("Thumb") is not FrameworkElement { RenderTransform: TranslateTransform offset }) return;
+        if (_thumbOffset is not { } offset) return;
         double from = offset.X;
         double to = IsChecked switch { true => 18, false => 0, null => 9 };
         offset.BeginAnimation(TranslateTransform.XProperty, null);
