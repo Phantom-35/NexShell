@@ -16,6 +16,7 @@ public sealed class DesktopSignals : IDisposable
     public DesktopSignals()
     {
         _ui.ColorValuesChanged += ColorsChanged;
+        _ui.AdvancedEffectsEnabledChanged += EffectsChanged;
         SystemEvents.DisplaySettingsChanged += DisplaySettingsChanged;
         SystemEvents.UserPreferenceChanged += UserPreferenceChanged;
         SystemEvents.TimeChanged += SystemTimeChanged;
@@ -55,6 +56,7 @@ public sealed class DesktopSignals : IDisposable
     }
 
     private void ColorsChanged(UISettings sender, object args) => AppearanceChanged?.Invoke();
+    private void EffectsChanged(UISettings sender, object args) => AppearanceChanged?.Invoke();
 
     private void UserPreferenceChanged(object sender, UserPreferenceChangedEventArgs e)
     {
@@ -75,6 +77,7 @@ public sealed class DesktopSignals : IDisposable
     public void Dispose()
     {
         _ui.ColorValuesChanged -= ColorsChanged;
+        _ui.AdvancedEffectsEnabledChanged -= EffectsChanged;
         SystemEvents.DisplaySettingsChanged -= DisplaySettingsChanged;
         SystemEvents.UserPreferenceChanged -= UserPreferenceChanged;
         SystemEvents.TimeChanged -= SystemTimeChanged;

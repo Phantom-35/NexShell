@@ -1,5 +1,9 @@
 # Performance-Audit
 
+## 0.12.0 · Live-Backdrop-Stichprobe
+
+Windows 11 Home Build 26300, RTX 4060. Der eigenständige Desktop-Testprozess öffnete zuerst Dock, Launcher, Control Center, Detail und Island. Im warmen erweiterten Island-Zustand lagen Working Set und Private Bytes bei 191,9 und 121,0 MiB. Nach zwölf animierten Wechseln kompakt/erweitert und 0,7 Sekunden Ruhe lagen sie bei 201,5 und 168,1 MiB. Der verwaltete belegte Speicher stieg von 7,8 auf 19,2 MiB. GDI 32 und USER 59 blieben konstant. Erfassung mit Prozesszählern und `GC.GetTotalMemory(false)`, ohne Trimmen oder erzwungene GC. Das ist eine kurze Stichprobe des Testprozesses mit WPF und nativen Komponenten. Ursache und längerfristiges Plateau des Private-Bytes-Anstiegs sind offen. Eine vergleichbare Messreihe für DWM-/GPU-Kosten, Framezeiten und kompletten Produktprozess folgt. [Testaufbau](PRODUCT_ACCEPTANCE_0.12.0.md)
+
 0.11.0 entfernt Wallpaper-Decoding, Abtastung und Oberflächentextur-Caches aus dem normalen Betrieb. Hintergründe verwenden lokale WPF-Pinsel und zeitlich begrenzte Animationen. Das belegt den entfallenen Arbeitspfad. GPU-, DWM- und Langzeit-Messungen bleiben offen. [Materialtest](PRODUCT_ACCEPTANCE_0.11.0.md#adaptives-glas)
 
 0.10.9 erzeugt im Island-Glaspfad keine Wallpaper-Bitmaps mehr. Materialstopps animieren nur während eines Zustandswechsels. Vorschauen halten höchstens fünf DWM-Beziehungen und nutzen einen Zeigertimer nur während der Hover-Sequenz. Der native Test prüfte Aktualisierung und Freigabe. Ein isolierter CPU-/GPU-/DWM-Langzeitvergleich bleibt offen. [Audit](VISUAL_QUALITY_AUDIT_0.10.9.md)

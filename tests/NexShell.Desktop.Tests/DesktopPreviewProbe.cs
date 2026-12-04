@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.IO;
 using System.Runtime.InteropServices;
+using System.Text;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
@@ -11,7 +12,7 @@ using NexShell.Core;
 using NexShell.Desktop;
 using NexShell.Windows;
 
-internal static class DesktopPreviewProbe
+internal static partial class DesktopPreviewProbe
 {
     private const string FirstTitle = "NexShell QA preview orange";
     private const string SecondTitle = "NexShell QA preview blue";
@@ -90,6 +91,16 @@ internal static class DesktopPreviewProbe
             await CheckColors("Compact Island", island, islandFrame, .50, .82);
             PresentIsland(true, settings);
             await CheckColors("Expanded Island", island, islandFrame, .97, .68);
+            LogResources("island-warm");
+            for (int cycle = 0; cycle < 12; cycle++)
+            {
+                PresentIsland(false, settings, animate: true);
+                await Task.Delay(180);
+                PresentIsland(true, settings, animate: true);
+                await Task.Delay(220);
+            }
+            await Task.Delay(700);
+            LogResources("12-expanded-cycles");
             var look = settings.Customization;
             PresentIsland(false, settings with { Customization = look with { Notch = look.Notch with { BlackMaterial = true } } });
             await Task.Delay(150);
@@ -99,8 +110,8 @@ internal static class DesktopPreviewProbe
         }
         finally { if (!dock.IsClosing) dock.Close(); island.Close(); behind.Close(); }
 
-        void PresentIsland(bool expanded, AppSettings options) =>
-            island.Update(display, options, animate: false, new NotchPresentation(expanded, false, null, null),
+        void PresentIsland(bool expanded, AppSettings options, bool animate = false) =>
+            island.Update(display, options, animate, new NotchPresentation(expanded, false, null, null),
                 [], _ => "", null, null, null, null, gaming, privacy, widgets);
 
         async Task CheckColors(string name, Window host, FrameworkElement element, double x, double y)
@@ -108,31 +119,70 @@ internal static class DesktopPreviewProbe
             await Task.Delay(135);
             var handle = new WindowInteropHelper(host).Handle;
             nint background = new WindowInteropHelper(behind).Handle;
-            if (!SetWindowPos(background, handle, 0, 0, 0, 0, 0x0013))
-                throw new InvalidOperationException("The neutral backdrop could not be placed immediately behind the Dock.");
             var point = element.PointToScreen(new Point(element.ActualWidth * x, element.ActualHeight * y));
             var probe = new NativePoint((int)point.X, (int)point.Y);
-            uint dark = await Sample(Brushes.MidnightBlue);
-            uint light = await Sample(Brushes.WhiteSmoke);
-            uint cool = await Sample(Brushes.DeepSkyBlue);
+            nint material = FindMaterial(handle, probe);
+            if (material == 0) throw new InvalidOperationException($"{name}: no native live material layer.");
+            if (!SetWindowPos(background, material, 0, 0, 0, 0, 0x0013))
+                throw new InvalidOperationException("The neutral panel could not be placed behind the composition layer.");
+            uint dark = (await Sample(Brushes.MidnightBlue))[0];
+            uint light = (await Sample(Brushes.WhiteSmoke))[0];
+            uint cool = (await Sample(Brushes.DeepSkyBlue))[0];
             if (Channel(light, 0) - Channel(dark, 0) < 40 ||
                 Channel(cool, 8) - Channel(dark, 8) < 36 ||
                 Channel(cool, 16) <= Channel(cool, 0))
                 throw new InvalidOperationException($"{name}: no adequate background response ({dark:x6}/{light:x6}/{cool:x6}).");
-            Console.WriteLine($"PASS {name} actual composed background changes ({dark:x6}/{light:x6}/{cool:x6}).");
+            var stripes = new DrawingGroup();
+            using (var draw = stripes.Open())
+            {
+                draw.DrawRectangle(Brushes.Black, null, new Rect(0, 0, 4, 4));
+                draw.DrawRectangle(Brushes.White, null, new Rect(0, 0, 2, 4));
+            }
+            var pattern = new DrawingBrush(stripes) { TileMode = TileMode.Tile, Viewport = new Rect(0, 0, 4, 4),
+                ViewportUnits = BrushMappingMode.Absolute };
+            uint[] softened = await Sample(pattern);
+            int nativeSpread = softened.Max(pixel => Channel(pixel, 8)) - softened.Min(pixel => Channel(pixel, 8));
+            _ = ShowWindow(material, 0);
+            uint[] sharp = await Sample(pattern);
+            _ = SetWindowPos(material, handle, 0, 0, 0, 0, 0x0053);
+            int alphaSpread = sharp.Max(pixel => Channel(pixel, 8)) - sharp.Min(pixel => Channel(pixel, 8));
+            if (alphaSpread < 35 || nativeSpread > Math.Max(12, alphaSpread / 3))
+                throw new InvalidOperationException($"{name}: stripe contrast {nativeSpread} with HostBackdrop versus {alphaSpread} with Alpha.");
+            Console.WriteLine($"PASS {name}: live colors change; stripe contrast {alphaSpread} → {nativeSpread}.");
 
-            async Task<uint> Sample(Brush color)
+            async Task<uint[]> Sample(Brush color)
             {
                 behind.Background = color;
-                await Task.Delay(165);
+                await Task.Delay(310);
                 if (WindowFromPoint(probe) != handle) throw new InvalidOperationException($"{name} sample is covered.");
                 nint dc = GetDC(0);
-                try { return GetPixel(dc, probe.X, probe.Y); }
+                try { return Enumerable.Range(probe.X - 5, 12).Select(px => GetPixel(dc, px, probe.Y)).ToArray(); }
                 finally { ReleaseDC(0, dc); }
             }
         }
 
         static int Channel(uint pixel, int shift) => (int)(pixel >> shift & 255);
+    }
+
+    private static void LogResources(string label)
+    {
+        using var self = Process.GetCurrentProcess();
+        const double mib = 1024 * 1024;
+        Console.WriteLine($"{label}: WS={self.WorkingSet64 / mib:F1} MiB; private={self.PrivateMemorySize64 / mib:F1} MiB; " +
+            $"managed allocated={GC.GetTotalMemory(false) / mib:F1} MiB; GDI={GetGuiResources(self.Handle, 0)}; USER={GetGuiResources(self.Handle, 1)}.");
+    }
+
+    private static nint FindMaterial(nint foreground, NativePoint probe)
+    {
+        var title = new StringBuilder(64);
+        for (nint window = GetWindow(foreground, 2); window != 0; window = GetWindow(window, 2))
+        {
+            if (GetWindowThreadProcessId(window, out uint pid) == 0 || pid != (uint)Environment.ProcessId ||
+                !IsWindowVisible(window) || !GetWindowRect(window, out var rect) ||
+                probe.X < rect.Left || probe.X >= rect.Right || probe.Y < rect.Top || probe.Y >= rect.Bottom) continue;
+            if (GetWindowTextW(window, title, title.Capacity) > 0 && title.ToString() == "NexShell Live Material") return window;
+        }
+        return 0;
     }
 
     private static async Task Check(Application app)
@@ -182,6 +232,9 @@ internal static class DesktopPreviewProbe
             if (liveTiles.Length != 2 || host.ShowInTaskbar || NativeWindows.ForegroundWindow == handle)
                 throw new InvalidOperationException("Expected two live previews in a passive host.");
             await Task.Delay(180);
+            var rim = ((FrameworkElement)host.Content).PointToScreen(new Point(14, 14));
+            if (FindMaterial(handle, new((int)rim.X, (int)rim.Y)) == 0)
+                throw new InvalidOperationException("The real thumbnail panel has no native glass layer.");
             foreach (var button in liveTiles)
             {
                 var middle = button.PointToScreen(new Point(button.ActualWidth / 2, button.ActualHeight / 2));
@@ -205,7 +258,9 @@ internal static class DesktopPreviewProbe
             mouse_event(0x0004, 0, 0, 0, 0);
             await Until(() => activated is not null && NativeWindows.ForegroundWindow == activated.Handle && !host.IsVisible,
                 "The preview did not activate its neutral source and close.");
-            SetCursorPos((int)center.X, (int)center.Y);
+            var returned = tile.PointToScreen(new Point(tile.ActualWidth / 2, tile.ActualHeight / 2));
+            await Task.Delay(150);
+            SetCursorPos((int)returned.X, (int)returned.Y);
             await Until(() => app.Windows.Cast<Window>().Any(w => w.Title == Ui.Text("Dock-Fenstervorschau") && w.IsVisible),
                 "Returning to the dock did not reopen the preview.");
 
@@ -253,12 +308,20 @@ internal static class DesktopPreviewProbe
     }
 
     [StructLayout(LayoutKind.Sequential)] private readonly record struct NativePoint(int X, int Y);
+    [StructLayout(LayoutKind.Sequential)] private readonly record struct NativeRect(int Left, int Top, int Right, int Bottom);
+    [DllImport("user32.dll")] private static extern nint GetWindow(nint window, uint command);
+    [DllImport("user32.dll")] private static extern bool IsWindowVisible(nint window);
+    [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(nint window, out uint pid);
+    [DllImport("user32.dll")] private static extern bool GetWindowRect(nint window, out NativeRect rect);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern int GetWindowTextW(nint window, StringBuilder text, int length);
     [DllImport("user32.dll")] private static extern bool SetCursorPos(int x, int y);
     [DllImport("user32.dll")] private static extern void mouse_event(uint flags, uint x, uint y, uint data, nuint extra);
     [DllImport("user32.dll")] private static extern bool GetCursorPos(out NativePoint point);
     [DllImport("user32.dll")] private static extern nint WindowFromPoint(NativePoint point);
     [DllImport("user32.dll")] private static extern bool SetWindowPos(nint window, nint after, int x, int y, int width, int height, uint flags);
+    [DllImport("user32.dll")] private static extern bool ShowWindow(nint window, int command);
     [DllImport("user32.dll")] private static extern nint GetDC(nint window);
     [DllImport("user32.dll")] private static extern int ReleaseDC(nint window, nint context);
+    [DllImport("user32.dll")] private static extern uint GetGuiResources(nint process, uint metric);
     [DllImport("gdi32.dll")] private static extern uint GetPixel(nint context, int x, int y);
 }

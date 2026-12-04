@@ -1,5 +1,9 @@
 # Tests und Messungen
 
+## 0.12.0 · Live-Weichzeichnung und Recovery-Modell
+
+83 Core-Prüfungen und beide WPF-Prüfgruppen bestanden. Der Desktop-Test prüfte die Weichzeichnung über neutralen echten Hintergründen sowie zwei native DWM-Livebilder im Dock. Der GPU-Versuch hat Kantenverschiebung einer eigenen Textur nachgewiesen. Der unabhängige Taskleisten-Guard wurde gebaut. Windows-Shell-Wiederherstellung ist weiterhin eine separate VM-Abnahme. [Prüfprotokoll](PRODUCT_ACCEPTANCE_0.12.0.md) · [Recovery-Matrix](TASKBAR_RECOVERY_LAB.md)
+
 ## 0.11.0 · Gemeinsames Glas und echter Dock-Hover
 
 Windows 11 x64. Der echte Dock-Slot mit Magnification öffnete eine Live-Vorschau mit zwei externen neutralen HWNDs. Zwei unterschiedliche Bildfarben, Zeigerübergang, Klick-Aktivierung und Host-Freigabe wurden geprüft. Der Glasversuch prüfte kompakte und erweiterte Island, Dock, Launcher, Control Center und Bluetooth unter drei Live-Hintergründen. Automatische Tests materialisieren WPF-Schalter und Launcher und verwenden für Energieaktionen Testadapter. Gemischte DPI, geschützte Vorschauquellen und isolierter Windows-Crash bleiben offen. [Ablauf](PRODUCT_ACCEPTANCE_0.11.0.md)

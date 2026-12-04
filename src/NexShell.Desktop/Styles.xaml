@@ -104,10 +104,10 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="ToolTip">
-                    <Border Background="{TemplateBinding Background}" Padding="{TemplateBinding Padding}"
+                    <local:GlassToolTipFrame Background="{TemplateBinding Background}" Padding="{TemplateBinding Padding}"
                             BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1" CornerRadius="7">
                         <ContentPresenter />
-                    </Border>
+                    </local:GlassToolTipFrame>
                 </ControlTemplate>
             </Setter.Value>
         </Setter>

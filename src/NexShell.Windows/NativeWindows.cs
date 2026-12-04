@@ -109,7 +109,7 @@ public static class NativeWindows
         _ = DwmSetWindowAttribute(window, 33, ref rounded, sizeof(int));
     }
 
-    internal static PixelRect MonitorBounds(nint window)
+    public static PixelRect MonitorBounds(nint window)
     {
         var monitor = MonitorFromWindow(window, 2);
         var info = new MonitorInfo { Size = Marshal.SizeOf<MonitorInfo>() };

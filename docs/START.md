@@ -9,6 +9,8 @@ Das ist der Einstieg in den Obsidian-Vault. [Projektstatus](PROJECT_STATUS.md) z
 
 | Notiz | Inhalt |
 | --- | --- |
+| [Produktabnahme 0.12.0](PRODUCT_ACCEPTANCE_0.12.0.md) | Live-Blur, Desktop-Nachweise und Machbarkeit optischer Brechung |
+| [Taskleisten-Recovery-Labor](TASKBAR_RECOVERY_LAB.md) | AppBar-Prototyp, unabhängiger Guard, Notfallweg und VM-Matrix |
 | [Produktabnahme 0.11.0](PRODUCT_ACCEPTANCE_0.11.0.md) | Dock-Pfad, adaptives Glas, Startmenü, Taskleistenmodi und unabhängiger Rückweg |
 | [Visuelle Qualität 0.10.9](VISUAL_QUALITY_AUDIT_0.10.9.md) | Island-Material, gemeinsames Symbolfeedback, Control Center, Fenstervorschauen und Abnahme |
 | [Liquid Glass und iPhone Black](LIQUID_GLASS_RENDERER.md) | Optisches Modell, Prototypen, Datenschutzgrenzen und Materialwahl |

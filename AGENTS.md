@@ -9,6 +9,8 @@
 
 ## Verbindliche Oberflächenregeln
 
+- Funktionsqualität und visuelle Qualität haben Vorrang vor künstlichen Speicherzielen. Live-Blur braucht sichtbare Weichzeichnung realer Hintergründe. Alpha-Transparenz und analytische Kantenbeleuchtung sind eigene Verfahren. Optische Brechung braucht messbare geometrische Hintergrundverschiebung. Ein vollständiger Taskleisten-Ersatz braucht tatsächliches Ausblenden, Dock-Sichtbarkeit und einen praktisch geprüften unabhängigen Rückweg. Komponentenprüfungen und Produktabnahme auf dem installierten Desktop werden separat dokumentiert. [Produktabnahme 0.12.0](docs/PRODUCT_ACCEPTANCE_0.12.0.md)
+
 - Produktabnahme prüft den realen Interaktionsweg des installierten Builds. Komponententests bleiben eigene Nachweise. Material folgt der sichtbaren Komposition, ohne Wallpaper-Kopie oder Capture. Textzeilen behalten ihre Geometrie bei Eingaben. Systemweite Taskleistenänderungen brauchen einen erfolgreich geprüften, unabhängigen Rückweg. [Abnahme 0.11.0](docs/PRODUCT_ACCEPTANCE_0.11.0.md)
 
 - Minimalistische Interaktion braucht sichtbares Hover-, Druck-, Fokus- und Auswahlsignal an der betätigten Funktion. Optische Prototypen werden zusätzlich in der installierbaren Anwendung über echten Fenstern geprüft. DWM-Vorschauen bleiben passive Dock-Flächen. [Audit 0.10.9](docs/VISUAL_QUALITY_AUDIT_0.10.9.md)

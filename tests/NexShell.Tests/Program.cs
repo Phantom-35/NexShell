@@ -55,6 +55,7 @@ using NexShell.Core;
     ("Island density distinguishes compact, album and detail surfaces", IslandGlassProfiles),
     ("Dock preview migration preserves previous choices and new defaults", DockPreviewMigration),
     ("Taskbar integration keeps an independent Windows reveal edge", SafeTaskbarMode),
+    ("Taskbar lab lease restores only owned windows and rolls back failures", TaskbarLeaseRecovery),
     ("Dock thumbnails fit negative monitor coordinates and preserve source aspect", ThumbnailPlacement),
     ("Black Island material round-trips independently of the Dock and preserves advanced glass settings", IslandMaterial),
     ("Version 5 receives neutral defaults while custom data and profiles survive", RedesignMigration),
@@ -134,6 +135,41 @@ static void DockPreviewMigration() => WithStore((folder, store) =>
     store.Save(store.Load().Value);
     Equal(false, store.Load().Value.DockPreviews);
 });
+
+static void TaskbarLeaseRecovery()
+{
+    TaskbarIdentity visible = new(101, 42, 1000);
+    TaskbarIdentity hidden = new(102, 42, 1000);
+    var windows = new TaskbarFixture();
+    windows.Windows[visible] = true;
+    windows.Windows[hidden] = false;
+    var lease = new TaskbarLease(windows);
+    var reservation = new TaskbarReservation();
+    Equal(true, lease.TryAcquire(() => reservation));
+    Equal(true, lease.StillOwned());
+    Equal(false, windows.Windows[visible]);
+    var replacement = visible with { ProcessStart = 2000 };
+    windows.Windows.Remove(visible);
+    windows.Windows[replacement] = true;
+    Equal(false, lease.StillOwned());
+    Equal(true, lease.Restore());
+    Equal(true, reservation.Removed);
+    Equal(false, windows.Windows[hidden]);
+    Equal(false, windows.Changes.Contains((replacement, true)));
+
+    Equal(false, lease.TryAcquire(() => null));
+    Equal(true, windows.Windows[replacement]);
+    windows.FailHideAfterApplying = true;
+    windows.DenyRestore = true;
+    Equal(false, lease.TryAcquire(() => new TaskbarReservation()));
+    Equal(false, windows.Windows[replacement]);
+    Equal(false, lease.Restore());
+    windows.DenyRestore = false;
+    Equal(true, lease.Restore());
+    Equal(true, windows.Windows[replacement]);
+    Equal(true, lease.Restore());
+    Equal(new PixelRect(-1920, 1006, 1920, 74), TaskbarIntegration.ReserveBottom(new(-1920, 0, 1920, 1080), 74));
+}
 
 static void SafeTaskbarMode()
 {
@@ -1314,6 +1350,31 @@ static void BetaReleases()
     Equal<UpdatePackage?>(null, SelectPackage(packageJson.Replace("sha256:", "sha512:"))?.Package);
     Equal("v0.11.0-beta.3", ReleaseInfo.Select(json, current, installedPreview: false, includePreviews: true)?.Tag);
     Equal<ReleaseInfo?>(null, ReleaseInfo.Select(json, current, installedPreview: false, includePreviews: false));
+}
+
+sealed class TaskbarFixture : ITaskbarVisibility
+{
+    public Dictionary<TaskbarIdentity, bool> Windows { get; } = [];
+    public List<(TaskbarIdentity, bool)> Changes { get; } = [];
+    public bool FailHideAfterApplying { get; set; }
+    public bool DenyRestore { get; set; }
+
+    public TaskbarSurface[] Snapshot() => Windows.Select(pair => new TaskbarSurface(pair.Key, pair.Value)).ToArray();
+    public bool? CurrentVisibility(TaskbarIdentity target) => Windows.TryGetValue(target, out bool visible) ? visible : null;
+
+    public bool SetVisibility(TaskbarIdentity target, bool visible)
+    {
+        Changes.Add((target, visible));
+        if (visible && DenyRestore) return false;
+        Windows[target] = visible;
+        return visible || !FailHideAfterApplying;
+    }
+}
+
+sealed class TaskbarReservation : IDisposable
+{
+    public bool Removed { get; private set; }
+    public void Dispose() => Removed = true;
 }
 
 sealed class WeatherFixture : HttpMessageHandler

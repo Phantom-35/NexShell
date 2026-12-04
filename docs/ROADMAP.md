@@ -1,5 +1,7 @@
 # Roadmap
 
+0.12.0 bringt echten Live-Blur per Windows Composition. Weitere GPU-Messungen und eine dokumentierte Möglichkeit für geometrische Verzerrung des HostBackdrop bleiben offen. Das Taskleisten-Labor braucht echte VM-Prüfungen für Guard-Ausfall, Sichtbarkeit, Arbeitsfläche und Sitzungswechsel. [Produktabnahme](PRODUCT_ACCEPTANCE_0.12.0.md) · [Recovery-Matrix](TASKBAR_RECOVERY_LAB.md)
+
 0.11.0 liefert eine Windows-Auto-Hide-Koordination ohne Windows-Mutation. AppBar-Reservierung, vollständiges Ausblenden und unabhängiger Recovery-Prozess bleiben an eine isolierte Crash- und Explorer-Testmatrix gebunden. [Taskleistenmatrix](PRODUCT_ACCEPTANCE_0.11.0.md#taskleistenintegration-und-rückweg)
 
 0.10.9 prüft ein neutrales Island-Glas, gemeinsame Interaktionszustände und passive DWM-Live-Vorschauen. Die praktische Abnahme für geschützte Quellen, gemischte DPI und weitere Funkhardware bleibt offen. Eine geclippte Live-Hintergrundbrechung für beliebige Fenster braucht einen getrennten Machbarkeitsnachweis. [Audit 0.10.9](VISUAL_QUALITY_AUDIT_0.10.9.md)

@@ -5,6 +5,9 @@
     <UseWPF>true</UseWPF>
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
   </PropertyGroup>
+  <PropertyGroup Condition="'$(NexShellTaskbarLab)' == 'true'">
+    <DefineConstants>$(DefineConstants);NEXSHELL_TASKBAR_LAB</DefineConstants>
+  </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../../src/NexShell.Desktop/NexShell.Desktop.csproj" />
   </ItemGroup>

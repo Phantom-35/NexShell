@@ -1,5 +1,7 @@
 # Designsystem
 
+0.12.0 unterscheidet Live-Blur, neutrale Glastönung und analytische Kantenlichter. Die Glashüllen erhalten die bestehenden Form-, Kontrast- und Interaktionsrollen. Fest deckendes Schwarz bleibt eine ausdrückliche Materialwahl. [Produktabnahme](PRODUCT_ACCEPTANCE_0.12.0.md)
+
 0.11.0 verwendet Glasdichten für kompakte Flächen, Detailansichten und große Panels. Unterflächen lassen die Hauptfläche durchscheinen. Textaktionen verwenden Zeilenfeedback bei unveränderter Größe. [Material- und Interaktionsabnahme](PRODUCT_ACCEPTANCE_0.11.0.md)
 
 Freistehende Aktionen reagieren am Inhalt mit Licht, kurzem Druck und ruhigem Loslassen. Hit-Ziel und Tastaturfokus sind unabhängig von der optischen Bewegung. Kompaktes und erweitertes Island-Glas haben eigene Dichten. Prüfe neutrale Prototypen und das installierbare Produkt über realen Fenstern. [Design-Audit 0.10.9](VISUAL_QUALITY_AUDIT_0.10.9.md)

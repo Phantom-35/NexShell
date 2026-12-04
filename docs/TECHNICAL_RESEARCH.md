@@ -2,6 +2,10 @@
 
 Stand 2026-12-02. API-Dokumentation belegt die Schnittstellen. Beobachtungen aus lokalen Proben gelten für die hier genannte Umgebung.
 
+## Erkenntnisse aus 0.12.0
+
+Windows Composition zeichnet per HostBackdrop in einem separaten, gerundeten, passiven HWND den vorhandenen Hintergrund weich. WPF Shader Model 3 kann ein bereitgestelltes Bild geometrisch verschieben. Der dokumentierte DWM-Backdrop liefert keine App-seitig abtastbare Fremdfenstertextur. AppBar und Shell-Sichtbarkeit wurden als getrennte Laborarchitektur mit einem unabhängig laufenden Guard vorbereitet. [Prototypen](PRODUCT_ACCEPTANCE_0.12.0.md) · [Recovery](TASKBAR_RECOVERY_LAB.md)
+
 ## Erkenntnisse aus Phase 10
 
 IDesktopWallpaper liefert Pfad, Bounds und Layout ohne Bildschirmaufnahme. Die eigene Hüllentextur bleibt begrenzt und orientiert sich am jeweiligen Monitor. Inno Setup und Self-contained Publish erfüllen den Benutzerpfad. Der Update-Client prüft begrenzte GitHub-Metadaten. [Audit](BETA_AUDIT.md) · [Deployment](DEPLOYMENT.md)

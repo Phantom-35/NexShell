@@ -1,6 +1,6 @@
 # NexShell
 
-0.11.0 Beta 1 bringt adaptives Glas auf Island und Dock, geprüfte Live-Fenstervorschauen, das erweiterte NexShell-Startmenü und eine optionale Abstimmung mit Windows-Auto-Hide. [Produktabnahme](docs/PRODUCT_ACCEPTANCE_0.11.0.md)
+0.12.0 Beta 1 zeichnet sichtbare Fenster hinter Island, Dock, NexShell Start und Control Center mit Windows Composition live weich. Live-Fenstervorschau, iPhone Black und Windows-Auto-Hide-Abstimmung sind weiterhin verfügbar. Der experimentelle vollständige Taskleisten-Ersatz befindet sich im Labor. [Produktabnahme](docs/PRODUCT_ACCEPTANCE_0.12.0.md)
 
 NexShell erweitert den Windows-11-Desktop um zwei unabhängig nutzbare Oberflächen. Die **Dynamic Notch** zeigt Medien und Systemhinweise und öffnet Dateiablage, Notizen, Aufgaben sowie den optionalen Zwischenablageverlauf. Die erweiterte Island integriert auch Wetter, Kalender, Weltuhren und einen Fokus-Timer. Das **Smart Dock** sucht und startet Windows-Apps und verwaltet Fenster. Im **Settings Center** lassen sich Darstellung, Bildschirmwahl, Tastenkürzel und Module einstellen.
 

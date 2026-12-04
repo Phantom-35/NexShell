@@ -60,6 +60,7 @@ public partial class DockWindow : OverlayWindow
     private bool _previewPointerDown;
     private readonly DispatcherTimer _previewPulse = new(DispatcherPriority.Input) { Interval = TimeSpan.FromMilliseconds(40) };
     private readonly OverlayChrome _inlineChrome = new();
+    private readonly OverlayChrome _hintChrome = new();
     private readonly OverlayChrome _chrome = new();
     private Metrics _layout;
     private bool? _wasSmall;
@@ -84,6 +85,9 @@ public partial class DockWindow : OverlayWindow
     {
         _outputAudio = outputAudio;
         InitializeComponent();
+        _chrome.TrackBackdrop(Surface, this);
+        _inlineChrome.TrackBackdrop(InlinePanel, this);
+        _hintChrome.TrackBackdrop(HoverLabel, this);
         _reveal.Tick += (_, _) =>
         {
             _reveal.Stop();
@@ -161,6 +165,7 @@ public partial class DockWindow : OverlayWindow
 
         var dock = settings.Customization.Dock;
         _chrome.Apply(Surface, dock.Surface);
+        _hintChrome.Apply(HoverLabel, dock.Surface with { Radius = 15, Shadow = 0 }, GlassDensity.Hint);
         if (InlinePanel.Visibility == Visibility.Visible) _inlineChrome.Apply(InlinePanel, InlineMaterial, InlineDensity);
         if (_collapse.Interval.TotalMilliseconds != dock.CollapseDelay)
             _collapse.Interval = TimeSpan.FromMilliseconds(dock.CollapseDelay);
@@ -214,6 +219,7 @@ public partial class DockWindow : OverlayWindow
     {
         _suspended = true;
         _chrome.Dispose();
+        _hintChrome.Dispose();
         StopLens(reset: true);
         _collapse.Stop();
         _reveal.Stop();
@@ -951,6 +957,7 @@ public partial class DockWindow : OverlayWindow
         _suspended = true;
         StopLens(reset: true);
         _chrome.Dispose();
+        _hintChrome.Dispose();
         _reveal.Stop();
         _collapse.Stop();
         _clock.Stop();

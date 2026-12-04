@@ -100,6 +100,7 @@ public partial class NotchWindow : OverlayWindow
     public NotchWindow()
     {
         InitializeComponent();
+        _chrome.TrackBackdrop(Surface, this);
         _clock.Tick += (_, _) => RefreshClock();
         _progress.Tick += (_, _) => PaintTimeline();
         _dragLeave.Tick += (_, _) =>

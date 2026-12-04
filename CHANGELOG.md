@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.12.0 · Live Glass · Beta
+
+- Echtzeit-Weichzeichnung des sichtbaren Hintergrunds auf Island, Dock, Start, Control Center, Fenstervorschau und Overlay-Hinweisen.
+- Gemeinsame passive Composition-Flächen mit abgerundetem Clip. Kontrastdesigns, deaktivierte Windows-Transparenz und iPhone Black behalten eigene Darstellungen.
+- Lokaler GPU-Prototyp für geometrische Verschiebung einer neutralen Testtextur. Die Beta liefert die dokumentierte Live-Unschärfe.
+- Separat kompilierbarer Versuch für Taskleisten-Sichtbarkeit, AppBar-Reservierung und unabhängigen Rückbau. Produktfreigabe erst nach isolierter Windows-Abnahme. [Abnahmebericht](docs/PRODUCT_ACCEPTANCE_0.12.0.md)
+
 ## 0.11.0 · Adaptives Glas, Dock-Zuverlässigkeit und NexShell Start · Beta
 
 - Adaptives Island- und Dock-Glas über der tatsächlich sichtbaren Desktop-Komposition. Der Wallpaper-Samplingpfad entfällt.

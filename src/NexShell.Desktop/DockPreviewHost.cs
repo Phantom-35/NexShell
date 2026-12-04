@@ -14,6 +14,7 @@ namespace NexShell.Desktop;
 internal sealed class DockPreviewHost : IDisposable
 {
     private readonly Window _window;
+    private readonly OverlayChrome _chrome = new();
     private readonly Grid _grid = new();
     private readonly List<WindowThumbnail> _links = [];
     private readonly List<(TrackedWindow Window, Button Image)> _tiles = [];
@@ -23,18 +24,16 @@ internal sealed class DockPreviewHost : IDisposable
     private DockPreviewHost(Window owner)
     {
         var frame = new Border { Child = _grid, Padding = new Thickness(8, 6, 8, 8), BorderThickness = new Thickness(1) };
-        // DWM thumbnails need a normal HWND. Its fallback brush blends into an
-        // opaque neutral base, independent of the translucent dock host.
-        new OverlayChrome().Apply(frame, new SurfaceStyle { Material = SurfaceMaterial.Glass, Opacity = 100, Radius = 9, BorderWidth = 1 },
-            GlassDensity.Preview);
         _window = new Window
         {
-            Owner = owner, ShowInTaskbar = false, ShowActivated = false, Topmost = true,
+            Owner = owner, ShowInTaskbar = false, ShowActivated = false, Topmost = true, AllowsTransparency = true,
             ResizeMode = ResizeMode.NoResize, WindowStyle = WindowStyle.None, Content = frame,
-            Title = Ui.Text("Dock-Fenstervorschau"), UseLayoutRounding = true
+            Title = Ui.Text("Dock-Fenstervorschau"), UseLayoutRounding = true, Background = Brushes.Transparent
         };
         _window.SetResourceReference(Window.FontFamilyProperty, "InterfaceFont");
-        _window.SetResourceReference(Window.BackgroundProperty, "Overlay");
+        _chrome.TrackBackdrop(frame, _window);
+        _chrome.Apply(frame, new SurfaceStyle { Material = SurfaceMaterial.Glass, Opacity = 100, Radius = 9, BorderWidth = 1 },
+            GlassDensity.Preview);
         _window.Closed += (_, _) => Release();
     }
 
@@ -160,6 +159,7 @@ internal sealed class DockPreviewHost : IDisposable
 
     private void Release()
     {
+        _chrome.Dispose();
         foreach (var link in _links) link.Dispose();
         _links.Clear();
         _images.Clear();

@@ -1,5 +1,7 @@
 # Sicherheit und Datenschutz
 
+0.12.0 nutzt einen vom System verwalteten HostBackdrop ohne App-seitigen Zugriff auf fremde Fensterpuffer. Der produktive Taskleistenpfad verändert nur die Position des NexShell-Docks. Der AppBar- und Sichtbarkeitsversuch ist separat kompilierter Laborcode. [Rendering-Grenzen](PRODUCT_ACCEPTANCE_0.12.0.md) · [Taskleisten-Recovery](TASKBAR_RECOVERY_LAB.md)
+
 0.11.0 entfernt den Wallpaper-Pfad aus dem Produkt und verwendet Live-Alpha-Komposition ohne Capture. Energieaktionen sind lokal, erfordern Bestätigung und nutzen reguläre Windows-Schutzabläufe. Die Taskleistenkoordination ändert keine Windows-Präferenz. [Sicherheitsgrenzen](PRODUCT_ACCEPTANCE_0.11.0.md)
 
 0.10.9 zeichnet Island-Glas ohne Desktop-Capture. Im Opt-in für Dock-Vorschauen komponiert Windows die zugelassenen Fenster direkt über DWM. Die App speichert keine Vorschaupuffer. Fensterschließaktionen validieren HWND und Prozess-ID erneut und verwenden die normale Windows-Schließanfrage unter den vorhandenen Integritätsgrenzen. [Design-Audit](VISUAL_QUALITY_AUDIT_0.10.9.md#dock-vorschau)

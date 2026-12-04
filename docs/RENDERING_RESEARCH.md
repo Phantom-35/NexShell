@@ -1,5 +1,7 @@
 # Glass-Rendering unter Windows
 
+0.12.0 belegt praktischen Live-Blur im Produkt und GPU-Displacement auf einer selbst erzeugten Textur im Test. Der HostBackdrop steht dem WPF-Shader nicht als frei abtastbare Textur zur Verfügung. [Aktueller Technikvergleich](PRODUCT_ACCEPTANCE_0.12.0.md)
+
 0.11.0 vereinheitlicht die visuelle Komposition über sechs praktisch geprüfte Dock- und Island-Ansichten. Windows komponiert den Live-Hintergrund per Alpha, zusätzlich sind analytische Kantenlichter aktiv. Ein verifizierter, geclippter Live-Acrylic-Host bleibt offen. Frühere Wallpaper-Prototypen sind historische Entscheidungen. [Aktueller Stand](PRODUCT_ACCEPTANCE_0.11.0.md#adaptives-glas)
 
 0.10.8 dokumentiert die neu abgestimmte Lichtbrechung, den Vergleich am neutralen Raster und den isolierten DWM-Gegenversuch. Der Renderer kompensiert Deckkraft und Tönung abhängig von der Helligkeit des Wallpaper-Samples. [Technischer Vergleich und Anzeigegrenzen](LIQUID_GLASS_RENDERER.md)

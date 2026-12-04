@@ -4,6 +4,12 @@ public enum GlassDensity { Compact, Expanded, Media, Dock, Launcher, Controls, P
 
 public static class AdaptiveGlass
 {
+    public static double BackdropTint(GlassDensity density, int preference, bool light)
+    {
+        double fallback = Opacity(density, preference, light);
+        return Math.Max(light ? .52 : .56, fallback - (light ? .12 : .09));
+    }
+
     // At the darkest point of a light surface and the brightest point of a dark
     // surface, the material still has to support legible foreground controls.
     public static double Opacity(GlassDensity density, int preference, bool light)

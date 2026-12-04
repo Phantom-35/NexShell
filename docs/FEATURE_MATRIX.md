@@ -1,5 +1,7 @@
 # Feature-Matrix
 
+0.12.0 liefert getesteten Windows-Live-Blur, adaptive Hüllendichten und native DWM-Vorschaubilder. Geometrisches Displacement ist für eine kontrollierte Testtextur nachgewiesen. Vollständiger Taskleisten-Ersatz und Live-Brechung im Produkt sind offen. [Desktop-Nachweise](PRODUCT_ACCEPTANCE_0.12.0.md) · [Taskleisten-Labor](TASKBAR_RECOVERY_LAB.md)
+
 0.11.0 ergänzt Start-Pins, Kontozugang, lokale Energieaktionen und eine opt-in Koordination mit Windows-Auto-Hide. Systemtray fremder Apps und weitere Shell-Funktionen bleiben bei Windows. [Taskleistenmatrix](PRODUCT_ACCEPTANCE_0.11.0.md#taskleistenintegration-und-rückweg)
 
 0.10.8 ergänzt optisch stärkeres Wallpaper-Glas und deckendes Schwarz. Das Control Center integriert verfügbare lokale Funk-, Audio-, Helligkeits- und Barrierefreiheitsfunktionen. Der Entwicklungsbericht führt dokumentierte APIs, fehlende Hardware und Windows-Übergaben auf. [Rendergrenzen](LIQUID_GLASS_RENDERER.md) · [System-Capabilities](NATIVE_CONTROL_CENTER.md)

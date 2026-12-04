@@ -9,10 +9,20 @@ namespace NexShell.Desktop;
 
 internal sealed class OverlayChrome : IDisposable
 {
-    private (SurfaceStyle Style, bool HighContrast, Color Base, Color Accent, Color Border, GlassDensity? Density)? _previous;
+    private (SurfaceStyle Style, bool HighContrast, Color Base, Color Accent, Color Border, GlassDensity? Density, bool Blur)? _previous;
 
     private RadialGradientBrush? _reflection;
+    private LiveBackdrop? _backdrop;
+    private bool _blur;
     public double TransitionMs { get; set; }
+
+    public void TrackBackdrop(Border surface, Window owner) =>
+        _backdrop = new LiveBackdrop(surface, owner, active =>
+        {
+            _blur = active;
+            if (_previous is { Density: { } density } current && owner is not OverlayWindow { IsClosing: true })
+                Apply(surface, current.Style, density);
+        });
 
     public void Light(Border surface, Point pointer)
     {
@@ -32,6 +42,8 @@ internal sealed class OverlayChrome : IDisposable
     public void Dispose()
     {
         _previous = null;
+        _backdrop?.Dispose();
+        _blur = false;
         _reflection = null;
     }
 
@@ -44,11 +56,13 @@ internal sealed class OverlayChrome : IDisposable
         Color defaultBorder = Global("Outline");
         bool highContrast = SystemParameters.HighContrast;
         GlassDensity? glass = highContrast || style.Material != SurfaceMaterial.Glass ? null : density;
-        var state = (style, highContrast, global, accent, defaultBorder, glass);
-        if (_previous == state)
-            return;
+        var state = (style, highContrast, global, accent, defaultBorder, glass, Blur: _blur && glass.HasValue);
         var previousGlass = glass.HasValue && _previous?.Density is not null ? surface.Background as LinearGradientBrush : null;
+        bool update = _previous != state;
         _previous = state;
+        _backdrop?.Request(glass.HasValue, style.Radius);
+        if (!update || _previous != state)
+            return;
         bool renderGlass = glass.HasValue;
         _reflection = null;
         var baseColor = !highContrast && style.Background is { } background ? Theme.Parse(background) : global;
@@ -60,7 +74,9 @@ internal sealed class OverlayChrome : IDisposable
             baseColor = style.Background is null ? neutral : Theme.Mix(neutral, baseColor, .18);
         }
         byte alpha = highContrast ? (byte)255 : glass is { } variant
-            ? (byte)Math.Round(AdaptiveGlass.Opacity(variant, style.Opacity, lightGlass) * 255)
+            ? (byte)Math.Round((state.Blur
+                ? AdaptiveGlass.BackdropTint(variant, style.Opacity, lightGlass)
+                : AdaptiveGlass.Opacity(variant, style.Opacity, lightGlass)) * 255)
             : (byte)Math.Round(style.Opacity * 2.55);
         surface.CornerRadius = new CornerRadius(style.Radius);
         surface.BorderThickness = new Thickness(highContrast ? Math.Max(1, style.BorderWidth) : style.BorderWidth);

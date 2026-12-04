@@ -13,6 +13,10 @@ internal static class Program
     [STAThread]
     private static int Main(string[] args)
     {
+#if NEXSHELL_TASKBAR_LAB
+        if (args is ["--taskbar-lab"]) return TaskbarLab.Start();
+        if (args.Length > 0 && args[0].StartsWith("--taskbar-lab-", StringComparison.Ordinal)) return TaskbarLab.Run(args);
+#endif
         if (args is ["--preview-fixture"]) return DesktopPreviewProbe.Fixture();
         var application = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
         application.Resources.MergedDictionaries.Add(new ResourceDictionary
@@ -22,6 +26,7 @@ internal static class Program
         new Theme(application.Resources).Apply(new(), systemDark: true, "#CFD9EC");
         if (args is ["--desktop-preview"]) return DesktopPreviewProbe.Run(application);
         if (args is ["--desktop-glass"]) return DesktopPreviewProbe.RunGlass(application);
+        if (args is ["--desktop-displacement"]) return DesktopPreviewProbe.RunDisplacement(application);
         VerifySwitch(application);
         VerifyLauncher(application);
         return 0;
