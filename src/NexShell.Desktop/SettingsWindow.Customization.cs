@@ -13,6 +13,21 @@ namespace NexShell.Desktop;
 
 public partial class SettingsWindow
 {
+    internal event Action? TaskbarTrial;
+    internal event Action? TaskbarKeep;
+    internal event Action? TaskbarRestore;
+    private TextBlock? _trialStatus;
+    private Button? _trialStart, _trialKeep;
+    private (string Status, bool Start, bool Keep) _trial = ("Windows-Taskleiste ist verfügbar.", true, false);
+
+    internal void PaintTaskbarTrial(string status, bool start, bool keep)
+    {
+        _trial = (status, start, keep);
+        if (_trialStatus is not null) _trialStatus.Text = Ui.Text(status);
+        if (_trialStart is not null) _trialStart.IsEnabled = start;
+        if (_trialKeep is not null) _trialKeep.Visibility = keep ? Visibility.Visible : Visibility.Collapsed;
+    }
+
     private readonly List<Action<AppSettings>> _readers = [];
     private readonly Dictionary<ShortcutAction, TextBlock> _shortcutLabels = [];
     private IReadOnlyDictionary<ShortcutAction, HotkeyStatus>? _shortcutStates;
@@ -200,10 +215,14 @@ public partial class SettingsWindow
         });
         taskbar.IsVisibleChanged += (_, _) => { if (taskbar.IsVisible) PaintTaskbarStatus(); };
         action.GotKeyboardFocus += (_, _) => PaintTaskbarStatus();
-        var restriction = new TextBlock { Text = Ui.Text("Experimenteller Ersatz gesperrt · Windows-Wiederherstellung noch nicht abgenommen."),
+        _trialStatus = new TextBlock {
             TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 7, 0, 0) };
-        restriction.SetResourceReference(StyleProperty, "SecondaryText");
-        taskbar.Children.Add(restriction);
+        _trialStatus.SetResourceReference(StyleProperty, "SecondaryText");
+        taskbar.Children.Add(_trialStatus);
+        _trialStart = ActionButton(taskbar, "NexShell als Taskleisten-Ersatz testen (experimentell)", () => TaskbarTrial?.Invoke());
+        _trialKeep = ActionButton(taskbar, "Für diese Sitzung beibehalten", () => TaskbarKeep?.Invoke());
+        ActionButton(taskbar, "Windows-Taskleiste wiederherstellen", () => TaskbarRestore?.Invoke());
+        PaintTaskbarTrial(_trial.Status, _trial.Start, _trial.Keep);
         void PaintTaskbarStatus() => status.Text = Ui.Text(WindowsTaskbar.AutoHide switch
         {
             true => "Windows-Auto-Hide ist aktiv.",

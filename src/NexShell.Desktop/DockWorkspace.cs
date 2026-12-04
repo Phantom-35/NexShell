@@ -18,6 +18,25 @@ internal sealed class DockWorkspace(string profile, OutputAudio outputAudio, Act
     private AppLibrary? _library;
     private AppSettings _settings = new();
     private bool _focusHidden;
+    private bool _replacementPending;
+    private bool _replacingTaskbar;
+    public event Action? TaskbarRestoreRequested;
+
+    internal (nint Handle, int Height) PrepareTaskbarTrial()
+    {
+        if (!_settings.ShowDock || _display is null) return default;
+        _replacementPending = true;
+        Render();
+        return (_window?.OverlayHandle ?? 0, _window?.TaskbarHeight ?? 0);
+    }
+
+    internal void UpdateTaskbarSession(bool pending, bool active, Display? display)
+    {
+        if ((_replacementPending, _replacingTaskbar) == (pending, active)) return;
+        (_replacementPending, _replacingTaskbar) = (pending, active);
+        if (display is not null) _display = display;
+        Render();
+    }
 
     internal void SetFocusHidden(bool hidden)
     {
@@ -209,13 +228,17 @@ internal sealed class DockWorkspace(string profile, OutputAudio outputAudio, Act
         if ((_settings.ShowDock || _library is not null) && _display is { } display)
         {
             _window ??= CreateDock();
-            bool hide = _library is null && (_focusHidden || _settings.DockHideInFullscreen &&
+            bool temporarilyVisible = _replacementPending && !_replacingTaskbar;
+            bool hide = _library is null && !temporarilyVisible && (!_replacingTaskbar && _focusHidden || _settings.DockHideInFullscreen &&
                 _fullscreen is { } area && OverlayPlacement.ContainsCenter(area, display.WorkArea));
             var presentation = _library is not null && !_settings.ShowDock ? _settings with { ShowDock = true } : _settings;
+            if (_replacementPending || _replacingTaskbar) presentation = presentation with { DockAutoHide = false };
+            _window.ReplacesTaskbar = _replacingTaskbar;
             try { _window.Update(display, presentation, entries, _animate, hide, Icons, reloadIcons); }
             catch (System.ComponentModel.Win32Exception ex)
             {
                 _window.Suspend();
+                if (_replacementPending || _replacingTaskbar) TaskbarRestoreRequested?.Invoke();
                 report("Das Smart Dock konnte nicht auf dem Zielbildschirm positioniert werden.", ex);
             }
         }
@@ -253,6 +276,7 @@ internal sealed class DockWorkspace(string profile, OutputAudio outputAudio, Act
         window.WindowAction += UseWindow;
         window.OpenSystemPage += OpenPage;
         window.Report += message => ActionFailed(message, null);
+        window.RestoreTaskbar += () => TaskbarRestoreRequested?.Invoke();
         return window;
     }
 

@@ -28,6 +28,7 @@ public partial class App : Application
     private GamingWorkspace? _gaming;
     private PrivacyWorkspace? _privacy;
     private DockWorkspace? _dock;
+    private TaskbarSession? _taskbar;
     private SettingsWindow? _settingsWindow;
     private Hotkeys? _hotkeys;
     private ProductivityWorkspace? _productivity;
@@ -43,6 +44,11 @@ public partial class App : Application
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
+        if (e.Args is ["--restore-taskbar"] || e.Args.Length > 0 && e.Args[0] == "--taskbar-guard")
+        {
+            Shutdown(TaskbarGuard.Run(e.Args));
+            return;
+        }
         try
         {
             bool background = e.Args.Contains("--background", StringComparer.OrdinalIgnoreCase);
@@ -60,6 +66,8 @@ public partial class App : Application
                 ExitApplication();
                 return;
             }
+
+            if (!_preview) _ = Task.Run(TaskbarGuard.RestoreManually);
 
             _log = new SessionLog(_profile);
             _log.Write("Start.");
@@ -97,6 +105,8 @@ public partial class App : Application
             _dock = new DockWorkspace(_profile, _outputAudio, OpenSettings,
                 () => { OpenSettings(); _settingsWindow?.ShowLauncherPreferences(); }, Change, ReportAction);
             _widgets.TimerChanged += RefreshFocusDock;
+            _taskbar = new TaskbarSession(RefreshTaskbarSession);
+            _dock.TaskbarRestoreRequested += _taskbar.Restore;
             _dock.CatalogChanged += Render;
             _dock.FullscreenChanged += _notch.FullscreenChanged;
             _dock.FullscreenChanged += _ =>
@@ -199,6 +209,9 @@ public partial class App : Application
             window.OpenProgram += key => _ = _dock?.Launch(key);
             window.OpenLibrary += () => _dock?.ShowLibrary();
             window.ClearLauncherLearning += () => _dock?.ClearLearning();
+            window.TaskbarTrial += StartTaskbarTrial;
+            window.TaskbarKeep += () => _taskbar?.Keep();
+            window.TaskbarRestore += () => _taskbar?.Restore();
             window.EditShortcut += editing => { _editingShortcut = editing; UpdateShortcuts(); };
             window.RetryShortcuts += () => UpdateShortcuts(retry: true);
             window.StartupChanged += ConfigureStartup;
@@ -237,6 +250,7 @@ public partial class App : Application
                 window.UpdateMediaControls(selection.Item, selection.Count);
             ReportStatus();
             window.Show();
+            RefreshTaskbarSession();
         }
         if (_settingsWindow.WindowState == WindowState.Minimized)
             _settingsWindow.WindowState = WindowState.Normal;
@@ -245,6 +259,26 @@ public partial class App : Application
 
     private void OpenProductivity(ProductivityModule module, bool create = false) =>
         _notch?.OpenProductivity(module, create);
+
+    private void StartTaskbarTrial()
+    {
+        if (_taskbar is not { CanStart: true } session || !_settings.ShowDock || _dock is null) return;
+        var (handle, height) = _dock.PrepareTaskbarTrial();
+        session.Start(handle, height);
+        RefreshTaskbarSession();
+    }
+
+    private void RefreshTaskbarSession()
+    {
+        if (_ending || _taskbar is not { } session) return;
+        if (!_settings.ShowDock && session.Running) session.Restore();
+        if (session.Ready && Targets().Dock is { } display)
+            _dock?.UpdateTaskbarSession(session.Running, session.Ready, display);
+        else
+            _dock?.UpdateTaskbarSession(session.Running, false, null);
+        _settingsWindow?.PaintTaskbarTrial(session.Status, _settings.ShowDock && session.CanStart,
+            session.Ready && !session.Confirmed);
+    }
 
     private (Display? Notch, Display? Dock) Targets()
     {
@@ -338,6 +372,11 @@ public partial class App : Application
 
     private void Change(AppSettings settings)
     {
+        if (_taskbar?.Running == true &&
+            (!settings.ShowDock || settings.DockMonitorId != _settings.DockMonitorId || settings.MonitorId != _settings.MonitorId ||
+             settings.TaskbarIntegration != _settings.TaskbarIntegration || settings.DockScale != _settings.DockScale ||
+             settings.Customization.Dock != _settings.Customization.Dock))
+            _taskbar.Restore();
         _settings = settings.Normalize();
         _actionMessage = null;
         _dirty = !_readOnly;
@@ -406,6 +445,7 @@ public partial class App : Application
         _saveTimer.Stop();
         _saveTimer.Tick -= SaveTick;
         Persist();
+        _taskbar?.Shutdown();
         _dock?.Dispose();
         _notch?.Dispose();
         _widgets?.Dispose();

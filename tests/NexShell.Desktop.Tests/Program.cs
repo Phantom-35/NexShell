@@ -32,6 +32,7 @@ internal static class Program
         if (args is ["--desktop-glass-placement"]) return DesktopPreviewProbe.RunGlassPlacement(application);
         if (args is ["--desktop-glass-soak"]) return DesktopPreviewProbe.RunGlassSoak(application);
         if (args is ["--desktop-displacement"]) return DesktopPreviewProbe.RunDisplacement(application);
+        if (args is ["--desktop-focus"]) return DesktopPreviewProbe.RunFocus(application);
         VerifySwitch(application);
         VerifyLauncher(application);
         return 0;

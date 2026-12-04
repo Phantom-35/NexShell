@@ -154,7 +154,13 @@
                                     </Border>
                                     <ControlTemplate.Triggers>
                                         <Trigger Property="IsMouseOver" Value="True"><Setter Property="Foreground" Value="{DynamicResource Accent}"/></Trigger>
-                                        <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Disclosure" Property="BorderBrush" Value="{DynamicResource Accent}"/></Trigger>
+                                        <MultiDataTrigger>
+                                            <MultiDataTrigger.Conditions>
+                                                <Condition Binding="{Binding IsKeyboardFocused, RelativeSource={RelativeSource Self}}" Value="True"/>
+                                                <Condition Binding="{Binding Keyboard, Source={x:Static local:FocusCue.Current}}" Value="True"/>
+                                            </MultiDataTrigger.Conditions>
+                                            <Setter TargetName="Disclosure" Property="BorderBrush" Value="{DynamicResource Accent}"/>
+                                        </MultiDataTrigger>
                                         <Trigger Property="IsChecked" Value="True">
                                             <Setter TargetName="Arrow" Property="LayoutTransform"><Setter.Value><RotateTransform Angle="180"/></Setter.Value></Setter>
                                         </Trigger>
@@ -203,9 +209,13 @@
             </Setter.Value>
         </Setter>
         <Style.Triggers>
-            <Trigger Property="IsKeyboardFocused" Value="True">
+            <MultiDataTrigger>
+                <MultiDataTrigger.Conditions>
+                    <Condition Binding="{Binding IsKeyboardFocused, RelativeSource={RelativeSource Self}}" Value="True"/>
+                    <Condition Binding="{Binding Keyboard, Source={x:Static local:FocusCue.Current}}" Value="True"/>
+                </MultiDataTrigger.Conditions>
                 <Setter Property="BorderBrush" Value="{DynamicResource Accent}" />
-            </Trigger>
+            </MultiDataTrigger>
         </Style.Triggers>
     </Style>
 
@@ -236,9 +246,13 @@
                         <Trigger Property="IsPressed" Value="True">
                             <Setter TargetName="Chrome" Property="Background" Value="{DynamicResource AccentFill}" />
                         </Trigger>
-                        <Trigger Property="IsKeyboardFocused" Value="True">
+                        <MultiDataTrigger>
+                            <MultiDataTrigger.Conditions>
+                                <Condition Binding="{Binding IsKeyboardFocused, RelativeSource={RelativeSource Self}}" Value="True"/>
+                                <Condition Binding="{Binding Keyboard, Source={x:Static local:FocusCue.Current}}" Value="True"/>
+                            </MultiDataTrigger.Conditions>
                             <Setter TargetName="Chrome" Property="BorderBrush" Value="{DynamicResource Accent}" />
-                        </Trigger>
+                        </MultiDataTrigger>
                         <Trigger Property="IsEnabled" Value="False">
                             <Setter TargetName="Chrome" Property="Opacity" Value="0.5" />
                         </Trigger>
@@ -247,18 +261,11 @@
             </Setter.Value>
         </Setter>
     </Style>
-    <Style x:Key="FreeActionFocus" TargetType="Control">
-        <Setter Property="Template">
-            <Setter.Value><ControlTemplate TargetType="Control">
-                <Border CornerRadius="7" BorderThickness="1" BorderBrush="{DynamicResource Accent}" Margin="1"/>
-            </ControlTemplate></Setter.Value>
-        </Setter>
-    </Style>
     <Style x:Key="DockIconButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
         <Setter Property="Background" Value="Transparent" />
         <Setter Property="Padding" Value="0" />
         <Setter Property="BorderThickness" Value="0" />
-        <Setter Property="FocusVisualStyle" Value="{StaticResource FreeActionFocus}" />
+        <Setter Property="FocusVisualStyle" Value="{x:Null}" />
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="Button">
@@ -276,9 +283,13 @@
                         <Trigger Property="IsEnabled" Value="False">
                             <Setter TargetName="Hit" Property="Opacity" Value=".46" />
                         </Trigger>
-                        <Trigger Property="IsKeyboardFocused" Value="True">
+                        <MultiDataTrigger>
+                            <MultiDataTrigger.Conditions>
+                                <Condition Binding="{Binding IsKeyboardFocused, RelativeSource={RelativeSource Self}}" Value="True"/>
+                                <Condition Binding="{Binding Keyboard, Source={x:Static local:FocusCue.Current}}" Value="True"/>
+                            </MultiDataTrigger.Conditions>
                             <Setter TargetName="Hit" Property="BorderBrush" Value="{DynamicResource Accent}" />
-                        </Trigger>
+                        </MultiDataTrigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
             </Setter.Value>
@@ -305,9 +316,13 @@
                             <Setter TargetName="Shade" Property="Background" Value="{DynamicResource ListSelected}" />
                             <Setter TargetName="Label" Property="Opacity" Value=".76" />
                         </Trigger>
-                        <Trigger Property="IsKeyboardFocused" Value="True">
+                        <MultiDataTrigger>
+                            <MultiDataTrigger.Conditions>
+                                <Condition Binding="{Binding IsKeyboardFocused, RelativeSource={RelativeSource Self}}" Value="True"/>
+                                <Condition Binding="{Binding Keyboard, Source={x:Static local:FocusCue.Current}}" Value="True"/>
+                            </MultiDataTrigger.Conditions>
                             <Setter TargetName="Focus" Property="BorderBrush" Value="{DynamicResource Accent}" />
-                        </Trigger>
+                        </MultiDataTrigger>
                         <Trigger Property="IsEnabled" Value="False">
                             <Setter TargetName="Hit" Property="Opacity" Value=".48" />
                         </Trigger>
@@ -339,7 +354,13 @@
                         </Trigger>
                         <Trigger Property="IsMouseOver" Value="True"><Setter Property="Foreground" Value="{DynamicResource Accent}" /></Trigger>
                         <Trigger Property="IsPressed" Value="True"><Setter TargetName="FocusRing" Property="Opacity" Value=".72" /></Trigger>
-                        <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="FocusRing" Property="BorderBrush" Value="{DynamicResource Accent}" /></Trigger>
+                        <MultiDataTrigger>
+                            <MultiDataTrigger.Conditions>
+                                <Condition Binding="{Binding IsKeyboardFocused, RelativeSource={RelativeSource Self}}" Value="True"/>
+                                <Condition Binding="{Binding Keyboard, Source={x:Static local:FocusCue.Current}}" Value="True"/>
+                            </MultiDataTrigger.Conditions>
+                            <Setter TargetName="FocusRing" Property="BorderBrush" Value="{DynamicResource Accent}" />
+                        </MultiDataTrigger>
                         <Trigger Property="IsEnabled" Value="False"><Setter TargetName="FocusRing" Property="Opacity" Value=".48" /></Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
@@ -388,10 +409,14 @@
                         <Trigger Property="IsEnabled" Value="False">
                             <Setter TargetName="Track" Property="Opacity" Value=".54" />
                         </Trigger>
-                        <Trigger Property="IsKeyboardFocused" Value="True">
+                        <MultiDataTrigger>
+                            <MultiDataTrigger.Conditions>
+                                <Condition Binding="{Binding IsKeyboardFocused, RelativeSource={RelativeSource Self}}" Value="True"/>
+                                <Condition Binding="{Binding Keyboard, Source={x:Static local:FocusCue.Current}}" Value="True"/>
+                            </MultiDataTrigger.Conditions>
                             <Setter TargetName="Track" Property="BorderBrush" Value="{DynamicResource Accent}" />
                             <Setter TargetName="Track" Property="BorderThickness" Value="2" />
-                        </Trigger>
+                        </MultiDataTrigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
             </Setter.Value>
@@ -425,7 +450,13 @@
                         </Trigger>
                         <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Track" Property="BorderBrush" Value="{DynamicResource Accent}" /></Trigger>
                         <Trigger Property="IsPressed" Value="True"><Setter TargetName="Thumb" Property="Opacity" Value=".63" /></Trigger>
-                        <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Hit" Property="BorderBrush" Value="{DynamicResource Accent}" /></Trigger>
+                        <MultiDataTrigger>
+                            <MultiDataTrigger.Conditions>
+                                <Condition Binding="{Binding IsKeyboardFocused, RelativeSource={RelativeSource Self}}" Value="True"/>
+                                <Condition Binding="{Binding Keyboard, Source={x:Static local:FocusCue.Current}}" Value="True"/>
+                            </MultiDataTrigger.Conditions>
+                            <Setter TargetName="Hit" Property="BorderBrush" Value="{DynamicResource Accent}" />
+                        </MultiDataTrigger>
                         <Trigger Property="IsEnabled" Value="False"><Setter TargetName="Track" Property="Opacity" Value=".58" /></Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
@@ -474,9 +505,13 @@
                         </Popup>
                     </Grid>
                     <ControlTemplate.Triggers>
-                        <Trigger Property="IsKeyboardFocusWithin" Value="True">
+                        <MultiDataTrigger>
+                            <MultiDataTrigger.Conditions>
+                                <Condition Binding="{Binding IsKeyboardFocusWithin, RelativeSource={RelativeSource Self}}" Value="True"/>
+                                <Condition Binding="{Binding Keyboard, Source={x:Static local:FocusCue.Current}}" Value="True"/>
+                            </MultiDataTrigger.Conditions>
                             <Setter TargetName="FocusRing" Property="BorderBrush" Value="{DynamicResource Accent}" />
-                        </Trigger>
+                        </MultiDataTrigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
             </Setter.Value>
@@ -550,9 +585,13 @@
                                     BorderThickness="1" BorderBrush="Transparent"/>
                         </Grid>
                         <ControlTemplate.Triggers>
-                            <Trigger Property="IsKeyboardFocusWithin" Value="True">
+                            <MultiDataTrigger>
+                                <MultiDataTrigger.Conditions>
+                                    <Condition Binding="{Binding IsKeyboardFocusWithin, RelativeSource={RelativeSource Self}}" Value="True"/>
+                                    <Condition Binding="{Binding Keyboard, Source={x:Static local:FocusCue.Current}}" Value="True"/>
+                                </MultiDataTrigger.Conditions>
                                 <Setter TargetName="RangeFocus" Property="BorderBrush" Value="{DynamicResource Accent}"/>
-                            </Trigger>
+                            </MultiDataTrigger>
                             <Trigger Property="IsEnabled" Value="False">
                                 <Setter Property="Foreground" Value="{DynamicResource DisabledText}" />
                             </Trigger>
@@ -593,9 +632,13 @@
                             <Setter TargetName="Chrome" Property="Background" Value="{DynamicResource ListSelected}" />
                             <Setter Property="Foreground" Value="{DynamicResource Accent}" />
                         </Trigger>
-                        <Trigger Property="IsKeyboardFocused" Value="True">
+                        <MultiDataTrigger>
+                            <MultiDataTrigger.Conditions>
+                                <Condition Binding="{Binding IsKeyboardFocused, RelativeSource={RelativeSource Self}}" Value="True"/>
+                                <Condition Binding="{Binding Keyboard, Source={x:Static local:FocusCue.Current}}" Value="True"/>
+                            </MultiDataTrigger.Conditions>
                             <Setter TargetName="Chrome" Property="BorderBrush" Value="{DynamicResource Accent}" />
-                        </Trigger>
+                        </MultiDataTrigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
             </Setter.Value>
@@ -614,7 +657,13 @@
                     </Border>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="RowChrome" Property="Background" Value="{DynamicResource ListHover}" /></Trigger>
-                        <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="RowChrome" Property="BorderBrush" Value="{DynamicResource Accent}" /></Trigger>
+                        <MultiDataTrigger>
+                            <MultiDataTrigger.Conditions>
+                                <Condition Binding="{Binding IsKeyboardFocused, RelativeSource={RelativeSource Self}}" Value="True"/>
+                                <Condition Binding="{Binding Keyboard, Source={x:Static local:FocusCue.Current}}" Value="True"/>
+                            </MultiDataTrigger.Conditions>
+                            <Setter TargetName="RowChrome" Property="BorderBrush" Value="{DynamicResource Accent}" />
+                        </MultiDataTrigger>
                         <DataTrigger Binding="{Binding Header}" Value="True">
                             <Setter Property="IsEnabled" Value="False"/>
                             <Setter Property="Focusable" Value="False"/>

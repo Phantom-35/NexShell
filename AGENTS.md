@@ -9,6 +9,8 @@
 
 ## Verbindliche Oberflächenregeln
 
+- Gewöhnliche Mausklicks behalten funktionalen Fokus und erzeugen keine dauerhafte Fokuskontur. Zeige Tastaturfokus separat von Hover, Pressed und aktiver Auswahl. Experimenteller Taskleisten-Ersatz beginnt mit automatischem Rückbau und bleibt auf den Zielmonitor begrenzt. [Abnahme 0.12.2](docs/PRODUCT_ACCEPTANCE_0.12.2.md)
+
 - Halte den gewählten Hell-/Dunkel-Kontrast auch in der Glas-Hülle ein. Bestätigt aktive Controls im Control Center verwenden den Windows-Akzent mit lesbarer Kontrastfarbe. Kleine Start-Aktionen öffnen ein verankertes Flyout in derselben Hülle. App-Startanimationen folgen beobachteten Fenstern, Fehlern und einem endlichen Timeout. [Abnahme 0.12.1](docs/PRODUCT_ACCEPTANCE_0.12.1.md)
 
 - Funktionsqualität und visuelle Qualität haben Vorrang vor künstlichen Speicherzielen. Live-Blur braucht sichtbare Weichzeichnung realer Hintergründe. Alpha-Transparenz und analytische Kantenbeleuchtung sind eigene Verfahren. Optische Brechung braucht messbare geometrische Hintergrundverschiebung. Ein vollständiger Taskleisten-Ersatz braucht tatsächliches Ausblenden, Dock-Sichtbarkeit und einen praktisch geprüften unabhängigen Rückweg. Komponentenprüfungen und Produktabnahme auf dem installierten Desktop werden separat dokumentiert. [Produktabnahme 0.12.0](docs/PRODUCT_ACCEPTANCE_0.12.0.md)

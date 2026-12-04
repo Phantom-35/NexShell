@@ -1,5 +1,7 @@
 # Feature-Matrix
 
+0.12.2 integriert den begrenzten Taskleisten-Test mit AppBar und Rückbau für einen geeigneten Dock-Monitor. Der fokussierende Mausklick erzeugt in gemeinsamen Templates keine Tastaturkontur. [Prüfstatus](PRODUCT_ACCEPTANCE_0.12.2.md)
+
 0.12.1 ergänzt verankerte Menü-Flyouts, Fenster-beobachtete App-Startanimation, eindeutige Fokus-Anzeige und Windows-Akzent im Control Center. Live-Glass-Host beim ersten Layout geprüft. AppBar und Sichtbarkeitswiederherstellung bleiben getrennte Laborfunktionen. [Abnahme](PRODUCT_ACCEPTANCE_0.12.1.md)
 
 0.12.0 liefert getesteten Windows-Live-Blur, adaptive Hüllendichten und native DWM-Vorschaubilder. Geometrisches Displacement ist für eine kontrollierte Testtextur nachgewiesen. Vollständiger Taskleisten-Ersatz und Live-Brechung im Produkt sind offen. [Desktop-Nachweise](PRODUCT_ACCEPTANCE_0.12.0.md) · [Taskleisten-Labor](TASKBAR_RECOVERY_LAB.md)

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.12.2 · Experimenteller Taskleisten-Ersatz und Fokus · Beta
+
+- Begrenzter Taskleisten-Test mit Arbeitsflächenreservierung und unabhängiger Wiederherstellung.
+- Fokusrahmen für Tastaturnavigation. Maus, Stift und Touch behalten Signale für Hover und Druck.
+
 ## 0.12.1 · Shell und Bedienung · Beta
 
 - Live-Glas folgt Positions- und DPI-Änderungen auch bei gleichbleibender Fenstergröße.

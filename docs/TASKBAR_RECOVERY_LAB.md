@@ -1,5 +1,7 @@
 # Taskleisten-Ersatz · isolierter Recovery-Versuch
 
+**0.12.2:** Der Produktpfad verwendet einen getrennten Guard, schreibt ein Sitzungsjournal und hat einen zeitlich begrenzten Einstieg. Start, Arbeitsfläche und automatischer Rückbau wurden im kontrollierten Windows-Test geprüft. Diese Notiz dokumentiert den historischen Laboraufbau und die weiterhin offenen Crash-Szenarien. [Aktuelle Produktabnahme](PRODUCT_ACCEPTANCE_0.12.2.md)
+
 **4. Dezember 2026 · Laborcode gebaut, Windows-Ausführung ausstehend.** Die öffentlichen Modi bleiben Koexistenz und Abstimmung auf die systemeigene Auto-Hide-Regel. Die Beta kann die Windows-Taskleiste nicht ausblenden und keine Arbeitsfläche reservieren.
 
 ## Aufbau und Rückweg

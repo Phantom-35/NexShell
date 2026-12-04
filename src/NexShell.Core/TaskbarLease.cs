@@ -15,11 +15,12 @@ public sealed class TaskbarLease(ITaskbarVisibility windows)
     private readonly List<TaskbarIdentity> _restore = [];
     private IDisposable? _reservation;
 
-    public bool TryAcquire(Func<IDisposable?> reserve, Action<TaskbarIdentity[]>? checkpoint = null)
+    public bool TryAcquire(Func<IDisposable?> reserve, Action<TaskbarIdentity[]>? checkpoint = null,
+        bool allowAlreadyHidden = false)
     {
         if (_reservation is not null || _restore.Count != 0) return false;
         var targets = windows.Snapshot();
-        if (!targets.Any(target => target.Visible)) return false;
+        if (targets.Length == 0 || !allowAlreadyHidden && !targets.Any(target => target.Visible)) return false;
         bool complete = false;
         try
         {

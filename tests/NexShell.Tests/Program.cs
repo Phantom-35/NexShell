@@ -180,6 +180,11 @@ static void TaskbarLeaseRecovery()
     Equal(true, windows.Windows[replacement]);
     Equal(true, lease.Restore());
     Equal(new PixelRect(-1920, 1006, 1920, 74), TaskbarIntegration.ReserveBottom(new(-1920, 0, 1920, 1080), 74));
+    var secondary = new PixelRect(-1920, -180, 1920, 1080);
+    Equal(true, TaskbarIntegration.CanReserveBottom(secondary, secondary, 74));
+    Equal(false, TaskbarIntegration.CanReserveBottom(secondary, secondary with { Height = 1032 }, 74));
+    Equal(false, TaskbarIntegration.CanReserveBottom(secondary, secondary, 500));
+    Equal(4, TaskbarIntegration.DockGap(TaskbarMode.WindowsAutoHide, 30, true, replacing: true));
 }
 
 static void SafeTaskbarMode()

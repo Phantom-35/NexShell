@@ -51,9 +51,13 @@
                                     BorderThickness="1" BorderBrush="Transparent" />
                         </Grid>
                         <ControlTemplate.Triggers>
-                            <Trigger Property="IsKeyboardFocusWithin" Value="True">
+                            <MultiDataTrigger>
+                                <MultiDataTrigger.Conditions>
+                                    <Condition Binding="{Binding IsKeyboardFocusWithin, RelativeSource={RelativeSource Self}}" Value="True"/>
+                                    <Condition Binding="{Binding Keyboard, Source={x:Static local:FocusCue.Current}}" Value="True"/>
+                                </MultiDataTrigger.Conditions>
                                 <Setter TargetName="SeekFocus" Property="BorderBrush" Value="{DynamicResource Accent}" />
-                            </Trigger>
+                            </MultiDataTrigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
                 </Setter.Value>
@@ -144,9 +148,13 @@
                                     <Trigger Property="IsPressed" Value="True">
                                         <Setter TargetName="HeaderContent" Property="Opacity" Value=".72" />
                                     </Trigger>
-                                    <Trigger Property="IsKeyboardFocused" Value="True">
+                                    <MultiDataTrigger>
+                                        <MultiDataTrigger.Conditions>
+                                            <Condition Binding="{Binding IsKeyboardFocused, RelativeSource={RelativeSource Self}}" Value="True"/>
+                                            <Condition Binding="{Binding Keyboard, Source={x:Static local:FocusCue.Current}}" Value="True"/>
+                                        </MultiDataTrigger.Conditions>
                                         <Setter TargetName="HeaderFocus" Property="BorderBrush" Value="{DynamicResource Accent}" />
-                                    </Trigger>
+                                    </MultiDataTrigger>
                                 </ControlTemplate.Triggers>
                             </ControlTemplate>
                         </Button.Template>

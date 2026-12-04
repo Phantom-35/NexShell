@@ -101,7 +101,7 @@ end;
 
 function InitializeUninstall: Boolean;
 begin
-  Result := not CheckForMutexes('NexShell.SetupGuard');
+  Result := not (CheckForMutexes('NexShell.SetupGuard') or CheckForMutexes('NexShell.Taskbar.SetupGuard'));
   if not Result then SuppressibleMsgBox(CustomMessage('AppStillRunning'), mbError, MB_OK, IDOK);
 end;
 
@@ -112,12 +112,12 @@ var
 begin
   Result := '';
   Attempts := 0;
-  while IsInAppUpdate and CheckForMutexes('NexShell.SetupGuard') and (Attempts < 300) do
+  while IsInAppUpdate and (CheckForMutexes('NexShell.SetupGuard') or CheckForMutexes('NexShell.Taskbar.SetupGuard')) and (Attempts < 300) do
   begin
     Sleep(100);
     Attempts := Attempts + 1;
   end;
-  if CheckForMutexes('NexShell.SetupGuard') then
+  if CheckForMutexes('NexShell.SetupGuard') or CheckForMutexes('NexShell.Taskbar.SetupGuard') then
   begin
     Result := CustomMessage('AppStillRunning');
     Exit;

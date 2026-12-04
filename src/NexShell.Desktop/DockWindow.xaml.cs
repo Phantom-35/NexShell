@@ -84,6 +84,18 @@ public partial class DockWindow : OverlayWindow
     internal event Action<TrackedWindow, bool>? WindowAction;
     internal event Action<SystemPage>? OpenSystemPage;
     internal event Action<string>? Report;
+    internal event Action? RestoreTaskbar;
+    internal bool ReplacesTaskbar { get; set; }
+    internal nint OverlayHandle => new System.Windows.Interop.WindowInteropHelper(this).Handle;
+    internal int TaskbarHeight
+    {
+        get
+        {
+            var layout = _settings.Customization.Dock;
+            return (int)Math.Ceiling((_layout.Height + 2 * layout.Padding + 2 * layout.Surface.BorderWidth +
+                OverlayChrome.Margin(layout.Surface) + 10) * VisualTreeHelper.GetDpi(this).DpiScaleY * _settings.DockScale / 100d);
+        }
+    }
 
     internal DockWindow(OutputAudio outputAudio)
     {
@@ -92,6 +104,16 @@ public partial class DockWindow : OverlayWindow
         _chrome.TrackBackdrop(Surface, this);
         _inlineChrome.TrackBackdrop(InlinePanel, this);
         _hintChrome.TrackBackdrop(HoverLabel, this);
+        Surface.MouseRightButtonUp += (_, e) =>
+        {
+            if (!ReplacesTaskbar || e.Handled || _searchButton is not { } anchor) return;
+            OpenInline(anchor, InlineButton("Windows-Taskleiste wiederherstellen", () =>
+            {
+                CloseInline();
+                RestoreTaskbar?.Invoke();
+            }));
+            e.Handled = true;
+        };
         _reveal.Tick += (_, _) =>
         {
             _reveal.Stop();
@@ -294,8 +316,14 @@ public partial class DockWindow : OverlayWindow
         if (!small) HoverLabel.MaxWidth = Math.Max(40, Math.Min(360, Surface.DesiredSize.Width - 16));
         DockFrame.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
         var size = DockFrame.DesiredSize;
-        Present(_display, size.Width * scale, size.Height * scale, OverlayEdge.Bottom,
-            TaskbarIntegration.DockGap(_settings.TaskbarIntegration, layout.EdgeGap, small && layout.RevealOnHover), layout.Alignment);
+        var placement = _display;
+        if (ReplacesTaskbar && NativeWindows.MonitorBounds(OverlayHandle) is { Height: > 0 } bounds)
+        {
+            var work = placement.WorkArea;
+            placement = placement with { WorkArea = work with { Height = bounds.Y + bounds.Height - work.Y } };
+        }
+        Present(placement, size.Width * scale, size.Height * scale, OverlayEdge.Bottom,
+            TaskbarIntegration.DockGap(_settings.TaskbarIntegration, layout.EdgeGap, small && layout.RevealOnHover, ReplacesTaskbar), layout.Alignment);
         if (_wasSmall is bool previous && previous != small && _animate)
             shown.BeginAnimation(OpacityProperty, new DoubleAnimation(0.55, 1, TimeSpan.FromMilliseconds(Theme.Motion(_settings, 115)))
                 { FillBehavior = FillBehavior.Stop });

@@ -1,5 +1,7 @@
 # Projektstatus
 
+**5. Dezember 2026 · 0.12.2 Beta 1.** Experimenteller Taskleisten-Test auf dem Hauptmonitor mit gemessener AppBar-Reservierung und automatischem Rückbau. Projektweiter visueller Tastaturfokus mit echtem Tab-/Maus-Test am Power-Button. Separater Notfallbefehl und Guard. Die Crash-Matrix bleibt offen. [Produktabnahme](PRODUCT_ACCEPTANCE_0.12.2.md)
+
 **4. Dezember 2026 · 0.12.1 Beta 1.** Paket aus Commit `d843aea` veröffentlicht. Die installierte 0.12.0 zeigt die direkte Update-Aktion. Öffentliche Signatur, vollständiger Download und getrenntes Upgrade mit Neustart und Datenerhalt bestanden. Kontrastkorrektur, vorbereitete Glashülle, Start-Flyouts, Dock-Startanimation und eindeutiger Fokus-Timer wurden auf dem Desktop geprüft. Stable bleibt 0.10.5. Der Taskleisten-Ersatz wartet auf die isolierte Windows-Abnahme. [Release](https://github.com/Phantom-35/NexShell/releases/tag/0.12.1-beta.1) · [Prüfbericht](PRODUCT_ACCEPTANCE_0.12.1.md)
 
 **4. Dezember 2026 · Lokale Nachprüfung nach 0.12.0 Beta 1.** Live-Glas folgt Fensterbewegungen bei gleicher Größe und einem Monitorwechsel. Zwei reale Monitore mit 96 DPI geprüft. Das Dock verwendet die native Fläche seiner Inline-Panels innerhalb derselben sichtbaren Dock-Sitzung wieder. 90 animierte Wechsel und die anschließende Freigabe bestanden. Private Bytes zeigen weiter einen Anstieg. Gemischte DPI und Taskleisten-Recovery in einer separaten VM sind offene Abnahmepunkte. [Produktabnahme](PRODUCT_ACCEPTANCE_0.12.0.md#nachprüfung-nach-beta-1) · [Performance-Audit](PERFORMANCE_AUDIT.md)

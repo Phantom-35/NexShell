@@ -1,5 +1,7 @@
 # Designsystem
 
+0.12.2 zeigt den Fokusrahmen bei Tastaturbedienung. Maus-, Stift- und Touch-Aktivierung behalten den funktionalen Fokus und ihre normalen sichtbaren Interaktionszustände. [Abnahme](PRODUCT_ACCEPTANCE_0.12.2.md#globaler-visueller-fokus)
+
 0.12.1 verwendet lesbare Vordergrundrollen mit fester Hell-/Dunkel-Polarität je Hülle. Das Control Center hat ein eigenes Akzentpaar aus Windows-Farbe und Kontrastfarbe. Start-Flyouts bewahren Geometrie, Fokus und sichtbares Zeigerfeedback. [Abnahme](PRODUCT_ACCEPTANCE_0.12.1.md)
 
 0.12.0 unterscheidet Live-Blur, neutrale Glastönung und analytische Kantenlichter. Die Glashüllen erhalten die bestehenden Form-, Kontrast- und Interaktionsrollen. Fest deckendes Schwarz bleibt eine ausdrückliche Materialwahl. [Produktabnahme](PRODUCT_ACCEPTANCE_0.12.0.md)
