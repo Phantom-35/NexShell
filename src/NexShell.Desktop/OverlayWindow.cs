@@ -44,6 +44,10 @@ public class OverlayWindow : Window
         _dismissWatch.Start();
     }
 
+    protected void ResetDismissFocus() => _watchedForeground = NativeWindows.ForegroundWindow;
+
+    protected virtual void ObserveDismissPointer() { }
+
     private void CheckDismiss()
     {
         bool down = NativeWindows.PointerButtonDown;
@@ -54,6 +58,7 @@ public class OverlayWindow : Window
             !NativeWindows.BelongsToWindow(foreground, _handle);
         _watchedForeground = foreground;
         if (outside || lost) DismissTransient(explicitRequest: false);
+        else ObserveDismissPointer();
     }
 
     protected virtual bool DismissTransient(bool explicitRequest) => false;

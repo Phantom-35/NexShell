@@ -1,5 +1,7 @@
 # Sicherheit und Datenschutz
 
+Arbeitsprofile akzeptieren begrenzt echte Katalogschlüssel und bereits gespeicherte lokale EXE-Pins. Die konfigurierbare Spotify-Aktion validiert Playlist-IDs beziehungsweise wählt ausschließlich eine bekannte lokale Spotify-Sitzung. Profile verlassen lokale Einstellungen nicht. Automatische Vollbilderkennung führt keine Start- oder Medienaktionen aus. Auto-Hide-Änderungen sind ausdrücklich ausgelöste Versuche mit Recovery-Journal. [Details](PRODUCT_ACCEPTANCE_0.13.0.md)
+
 0.12.2 schreibt Taskleisten-Recovery nur vor einem ausdrücklich gestarteten, standardmäßig inaktiven Test. Der Guard prüft Explorer-Identität, Sitzung, Monitor und Arbeitsfläche. Eingabemethoden für Fokusrahmen werden ausschließlich innerhalb von WPF ausgewertet. [Grenzen und Rückwege](PRODUCT_ACCEPTANCE_0.12.2.md)
 
 0.12.1 leitet einen ausdrücklichen Klick auf eine Energieaktion über die bestehende, von Windows geprüfte Schnittstelle weiter. Der separat kompilierte Taskleistenversuch führt sein temporäres Journal innerhalb des lokalen Testprofils und überprüft Explorer-HWND, Prozess-ID und Prozessstartzeit vor einer Rückkehr. [Taskleisten-Labor](TASKBAR_RECOVERY_LAB.md)

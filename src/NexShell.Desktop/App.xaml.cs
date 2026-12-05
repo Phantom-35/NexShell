@@ -29,6 +29,7 @@ public partial class App : Application
     private PrivacyWorkspace? _privacy;
     private DockWorkspace? _dock;
     private TaskbarSession? _taskbar;
+    private ModeWorkspace? _modes;
     private SettingsWindow? _settingsWindow;
     private Hotkeys? _hotkeys;
     private ProductivityWorkspace? _productivity;
@@ -104,6 +105,9 @@ public partial class App : Application
             _notch.ControlsChanged += (media, count) => _settingsWindow?.UpdateMediaControls(media, count);
             _dock = new DockWorkspace(_profile, _outputAudio, OpenSettings,
                 () => { OpenSettings(); _settingsWindow?.ShowLauncherPreferences(); }, Change, ReportAction);
+            _modes = new ModeWorkspace(_widgets, _gaming, _dock, _notch.ResumeSpotify);
+            _notch.Modes = _modes;
+            _modes.Changed += _notch.PresentMode;
             _widgets.TimerChanged += RefreshFocusDock;
             _taskbar = new TaskbarSession(RefreshTaskbarSession);
             _dock.TaskbarRestoreRequested += _taskbar.Restore;
@@ -117,8 +121,8 @@ public partial class App : Application
             _signals = new DesktopSignals();
             _signals.DisplaysChanged += () => Queue(RefreshDisplays);
             _signals.AppearanceChanged += () => Queue(Render);
-            _signals.Suspending += () => Queue(() => { _gaming.Suspend(true); _privacy.StopPreview(); _dock.ResetLearningContext(); });
-            _signals.SessionLocked += () => Queue(() => { _privacy.StopPreview(); _dock.ResetLearningContext(); });
+            _signals.Suspending += () => Queue(() => { _modes.Stop(); _gaming.Suspend(true); _privacy.StopPreview(); _dock.ResetLearningContext(); });
+            _signals.SessionLocked += () => Queue(() => { _modes.Stop(); _privacy.StopPreview(); _dock.ResetLearningContext(); });
             _signals.Resumed += () => Queue(() =>
             {
                 _gaming.Suspend(false);
@@ -183,6 +187,7 @@ public partial class App : Application
         _tray?.SetLanguage(Ui.German);
 
         _productivity?.Update(_settings);
+        _modes?.Update(_settings);
         RefreshFocusDock();
         _dock?.Update(_settings, dock, notch is not null, animate);
         _notch?.Update(_settings, notch, dock, animate, _dock?.Fullscreen, _dock?.Catalog ?? []);
@@ -224,6 +229,8 @@ public partial class App : Application
                 Change(_settings with { Phone = new() });
             };
             window.OpenGaming += () => _notch?.OpenGaming();
+            window.ActivateMode += id => { if (_modes is { } modes) _ = modes.Activate(id); };
+            window.ProfileTasks = () => _productivity?.Tasks ?? [];
             window.OpenPrivacy += () => _notch?.OpenPrivacy();
             window.ObsPassword += value => _privacy?.SavePassword(value);
             window.ChatCredential += (provider, target, token) => _privacy?.Chat.Configure(provider, target, token);
@@ -315,9 +322,9 @@ public partial class App : Application
             case ShortcutAction.Widgets: _notch?.OpenWidgets(WidgetView.Overview, keyboard: true); break;
             case ShortcutAction.WidgetCalendar: _notch?.OpenWidgets(WidgetView.Calendar, keyboard: true); break;
             case ShortcutAction.WidgetFocus: _notch?.OpenWidgets(WidgetView.Focus, keyboard: true); break;
-            case ShortcutAction.ToggleFocus: _widgets?.Toggle(); break;
+            case ShortcutAction.ToggleFocus: _modes?.Toggle(ModeKind.Focus); break;
             case ShortcutAction.Performance: _notch?.OpenGaming(); break;
-            case ShortcutAction.Gaming: _gaming?.ToggleGaming(); break;
+            case ShortcutAction.Gaming: _modes?.Toggle(ModeKind.Gaming); break;
             case ShortcutAction.Microphone: _privacy?.ToggleMic(); break;
             case ShortcutAction.Measure: _gaming?.ToggleSession(); break;
         }
@@ -446,6 +453,7 @@ public partial class App : Application
         _saveTimer.Tick -= SaveTick;
         Persist();
         _taskbar?.Shutdown();
+        _modes?.Stop();
         _dock?.Dispose();
         _notch?.Dispose();
         _widgets?.Dispose();

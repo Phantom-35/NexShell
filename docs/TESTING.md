@@ -1,5 +1,9 @@
 # Tests und Messungen
 
+## 0.13.0 · Adaptive Island
+
+Die getrennte Desktop-Prüfung umfasst den Rückweg **Standard → Module → Notizen → Module → Standard**, echte Zeigerbewegung, tatsächliche Hardwaremesswerte, Start sowie Control Center und Bluetooth im experimentellen Ersatzmodus. Die vollständige Abnahme trennt diese Beobachtungen von Modelltests und offenen Hardware- sowie Crash-Szenarien. [Protokoll](PRODUCT_ACCEPTANCE_0.13.0.md)
+
 ## 0.12.2 · Taskleisten-Test und Fokus
 
 `--desktop-focus` führt echtes Tab und einen Mausklick im neutralen Launcher-Fenster aus. Der zeitbegrenzte Taskleisten-Test aus dem regulären Settings Center umfasste Blockade bei festem Rand, vorübergehende 84-Pixel-Reservierung, 4-Pixel-Dock-Abstand, Journal, nach 25 Sekunden freigegebenen Arbeitsbereich und Wiederherstellung der ursprünglichen Windows-Einstellung. [Testprotokoll](PRODUCT_ACCEPTANCE_0.12.2.md)

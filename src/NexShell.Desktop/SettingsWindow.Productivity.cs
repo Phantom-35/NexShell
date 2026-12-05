@@ -12,6 +12,7 @@ public partial class SettingsWindow
     private void BuildProductivity()
     {
         var root = Host(ProductivityHost);
+        BuildModes(root);
         BuildWidgets(root);
         BuildPhone(root);
         BuildGaming(root);

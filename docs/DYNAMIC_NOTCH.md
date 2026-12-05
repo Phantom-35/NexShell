@@ -1,5 +1,7 @@
 # Dynamic Notch · Entwicklungsbericht Phase 3
 
+Seit 0.13.0 folgt die erweiterte Island der aktuellen Aktivität. Standard, Fokus, Gaming und der Player teilen sich eine Hülle. Schnellaktionen und das Modulverzeichnis haben getrennte Rollen. Bewusste Rücknavigation hält die Island über den Größenübergang offen. [Aktuelle Bedienung und Abnahme](PRODUCT_ACCEPTANCE_0.13.0.md)
+
 0.10.8 verwendet wahlweise Glas oder deckendes Schwarz unabhängig vom Dock. Cover und Mediensteuerung gehören in beiden Fällen zur erweiterten Island. Die Medienquellen stehen in flachen Einträgen innerhalb derselben Ansicht. [Material](LIQUID_GLASS_RENDERER.md)
 
 0.10.7 zeichnet das von GSMTC gelieferte Medienbild im Thumbnail und als weich auslaufenden Hintergrund. Das alte Cover wird beim Wechsel kurz überblendet. Fortschritt und Restzeit bleiben an die tatsächliche Timeline gebunden. Zeiger-Seek hält den aktuellen Titel fest und löst den Sprung bei Freigabe aus. [Oberflächen-Audit](VISUAL_QUALITY_AUDIT.md)

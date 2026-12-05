@@ -41,6 +41,7 @@ internal sealed class WidgetWorkspace : IDisposable
     public string? CalendarMessage { get; private set; }
     public bool TimerActive => _open && Options.Shows(WidgetView.Focus) && _focus.Active;
     public bool TimerRunning => _focus.Running;
+    public ulong TimerRevision { get; private set; }
     public bool InFocus => TimerActive && TimerRunning && TimerPhase == FocusPhase.Focus;
     public bool HideDockInFocus => InFocus && Options.HideDockDuringFocus;
     public FocusPhase TimerPhase => _focus.Phase;
@@ -274,6 +275,7 @@ internal sealed class WidgetWorkspace : IDisposable
     public void Start(FocusPhase phase, int seconds)
     {
         if (!_open || !Options.Shows(WidgetView.Focus)) return;
+        TimerRevision++;
         _focus.Start(phase, seconds, NativeWindows.ElapsedMilliseconds);
         TimerAction();
     }
@@ -281,6 +283,7 @@ internal sealed class WidgetWorkspace : IDisposable
     public void Toggle()
     {
         if (!_open || !Options.Shows(WidgetView.Focus)) return;
+        TimerRevision++;
         long tick = NativeWindows.ElapsedMilliseconds;
         Complete(tick);
         if (_focus.Running) _focus.Pause(tick);
@@ -291,6 +294,7 @@ internal sealed class WidgetWorkspace : IDisposable
 
     public void Stop()
     {
+        TimerRevision++;
         _focus.Stop();
         TimerAction();
     }

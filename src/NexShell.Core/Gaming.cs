@@ -52,6 +52,43 @@ public sealed record GamingOptions
 }
 
 public readonly record struct GameTarget(int Pid, string Name, bool Fullscreen);
+
+public sealed class GamingAutoGate
+{
+    private int? _candidate;
+    private int? _dismissed;
+    public int? Active { get; private set; }
+    public long? NextChange { get; private set; }
+
+    public void Observe(int? candidate, long now)
+    {
+        if (candidate is int pid && _dismissed is int dismissed && dismissed != pid) _dismissed = null;
+        if (candidate == _dismissed) candidate = null;
+        if (candidate == Active) { _candidate = candidate; NextChange = null; return; }
+        if (candidate != _candidate || NextChange is null)
+        {
+            _candidate = candidate;
+            NextChange = now + (candidate is null ? 3500 : 850);
+        }
+        if (now < NextChange) return;
+        Active = candidate;
+        NextChange = null;
+    }
+
+    public void Dismiss(int? target)
+    {
+        _dismissed = target ?? Active;
+        Reset(keepDismissal: true);
+    }
+
+    public void Reset(bool keepDismissal = false)
+    {
+        _candidate = Active = null;
+        if (!keepDismissal) _dismissed = null;
+        NextChange = null;
+    }
+}
+
 public sealed record CpuSample(string? Model, double? Usage, double[] Cores, double? ProcessUsage, ulong? ProcessWorkingSet);
 public sealed record RamSample(ulong Total, ulong Available)
 {

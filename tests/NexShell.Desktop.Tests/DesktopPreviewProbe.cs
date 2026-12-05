@@ -52,6 +52,7 @@ internal static partial class DesktopPreviewProbe
         using var gaming = new GamingWorkspace(island.Dispatcher, _ => { });
         using var privacy = new PrivacyWorkspace(island.Dispatcher, profile);
         using var widgets = new WidgetWorkspace(profile, _ => { }, (_, _) => { });
+        using var productivity = new ProductivityWorkspace(profile, (_, _) => { });
         var launcher = new AppLibrary(action => action is SessionAction.Sleep or SessionAction.ShutDown or SessionAction.Restart, _ => false);
         var settings = new AppSettings();
         try
@@ -153,12 +154,12 @@ internal static partial class DesktopPreviewProbe
             var focusAction = (Button)island.FindName("QuickFocus");
             if (!focusBadge.IsVisible) throw new InvalidOperationException("The compact Island lost its focus countdown.");
             PresentIsland(true, settings);
-            if (focusBadge.IsVisible || focusMoment.IsVisible || !focusAction.IsVisible ||
-                !AutomationProperties.GetName(focusAction).Contains(':'))
-                throw new InvalidOperationException("The expanded Island must display the countdown only in the focus quick action.");
+            if (focusBadge.IsVisible || !focusMoment.IsVisible || !focusAction.IsVisible ||
+                AutomationProperties.GetName(focusAction).Contains(':'))
+                throw new InvalidOperationException("An independent timer belongs to the activity area, not to the quick action.");
             widgets.Stop();
             PresentIsland(true, settings);
-            if (AutomationProperties.GetName(focusAction).Contains(':'))
+            if (focusMoment.IsVisible || AutomationProperties.GetName(focusAction).Contains(':'))
                 throw new InvalidOperationException("The focus countdown survived a stopped session.");
             Console.WriteLine("PASS one focus countdown per Island state and correct cleanup.");
         }
@@ -166,7 +167,7 @@ internal static partial class DesktopPreviewProbe
 
         void PresentIsland(bool expanded, AppSettings options, bool animate = false) =>
             island.Update(display, options, animate, new NotchPresentation(expanded, false, null, null),
-                [], _ => "", null, null, null, null, gaming, privacy, widgets);
+                [], _ => "", null, null, null, null, gaming, privacy, widgets, productivity, null);
 
         static void RequireBackdrop(string name, Window host, FrameworkElement element)
         {

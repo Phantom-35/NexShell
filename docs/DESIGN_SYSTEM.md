@@ -1,5 +1,9 @@
 # Designsystem
 
+## 0.13.0 · Aktivitäten und Abstände
+
+Island First und Dock Second gelten für alle normalen Ansichten. Die Hauptaktivität erhält Platz für verständliche Typografie und wenige eindeutige Aktionen. Sekundäre Informationen stehen in einer kleineren Rolle. Zeit- und Messwerte verwenden tabellarische Ziffern. Die gemeinsamen Panel-Innenabstände, Überschriften und Symbolabstände gelten für Start, Systemdetails und Produktivität. Profile liefern tatsächliche Funktionen und führen temporäre Änderungen kontrolliert zurück. Normale Rücknavigation bleibt bei animierter Größenänderung sichtbar. Jeder Taskleisten-Ersatz bleibt reversibel. Visuelle Abnahme verwendet den tatsächlichen Desktop. [Entscheidungen und Nachweise](PRODUCT_ACCEPTANCE_0.13.0.md)
+
 0.12.2 zeigt den Fokusrahmen bei Tastaturbedienung. Maus-, Stift- und Touch-Aktivierung behalten den funktionalen Fokus und ihre normalen sichtbaren Interaktionszustände. [Abnahme](PRODUCT_ACCEPTANCE_0.12.2.md#globaler-visueller-fokus)
 
 0.12.1 verwendet lesbare Vordergrundrollen mit fester Hell-/Dunkel-Polarität je Hülle. Das Control Center hat ein eigenes Akzentpaar aus Windows-Farbe und Kontrastfarbe. Start-Flyouts bewahren Geometrie, Fokus und sichtbares Zeigerfeedback. [Abnahme](PRODUCT_ACCEPTANCE_0.12.1.md)

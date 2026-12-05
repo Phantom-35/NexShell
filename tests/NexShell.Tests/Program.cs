@@ -51,11 +51,16 @@ using NexShell.Core;
     ("Local reminder input rejects spring DST gap and resolves autumn overlap", ReminderDaylightSaving),
     ("File drag protects Notch state and resumes the current media and alerts", ProductivityNotch),
     ("Island hover immediately reverses and explicit views stay open", IslandInteraction),
+    ("Island return retains deliberate navigation across shape changes", IslandReturnNavigation),
+    ("Mode profiles have bounded local actions and do not enter design exports", ModeProfiles),
+    ("An active profile takes precedence while media stays explicitly reachable", IslandPriority),
+    ("Automatic gaming tolerates short focus switches and honors dismissal", GamingAutoTransitions),
     ("Dock distance magnification is smooth and packs without overlap", DockLens),
     ("Island density distinguishes compact, album and detail surfaces", IslandGlassProfiles),
     ("Dock preview migration preserves previous choices and new defaults", DockPreviewMigration),
     ("Taskbar integration keeps an independent Windows reveal edge", SafeTaskbarMode),
     ("Taskbar lab lease restores only owned windows and rolls back failures", TaskbarLeaseRecovery),
+    ("Taskbar tolerates temporary reveal but bounds its intervention", TaskbarMismatch),
     ("Dock thumbnails fit negative monitor coordinates and preserve source aspect", ThumbnailPlacement),
     ("Black Island material round-trips independently of the Dock and preserves advanced glass settings", IslandMaterial),
     ("Version 5 receives neutral defaults while custom data and profiles survive", RedesignMigration),
@@ -88,6 +93,71 @@ using NexShell.Core;
     ("Live chat constrains identifiers, normalizes Unicode and deduplicates messages", PrivacyTests.Chat),
     ("OBS v5 loopback authenticates and confirms record, scene and audio requests", PrivacyTests.Obs)
 ];
+
+static void IslandReturnNavigation()
+{
+    var transition = new IslandReturn();
+    transition.Begin((110, 340), 1000, 195);
+    Equal(true, IslandLayout.IsExpanded(false, false, false, true, transition.Active));
+    Equal(false, transition.Observe((110, 340), 1196));
+    Equal(true, transition.Observe((112, 341), 1197));
+    Equal(true, !IslandLayout.IsExpanded(false, false, false, true, transition.Active));
+    transition.Begin((20, 20), 1200, 0);
+    Equal(false, transition.Observe((20, 20), 1200));
+    Equal(true, transition.Observe((21, 20), 1201));
+}
+
+static void TaskbarMismatch()
+{
+    Equal(TaskbarResponse.Observe, TaskbarIntegration.ReviewMismatch(100, false, false));
+    Equal(TaskbarResponse.RehideOnce, TaskbarIntegration.ReviewMismatch(750, true, true));
+    Equal(TaskbarResponse.Observe, TaskbarIntegration.ReviewMismatch(750, true, false));
+    Equal(TaskbarResponse.Restore, TaskbarIntegration.ReviewMismatch(1250, true, false));
+    Equal(TaskbarResponse.Restore, TaskbarIntegration.ReviewMismatch(1250, false, true));
+}
+
+static void ModeProfiles()
+{
+    const string id = "0123456789ABCDEFGHIJKL";
+    var profile = new ModeProfile { Id = Guid.NewGuid(), Name = " QA\n ", Apps = ["app:Test", "app:Test", "cmd /c echo test"],
+        SpotifyPlaylist = "https://open.spotify.com/playlist/" + id + "?si=test", ResumeSpotify = true };
+    var normalized = new AppSettings { Modes = [profile] }.Normalize();
+    var clean = normalized.Modes.Single(p => p.Id == profile.Id);
+    Equal(true, normalized.Modes.Length == 3 && clean.Name == "QA" && clean.Apps.SequenceEqual(["app:Test"]));
+    Equal(true, clean.SpotifyPlaylist == id && ModeProfile.ParsePlaylist("https://third-party.example/" + id) is null);
+    Equal(true, ModeProfile.IsSpotifySource("Spotify.exe") && !ModeProfile.IsSpotifySource("Other.Spotify.exe"));
+    var design = AppearanceProfile.Capture("Public test", normalized);
+    Equal(true, !JsonSerializer.Serialize(design).Contains(id, StringComparison.Ordinal));
+}
+
+static void IslandPriority()
+{
+    Equal(true, NotchState.Activity(ModeKind.Focus, true, Playback.Playing, false) == IslandActivity.Focus);
+    Equal(true, NotchState.Activity(null, true, Playback.Playing, false) == IslandActivity.Gaming);
+    Equal(true, NotchState.Activity(ModeKind.Gaming, true, Playback.Paused, true) == IslandActivity.Media);
+    Equal(true, NotchState.Activity(null, false, Playback.Paused, false) == IslandActivity.Home);
+}
+
+static void GamingAutoTransitions()
+{
+    var gate = new GamingAutoGate();
+    gate.Observe(42, 0);
+    Equal<int?>(null, gate.Active);
+    gate.Observe(42, 850);
+    Equal<int?>(42, gate.Active);
+    gate.Observe(null, 1000);
+    gate.Observe(42, 3000);
+    Equal<int?>(42, gate.Active);
+    gate.Dismiss(42);
+    gate.Observe(42, 4500);
+    Equal<int?>(null, gate.Active);
+    gate.Observe(12, 4600);
+    gate.Observe(12, 5600);
+    Equal<int?>(12, gate.Active);
+    gate.Observe(null, 6000);
+    gate.Observe(null, 9500);
+    Equal<int?>(null, gate.Active);
+}
 
 int failures = 0;
 foreach (var (name, run) in tests)

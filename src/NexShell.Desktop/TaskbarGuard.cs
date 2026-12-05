@@ -22,6 +22,7 @@ internal static class TaskbarGuard
     {
         public TaskbarIdentity ToIdentity() => new((nint)Handle, Pid, Started);
     }
+    private sealed record RecoveryRecord(JournalWindow[] Windows, bool RestoreAutoHideOff);
 
     internal static string Signal(string token, string purpose) => $@"Local\NexShell.Taskbar.{token}.{purpose}";
 
@@ -66,11 +67,12 @@ internal static class TaskbarGuard
         var original = FindDisplay();
         var targets = new ExplorerVisibility(monitor);
         if (original is null || monitor.Height == 0 || !IsWindowVisible(dock)) return 2;
-        // A hidden Explorer window can retain its allocation. Leave the shell
-        // untouched if there is already a fixed reservation at this edge.
-        if (!TaskbarIntegration.CanReserveBottom(monitor, original.WorkArea, height)) return 5;
-        var trayWindows = targets.Snapshot().Select(item => item.Identity).ToHashSet();
-        bool acceptsRevealStrip = WindowsTaskbar.AutoHide == true;
+        var snapshots = targets.Snapshot();
+        if (snapshots.Length == 0 || WindowsTaskbar.AutoHide is not bool originalAutoHide) return 5;
+        var trayWindows = snapshots.Select(item => item.Identity).ToHashSet();
+        bool needsAutoHide = !TaskbarIntegration.CanReserveBottom(monitor, original.WorkArea, height);
+        if (needsAutoHide && (originalAutoHide || !snapshots.Any(item => item.Visible &&
+            targets.OwnsBottomReservation(item.Identity, monitor, original.WorkArea)))) return 5;
 
         var dispatcher = Dispatcher.CurrentDispatcher;
         var frame = new DispatcherFrame();
@@ -78,6 +80,8 @@ internal static class TaskbarGuard
         var lease = new TaskbarLease(targets);
         BottomAppBar? bar = null;
         long expires = NativeWindows.ElapsedMilliseconds + 25000;
+        long? mismatchSince = null;
+        bool rehideUsed = false;
         using var signals = new DesktopSignals();
         signals.SessionLocked += End;
         signals.Suspending += End;
@@ -88,14 +92,56 @@ internal static class TaskbarGuard
             var current = FindDisplay();
             if (parent.HasExited || stop.WaitOne(0) || emergency.WaitOne(0) ||
                 !keep.WaitOne(0) && NativeWindows.ElapsedMilliseconds >= expires ||
-                !StillReplaced() || NativeWindows.MonitorBounds(dock) != monitor ||
-                current is null || current.Id != original.Id || current.WorkArea.Y + current.WorkArea.Height != bar?.Top)
+                NativeWindows.MonitorBounds(dock) != monitor || current is null || current.Id != original.Id ||
+                WindowsTaskbar.AutoHide != (originalAutoHide || needsAutoHide))
+            {
                 frame.Continue = false;
+                return;
+            }
+            var surfaces = targets.Snapshot();
+            if (!trayWindows.SetEquals(surfaces.Select(item => item.Identity)))
+            {
+                frame.Continue = false;
+                return;
+            }
+            var revealed = surfaces.Where(item => item.Visible && !targets.IsAtRevealEdge(item.Identity, monitor)).ToArray();
+            bool reservationGood = current.WorkArea.Y + current.WorkArea.Height == bar?.Top;
+            if (revealed.Length == 0 && reservationGood) { mismatchSince = null; return; }
+            long now = NativeWindows.ElapsedMilliseconds;
+            mismatchSince ??= now;
+            // Shell positioning and auto-hide animations can briefly disagree.
+            bool canRehide = !rehideUsed && revealed.Length > 0 &&
+                revealed.All(item => !NativeWindows.BelongsToWindow(NativeWindows.ForegroundWindow, item.Identity.Window));
+            var response = TaskbarIntegration.ReviewMismatch(now - mismatchSince.Value, reservationGood, canRehide);
+            if (response == TaskbarResponse.RehideOnce)
+            {
+                rehideUsed = true;
+                foreach (var item in revealed)
+                    if (!targets.SetVisibility(item.Identity, false)) { frame.Continue = false; return; }
+                mismatchSince = null;
+                return;
+            }
+            if (response == TaskbarResponse.Restore) frame.Continue = false;
         }
 
         try
         {
-            if (lease.TryAcquire(() => bar = BottomAppBar.TryRegister(monitor, height), Checkpoint, allowAlreadyHidden: true))
+            if (needsAutoHide)
+            {
+                Checkpoint(snapshots.Where(item => item.Visible).Select(item => item.Identity).ToArray(), restoreAutoHideOff: true);
+                if (!WindowsTaskbar.SetAutoHide(true)) return 5;
+                for (int attempt = 0; attempt < 30 && !Stopping(); attempt++)
+                {
+                    if (WindowsTaskbar.AutoHide == true && FindDisplay() is { } offered &&
+                        TaskbarIntegration.CanReserveBottom(monitor, offered.WorkArea, height)) break;
+                    Thread.Sleep(40);
+                }
+                if (Stopping() || WindowsTaskbar.AutoHide != true || FindDisplay() is not { } available ||
+                    !TaskbarIntegration.CanReserveBottom(monitor, available.WorkArea, height)) return 5;
+            }
+            if (!Stopping() && lease.TryAcquire(() => bar = BottomAppBar.TryRegister(monitor, height),
+                changed => Checkpoint(snapshots.Where(item => item.Visible).Select(item => item.Identity)
+                    .Concat(changed).Distinct().ToArray(), needsAutoHide), allowAlreadyHidden: true))
             {
                 for (int attempt = 0; attempt < 12 && !stop.WaitOne(0); attempt++)
                 {
@@ -145,12 +191,13 @@ internal static class TaskbarGuard
                 item.WorkArea.Y + item.WorkArea.Height <= monitor.Y + monitor.Height);
         }
         void End() => dispatcher.BeginInvoke(() => frame.Continue = false);
+        bool Stopping() => parent.HasExited || stop.WaitOne(0) || emergency.WaitOne(0);
 
         bool StillReplaced()
         {
             var current = targets.Snapshot();
             return trayWindows.SetEquals(current.Select(item => item.Identity)) &&
-                current.All(item => !item.Visible || acceptsRevealStrip && targets.IsAtRevealEdge(item.Identity, monitor));
+                current.All(item => !item.Visible || (originalAutoHide || needsAutoHide) && targets.IsAtRevealEdge(item.Identity, monitor));
         }
     }
 
@@ -169,7 +216,7 @@ internal static class TaskbarGuard
         finally { mutex.ReleaseMutex(); }
     }
 
-    private static void Checkpoint(TaskbarIdentity[] targets)
+    private static void Checkpoint(TaskbarIdentity[] targets, bool restoreAutoHideOff)
     {
         var path = Journal;
         var directory = Directory.CreateDirectory(Path.GetDirectoryName(path)!);
@@ -179,7 +226,7 @@ internal static class TaskbarGuard
         temporary += "-" + Guid.NewGuid().ToString("N");
         using (var stream = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None))
         {
-            JsonSerializer.Serialize(stream, records);
+            JsonSerializer.Serialize(stream, new RecoveryRecord(records, restoreAutoHideOff));
             stream.Flush(flushToDisk: true);
         }
         File.Move(temporary, path, overwrite: true);
@@ -194,15 +241,19 @@ internal static class TaskbarGuard
             var file = new FileInfo(path);
             if (file.Length is <= 0 or > 8192 || file.Attributes.HasFlag(FileAttributes.ReparsePoint) ||
                 !SafeDirectory(file.Directory!)) return false;
-            var targets = JsonSerializer.Deserialize<JournalWindow[]>(File.ReadAllText(path));
-            if (targets is not { Length: > 0 and <= 16 } ||
+            using var json = JsonDocument.Parse(File.ReadAllText(path));
+            var record = json.RootElement.ValueKind == JsonValueKind.Array
+                ? new RecoveryRecord(json.RootElement.Deserialize<JournalWindow[]>() ?? [], false)
+                : json.RootElement.Deserialize<RecoveryRecord>();
+            if (record?.Windows is not { Length: > 0 and <= 16 } targets ||
                 targets.Any(item => item is null || item.Handle == 0 || item.Pid == 0 || item.Started <= 0)) return false;
             var windows = new ExplorerVisibility();
+            if (record.RestoreAutoHideOff && WindowsTaskbar.AutoHide == true) _ = WindowsTaskbar.SetAutoHide(false);
             for (int attempt = 0; attempt < 10; attempt++)
             {
                 bool restored = true;
                 foreach (var item in targets) restored &= TaskbarLease.RestoreWindow(windows, item.ToIdentity());
-                if (restored)
+                if (restored && (!record.RestoreAutoHideOff || WindowsTaskbar.AutoHide == false))
                 {
                     File.Delete(path);
                     return true;
@@ -223,6 +274,9 @@ internal static class TaskbarGuard
 
     private sealed class ExplorerVisibility(PixelRect? monitor = null) : ITaskbarVisibility
     {
+        public bool OwnsBottomReservation(TaskbarIdentity target, PixelRect bounds, PixelRect work) =>
+            GetWindowRect(target.Window, out var rect) && rect.Top == work.Y + work.Height &&
+            rect.Bottom >= bounds.Y + bounds.Height && rect.Right - rect.Left >= bounds.Width / 2;
         public bool IsAtRevealEdge(TaskbarIdentity target, PixelRect bounds) =>
             GetWindowRect(target.Window, out var rect) && rect.Top >= bounds.Y + bounds.Height - 2 &&
             rect.Bottom > bounds.Y + bounds.Height;

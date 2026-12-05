@@ -1,0 +1,162 @@
+using System.Windows;
+using System.Windows.Controls;
+using NexShell.Core;
+
+namespace NexShell.Desktop;
+
+public partial class SettingsWindow
+{
+    internal event Action<Guid>? ActivateMode;
+    internal Func<QuickTask[]>? ProfileTasks { get; set; }
+
+    private void BuildModes(Panel root)
+    {
+        var card = Card(root, "Arbeitsprofile", "Fokus und Gaming nutzen ausgewählte Apps, Aufgaben und Medienaktionen.");
+        var chooser = ChoiceBox("Arbeitsprofile");
+        ModeProfile? displayed = null;
+        card.Children.Add(chooser);
+        var details = Disclosure(card, "Profil bearbeiten");
+        FieldLabel(details, "Profilname");
+        var name = new TextBox { MaxLength = 48 };
+        details.Children.Add(name);
+        var kind = ChoiceBox("Profiltyp");
+        kind.SelectedValuePath = "Value";
+        kind.ItemsSource = Choices((ModeKind.Focus, "Fokus"), (ModeKind.Gaming, "Gaming"));
+        details.Children.Add(kind);
+        var quiet = Option("NexShell-Routinehinweise reduzieren");
+        var timer = Option("Beim Start einen Fokus-Timer starten");
+        var task = ChoiceBox("Aktuelle Aufgabe");
+        task.SelectedValuePath = "Value";
+        FieldLabel(details, "Aktuelle Aufgabe");
+        details.Children.Add(task);
+        FieldLabel(details, "Apps beim Profilstart öffnen");
+        var app = ChoiceBox("Apps beim Profilstart öffnen");
+        details.Children.Add(app);
+        var apps = new StackPanel();
+        details.Children.Add(apps);
+        var chosen = new List<string>();
+        ActionButton(details, "App hinzufügen", () =>
+        {
+            if (app.SelectedItem is Choice<string> picked && chosen.Count < 8 &&
+                !chosen.Contains(picked.Value, StringComparer.OrdinalIgnoreCase))
+            {
+                chosen.Add(picked.Value);
+                RenderApps();
+            }
+        });
+        var media = Disclosure(details, "Spotify-Aktionen");
+        var resume = new CheckBox { Content = Ui.Text("Vorhandene Spotify-Wiedergabe starten oder fortsetzen") };
+        media.Children.Add(resume);
+        FieldLabel(media, "Spotify-Playlist-Link");
+        var playlist = new TextBox { MaxLength = 250 };
+        media.Children.Add(playlist);
+        var feedback = FieldLabel(details, "");
+        feedback.TextWrapping = TextWrapping.Wrap;
+        ActionButton(details, "Profil speichern", Save);
+        var remove = ActionButton(details, "Eigenes Profil entfernen", () =>
+        {
+            if (chooser.SelectedItem is Choice<Guid> selected && Custom(selected.Value))
+                Submit(_value with { Modes = _value.Modes.Where(item => item.Id != selected.Value).ToArray() });
+        });
+        ActionButton(card, "Profil starten", () =>
+        {
+            if (chooser.SelectedItem is Choice<Guid> selected) ActivateMode?.Invoke(selected.Value);
+        });
+        ActionButton(card, "Profil anlegen", () =>
+        {
+            if (_value.Modes.Length >= 12) return;
+            var profile = new ModeProfile { Id = Guid.NewGuid(), Name = Ui.Text("Eigenes Profil"), Kind = ModeKind.Focus };
+            Submit(_value with { Modes = [.. _value.Modes, profile] });
+            chooser.SelectedItem = ((IEnumerable<Choice<Guid>>)chooser.ItemsSource).FirstOrDefault(item => item.Value == profile.Id);
+        });
+
+        InstalledApp[]? appCatalog = null;
+        QuickTask[]? taskCatalog = null;
+        _readers.Add(settings =>
+        {
+            if (!ReferenceEquals(appCatalog, _catalog))
+            {
+                appCatalog = _catalog;
+                var candidates = (appCatalog ?? []).Concat(settings.Pins.Where(AppSettings.IsExecutablePath)
+                    .Select(key => new InstalledApp(key, DockModel.Label(key), key)));
+                app.ItemsSource = candidates.DistinctBy(item => item.Key, StringComparer.OrdinalIgnoreCase)
+                    .OrderBy(item => item.Name, StringComparer.CurrentCultureIgnoreCase)
+                    .Select(item => new Choice<string>(item.Key, item.Name)).ToArray();
+            }
+            if (ProfileTasks?.Invoke() is { } tasks && !ReferenceEquals(taskCatalog, tasks))
+            {
+                var selectedTask = (task.SelectedItem as Choice<Guid?>)?.Value;
+                taskCatalog = tasks;
+                task.ItemsSource = tasks.Where(item => !item.Done).Select(item => new Choice<Guid?>(item.Id, item.Title))
+                    .Prepend(new(null, Ui.Text("Keine Aufgabe"))).ToArray();
+                task.SelectedValue = selectedTask;
+            }
+            Guid id = (chooser.SelectedItem as Choice<Guid>)?.Value ?? ModeProfile.FocusId;
+            var options = settings.Modes.Select(profile => new Choice<Guid>(profile.Id, ModeWorkspace.Name(profile))).ToArray();
+            if (chooser.ItemsSource is not Choice<Guid>[] old || !old.SequenceEqual(options))
+            {
+                chooser.ItemsSource = options;
+                chooser.SelectedItem = options.FirstOrDefault(item => item.Value == id) ?? options.FirstOrDefault();
+            }
+            Load();
+        });
+        chooser.SelectionChanged += (_, _) => Load();
+
+        CheckBox Option(string label)
+        {
+            var box = new CheckBox { Content = Ui.Text(label) };
+            details.Children.Add(box);
+            return box;
+        }
+
+        static bool Custom(Guid id) => id != ModeProfile.FocusId && id != ModeProfile.GamingId;
+
+        void Load()
+        {
+            if (chooser.SelectedItem is not Choice<Guid> selected ||
+                _value.Modes.FirstOrDefault(item => item.Id == selected.Value) is not { } profile ||
+                ReferenceEquals(displayed, profile)) return;
+            displayed = profile;
+            name.Text = ModeWorkspace.Name(profile);
+            kind.SelectedValue = profile.Kind;
+            kind.IsEnabled = remove.IsEnabled = Custom(profile.Id);
+            quiet.IsChecked = profile.Quiet;
+            timer.IsChecked = profile.Timer;
+            task.SelectedValue = profile.TaskId;
+            playlist.Text = profile.SpotifyPlaylist ?? "";
+            resume.IsChecked = profile.ResumeSpotify;
+            feedback.Text = "";
+            chosen.Clear();
+            chosen.AddRange(profile.Apps);
+            RenderApps();
+        }
+
+        void RenderApps()
+        {
+            apps.Children.Clear();
+            foreach (string key in chosen)
+            {
+                var label = _catalog?.FirstOrDefault(item => item.Key == key)?.Name ?? DockModel.Label(key);
+                ActionButton(apps, label + " ×", () => { chosen.Remove(key); RenderApps(); });
+            }
+        }
+
+        void Save()
+        {
+            if (displayed is not { } profile || string.IsNullOrWhiteSpace(name.Text)) return;
+            if (!string.IsNullOrWhiteSpace(playlist.Text) && ModeProfile.ParsePlaylist(playlist.Text) is null)
+            {
+                feedback.Text = Ui.Text("Bitte einen gültigen Spotify-Playlist-Link eingeben.");
+                return;
+            }
+            var edited = profile with
+            {
+                Name = name.Text.Trim(), Kind = kind.SelectedValue is ModeKind mode ? mode : profile.Kind,
+                Quiet = quiet.IsChecked == true, Timer = timer.IsChecked == true, TaskId = (task.SelectedItem as Choice<Guid?>)?.Value,
+                SpotifyPlaylist = ModeProfile.ParsePlaylist(playlist.Text), ResumeSpotify = resume.IsChecked == true, Apps = chosen.ToArray()
+            };
+            Submit(_value with { Modes = _value.Modes.Select(value => value.Id == edited.Id ? edited : value).ToArray() });
+            feedback.Text = Ui.Text("Profil gespeichert");
+        }
+    }
+}

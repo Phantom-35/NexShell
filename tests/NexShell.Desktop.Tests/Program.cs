@@ -26,6 +26,9 @@ internal static class Program
             Source = new Uri("pack://application:,,,/NexShell;component/Styles.xaml")
         });
         new Theme(application.Resources).Apply(new(), systemDark: true, "#CFD9EC");
+        Ui.Apply(application.Resources, UiLanguage.English);
+        Assert(Ui.Text("Arbeitsprofile") == "Activity profiles", "Mode profile resources must load in English.");
+        Ui.Apply(application.Resources, UiLanguage.System);
         if (args is ["--desktop-preview"]) return DesktopPreviewProbe.Run(application);
         if (args is ["--desktop-launch"]) return DesktopPreviewProbe.RunLaunch(application);
         if (args is ["--desktop-glass"]) return DesktopPreviewProbe.RunGlass(application);

@@ -31,6 +31,9 @@ public partial class NotchWindow : OverlayWindow
     private PrivacyPanel? _privacyPanel;
     private bool _privacyStatus;
     private bool _showModuleLinks;
+    private bool _returnToLinks;
+    private readonly IslandReturn _return = new();
+    internal bool Returning => _return.Active;
     internal event Action? QuickMicrophone;
     internal event Action? QuickGameMode;
     internal event Action? QuickTimer;
@@ -44,14 +47,21 @@ public partial class NotchWindow : OverlayWindow
     {
         if (!_view.Expanded || _view.FileDrag || _phonePanel?.Pairing == true ||
             _privacyPanel?.ProtectOutsideDismiss == true || !explicitRequest && ProtectedInteraction) return false;
+        _return.Reset();
         if (_showModuleLinks || _showSources)
         {
             _showModuleLinks = _showSources = false;
             ModuleLayoutChanged?.Invoke();
         }
-        else if (HasModule) RequestModuleClose();
+        else if (HasModule) RequestModuleClose(navigate: false);
         else OutsideDismissed?.Invoke(explicitRequest);
         return true;
+    }
+
+    protected override void ObserveDismissPointer()
+    {
+        if (_return.Observe(NativeWindows.PointerPosition, Environment.TickCount64))
+            ModuleLayoutChanged?.Invoke();
     }
     private GamingWorkspace? _gamingWork;
     private bool _gamingCompact;
@@ -198,7 +208,7 @@ public partial class NotchWindow : OverlayWindow
     internal void Update(Display display, AppSettings settings, bool animate, NotchPresentation view,
         IReadOnlyList<MediaItem> sources, Func<MediaItem, string> sourceName, OutputVolume? volume,
         BatteryStatus? battery, BrightnessStatus? brightness, BluetoothSnapshot? bluetooth, GamingWorkspace gaming,
-        PrivacyWorkspace privacy, WidgetWorkspace widgets)
+        PrivacyWorkspace privacy, WidgetWorkspace widgets, ProductivityWorkspace productivity, ModeWorkspace? modes)
     {
         if (view.Hidden)
         {
@@ -215,11 +225,13 @@ public partial class NotchWindow : OverlayWindow
         _gamingCompact = gaming.Active && !view.Expanded && view.Notice is null && !view.FileDrag;
         _sources = sources;
         _sourceName = sourceName;
+        if (view.Expanded) Details.Visibility = Visibility.Visible;
+        PaintActivity(gaming, widgets, productivity, modes);
         _animate = animate;
         var material = layout.EffectiveSurface;
         _chrome.TransitionMs = animate ? Theme.Motion(settings, 125) : 0;
         _chrome.Apply(Surface, material, !view.Expanded ? GlassDensity.Compact
-            : view.Media is not null && !HasModule && !_showModuleLinks && !_showSources && !view.FileDrag
+            : _activity == IslandActivity.Media && !HasModule && !_showModuleLinks && !_showSources && !view.FileDrag
                 ? GlassDensity.Media : GlassDensity.Expanded);
         int shadow = OverlayChrome.Margin(material);
         AllowDrop = Surface.AllowDrop = settings.Productivity.Shelf && settings.Productivity.ShelfDrop;
@@ -241,14 +253,14 @@ public partial class NotchWindow : OverlayWindow
         NavigationStrip.Visibility = LinkVisibility(view.Expanded && !view.FileDrag);
         if (!view.Expanded || view.FileDrag) _showModuleLinks = false;
         UpdateQuickNavigation(gaming, privacy);
-        ModuleLinks.IsEnabled = !(PhoneOpen && _phonePanel?.Pairing == true);
+        ModuleDirectory.IsEnabled = !(PhoneOpen && _phonePanel?.Pairing == true);
         PaintSelectedLink();
         PaintModuleMenu();
         var viewport = Viewport(layout.ExpandedWidth);
         double preferredHeight = !HasModule ? 391 + layout.CompactHeight - 48 : viewport.BodyHeight + layout.CompactHeight;
         Envelope.Width = Math.Max(viewport.Width, Surface.Width) + 2 * shadow;
         Envelope.Height = Math.Max(preferredHeight + NavigationHeight, Surface.Height) + 2 * shadow;
-        bool moduleVisible = HasModule && !view.FileDrag;
+        bool moduleVisible = HasModule && !view.FileDrag && !_showModuleLinks;
         ModuleHost.Visibility = LinkVisibility(moduleVisible);
         ModuleHost.Height = Math.Max(0, viewport.BodyHeight - 2 * layout.Surface.BorderWidth);
         if (!moduleVisible && !HasModule) ModuleHost.BeginAnimation(OpacityProperty, null);
@@ -261,7 +273,7 @@ public partial class NotchWindow : OverlayWindow
         NotchContent.Visibility = LinkVisibility(!view.FileDrag && !_showSources && !moduleVisible && !_showModuleLinks);
         Surface.Margin = new Thickness(shadow, shadow, shadow, 0);
         HeaderRow.Height = new GridLength(layout.CompactHeight - 2 * material.BorderWidth);
-        Details.Width = layout.ExpandedWidth - 38;
+        Details.Width = viewport.Width - 38;
         if (_showSources && !ReferenceEquals(_listedSources, sources)) PaintSources();
 
         _painting = true;
@@ -276,6 +288,7 @@ public partial class NotchWindow : OverlayWindow
             PaintSystem(volume, battery, brightness, bluetooth);
             PaintTimer(widgets);
             SetShape(motionChanged);
+            Envelope.Height = Math.Max(Envelope.Height, _shape.Height + 2 * shadow);
             RefreshClock();
             PaintTimeline();
         }
@@ -285,7 +298,7 @@ public partial class NotchWindow : OverlayWindow
         Present(display, Envelope.Width * ratio, Envelope.Height * ratio, OverlayEdge.Top, layout.EdgeGap);
         _chrome.PresentBackdrop();
         WatchDismiss(view.Expanded && !view.FileDrag);
-        bool liveProgress = view.Expanded && !view.FileDrag && !moduleVisible && !_showSources && view.Media is { Status: Playback.Playing, Timeline: not null };
+        bool liveProgress = _activity == IslandActivity.Media && view.Expanded && !view.FileDrag && !moduleVisible && !_showSources && view.Media is { Status: Playback.Playing, Timeline: not null };
         if (liveProgress && !_progress.IsEnabled) _progress.Start();
         else if (!liveProgress) _progress.Stop();
 
@@ -312,7 +325,12 @@ public partial class NotchWindow : OverlayWindow
             _ => media is null ? "IconClock" : "IconMusic"
         });
         HeaderTitle.Text = _view.FileDrag ? Ui.Text("Dateiablage") : notice is not null ? Ui.Text(notice.Label) : media is null ? "NexShell"
-            : titleInHeader ? media.Title ?? _sourceName(media) : _view.Expanded ? Ui.Text("Medien") : "NexShell";
+            : titleInHeader ? media.Title ?? _sourceName(media) : _view.Expanded && _activity == IslandActivity.Media ? Ui.Text("Medien") : "NexShell";
+        if (_view.Expanded && notice is null && !_view.FileDrag && _activity is IslandActivity.Gaming or IslandActivity.Focus)
+        {
+            HeaderTitle.Text = _activity == IslandActivity.Gaming ? "Gaming" : Ui.Text("Fokus");
+            InterfaceIcon.Set(HeaderGlyph, _activity == IslandActivity.Gaming ? "IconGame" : "IconFocus");
+        }
         if (_panel is not null && !_view.FileDrag && notice is null)
         {
             HeaderTitle.Text = Ui.Text(ProductivityPanel.NameOf(_panel.Module));
@@ -350,7 +368,8 @@ public partial class NotchWindow : OverlayWindow
         HeaderTitle.Visibility = HeaderValue.Visibility = LinkVisibility(!_gamingCompact);
         GamingValues.Visibility = LinkVisibility(_gamingCompact);
         HeaderTitle.ToolTip = HeaderTitle.Text;
-        HeaderValue.Text = _view.FileDrag ? "" : notice is null ? (media is null ? LocalTime() : PlaybackLabel(media.Status))
+        HeaderValue.Text = _view.FileDrag || _view.Expanded && notice is null && _activity == IslandActivity.Home && !HasModule
+            ? "" : notice is null ? (media is null ? LocalTime() : PlaybackLabel(media.Status))
             : notice.Kind == NotchNoticeKind.Volume ? Ui.Text(notice.Detail) : notice.Detail;
         ShelfBadge.Visibility = LinkVisibility(_view.ShelfCount > 0 && !_view.Expanded && notice is null);
         ShelfBadge.Text = Ui.Format("↥ {0}", _view.ShelfCount);
@@ -370,8 +389,8 @@ public partial class NotchWindow : OverlayWindow
     private void PaintMedia()
     {
         var media = _view.Media;
-        ClockPanel.Visibility = media is null ? Visibility.Visible : Visibility.Collapsed;
-        MediaPanel.Visibility = media is null ? Visibility.Collapsed : Visibility.Visible;
+        LeavePlayer.Visibility = LinkVisibility(_showPlayer);
+        AutomationProperties.SetName(LeavePlayer, Ui.Text("Zur Aktivität"));
         if (media is null)
             return;
         Cover(LargeCover, LargeGlyph, _cover);
@@ -468,10 +487,10 @@ public partial class NotchWindow : OverlayWindow
     {
         QuickLinks.Visibility = LinkVisibility(!_showModuleLinks && !HasModule);
         DetailLinks.Visibility = LinkVisibility(!_showModuleLinks && HasModule);
-        ModuleLinks.Visibility = LinkVisibility(_showModuleLinks);
+        ModuleDirectory.Visibility = LinkVisibility(_showModuleLinks);
         QuickMic.Visibility = LinkVisibility(_settings.IslandQuickMic && _settings.Privacy.Microphone);
-        QuickGaming.Visibility = LinkVisibility(_settings.IslandQuickGaming && gaming.Enabled && gaming.Options.Gaming);
-        QuickFocus.Visibility = LinkVisibility(_settings.IslandQuickFocus && _settings.Widgets.Shows(WidgetView.Focus));
+        QuickGaming.Visibility = LinkVisibility(_settings.IslandQuickGaming && gaming.Enabled && gaming.Options.Gaming && _activity != IslandActivity.Gaming);
+        QuickFocus.Visibility = LinkVisibility(_settings.IslandQuickFocus && _activity != IslandActivity.Focus);
         QuickNote.Visibility = LinkVisibility(_settings.IslandQuickNote && _settings.Productivity.Notes);
         QuickClipboard.Visibility = LinkVisibility(_settings.IslandQuickClipboard && _settings.Productivity.Clipboard);
         bool pairing = PhoneOpen && _phonePanel?.Pairing == true;
@@ -516,34 +535,54 @@ public partial class NotchWindow : OverlayWindow
     }
 
     private void QuickMicClicked(object sender, RoutedEventArgs e) => QuickMicrophone?.Invoke();
-    private void QuickGamingClicked(object sender, RoutedEventArgs e) => QuickGameMode?.Invoke();
-    private void QuickFocusClicked(object sender, RoutedEventArgs e) => QuickTimer?.Invoke();
+    private void QuickGamingClicked(object sender, RoutedEventArgs e)
+    {
+        KeepAfterNavigation();
+        _showPlayer = false;
+        QuickGameMode?.Invoke();
+    }
+
+    private void QuickFocusClicked(object sender, RoutedEventArgs e)
+    {
+        KeepAfterNavigation();
+        _showPlayer = false;
+        QuickTimer?.Invoke();
+    }
     private void QuickNoteClicked(object sender, RoutedEventArgs e) => QuickNewNote?.Invoke();
     private void MoreClicked(object sender, RoutedEventArgs e)
     {
         _showModuleLinks = !_showModuleLinks;
+        KeepAfterNavigation();
         ModuleLayoutChanged?.Invoke();
     }
     private void BackClicked(object sender, RoutedEventArgs e)
     {
-        _showModuleLinks = false;
         if (HasModule) RequestModuleClose();
-        else ModuleLayoutChanged?.Invoke();
+        else
+        {
+            _showModuleLinks = false;
+            KeepAfterNavigation();
+            ModuleLayoutChanged?.Invoke();
+        }
+    }
+
+    private void KeepAfterNavigation()
+    {
+        _return.Begin(NativeWindows.PointerPosition, Environment.TickCount64, (int)Theme.Motion(_settings, 195));
+        ResetDismissFocus();
     }
 
     private void SetShape(bool motionChanged)
     {
         var layout = _settings.Customization.Notch;
         var viewport = _view.FileDrag ? IslandLayout.For(null, layout.ExpandedWidth) : Viewport(layout.ExpandedWidth);
+        Details.Measure(new Size(Details.Width, double.PositiveInfinity));
         var next = (_view.Expanded ? viewport.Width : _view.Notice is not null ? Math.Min(layout.ExpandedWidth - 12, Math.Max(258, layout.CompactWidth + 42))
             : _gamingCompact ? Math.Min(layout.ExpandedWidth - 12, Math.Max(layout.CompactWidth, _privacyStatus ? 373 : 314))
             : _privacyStatus || _view.Media is not null && _settings.NotchCompactMedia ? Math.Min(layout.ExpandedWidth - 12, layout.CompactWidth + 74) : layout.CompactWidth,
-            !_view.Expanded ? layout.CompactHeight : layout.CompactHeight + (int)NavigationHeight + (_view.FileDrag ? 87 : HasModule ? viewport.BodyHeight : _showModuleLinks ? 8 : _showSources ? 229 : 1 + (_view.Media is null ? 76 : 157)
-              + (VolumePanel.Visibility == Visibility.Visible ? 40 : 0)
-              + (BrightnessPanel.Visibility == Visibility.Visible ? 36 : 0)
-              + (StatusPanel.Visibility == Visibility.Visible ? 29 : 0)
-              + (FocusMoment.Visibility == Visibility.Visible ? 48 : 0)
-              + 10), _view.Expanded);
+            !_view.Expanded ? layout.CompactHeight : layout.CompactHeight + (int)NavigationHeight + 10 +
+                (_view.FileDrag ? 87 : _showModuleLinks ? 8 : HasModule ? viewport.BodyHeight : _showSources ? 229 :
+                    (int)Math.Ceiling(Details.DesiredSize.Height)), _view.Expanded);
         if (_shape == next && !motionChanged)
             return;
 
@@ -591,13 +630,21 @@ public partial class NotchWindow : OverlayWindow
             return Module == ProductivityModule.Shelf && productivity.ShelfCount == 0 && !productivity.Editing
                 ? (size.Width, 148) : size;
         }
-        if (_widgetPanel is not { } panel) return IslandLayout.For(null, width);
+        if (_widgetPanel is not { } panel) return IslandLayout.For(null, _activity switch
+        {
+            IslandActivity.Gaming => Math.Max(width, 520),
+            IslandActivity.Focus => Math.Max(width, 478),
+            _ => width
+        });
         int widgetWidth = IslandLayout.WidgetWidth(panel.View, width);
         return (widgetWidth, panel.MeasuredHeight(widgetWidth));
     }
 
     internal void PaintGaming(GamingWorkspace work)
     {
+        if (_activity == IslandActivity.Gaming && _activitySummary is not null && ModeActivityHost.Visibility == Visibility.Visible &&
+            _activityWidgets is { } widgets && _activityProductivity is { } productivity)
+            _activitySummary.Paint(_activity, _modes?.Current, work, widgets, productivity, _view.Media, _sourceName);
         if (!_gamingCompact || !work.Active) return;
         var metrics = Enum.GetValues<GamingMetric>().Where(bit => work.Options.Compact.HasFlag(bit)).ToArray();
         if (GamingValues.Tag is not GamingMetric shown || shown != work.Options.Compact)
@@ -643,14 +690,11 @@ public partial class NotchWindow : OverlayWindow
     internal void PaintTimer(WidgetWorkspace widgets)
     {
         bool visible = widgets.TimerActive && !_view.FileDrag && !_view.Hidden;
-        bool showAction = _view.Expanded && QuickFocus.Visibility == Visibility.Visible &&
-            !HasModule && !_showModuleLinks && !_showSources;
         string remaining = visible ? WidgetPanel.Duration(widgets.TimerSeconds) : "";
-        var action = widgets.TimerRunning ? "Fokus pausieren" : widgets.TimerActive ? "Fortsetzen" : "Fokus starten oder fortsetzen";
-        SetQuick(QuickFocus, visible ? widgets.TimerRunning ? "IconPause" : "IconPlay" : "IconFocus",
-            visible && showAction ? remaining : "Fokus", widgets.TimerRunning, action);
-        FocusBadge.Visibility = LinkVisibility(visible && !_view.Expanded);
-        FocusMoment.Visibility = LinkVisibility(visible && !showAction && !HasModule && !_showModuleLinks && !_showSources && _view.Expanded);
+        SetQuick(QuickFocus, "IconFocus", "Fokus");
+        FocusBadge.Visibility = LinkVisibility(visible && !_view.Expanded && _view.Notice is null);
+        FocusMoment.Visibility = LinkVisibility(visible && _view.Expanded && _activity != IslandActivity.Focus &&
+            !HasModule && !_showModuleLinks && !_showSources && _activity != IslandActivity.Gaming);
         if (FocusMoment.Visibility == Visibility.Visible)
             FocusMomentLabel.Text = $"{Ui.Text(WidgetPanel.PhaseName(widgets.TimerPhase))}  ·  {remaining}";
         if (!visible) return;
@@ -743,10 +787,10 @@ public partial class NotchWindow : OverlayWindow
     private void PaintAtmosphere(bool focus)
     {
         _focusAtmosphere = focus;
-        bool show = _view.Expanded && (_view.Media is not null || focus && !_settings.Customization.Notch.BlackMaterial) && !_showSources && !_showModuleLinks &&
+        bool show = _view.Expanded && (_activity == IslandActivity.Media || focus && _activity == IslandActivity.Focus && !_settings.Customization.Notch.BlackMaterial) && !_showSources && !_showModuleLinks &&
             !HasModule && !_view.FileDrag && !SystemParameters.HighContrast;
         AlbumAtmosphere.Visibility = LinkVisibility(show);
-        bool showCover = show && _view.Media is not null;
+        bool showCover = show && _activity == IslandActivity.Media && _view.Media is not null;
         AlbumImages.Visibility = LinkVisibility(showCover);
         if (!showCover || _cover is not null || _decoding is null)
             SwapAlbumImage(showCover ? _cover : null);
@@ -889,7 +933,9 @@ public partial class NotchWindow : OverlayWindow
         }
         if (HasModule) DismissModule();
         _showSources = false;
-        _privacyPanel = new PrivacyPanel(work, RequestModuleClose);
+        _returnToLinks = _showModuleLinks;
+        _showModuleLinks = false;
+        _privacyPanel = new PrivacyPanel(work, () => RequestModuleClose());
         _privacyPanel.LayoutChanged += WidgetLayoutChanged;
         ModuleHost.Content = _privacyPanel;
         WidgetLayoutChanged();
@@ -908,7 +954,9 @@ public partial class NotchWindow : OverlayWindow
         if (HasModule) DismissModule();
         _showSources = false;
         _gamingWork = work;
-        _gamingPanel = new GamingPanel(work, RequestModuleClose);
+        _returnToLinks = _showModuleLinks;
+        _showModuleLinks = false;
+        _gamingPanel = new GamingPanel(work, () => RequestModuleClose());
         _gamingPanel.TextScale(_settings.Customization.TextPercent);
         _gamingPanel.LayoutChanged += WidgetLayoutChanged;
         ModuleHost.Content = _gamingPanel;
@@ -928,7 +976,9 @@ public partial class NotchWindow : OverlayWindow
         }
         if (_widgetPanel is not null || GamingOpen || PrivacyOpen) DismissModule();
         _showSources = false;
-        _phonePanel = new PhonePanel(work, productivity, RequestModuleClose, settings);
+        _returnToLinks = _showModuleLinks;
+        _showModuleLinks = false;
+        _phonePanel = new PhonePanel(work, productivity, () => RequestModuleClose(), settings);
         _phonePanel.LayoutChanged += WidgetLayoutChanged;
         ModuleHost.Content = _phonePanel;
         WidgetLayoutChanged();
@@ -936,10 +986,9 @@ public partial class NotchWindow : OverlayWindow
 
     private void HomeClicked(object sender, RoutedEventArgs e)
     {
-        _showModuleLinks = false;
-        if (HasModule) RequestModuleClose();
+        if (HasModule) { _returnToLinks = false; RequestModuleClose(); }
         else if (_showSources) { _showSources = false; ModuleLayoutChanged?.Invoke(); }
-        else ModuleLayoutChanged?.Invoke();
+        else BackClicked(sender, e);
     }
 
     private void WidgetsClicked(object sender, RoutedEventArgs e)
@@ -960,12 +1009,8 @@ public partial class NotchWindow : OverlayWindow
             WidgetView.Focus => FocusLink, _ => WidgetsLink
         } : PhoneOpen ? PhoneLink : GamingOpen ? GamingLink : PrivacyOpen ? PrivacyLink : HomeLink;
         if (ReferenceEquals(ModuleLinks.Tag, selected)) return;
-        _showModuleLinks = false;
-        ModuleLinks.Visibility = Visibility.Collapsed;
-        DetailLinks.Visibility = LinkVisibility(HasModule);
-        QuickLinks.Visibility = LinkVisibility(!HasModule);
         ModuleLinks.Tag = selected;
-        foreach (Button link in ModuleLinks.Children)
+        foreach (Button link in DirectoryButtons())
         {
             if (ReferenceEquals(link, selected))
             {
@@ -984,14 +1029,14 @@ public partial class NotchWindow : OverlayWindow
     {
         if (!_showModuleLinks)
         {
-            NavigationStrip.Height = 44;
+            NavigationStrip.Height = 48;
             return;
         }
-        int visible = 0;
-        foreach (Button button in ModuleLinks.Children)
+        SetQuick(HomeLink, "IconBack", "Zur Aktivität");
+        HomeLink.HorizontalAlignment = HorizontalAlignment.Left;
+        foreach (Button button in DirectoryButtons())
         {
             if (button.Visibility != Visibility.Visible) continue;
-            visible++;
             string label = AutomationProperties.GetName(button);
             if (button.Content is string glyph)
             {
@@ -1008,7 +1053,37 @@ public partial class NotchWindow : OverlayWindow
                 heading.Text = label;
             if (!Equals(button.ToolTip, label)) button.ToolTip = label;
         }
-        NavigationStrip.Height = 8 + 34 * Math.Max(1, (visible + 2) / 3);
+        PaintProfileLinks();
+        ModuleDirectory.Measure(new Size(Math.Max(220, Viewport(_settings.Customization.Notch.ExpandedWidth).Width - 38),
+            double.PositiveInfinity));
+        NavigationStrip.Height = ModuleDirectory.DesiredSize.Height + 4;
+    }
+
+    private IEnumerable<Button> DirectoryButtons() =>
+        ModuleLinks.Children.OfType<Panel>().SelectMany(group => group.Children.OfType<Button>()).Prepend(HomeLink);
+
+    private void PaintProfileLinks()
+    {
+        var profiles = _settings.Modes.Where(profile => profile.Id != ModeProfile.FocusId && profile.Id != ModeProfile.GamingId &&
+            _modes?.Available(profile.Kind) == true).Take(10).ToArray();
+        var existing = ProfileLinks.Children.OfType<Button>().ToArray();
+        if (existing.Select(button => (button.Tag, button.Content)).SequenceEqual(
+            profiles.Select(profile => ((object)profile.Id, (object)ModeWorkspace.Name(profile))))) return;
+        ProfileLinks.Children.Clear();
+        foreach (var profile in profiles)
+        {
+            var link = new Button { Content = ModeWorkspace.Name(profile), Tag = profile.Id, MaxWidth = 122, MinHeight = 32 };
+            link.SetResourceReference(StyleProperty, "TextAction");
+            link.Click += (_, _) =>
+            {
+                if (_modes is not { } modes) return;
+                _showModuleLinks = false;
+                KeepAfterNavigation();
+                _ = modes.Activate(profile.Id);
+                ModuleLayoutChanged?.Invoke();
+            };
+            ProfileLinks.Children.Add(link);
+        }
     }
 
     internal void ShowWidget(WidgetWorkspace work, ProductivityWorkspace productivity, WidgetView view, bool keyboard)
@@ -1025,7 +1100,9 @@ public partial class NotchWindow : OverlayWindow
         }
         if (_widgetPanel is null)
         {
-            _widgetPanel = new WidgetPanel(work, productivity, RequestModuleClose, () => SetKeyboardMode(true));
+            _returnToLinks = _showModuleLinks;
+            _showModuleLinks = false;
+            _widgetPanel = new WidgetPanel(work, productivity, () => RequestModuleClose(), () => SetKeyboardMode(true));
             _widgetPanel.ViewChanged += WidgetLayoutChanged;
             ModuleHost.Content = _widgetPanel;
         }
@@ -1045,12 +1122,13 @@ public partial class NotchWindow : OverlayWindow
 
     internal bool ShowModule(ProductivityWorkspace work, ProductivityModule target, bool create)
     {
+        if (_panel is null) _returnToLinks = _showModuleLinks;
         _showModuleLinks = false;
         if (_widgetPanel is not null || PhoneOpen || GamingOpen || PrivacyOpen) DismissModule();
         if (_panel is null)
         {
             _panel = new ProductivityPanel(work, () => SetKeyboardMode(true));
-            _panel.BackRequested += RequestModuleClose;
+            _panel.BackRequested += () => RequestModuleClose();
             _panel.ModuleChanged += () => ModuleLayoutChanged?.Invoke();
             ModuleHost.Content = _panel;
         }
@@ -1067,14 +1145,18 @@ public partial class NotchWindow : OverlayWindow
         if (_panel is { IsKeyboardFocusWithin: false } panel) panel.FocusEntry();
     }
 
-    internal void RequestModuleClose()
+    internal void RequestModuleClose(bool navigate = true)
     {
         if (_panel is { } panel) panel.RequestLeave(Close);
         else if (HasModule) Close();
 
         void Close()
         {
+            bool showLinks = navigate && _returnToLinks;
             DismissModule();
+            _showModuleLinks = showLinks;
+            if (navigate) KeepAfterNavigation();
+            else _return.Reset();
             ModuleClosed?.Invoke();
         }
     }
@@ -1247,6 +1329,7 @@ public partial class NotchWindow : OverlayWindow
 
     internal void Suspend()
     {
+        _return.Reset();
         DismissModule();
         _chrome.Dispose();
         _showSources = false;

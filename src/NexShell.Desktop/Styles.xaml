@@ -6,6 +6,10 @@
     <sys:Double x:Key="SecondaryTextSize">13</sys:Double>
     <sys:Double x:Key="SectionTitleSize">16</sys:Double>
     <sys:Double x:Key="PageTitleSize">34</sys:Double>
+    <sys:Double x:Key="SectionGap">16</sys:Double>
+    <Thickness x:Key="PanelInsets">20,12,20,10</Thickness>
+    <Thickness x:Key="InlineIconGap">0,0,10,0</Thickness>
+    <Thickness x:Key="SectionStart">0,16,0,6</Thickness>
     <CornerRadius x:Key="ControlRadius">13</CornerRadius>
     <CornerRadius x:Key="CapsuleRadius">22</CornerRadius>
     <CornerRadius x:Key="PanelRadius">19</CornerRadius>

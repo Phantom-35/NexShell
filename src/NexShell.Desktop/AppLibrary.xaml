@@ -3,7 +3,7 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:local="clr-namespace:NexShell.Desktop"
     FontFamily="{StaticResource InterfaceFont}" FontSize="13" Foreground="{DynamicResource Text}" UseLayoutRounding="True"
     HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch">
-    <Grid x:Name="LauncherLayout" Margin="8,2,8,1">
+    <Grid x:Name="LauncherLayout" Margin="{StaticResource PanelInsets}">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
@@ -33,7 +33,7 @@
                     <Path DockPanel.Dock="Left" Style="{StaticResource InterfaceGlyph}" Data="{StaticResource IconSearch}"
                           Stroke="{DynamicResource Muted}" Margin="3,0,12,0" />
                     <Grid>
-                        <TextBox x:Name="Query" MaxLength="120" FontSize="19" MinHeight="40" Padding="0,5" BorderThickness="0" Background="Transparent"
+                        <TextBox x:Name="Query" MaxLength="120" FontSize="18" MinHeight="46" Padding="0,8" BorderThickness="0" Background="Transparent"
                                  Foreground="{DynamicResource Text}" CaretBrush="{DynamicResource Accent}"
                                  AutomationProperties.Name="{DynamicResource Ui.SearchApps}" TextChanged="FilterChanged" PreviewKeyDown="SearchKey" />
                         <TextBlock Text="{DynamicResource Ui.SearchApps}" FontSize="19" VerticalAlignment="Center"
@@ -52,7 +52,7 @@
                     </Grid>
                 </DockPanel>
             </Border>
-            <StackPanel x:Name="PinnedSection" Margin="0,12,0,2" Visibility="Collapsed">
+            <StackPanel x:Name="PinnedSection" Margin="{StaticResource SectionStart}" Visibility="Collapsed">
                 <DockPanel>
                     <Button DockPanel.Dock="Right" x:Name="AllPins" Style="{StaticResource TextAction}" Click="AllPinsClicked" />
                     <TextBlock Text="{DynamicResource Ui.StartPinned}" FontWeight="SemiBold" FontSize="16" Margin="2,2,0,3" />
@@ -64,7 +64,7 @@
                     <ItemsControl.ItemTemplate>
                         <DataTemplate>
                             <Button Style="{StaticResource TextAction}" Click="SuggestionClicked" ToolTip="{Binding Name}"
-                                    AutomationProperties.Name="{Binding Name}" MinHeight="52" Padding="3,3"
+                                    AutomationProperties.Name="{Binding Name}" MinHeight="59" Padding="5,5"
                                     AllowDrop="True" PreviewMouseRightButtonUp="PinnedContext" PreviewKeyDown="PinnedKey"
                                     PreviewMouseLeftButtonDown="PinnedDown" PreviewMouseMove="PinnedMove"
                                     DragOver="PinnedDragOver" Drop="PinnedDrop">
@@ -81,7 +81,7 @@
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
             </StackPanel>
-            <StackPanel x:Name="SuggestionSection" Margin="0,9,0,4" Visibility="Collapsed">
+            <StackPanel x:Name="SuggestionSection" Margin="{StaticResource SectionStart}" Visibility="Collapsed">
                 <TextBlock x:Name="SuggestionTitle" FontSize="17" FontWeight="SemiBold" Margin="2,0,0,5" />
                 <ItemsControl x:Name="Suggestions">
                     <ItemsControl.ItemsPanel>
@@ -107,7 +107,7 @@
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
             </StackPanel>
-            <DockPanel Margin="0,7,0,4">
+            <DockPanel Margin="{StaticResource SectionStart}">
                 <WrapPanel DockPanel.Dock="Right" VerticalAlignment="Center">
                     <ToggleButton x:Name="RunningOnly" Style="{StaticResource TextFilter}" Content="{DynamicResource Ui.RunningAppsOnly}" Checked="FilterChanged" Unchecked="FilterChanged" />
                     <ToggleButton x:Name="PinnedOnly" Style="{StaticResource TextFilter}" Content="{DynamicResource Ui.PinnedAppsOnly}" Checked="FilterChanged" Unchecked="FilterChanged" />
@@ -151,7 +151,7 @@
         <ListBox Grid.Row="1" x:Name="Group" Visibility="Collapsed" Background="Transparent"
                  BorderThickness="0" DisplayMemberPath="Title" ItemContainerStyle="{StaticResource LauncherRow}"
                  PreviewKeyDown="GroupKey" MouseDoubleClick="GroupDoubleClick" />
-        <Border Grid.Row="2" Margin="0,4,0,0" BorderBrush="{DynamicResource Outline}" BorderThickness="0,1,0,0" Padding="0,5,0,0">
+        <Border Grid.Row="2" Margin="0,8,0,0" BorderBrush="{DynamicResource Outline}" BorderThickness="0,1,0,0" Padding="0,8,0,0">
             <DockPanel>
                 <Button x:Name="PowerButton" DockPanel.Dock="Right" Style="{StaticResource DockIconButton}" Width="40"
                         Click="PowerClicked" AutomationProperties.Name="{DynamicResource Ui.StartPower}" ToolTip="{DynamicResource Ui.StartPower}">

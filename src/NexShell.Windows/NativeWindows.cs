@@ -44,6 +44,8 @@ public static class NativeWindows
         (GetAsyncKeyState(2) & 0x8000) != 0 || (GetAsyncKeyState(4) & 0x8000) != 0;
     public static bool PointerOnWindow(nint window) =>
         GetCursorPos(out var point) && BelongsToWindow(WindowFromPoint(point), window);
+    public static (int X, int Y)? PointerPosition =>
+        GetCursorPos(out var point) ? (point.X, point.Y) : null;
     public static bool BelongsToWindow(nint candidate, nint window) =>
         candidate != 0 && window != 0 &&
         (candidate == window || GetAncestor(candidate, 2) == window || GetAncestor(candidate, 3) == window);

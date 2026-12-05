@@ -68,7 +68,7 @@ internal sealed class TaskbarSession(Action changed) : IDisposable
             _notice = result switch
             {
                 0 => null,
-                5 => "Der untere Bildschirmrand ist bereits reserviert. Windows-Auto-Hide kann ihn freigeben.",
+                5 => "Windows hat den unteren Bildschirmrand für die Übernahme nicht freigegeben.",
                 _ => "Taskleisten-Test beendet. Windows muss die Dock-Fläche ohne zusätzlichen Abstand freigeben."
             };
             if (result != 0) RecoverGuard();

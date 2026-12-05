@@ -86,6 +86,7 @@ public partial class DockWindow : OverlayWindow
     internal event Action<string>? Report;
     internal event Action? RestoreTaskbar;
     internal bool ReplacesTaskbar { get; set; }
+    internal PixelRect? TaskbarTarget { get; set; }
     internal nint OverlayHandle => new System.Windows.Interop.WindowInteropHelper(this).Handle;
     internal int TaskbarHeight
     {
@@ -302,9 +303,9 @@ public partial class DockWindow : OverlayWindow
         bool library = _libraryPanel is not null;
         bool utilities = _utilities is not null;
         InlinePanel.MaxWidth = Math.Min(library ? 652 : utilities ? 505 : 420, Math.Max(100, available - 16));
-        InlinePanel.MaxHeight = Math.Max(100, Math.Min(library ? 640 : utilities ? 460 : 320, _display.WorkArea.Height / (dpiScale * scale) - 115));
-        int width = library ? 636 : utilities ? 482 : _windowGroup is not null ? 340 : 0;
-        int height = library ? 610 : utilities ? 352 : _windowGroupData is { } group
+        InlinePanel.MaxHeight = Math.Max(100, Math.Min(library ? 680 : utilities ? 486 : 320, _display.WorkArea.Height / (dpiScale * scale) - 115));
+        int width = library ? 636 : utilities ? 502 : _windowGroup is not null ? 340 : 0;
+        int height = library ? 656 : utilities ? 424 : _windowGroupData is { } group
             ? 66 + 34 * Math.Max(1, group.Windows.Length) + (_windowActions ? 32 : 0) : 0;
         InlinePanel.Width = width > 0 ? Math.Min(width, InlinePanel.MaxWidth) : double.NaN;
         InlinePanel.Height = height > 0 ? Math.Min(height, InlinePanel.MaxHeight) : double.NaN;
@@ -317,7 +318,7 @@ public partial class DockWindow : OverlayWindow
         DockFrame.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
         var size = DockFrame.DesiredSize;
         var placement = _display;
-        if (ReplacesTaskbar && NativeWindows.MonitorBounds(OverlayHandle) is { Height: > 0 } bounds)
+        if (ReplacesTaskbar && TaskbarTarget is { Height: > 0 } bounds)
         {
             var work = placement.WorkArea;
             placement = placement with { WorkArea = work with { Height = bounds.Y + bounds.Height - work.Y } };

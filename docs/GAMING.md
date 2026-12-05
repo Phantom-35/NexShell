@@ -6,6 +6,8 @@ aliases:
 
 # Gaming und Performance · Phase 8
 
+0.13.0 fügt Arbeitsprofile mit expliziten Startaktionen hinzu. Vollbilderkennung bleibt passiv und reagiert stabiler auf kurze Fokuswechsel. Die erweiterte Gaming-Aktivität nutzt echte Messwerte und vorhandene Performance-Quellen. [Profile und Prüfgrenzen](PRODUCT_ACCEPTANCE_0.13.0.md)
+
 Stand 2026-12-02. Die lokale Vorschau 0.8.0 ergänzt passives Monitoring innerhalb der vorhandenen Dynamic Island. Kompaktmodus, Detailansicht, Verlauf, Anwendungsauswahl und Messsitzung verwenden denselben WPF-Host. Das Dock und seine Magnification behalten die bisherige Darstellung und Fensterverwaltung.
 
 ## Bedienung

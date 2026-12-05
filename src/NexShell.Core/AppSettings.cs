@@ -5,7 +5,7 @@ public enum AccentTone { Jade, Blue, Lilac, Coral, Amber, Neutral }
 
 public sealed record AppSettings
 {
-    public const int CurrentVersion = 12;
+    public const int CurrentVersion = 13;
     public const int MinScale = 80;
     public const int MaxScale = 140;
     public const int MaxPins = 32;
@@ -47,6 +47,7 @@ public sealed record AppSettings
     public Customization Customization { get; init; } = new();
     public PrivacyOptions Privacy { get; init; } = new();
     public GamingOptions Gaming { get; init; } = new();
+    public ModeProfile[] Modes { get; init; } = ModeProfile.Defaults();
     public PhoneOptions Phone { get; init; } = new();
     public WidgetOptions Widgets { get; init; } = new();
     public ProductivitySettings Productivity { get; init; } = new();
@@ -80,6 +81,7 @@ public sealed record AppSettings
         Customization = (Customization ?? new()).Normalize(),
         Privacy = (Privacy ?? new()).Normalize(),
         Gaming = (Gaming ?? new()).Normalize(),
+        Modes = ModeProfile.NormalizeAll(Modes),
         Phone = (Phone ?? new()).Normalize(),
         Widgets = (Widgets ?? new()).Normalize(),
         Productivity = (Productivity ?? new()).Normalize(),

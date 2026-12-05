@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.13.0 · Adaptive Island und Arbeitsprofile · Beta
+
+- Die experimentelle Taskleisten-Übernahme bereitet den Windows-Bildschirmrand vor und stellt die ursprüngliche Einstellung beim Rückbau wieder her.
+- Die Dynamic Island hält absichtliche Rücknavigation offen und zeigt aktuelle Aktivitäten über den Schnellaktionen.
+- Konfigurierbare Gaming- und Fokusprofile unterstützen lokale App-Starts, Aufgaben, Timer sowie gezielte Spotify-Aktionen.
+- Startmenü, Systemdetails und Produktivitätsansichten erhalten gemeinsame Abstände und größere Interaktionsziele.
+
 ## 0.12.2 · Experimenteller Taskleisten-Ersatz und Fokus · Beta
 
 - Begrenzter Taskleisten-Test mit Arbeitsflächenreservierung und unabhängiger Wiederherstellung.

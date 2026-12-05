@@ -44,6 +44,7 @@ public sealed record BatteryStatus(int? Percent, bool? PluggedIn, bool Charging,
 }
 
 public enum NotchNoticeKind { Clipboard = -1, Performance, Microphone, Bluetooth, Power, Shelf, Focus, Reminder, Phone, Volume, LowBattery, CriticalBattery }
+public enum IslandActivity { Home, Media, Focus, Gaming }
 public sealed record NotchNotice(NotchNoticeKind Kind, string Label, string Detail, long Occurred, long Expires);
 public sealed record NotchPresentation(bool Expanded, bool Hidden, MediaItem? Media, NotchNotice? Notice, bool FileDrag = false, int ShelfCount = 0);
 
@@ -105,6 +106,10 @@ public sealed class NotchState
 
     public void Clear(NotchNoticeKind kind) => _notices.Remove(kind);
     public void ClearNotices() => _notices.Clear();
+
+    public static IslandActivity Activity(ModeKind? profile, bool game, Playback? playback, bool requestedMedia) =>
+        requestedMedia && playback is not null ? IslandActivity.Media : profile == ModeKind.Focus ? IslandActivity.Focus :
+        game || profile == ModeKind.Gaming ? IslandActivity.Gaming : playback == Playback.Playing ? IslandActivity.Media : IslandActivity.Home;
 
     public NotchPresentation Present(long now, bool showMediaAutomatically)
     {

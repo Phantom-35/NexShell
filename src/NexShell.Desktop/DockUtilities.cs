@@ -24,7 +24,7 @@ internal sealed class DockUtilities : UserControl, IDisposable
     private readonly double _motion;
     private readonly DockPanel _frame = new() { LastChildFill = true };
     private readonly StackPanel _content = new();
-    private readonly TextBlock _title = new() { FontSize = 17, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center };
+    private readonly TextBlock _title = new() { FontSize = 20, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center };
     private readonly TextBlock _notice = new() { FontSize = 11, TextWrapping = TextWrapping.Wrap, Visibility = Visibility.Collapsed };
     private readonly CancellationTokenSource _lifetime = new();
     private readonly DispatcherTimer _brightnessDelay = new() { Interval = TimeSpan.FromMilliseconds(225) };
@@ -54,7 +54,8 @@ internal sealed class DockUtilities : UserControl, IDisposable
         ForegroundResource(_notice, "Muted");
         ForegroundResource(_title, "Text");
 
-        var header = new DockPanel { Margin = new Thickness(0, 0, 0, 8) };
+        _frame.SetResourceReference(MarginProperty, "PanelInsets");
+        var header = new DockPanel { Margin = new Thickness(0, 0, 0, 12) };
         _back = Icon("Zurück", "IconBack", () => Show(Page.Home), 31);
         DockPanel.SetDock(_back, Dock.Left);
         header.Children.Add(_back);
@@ -396,19 +397,16 @@ internal sealed class DockUtilities : UserControl, IDisposable
         void RenderDevices()
         {
             devices.Children.Clear();
-            Heading(devices, "Verbundene Geräte");
+            Heading(devices, "Meine Geräte");
             foreach (var item in connected.Take(24))
                 devices.Children.Add(Row(item.Name, Ui.Text("Verbunden"), BluetoothIcon(item.Kind)));
-            if (connected.Length == 0) Line(devices,
-                ready ? "Keine verbundenen Bluetooth-Geräte erkannt" : connectedFailed
-                    ? "Bluetooth-Status nicht verfügbar" : "Bluetooth-Status wird geladen …");
 
-            Heading(devices, "Gekoppelte Geräte");
             var others = paired.Where(item => !connected.Any(current => StringComparer.OrdinalIgnoreCase.Equals(current.Key, item.Key))).Take(24).ToArray();
             foreach (var item in others)
                 devices.Children.Add(Row(item.Name, Ui.Text(ready ? "Gekoppelt" : "Verbindung unbekannt"), BluetoothIcon(item.Kind)));
-            if (others.Length == 0) Line(devices, !pairedLoaded ? "Bluetooth-Status wird geladen …" :
-                pairedFailed ? "Bluetooth-Status nicht verfügbar" : "Keine weiteren gekoppelten Geräte");
+            if (connected.Length == 0 && others.Length == 0)
+                Line(devices, !pairedLoaded ? "Bluetooth-Status wird geladen …" :
+                    pairedFailed || connectedFailed ? "Bluetooth-Status nicht verfügbar" : "Keine weiteren gekoppelten Geräte");
         }
     }
 
@@ -678,16 +676,16 @@ internal sealed class DockUtilities : UserControl, IDisposable
 
     private static Border Divider()
     {
-        var line = new Border { Height = 1, Margin = new Thickness(0, 4, 0, 5) };
+        var line = new Border { Height = 1, Margin = new Thickness(0, 8, 0, 8) };
         line.SetResourceReference(Border.BackgroundProperty, "Outline");
         return line;
     }
 
     private static DockPanel Row(string title, string details, string icon)
     {
-        var row = new DockPanel { MinHeight = 37, Margin = new Thickness(0, 2, 0, 2) };
+        var row = new DockPanel { MinHeight = details.Length == 0 ? 42 : 48, Margin = new Thickness(0, 2, 0, 2) };
         var glyph = InterfaceIcon.Create(icon, 17);
-        glyph.Margin = new Thickness(4, 0, 9, 0);
+        glyph.SetResourceReference(MarginProperty, "InlineIconGap");
         glyph.SetResourceReference(System.Windows.Shapes.Path.StrokeProperty, "Accent");
         DockPanel.SetDock(glyph, Dock.Left);
         row.Children.Add(glyph);
@@ -712,8 +710,8 @@ internal sealed class DockUtilities : UserControl, IDisposable
 
     private static void Heading(Panel panel, string title)
     {
-        var text = new TextBlock { Text = Ui.Text(title), FontSize = 12, FontWeight = FontWeights.SemiBold,
-            Margin = new Thickness(4, 8, 4, 3) };
+        var text = new TextBlock { Text = Ui.Text(title), FontSize = 13, FontWeight = FontWeights.SemiBold };
+        text.SetResourceReference(MarginProperty, "SectionStart");
         ForegroundResource(text, "Text");
         panel.Children.Add(text);
     }

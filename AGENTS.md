@@ -9,6 +9,8 @@
 
 ## Verbindliche Oberflächenregeln
 
+- **Island First und Dock Second.** Priorisiere die Information und gib ihr Platz. Normale Rücknavigation hält die Island über den Größenübergang offen. Ein Modus liefert nachvollziehbare Bedienfunktionen und nimmt temporäre Änderungen bei seinem Ende zurück. Taskleistenänderungen brauchen einen unabhängigen Rückweg. Build-Erfolg und visuelle Produktabnahme bleiben getrennte Nachweise. [Abnahme 0.13.0](docs/PRODUCT_ACCEPTANCE_0.13.0.md)
+
 - Gewöhnliche Mausklicks behalten funktionalen Fokus und erzeugen keine dauerhafte Fokuskontur. Zeige Tastaturfokus separat von Hover, Pressed und aktiver Auswahl. Experimenteller Taskleisten-Ersatz beginnt mit automatischem Rückbau und bleibt auf den Zielmonitor begrenzt. [Abnahme 0.12.2](docs/PRODUCT_ACCEPTANCE_0.12.2.md)
 
 - Halte den gewählten Hell-/Dunkel-Kontrast auch in der Glas-Hülle ein. Bestätigt aktive Controls im Control Center verwenden den Windows-Akzent mit lesbarer Kontrastfarbe. Kleine Start-Aktionen öffnen ein verankertes Flyout in derselben Hülle. App-Startanimationen folgen beobachteten Fenstern, Fehlern und einem endlichen Timeout. [Abnahme 0.12.1](docs/PRODUCT_ACCEPTANCE_0.12.1.md)

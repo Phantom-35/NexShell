@@ -1,5 +1,7 @@
 # NexShell Control Center
 
+0.13.0 verwendet gemeinsame Panel-Innenabstände, größere Detailzeilen und eine Bluetooth-Geräteliste mit bestätigten Statusangaben. Hauptkacheln und Windows-Übergaben behalten ihre bisherige Bedienung. [Produktabnahme](PRODUCT_ACCEPTANCE_0.13.0.md)
+
 0.12.1 hält die gewählte Kontrastpolarität für Überschriften, sekundäre Texte, Icons und Regler. Bestätigte eingeschaltete Funkkacheln nutzen den vom System gemeldeten Akzent. [Theme-Prüfungen](PRODUCT_ACCEPTANCE_0.12.1.md#lesbarkeit-und-material)
 
 0.11.0 ersetzt den nahezu deckenden Panelgrund durch adaptives Glas und verwendet transparente Kacheln. Textaktionen bleiben bei Hover in ihrer Größe stabil. Detailseiten wechseln per kurzer Überblendung. [Produktabnahme](PRODUCT_ACCEPTANCE_0.11.0.md)

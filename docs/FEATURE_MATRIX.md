@@ -1,5 +1,7 @@
 # Feature-Matrix
 
+0.13.0 ergänzt konfigurierbare Fokus- und Gaming-Profile, adaptive Aktivitäten, geschützte Rücknavigation und die eigenständige Vorbereitung eines reversiblen Taskleisten-Tests. Spotify-Wiedergabe setzt eine geeignete lokale Mediensitzung voraus. [Abnahme und offene Nachweise](PRODUCT_ACCEPTANCE_0.13.0.md)
+
 0.12.2 integriert den begrenzten Taskleisten-Test mit AppBar und Rückbau für einen geeigneten Dock-Monitor. Der fokussierende Mausklick erzeugt in gemeinsamen Templates keine Tastaturkontur. [Prüfstatus](PRODUCT_ACCEPTANCE_0.12.2.md)
 
 0.12.1 ergänzt verankerte Menü-Flyouts, Fenster-beobachtete App-Startanimation, eindeutige Fokus-Anzeige und Windows-Akzent im Control Center. Live-Glass-Host beim ersten Layout geprüft. AppBar und Sichtbarkeitswiederherstellung bleiben getrennte Laborfunktionen. [Abnahme](PRODUCT_ACCEPTANCE_0.12.1.md)

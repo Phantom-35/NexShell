@@ -1,6 +1,7 @@
 namespace NexShell.Core;
 
 public enum TaskbarMode { Coexist, WindowsAutoHide }
+public enum TaskbarResponse { Observe, RehideOnce, Restore }
 
 public static class TaskbarIntegration
 {
@@ -11,6 +12,11 @@ public static class TaskbarIntegration
     public static PixelRect ReserveBottom(PixelRect shellOffer, int requestedHeight) =>
         new(shellOffer.X, shellOffer.Y + shellOffer.Height - Math.Clamp(requestedHeight, 0, shellOffer.Height),
             shellOffer.Width, Math.Clamp(requestedHeight, 0, shellOffer.Height));
+
+    public static TaskbarResponse ReviewMismatch(long milliseconds, bool reservationGood, bool canRehide) =>
+        milliseconds < 550 ? TaskbarResponse.Observe :
+        reservationGood && canRehide ? TaskbarResponse.RehideOnce :
+        milliseconds < 1250 ? TaskbarResponse.Observe : TaskbarResponse.Restore;
 
     // Keep an explicit Windows reveal strip even when the Dock itself can reveal
     // from the edge and its normal spacing is configured to zero.

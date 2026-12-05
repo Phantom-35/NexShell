@@ -19,7 +19,10 @@ internal sealed class GamingWorkspace(Dispatcher dispatcher, Action<GamingOption
     private PerformanceSession? _session;
     private int? _sessionTarget;
     private string? _sessionAdapter;
-    private bool _visible, _manual, _autoPaused, _island, _disposed, _suspended;
+    private bool _visible, _manual, _island, _disposed, _suspended;
+    private ModeKind? _profileMode;
+    private readonly GamingAutoGate _auto = new();
+    private DispatcherTimer? _autoTick;
     private (bool Active, GamingPlacement Placement) _activity;
     private int _pid, _interval = 1000;
     private GameTarget? _target;
@@ -28,7 +31,8 @@ internal sealed class GamingWorkspace(Dispatcher dispatcher, Action<GamingOption
     public event Action<string>? Warning;
     public GamingOptions Options { get; private set; } = new();
     public bool Enabled => _island && (Options.Gaming || Options.Monitor);
-    public bool Active => Enabled && !_suspended && Options.IsGaming(_manual, _autoPaused ? null : _target);
+    public bool Active => Enabled && !_suspended && Options.Gaming && _profileMode != ModeKind.Focus &&
+        (_manual || _profileMode == ModeKind.Gaming || _auto.Active is not null);
     public bool Measuring => _session is not null;
     public HardwareSample? Latest { get; private set; }
     public GpuSample? Gpu => Latest is { } sample ? HardwareSample.ChooseGpu(sample.Gpus, _sessionAdapter ?? Options.Adapter) : null;
@@ -39,6 +43,8 @@ internal sealed class GamingWorkspace(Dispatcher dispatcher, Action<GamingOption
     private FpsProvider? _lastFpsSource;
     private int _fpsPreference;
     public GameTarget? Target => _target;
+    internal GameTarget? ObservedGame => _target is { } target && (target.Fullscreen ||
+        Options.Preferred.Contains(target.Name, StringComparer.OrdinalIgnoreCase)) ? target : null;
     public SessionSummary? Summary { get; private set; }
     public GamingPoint[] History => _history.Read();
     public string CaptureLabel => Rtss is not null ? "RTSS · Zeitfenster und letzter Frame"
@@ -62,10 +68,12 @@ internal sealed class GamingWorkspace(Dispatcher dispatcher, Action<GamingOption
             Rtss = null;
             _history.Clear();
         }
+        if (Options.Auto != options.Auto || !Options.Preferred.SequenceEqual(options.Preferred, StringComparer.OrdinalIgnoreCase))
+            _auto.Reset();
         Options = options;
         Volatile.Write(ref _fpsPreference, (int)options.FpsSource);
         _island = island;
-        if (!Options.Gaming) _manual = _autoPaused = false;
+        if (!Options.Gaming) _manual = false;
         if (!Enabled) { StopSession(); _visible = false; Latest = null; Rtss = null; _history.Clear(); }
         Reconcile();
     }
@@ -76,7 +84,6 @@ internal sealed class GamingWorkspace(Dispatcher dispatcher, Action<GamingOption
         if (_target?.Pid != target?.Pid)
         {
             StopSession();
-            _autoPaused = false;
             Frames = new(null, []);
             Rtss = null;
             _history.Clear();
@@ -89,8 +96,16 @@ internal sealed class GamingWorkspace(Dispatcher dispatcher, Action<GamingOption
     public void ToggleGaming()
     {
         if (!Enabled || !Options.Gaming) return;
-        _autoPaused = Active;
+        if (Active) _auto.Dismiss(_target?.Pid);
         _manual = !Active;
+        Reconcile();
+    }
+
+    public void UseProfile(ModeKind? mode, bool suppressCurrentAutoGame = false)
+    {
+        if (_profileMode == mode && !suppressCurrentAutoGame) return;
+        if (suppressCurrentAutoGame) _auto.Dismiss(_target?.Pid);
+        _profileMode = mode;
         Reconcile();
     }
 
@@ -148,6 +163,7 @@ internal sealed class GamingWorkspace(Dispatcher dispatcher, Action<GamingOption
     private void Reconcile()
     {
         if (_disposed) return;
+        UpdateAuto();
         bool active = Active, sample = Enabled && !_suspended && (_visible || active || Measuring);
         if (!sample) Rtss = null;
         Volatile.Write(ref _interval, _visible || Measuring ? Math.Min(Options.IntervalMilliseconds, 1500) : Options.IntervalMilliseconds);
@@ -185,6 +201,28 @@ internal sealed class GamingWorkspace(Dispatcher dispatcher, Action<GamingOption
         }
         Changed?.Invoke();
     }
+
+    private void UpdateAuto()
+    {
+        _autoTick?.Stop();
+        if (!Enabled || _suspended || !Options.Gaming || Options.Auto == GamingAuto.Off || _profileMode is not null)
+        {
+            _auto.Reset(keepDismissal: true);
+            return;
+        }
+        long now = Environment.TickCount64;
+        _auto.Observe(Options.IsGaming(false, _target) ? _target?.Pid : null, now);
+        if (_auto.NextChange is not long next) return;
+        if (_autoTick is null)
+        {
+            _autoTick = new DispatcherTimer(DispatcherPriority.Background, dispatcher);
+            _autoTick.Tick += RecheckAuto;
+        }
+        _autoTick.Interval = TimeSpan.FromMilliseconds(Math.Max(1, next - now));
+        _autoTick.Start();
+    }
+
+    private void RecheckAuto(object? sender, EventArgs e) => Reconcile();
 
     private async Task OpenCapture((int Pid, string Path) next, Task previous)
     {
@@ -253,6 +291,12 @@ internal sealed class GamingWorkspace(Dispatcher dispatcher, Action<GamingOption
     {
         if (_disposed) return;
         _disposed = true;
+        if (_autoTick is { } timer)
+        {
+            timer.Stop();
+            timer.Tick -= RecheckAuto;
+            _autoTick = null;
+        }
         StopSession();
         _sampling?.Cancel();
         _sampling = null;

@@ -219,6 +219,8 @@ public partial class SettingsWindow
             TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 7, 0, 0) };
         _trialStatus.SetResourceReference(StyleProperty, "SecondaryText");
         taskbar.Children.Add(_trialStatus);
+        var trialHelp = FieldLabel(taskbar, "Der Test kann Windows-Auto-Hide vorübergehend für alle Monitore einschalten. Das Dock ersetzt die Taskleiste nur auf seinem Bildschirm.");
+        trialHelp.TextWrapping = TextWrapping.Wrap;
         _trialStart = ActionButton(taskbar, "NexShell als Taskleisten-Ersatz testen (experimentell)", () => TaskbarTrial?.Invoke());
         _trialKeep = ActionButton(taskbar, "Für diese Sitzung beibehalten", () => TaskbarKeep?.Invoke());
         ActionButton(taskbar, "Windows-Taskleiste wiederherstellen", () => TaskbarRestore?.Invoke());

@@ -1,5 +1,7 @@
 # Performance-Audit
 
+0.13.0 begrenzt die neue visuelle Gaming-Kurve auf 45 vorhandene GPU-Stichproben. App-Aktionen laufen nur bei Profilstart. Automatische Erkennung verwendet das bestehende Vordergrundsignal und einen kurzen, bedarfsgesteuerten Timer. Die eigene Leistung sowie die bisherigen GPU- und Langzeitspeicherfragen brauchen weiterhin zusammenhängende Messläufe. [Abnahmegrenzen](PRODUCT_ACCEPTANCE_0.13.0.md)
+
 ## 0.12.0 · Nachprüfung mit 90 Wechseln
 
 Am 4. Dezember 2026 lief auf Windows 11 Home Build 26300 und RTX 4060 ein eigener Desktop-Testprozess mit echten NexShell-Overlays. Ein Zyklus erweitert und verkleinert die Island animiert, öffnet den Launcher mit dessen bestehendem Klickpfad und schließt ihn wieder. `--desktop-glass-soak` zählt eigene native Materialfenster und prüft, dass der Launcher denselben HWND wiederverwendet. Bei geschlossenem Launcher ist nur dieser Layer verborgen. Das Deaktivieren des Docks und Schließen der Island gibt alle nativen Materialfenster frei.

@@ -7,7 +7,7 @@
     <UserControl.Resources>
         <ItemsPanelTemplate x:Key="ShelfItems"><WrapPanel /></ItemsPanelTemplate>
     </UserControl.Resources>
-    <Grid Margin="16,8,16,13">
+    <Grid Margin="{StaticResource PanelInsets}">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" /><RowDefinition Height="*" /><RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
@@ -46,7 +46,7 @@
                          VirtualizingPanel.VirtualizationMode="Recycling" ScrollViewer.CanContentScroll="True">
                     <ListBox.ItemTemplate>
                         <DataTemplate>
-                            <Grid MinHeight="32">
+                            <Grid MinHeight="38">
                                 <Grid.Style>
                                     <Style TargetType="Grid">
                                         <Style.Triggers>

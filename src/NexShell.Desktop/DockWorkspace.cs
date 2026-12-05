@@ -20,6 +20,7 @@ internal sealed class DockWorkspace(string profile, OutputAudio outputAudio, Act
     private bool _focusHidden;
     private bool _replacementPending;
     private bool _replacingTaskbar;
+    private PixelRect? _taskbarTarget;
     public event Action? TaskbarRestoreRequested;
 
     internal (nint Handle, int Height) PrepareTaskbarTrial()
@@ -27,6 +28,7 @@ internal sealed class DockWorkspace(string profile, OutputAudio outputAudio, Act
         if (!_settings.ShowDock || _display is null) return default;
         _replacementPending = true;
         Render();
+        _taskbarTarget = _window is { OverlayHandle: not 0 } window ? NativeWindows.MonitorBounds(window.OverlayHandle) : null;
         return (_window?.OverlayHandle ?? 0, _window?.TaskbarHeight ?? 0);
     }
 
@@ -34,6 +36,7 @@ internal sealed class DockWorkspace(string profile, OutputAudio outputAudio, Act
     {
         if ((_replacementPending, _replacingTaskbar) == (pending, active)) return;
         (_replacementPending, _replacingTaskbar) = (pending, active);
+        if (!pending) _taskbarTarget = null;
         if (display is not null) _display = display;
         Render();
     }
@@ -234,6 +237,7 @@ internal sealed class DockWorkspace(string profile, OutputAudio outputAudio, Act
             var presentation = _library is not null && !_settings.ShowDock ? _settings with { ShowDock = true } : _settings;
             if (_replacementPending || _replacingTaskbar) presentation = presentation with { DockAutoHide = false };
             _window.ReplacesTaskbar = _replacingTaskbar;
+            _window.TaskbarTarget = _taskbarTarget;
             try { _window.Update(display, presentation, entries, _animate, hide, Icons, reloadIcons); }
             catch (System.ComponentModel.Win32Exception ex)
             {
@@ -352,13 +356,33 @@ internal sealed class DockWorkspace(string profile, OutputAudio outputAudio, Act
     }
 
     public async Task Launch(string key)
+        => _ = await LaunchCore(key);
+
+    public async Task<(string Name, ModeActionResult Result)> LaunchFromProfile(string key, CancellationToken token)
+    {
+        if (!_loaded && !_loading) await LoadCatalog();
+        token.ThrowIfCancellationRequested();
+        var app = Catalog.FirstOrDefault(value => StringComparer.OrdinalIgnoreCase.Equals(value.Key, key));
+        bool existingPin = _settings.Pins.Contains(key, StringComparer.OrdinalIgnoreCase);
+        string title = app?.Name ?? DockModel.Label(key);
+        if (_disposed || app is null && (!existingPin || !AppSettings.IsExecutablePath(key)))
+            return (title, ModeActionResult.Unavailable);
+        if (_tracker is not null) ReadWindows();
+        if (_window?.IsLaunching(key) == true || _windows.Any(window =>
+            window.AppId is { } id && StringComparer.OrdinalIgnoreCase.Equals(DockModel.CatalogKey(id), key) ||
+            window.Executable is { } path && StringComparer.OrdinalIgnoreCase.Equals(path, app?.Executable ?? key)))
+            return (title, ModeActionResult.AlreadyOpen);
+        return (title, await LaunchCore(key) ? ModeActionResult.Requested : ModeActionResult.Failed);
+    }
+
+    private async Task<bool> LaunchCore(string key)
     {
         if (_disposed || _window?.IsLaunching(key) == true)
-            return;
+            return false;
         if (DockModel.IsCatalogKey(key) && !Catalog.Any(app => StringComparer.OrdinalIgnoreCase.Equals(app.Key, key)))
         {
             ActionFailed("Diese App ist im aktuellen Windows-Katalog nicht verfügbar.", null);
-            return;
+            return false;
         }
         try
         {
@@ -371,11 +395,16 @@ internal sealed class DockWorkspace(string profile, OutputAudio outputAudio, Act
                 ReadWindows();
                 Render();
             }
+            return true;
         }
-        catch (Exception ex) when (!_disposed)
+        catch (Exception ex)
         {
-            _window?.FinishLaunch(key);
-            ActionFailed("Die ausgewählte App konnte nicht gestartet werden.", ex);
+            if (!_disposed)
+            {
+                _window?.FinishLaunch(key);
+                ActionFailed("Die ausgewählte App konnte nicht gestartet werden.", ex);
+            }
+            return false;
         }
     }
 

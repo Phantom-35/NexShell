@@ -1,5 +1,7 @@
 # Roadmap
 
+0.13.0 erprobt die reversible Taskleisten-Übernahme und liefert gemeinsame Arbeitsprofile. Die vollständige Crash- und Monitor-Matrix, praktische Spotify- und Phone-Connect-Abnahmen sowie weitere projektweite visuelle Nachweise bleiben offen. [Umfang](PRODUCT_ACCEPTANCE_0.13.0.md)
+
 0.12.2 integriert den experimentellen Taskleisten-Ersatz für einen freigegebenen Monitorrand. Der lokale Test belegt AppBar und Timer-Rückbau. Die getrennte Crash-, Multi-Monitor-Ziel- und Vollbildabnahme bleibt offen. [Nachweise](PRODUCT_ACCEPTANCE_0.12.2.md)
 
 0.12.1 prüft sofort verfügbare native Materialfenster und überarbeitet Start, Fokus sowie Dock-App-Start. Die Taskleistenprobe erhält einen zweiten Rückweg über ein Sitzungsjournal. VM-Abnahme und dauerhafte Dock-Arbeitsflächenreservierung bleiben eigene Freigabepunkte. [Abnahme](PRODUCT_ACCEPTANCE_0.12.1.md) · [Testmatrix](TASKBAR_RECOVERY_LAB.md)

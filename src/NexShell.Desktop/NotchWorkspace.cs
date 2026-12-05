@@ -31,6 +31,7 @@ internal sealed class NotchWorkspace : IDisposable
     private Display? _dockDisplay;
     private PixelRect? _fullscreen;
     private InstalledApp[] _catalog = [];
+    internal ModeWorkspace? Modes { get; set; }
     private NotchWindow? _window;
     private MediaSessions? _media;
     private OutputAudio.Lease? _audio;
@@ -71,6 +72,7 @@ internal sealed class NotchWorkspace : IDisposable
         _phone.Changed += PhoneChanged;
         _phone.RequestArrived += PhoneRequest;
         _widgets.TimerChanged += OnTimerChanged;
+        _widgets.DataChanged += OnWidgetData;
         _widgets.Finished += OnFocusFinished;
         _productivity.Changed += OnProductivityChanged;
         _productivity.ClipboardCaptured += OnClipboardCaptured;
@@ -173,8 +175,8 @@ internal sealed class NotchWorkspace : IDisposable
         window.PowerChanged += ReadBattery;
         window.ProductivityRequested += module => OpenProductivity(module, keyboard: false);
         window.QuickMicrophone += _privacy.ToggleMic;
-        window.QuickGameMode += _gaming.ToggleGaming;
-        window.QuickTimer += _widgets.Toggle;
+        window.QuickGameMode += () => Modes?.Toggle(ModeKind.Gaming);
+        window.QuickTimer += () => Modes?.Toggle(ModeKind.Focus);
         window.QuickNewNote += () => OpenProductivity(ProductivityModule.Notes, create: true);
         window.PhoneRequested += OpenPhone;
         window.GamingRequested += OpenGaming;
@@ -201,6 +203,11 @@ internal sealed class NotchWorkspace : IDisposable
 
     private void OnProductivityChanged(ProductivityModule module)
     {
+        if (module == ProductivityModule.Tasks)
+        {
+            if (_state.Expanded) Render();
+            return;
+        }
         if (module != ProductivityModule.Shelf) return;
         _state.ShelfCount = _settings.Productivity.Shelf ? _productivity.Shelf.Length : 0;
         Render();
@@ -243,6 +250,7 @@ internal sealed class NotchWorkspace : IDisposable
     }
 
     private void GamingValues() => _window?.PaintGaming(_gaming);
+    private void OnWidgetData() { if (_state.Expanded) Render(); }
 
     private void GamingWarning(string label)
     {
@@ -312,8 +320,8 @@ internal sealed class NotchWorkspace : IDisposable
 
     private void OnTimerChanged()
     {
-        bool quiet = _widgets.InFocus && _widgets.Options.QuietFocus;
-        if (_timerActive == _widgets.TimerActive && _state.QuietFocus == quiet && _focusRunning == _widgets.InFocus) _window?.PaintTimer(_widgets);
+        bool quiet = Modes?.Quiet == true || _widgets.InFocus && _widgets.Options.QuietFocus;
+        if (_timerActive == _widgets.TimerActive && _state.QuietFocus == quiet && _focusRunning == _widgets.InFocus && Modes?.Current is null) _window?.PaintTimer(_widgets);
         else
         {
             _timerActive = _widgets.TimerActive;
@@ -628,7 +636,7 @@ internal sealed class NotchWorkspace : IDisposable
             return;
         if (_window?.HasModule == true)
         {
-            _window.RequestModuleClose();
+            _window.RequestModuleClose(navigate: false);
             return;
         }
         _pinned = !_pinned;
@@ -680,6 +688,26 @@ internal sealed class NotchWorkspace : IDisposable
     }
 
     public void Use(MediaAction action) => _ = SendMedia(_state.Selected?.Id, action, 0);
+
+    internal async Task<ModeActionResult> ResumeSpotify(CancellationToken token)
+    {
+        // A newly opened desktop player may publish its SMTC session asynchronously.
+        for (int attempt = 0; attempt < 8; attempt++)
+        {
+            token.ThrowIfCancellationRequested();
+            if (_media is not { } service) return ModeActionResult.Unavailable;
+            var matches = _state.Sessions.Where(item => ModeProfile.IsSpotifySource(item.SourceId)).ToArray();
+            if (matches.Length > 1) return ModeActionResult.Unavailable;
+            if (matches.SingleOrDefault() is { } item)
+            {
+                if (item.Status == Playback.Playing) return ModeActionResult.AlreadyOpen;
+                if (!item.Controls.HasFlag(MediaControls.Play)) return ModeActionResult.Unavailable;
+                return await service.SendAsync(item.Id, MediaAction.Play, 0) ? ModeActionResult.Requested : ModeActionResult.Failed;
+            }
+            await Task.Delay(350, token);
+        }
+        return ModeActionResult.Unavailable;
+    }
 
     private async Task SendMedia(long? id, MediaAction action, double elapsed)
     {
@@ -745,9 +773,9 @@ internal sealed class NotchWorkspace : IDisposable
             return;
 
         long now = Environment.TickCount64;
-        _state.QuietFocus = _widgets.InFocus && _widgets.Options.QuietFocus;
+        _state.QuietFocus = Modes?.Quiet == true || _widgets.InFocus && _widgets.Options.QuietFocus;
         _state.Expanded = IslandLayout.IsExpanded(_hovered, _pinned, _window.HasModule,
-            _settings.NotchOpenOnHover);
+            _settings.NotchOpenOnHover, _window.Returning);
         var presentation = _state.Present(now, _settings.NotchAutomaticMedia);
         if (!_settings.Customization.Notch.ShowIdle && !presentation.Hidden && !presentation.Expanded
             && presentation.Media is null && presentation.Notice is null && presentation.ShelfCount == 0 && !_widgets.TimerActive && !_phoneActive && !_gaming.Active && !_privacy.StatusVisible)
@@ -761,7 +789,7 @@ internal sealed class NotchWorkspace : IDisposable
             bool dockSharesDisplay = dockControls && _dockDisplay?.Id == _display.Id;
             _window.Update(_display, _settings, _animate, presentation, _state.Sessions, SourceName,
                 dockControls ? null : _volume, dockControls ? null : _battery,
-                dockSharesDisplay ? null : _brightness, dockControls ? null : _devices, _gaming, _privacy, _widgets);
+                dockSharesDisplay ? null : _brightness, dockControls ? null : _devices, _gaming, _privacy, _widgets, _productivity, Modes);
             _window.PaintPhone(_phone);
         }
         catch (System.ComponentModel.Win32Exception ex)
@@ -775,6 +803,8 @@ internal sealed class NotchWorkspace : IDisposable
             _expiry.Start();
         }
     }
+
+    internal void PresentMode() => Render();
 
     private string SourceName(MediaItem item)
     {
@@ -796,6 +826,7 @@ internal sealed class NotchWorkspace : IDisposable
         _phone.RequestArrived -= PhoneRequest;
         _widgets.TimerChanged -= OnTimerChanged;
         _widgets.Finished -= OnFocusFinished;
+        _widgets.DataChanged -= OnWidgetData;
         _window?.DismissModule();
         _productivity.Changed -= OnProductivityChanged;
         _productivity.ClipboardCaptured -= OnClipboardCaptured;

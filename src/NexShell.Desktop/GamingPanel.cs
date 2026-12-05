@@ -193,7 +193,7 @@ internal sealed class GamingPanel : UserControl, IDisposable
 
     public void Dispose() => _work.Changed -= Refresh;
 
-    private sealed class Plot : FrameworkElement
+    internal sealed class Plot : FrameworkElement
     {
         private double?[] _values = [];
         private double _max;

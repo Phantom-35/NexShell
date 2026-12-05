@@ -93,6 +93,7 @@ internal static partial class DesktopPreviewProbe
         using var gaming = new GamingWorkspace(island.Dispatcher, _ => { });
         using var privacy = new PrivacyWorkspace(island.Dispatcher, profile);
         using var widgets = new WidgetWorkspace(profile, _ => { }, (_, _) => { });
+        using var productivity = new ProductivityWorkspace(profile, (_, _) => { });
         var launcher = new AppLibrary(_ => false, _ => false);
         var settings = new AppSettings();
         var frames = new List<double>();
@@ -149,7 +150,7 @@ internal static partial class DesktopPreviewProbe
         }
 
         void PresentIsland(bool expanded) => island.Update(display, settings, true, new NotchPresentation(expanded, false, null, null),
-            [], _ => "", null, null, null, null, gaming, privacy, widgets);
+            [], _ => "", null, null, null, null, gaming, privacy, widgets, productivity, null);
 
         async Task MeasureTransition(bool expanded)
         {

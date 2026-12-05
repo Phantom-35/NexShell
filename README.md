@@ -1,5 +1,7 @@
 # NexShell
 
+0.13.0 bringt eine adaptive Island, Arbeitsprofile für Fokus und Gaming sowie eine stabilere experimentelle Taskleisten-Übernahme. Das vorhandene Windows-Desktop- und Glasmaterial bleibt die gemeinsame Oberfläche. [Produktabnahme](docs/PRODUCT_ACCEPTANCE_0.13.0.md)
+
 0.12.1 verbessert die Lesbarkeit im Control Center und bereitet Live-Glas für Dock-Panels vor. Das Startmenü erhält kompakte Flyouts, der Dock-App-Start eine fenstergebundene Animation und der Fokus-Timer eine eindeutige Anzeige. [Produktabnahme](docs/PRODUCT_ACCEPTANCE_0.12.1.md)
 
 0.12.0 Beta 1 zeichnet sichtbare Fenster hinter Island, Dock, NexShell Start und Control Center mit Windows Composition live weich. Live-Fenstervorschau, iPhone Black und Windows-Auto-Hide-Abstimmung sind weiterhin verfügbar. Der experimentelle vollständige Taskleisten-Ersatz befindet sich im Labor. [Produktabnahme](docs/PRODUCT_ACCEPTANCE_0.12.0.md)

@@ -6,6 +6,8 @@ aliases:
 
 # Integrated Widgets · Phase 6
 
+Seit 0.13.0 integriert die Standardansicht vorhandene Wetter- und Kalenderdaten. Das Arbeitsprofil kann einen optionalen Timer starten und eine offene Aufgabe hervorheben. Der bestehende eigenständige Timer und seine Persistenz bleiben zugänglich. [Adaptive Island](PRODUCT_ACCEPTANCE_0.13.0.md)
+
 0.10.6 erweitert die Fokusphase um weniger NexShell-Hinweise und optionales vorübergehendes Ausblenden des Docks. Pausen und Ende stellen die temporäre Dock-Sichtbarkeit wieder her. [Bedienung und Fokus](UX_REFINEMENT_0.10.6.md)
 
 Seit 0.10.5 kann die Schnellaktion den Fokus-Timer starten, pausieren oder fortsetzen. Die Weltuhr misst ihren Inhalt bis zur Obergrenze und stellt Zeiten in einer eigenen Spalte dar. [Interaktion](INTERACTION_STABILITY.md)
