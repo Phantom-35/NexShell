@@ -29,6 +29,8 @@ Automatisierte Modelltests und WPF-Prüfungen belegen Größenwechsel, Profile, 
 
 Die aktuelle Island bestand den Mauspfad Standard → Module → Notizen → Module → Standard. Ein tatsächliches Verlassen klappte die Hülle wieder ein. Gaming zeigte reale GPU- und VRAM-Werte, während fehlende FPS als Strich erschienen. Der Wechsel Gaming → Fokus → Standard bestand. Aus dem selbständig startbaren Release-Payload öffnete ein eigenes Gaming-Profil den Windows-Rechner und erkannte ihn beim zweiten Start als bereits geöffnet. Ein Fokusprofil ohne Timer zeigte die zugeordnete neutrale Testaufgabe. Standard, Gaming, Fokus und die geprüften Dock-Ansichten wurden lokal betrachtet. Screenshots mit realen Gerätenamen oder Desktop-Hintergründen bleiben lokal.
 
+Nach Veröffentlichung bestanden zusätzlich echte DWM-Fenstervorschauen, Bewegung zwischen zwei 96-DPI-Monitoren, Live-Blur, iPhone Black, Tastatur-/Mausfokus und ein Durchlauf über 90 animierte Island- und Launcher-Wechsel. Nach 30 Sekunden Ruhe lag der Testprozess bei 182,3 MiB Working Set und 154,3 MiB Private Bytes. Die nativen Materialfenster wurden beim Schließen freigegeben. [Desktop-Regression und Messreihe](PERFORMANCE_AUDIT.md#0130--desktop-regression)
+
 ## Veröffentlichung
 
 `0.13.0-beta.1` referenziert `73053bd`. Release-Build und Windows-CI bestanden mit 0 Fehlern, 0 Warnungen, 88 Core-Prüfungen und beiden WPF-Prüfgruppen. Das getrennte Installer-Upgrade von 0.12.2 prüfte den Setup-Mutex, den anschließenden Neustart sowie bytegenau erhaltene Einstellungen.
@@ -40,4 +42,11 @@ In der regulär installierten 0.12.2 bot **Allgemein → Updates** nach Einschal
 - Windows hält im experimentellen Ersatzmodus einen Aufklappstreifen vor. Absichtliches Anfahren dieses Streifens und dauerhaftes Aufklappen können einen Rückbau auslösen. Mehrere Zielmonitore, gemischte DPI, Start- und Vorschauverhalten mit mehreren realen App-Starts sowie die Crash-, Explorer-Neustart- und Standby-Matrix sind separat abzunehmen.
 - Spotify wurde als lokale Quelle und anhand seiner exakten bekannten App-Identitäten integriert. Authentifizierte Wiedergabe, Playlist-Start und Discord mit vorhandener Sitzung sind keine praktisch bestätigten End-to-End-Fälle.
 - Der visuelle Vergleich umfasst den Standardzustand, das Modulverzeichnis, die Notiznavigation, Gaming, Fokus, Start und Bluetooth. Ein vollständiger manueller Audit von Phone Connect, OBS, sämtlichen Widgets, allen Auflösungen und hohen Textskalierungen bleibt offen. Der Ergebnisbericht ist keine vollständige Produktfreigabe.
-- Keine neuen Langzeit-, GPU- oder Spielmesswerte. Historische Speichergrenzen sind im [Performance-Audit](PERFORMANCE_AUDIT.md) dokumentiert.
+
+| Prüfbereich | Verbleibender Nachweis |
+| --- | --- |
+| Taskleiste und Dock | Länger bestätigte Sitzung, Rollback nach Guard-Absturz oder Explorer-Wechsel, zweiter Zielmonitor, gemischte DPI, maximierte Anwendungen und App-Starts während der Übernahme in einem gemeinsamen Lauf. Das Dock behält die dokumentierte Vollbildregel. |
+| Profilkonfiguration und Apps | Mehrere klassische und paketierte Programme in einer Sitzung, portable Pins, fehlende App, Fehlermeldung im laufenden Produkt, reale Authentifizierung und Spotify-Playlist-Aktion. Änderungen an einem Profil werden beim nächsten Profilstart wirksam. |
+| Automatik | Alt-Tab-Hysterese und expliziter Stopp sind im Modell geprüft. Vollbildspiel mit realen PresentMon-/RTSS-Daten und verschiedenen Grafikmodi bleibt offen. Profile starten nur manuell. |
+| Design und Barrierefreiheit | Vollständiger Durchlauf aller Control-Center-Seiten, leerer und gefüllter Produktivitäts- und Widget-Ansichten, Einrichtungsdialog, Streaming, Phone Connect und erhöhte Windows-Textskalierung. |
+| Laufzeit | Langzeit- und native Heap-Nachweise, DWM-/GPU-Zeit sowie Spielperformance unter Last bleiben offen. [Performance-Audit](PERFORMANCE_AUDIT.md) |

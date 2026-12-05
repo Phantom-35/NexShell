@@ -4,6 +4,7 @@ using System.Windows.Controls;
 using System.Windows.Interop;
 using System.Windows.Media;
 using NexShell.Desktop;
+using NexShell.Windows;
 
 internal static partial class DesktopPreviewProbe
 {
@@ -26,13 +27,19 @@ internal static partial class DesktopPreviewProbe
             await Task.Delay(180);
             if (WindowFromPoint(PointAt(power)) != new WindowInteropHelper(window).Handle)
                 throw new InvalidOperationException("Neutral focus fixture is covered.");
-            query.Focus();
+            var search = PointAt(query);
+            _ = SetCursorPos(search.X, search.Y);
+            mouse_event(0x0002, 0, 0, 0, 0);
+            mouse_event(0x0004, 0, 0, 0, 0);
+            await Until(() => window.IsActive && query.IsKeyboardFocused &&
+                NativeWindows.ForegroundWindow == new WindowInteropHelper(window).Handle,
+                "The focus fixture did not receive foreground and search focus.");
             FocusCue.Current.ShowForKeyboard(false);
-            keybd_event(0x10, 0, 0, 0);
-            keybd_event(0x09, 0, 0, 0);
-            keybd_event(0x09, 0, 2, 0);
-            keybd_event(0x10, 0, 2, 0);
-            await Until(() => FocusCue.Current.Keyboard && !query.IsKeyboardFocused, "Tab was not classed as keyboard navigation.");
+            KeyboardInput[] keys = [KeyStroke(0x10, 0), KeyStroke(0x09, 0), KeyStroke(0x09, 2), KeyStroke(0x10, 2)];
+            if (SendInput((uint)keys.Length, keys, Marshal.SizeOf<KeyboardInput>()) != keys.Length)
+                throw new InvalidOperationException($"Windows rejected the keyboard probe ({Marshal.GetLastPInvokeError()}).");
+            await Until(() => FocusCue.Current.Keyboard && !query.IsKeyboardFocused,
+                "Tab did not move focus with the keyboard cue enabled.");
             power.Focus();
             await Until(() => power.IsKeyboardFocused && Ring(), "Keyboard focus did not produce the themed focus outline.");
 
@@ -62,5 +69,16 @@ internal static partial class DesktopPreviewProbe
         }
     });
 
-    [DllImport("user32.dll")] private static extern void keybd_event(byte key, byte scan, uint flags, nuint extra);
+    [StructLayout(LayoutKind.Explicit, Size = 40)]
+    private struct KeyboardInput
+    {
+        [FieldOffset(0)] public uint Type;
+        [FieldOffset(8)] public ushort VirtualKey;
+        [FieldOffset(12)] public uint Flags;
+    }
+
+    private static KeyboardInput KeyStroke(ushort key, uint flags) => new() { Type = 1, VirtualKey = key, Flags = flags };
+
+    [DllImport("user32.dll", SetLastError = true)]
+    private static extern uint SendInput(uint count, KeyboardInput[] events, int size);
 }

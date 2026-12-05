@@ -2,6 +2,20 @@
 
 0.13.0 begrenzt die neue visuelle Gaming-Kurve auf 45 vorhandene GPU-Stichproben. App-Aktionen laufen nur bei Profilstart. Automatische Erkennung verwendet das bestehende Vordergrundsignal und einen kurzen, bedarfsgesteuerten Timer. Die eigene Leistung sowie die bisherigen GPU- und Langzeitspeicherfragen brauchen weiterhin zusammenhängende Messläufe. [Abnahmegrenzen](PRODUCT_ACCEPTANCE_0.13.0.md)
 
+## 0.13.0 · Desktop-Regression
+
+Der getrennte Desktop-Test wechselte 90-mal zwischen kompakter und erweiterter Island und öffnete und schloss jeweils den Launcher. Die native Glasfläche des Launchers wurde wiederverwendet. Beim Stoppen wurden alle im Test erzeugten Materialfenster freigegeben.
+
+| Stichprobe | Working Set | Private Bytes | Managed belegt | GDI / USER |
+| --- | ---: | ---: | ---: | ---: |
+| Warm | 147,5 MiB | 131,8 MiB | 13,8 MiB | 44 / 60 |
+| Nach 30 Wechseln | 186,0 MiB | 153,5 MiB | 13,2 MiB | 44 / 61 |
+| Nach 60 Wechseln | 187,0 MiB | 182,0 MiB | 6,9 MiB | 44 / 61 |
+| Nach 90 Wechseln | 182,4 MiB | 154,5 MiB | 16,2 MiB | 44 / 62 |
+| Nach weiteren 30 s Ruhe | 182,3 MiB | 154,3 MiB | 18,1 MiB | 44 / 60 |
+
+Die WPF-Callbackintervalle lagen bei 13,5 ms im Median und 27,0 ms am 95. Perzentil bei 2.478 Messpunkten. Die Stichprobe erfasst den Testprozess mit animierten Windows-Overlays. Dauerlast, native Heap-Ursachen, DWM-Kosten und Spiel-FPS bleiben offen.
+
 ## 0.12.0 · Nachprüfung mit 90 Wechseln
 
 Am 4. Dezember 2026 lief auf Windows 11 Home Build 26300 und RTX 4060 ein eigener Desktop-Testprozess mit echten NexShell-Overlays. Ein Zyklus erweitert und verkleinert die Island animiert, öffnet den Launcher mit dessen bestehendem Klickpfad und schließt ihn wieder. `--desktop-glass-soak` zählt eigene native Materialfenster und prüft, dass der Launcher denselben HWND wiederverwendet. Bei geschlossenem Launcher ist nur dieser Layer verborgen. Das Deaktivieren des Docks und Schließen der Island gibt alle nativen Materialfenster frei.

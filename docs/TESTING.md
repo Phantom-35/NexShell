@@ -6,6 +6,8 @@ Die getrennte Desktop-Prüfung umfasst den Rückweg **Standard → Module → No
 
 88 Core-Prüfungen, beide WPF-Prüfgruppen und Windows-CI bestanden. Der lokale Pakettest bestätigte die Installation von 0.12.2 auf 0.13.0 mit Neustart und Datenerhalt. Der alte Update-Code nahm den veröffentlichten Download mit passender Signatur an. [Paketabnahme](PRODUCT_ACCEPTANCE_0.13.0.md#veröffentlichung)
 
+Die nachgelagerte Desktop-Regression bestand für Live-Glass, Auflösung und Position auf zwei Monitoren mit 96 DPI, echte native Vorschauen, App-Start und die Freigabe nach 90 Animationen. Das Tastatur-Fixture erhielt beim ersten Durchlauf keine Tastenereignisse. Nach einem echten Klick in die Suche und verifiziertem Windows-Vordergrund bestanden Tab-Navigation und Mausklick-Fokus. [Messwerte](PERFORMANCE_AUDIT.md#0130--desktop-regression)
+
 ## 0.12.2 · Taskleisten-Test und Fokus
 
 `--desktop-focus` führt echtes Tab und einen Mausklick im neutralen Launcher-Fenster aus. Der zeitbegrenzte Taskleisten-Test aus dem regulären Settings Center umfasste Blockade bei festem Rand, vorübergehende 84-Pixel-Reservierung, 4-Pixel-Dock-Abstand, Journal, nach 25 Sekunden freigegebenen Arbeitsbereich und Wiederherstellung der ursprünglichen Windows-Einstellung. [Testprotokoll](PRODUCT_ACCEPTANCE_0.12.2.md)
