@@ -27,6 +27,14 @@ Windows 11 x64, zwei Monitore, getrennte Einstellungen. In 0.12.2 war der Versuc
 
 Automatisierte Modelltests und WPF-Prüfungen belegen Größenwechsel, Profile, die Auswahl einer laufenden Aktivität und die sichere Behandlung von Konfiguration. Aktuelle praktisch ausgeführte Nachweise und Grenzen stehen in [TESTING](TESTING.md).
 
+Die aktuelle Island bestand den Mauspfad Standard → Module → Notizen → Module → Standard. Ein tatsächliches Verlassen klappte die Hülle wieder ein. Gaming zeigte reale GPU- und VRAM-Werte, während fehlende FPS als Strich erschienen. Der Wechsel Gaming → Fokus → Standard bestand. Aus dem selbständig startbaren Release-Payload öffnete ein eigenes Gaming-Profil den Windows-Rechner und erkannte ihn beim zweiten Start als bereits geöffnet. Ein Fokusprofil ohne Timer zeigte die zugeordnete neutrale Testaufgabe. Standard, Gaming, Fokus und die geprüften Dock-Ansichten wurden lokal betrachtet. Screenshots mit realen Gerätenamen oder Desktop-Hintergründen bleiben lokal.
+
+## Veröffentlichung
+
+`0.13.0-beta.1` referenziert `73053bd`. Release-Build und Windows-CI bestanden mit 0 Fehlern, 0 Warnungen, 88 Core-Prüfungen und beiden WPF-Prüfgruppen. Das getrennte Installer-Upgrade von 0.12.2 prüfte den Setup-Mutex, den anschließenden Neustart sowie bytegenau erhaltene Einstellungen.
+
+In der regulär installierten 0.12.2 bot **Allgemein → Updates** nach Einschalten der Vorabversionen **Herunterladen und installieren** an. Der Update-Code von 0.12.2 prüfte die veröffentlichte RSA-PSS-Signatur und verifizierte den vollständigen 66.508.143-Byte-Download gegen die Paket-SHA-256. Der stabile Kanal bleibt bei 0.10.5. [Release](https://github.com/Phantom-35/NexShell/releases/tag/0.13.0-beta.1) · [Windows-CI](https://github.com/Phantom-35/NexShell/actions/runs/47513422283)
+
 ## Offene Abnahme
 
 - Windows hält im experimentellen Ersatzmodus einen Aufklappstreifen vor. Absichtliches Anfahren dieses Streifens und dauerhaftes Aufklappen können einen Rückbau auslösen. Mehrere Zielmonitore, gemischte DPI, Start- und Vorschauverhalten mit mehreren realen App-Starts sowie die Crash-, Explorer-Neustart- und Standby-Matrix sind separat abzunehmen.
