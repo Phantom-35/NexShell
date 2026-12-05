@@ -1,6 +1,6 @@
 # Projektstatus
 
-**5. Dezember 2026 · 0.14.0.** Sieben Settings-Seiten, themenbezogene Details und zweisprachige Direktsuche. Eigenes Windows-App-Symbol und große Uhr in der kompakten Island. Der Desktop-Test deckt Rücknavigation mit unbewegtem Zeiger, tatsächliches Verlassen und Außenklick ab. [Prüfbericht](PRODUCT_ACCEPTANCE_0.14.0.md)
+**5. Dezember 2026 · 0.14.0 Beta 1.** Aus `16a881a` veröffentlicht. Sieben Settings-Seiten, zweisprachige Direktsuche, eigenes Windows-App-Symbol und große kompakte Island-Uhr. Praktischer Navigationstest, 88 Kernprüfungen, drei WPF-Prüfgruppen und Windows-CI bestanden. Das getrennte Upgrade von 0.13.0 behielt Einstellungen und Arbeitsprofil bei. Der produktive Updater bietet die Beta an und bestätigt den signierten Download. Stable bleibt 0.10.5. [Release](https://github.com/Phantom-35/NexShell/releases/tag/0.14.0-beta.1) · [Prüfbericht](PRODUCT_ACCEPTANCE_0.14.0.md)
 
 **5. Dezember 2026 · 0.13.0 Beta 1.** Paket aus `73053bd` veröffentlicht. Praktischer Dock-Hover, Positionsstabilität und Rückbau auf zwei Monitoren geprüft. Rücknavigation, Gaming, Fokus, ein eigener Profilstart und eine aufgabenbezogene Fokussitzung bestanden am Desktop. 88 Core-Prüfungen, beide WPF-Prüfgruppen, Build, CI und getrenntes Upgrade bestanden. 0.12.2 findet das Update und verifiziert den veröffentlichten Download. Stable bleibt 0.10.5. Vollständiger visueller Audit, Spotify- und Crash-Abnahme bleiben offen. [Release](https://github.com/Phantom-35/NexShell/releases/tag/0.13.0-beta.1) · [Produktabnahme](PRODUCT_ACCEPTANCE_0.13.0.md)
 
