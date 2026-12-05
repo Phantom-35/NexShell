@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.14.0 · Settings Center, App-Symbol und Island · Beta
+
+- Sieben Settings-Seiten mit kontextbezogenen Details, visuellen Vorschauen und zweisprachiger Direktsuche.
+- Eigenes NexShell-Symbol für EXE, Settings, Tray und Installer.
+- Große Uhr links in der kompakten Island. Rücknavigation berücksichtigt Zeiger und Fokus separat.
+
 ## 0.13.0 · Adaptive Island und Arbeitsprofile · Beta
 
 - Die experimentelle Taskleisten-Übernahme bereitet den Windows-Bildschirmrand vor und stellt die ursprüngliche Einstellung beim Rückbau wieder her.

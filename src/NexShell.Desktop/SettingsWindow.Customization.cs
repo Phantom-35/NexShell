@@ -37,7 +37,6 @@ public partial class SettingsWindow
     private bool _startupValue;
     private int _languageRevision = -1;
     private int _textPercent;
-    private string[]? _searchLabels;
 
     internal event Action<bool>? EditShortcut;
     internal event Action? RetryShortcuts;
@@ -58,7 +57,6 @@ public partial class SettingsWindow
             (AccentTone.Neutral, "Neutral"), (AccentTone.Jade, "Jade"), (AccentTone.Blue, "Blau"), (AccentTone.Lilac, "Flieder"),
             (AccentTone.Coral, "Koralle"), (AccentTone.Amber, "Bernstein"));
         _displays = null;
-        _searchLabels = null;
         ApplySettingsSearch();
     }
 
@@ -78,6 +76,7 @@ public partial class SettingsWindow
         BuildProfiles();
         BuildGeneral();
         BuildProductivity();
+        BuildOverview();
     }
 
     private void UpdateCustomization(AppSettings settings, IReadOnlyList<Display> displays)
@@ -129,16 +128,22 @@ public partial class SettingsWindow
     {
         var root = Host(QuickDesignHost);
         var pane = Card(root, "Erscheinungsbilder");
-        var chooser = ChoiceBox("Erscheinungsbilder");
-        chooser.ItemsSource = Choices((ProfilePreset.Standard, "Standard"), (ProfilePreset.Glass, "Lichtbrechendes Glas"),
-            (ProfilePreset.Light, "Hell"), (ProfilePreset.Midnight, "Midnight"), (ProfilePreset.Compact, "Compact"));
-        chooser.SelectedIndex = 0;
-        pane.Children.Add(chooser);
-        ActionButton(pane, "Preset anwenden", () =>
+        var choices = new WrapPanel { Margin = new Thickness(0, 7, 0, 0) };
+        pane.Children.Add(choices);
+        foreach (var choice in Choices((ProfilePreset.Standard, "Standard"), (ProfilePreset.Glass, "Liquid Glass"),
+            (ProfilePreset.Light, "Hell"), (ProfilePreset.Midnight, "Midnight"), (ProfilePreset.Compact, "Compact")))
         {
-            if (chooser.SelectedItem is Choice<ProfilePreset> selection)
-                Submit(Customization.ApplyPreset(_value, selection.Value));
-        });
+            var sample = Customization.ApplyPreset(new AppSettings(), choice.Value);
+            var label = new StackPanel();
+            var pill = new Border { Width = 70 * sample.NotchScale / 100d, Height = 23,
+                CornerRadius = new CornerRadius(10), Margin = new Thickness(4) };
+            new OverlayChrome().Apply(pill, sample.Customization.Notch.EffectiveSurface, GlassDensity.Compact);
+            label.Children.Add(pill);
+            label.Children.Add(new TextBlock { Text = choice.Label, TextAlignment = TextAlignment.Center });
+            var button = LinkButton(choice.Label, label, () => Submit(Customization.ApplyPreset(_value, choice.Value)));
+            button.Margin = new Thickness(0, 0, 7, 5);
+            choices.Children.Add(button);
+        }
     }
 
     private void BuildAppearance()
@@ -515,6 +520,17 @@ public partial class SettingsWindow
         Pick(language, "Oberflächensprache", Choices((UiLanguage.System, "Windows übernehmen"), (UiLanguage.German, "Deutsch"), (UiLanguage.English, "Englisch")),
             s => s.Customization.Language, (s, v) => WithVisual(s, s.Customization with { Language = v }));
         BuildRelease(root);
+        var about = Card(root, "Über NexShell");
+        var signature = new DockPanel { Margin = new Thickness(0, 9, 0, 3) };
+        var emblem = new Image { Source = Brand.WindowIcon(), Width = 42, Height = 42, Margin = new Thickness(0, 0, 12, 0) };
+        DockPanel.SetDock(emblem, Dock.Left);
+        signature.Children.Add(emblem);
+        signature.Children.Add(new TextBlock
+        {
+            Text = $"NexShell {typeof(App).Assembly.GetName().Version?.ToString(3)}\nPhanDev Studios",
+            VerticalAlignment = VerticalAlignment.Center
+        });
+        about.Children.Add(signature);
         var diagnostics = Disclosure(language, "Diagnose");
         var info = new TextBlock { Margin = new Thickness(0, 12, 0, 5) };
         info.SetResourceReference(StyleProperty, "SecondaryText");
@@ -534,66 +550,7 @@ public partial class SettingsWindow
 
     private void Search_Settings(object sender, RoutedEventArgs e) => ApplySettingsSearch();
 
-    private void ApplySettingsSearch()
-    {
-        if (Navigation is null || NoPage is null)
-            return;
-        string query = SettingsSearch.Text.Trim();
-        string[] keywords =
-        [
-            "Übersicht", "Dynamic Island Notch Medien Lautstärke Bluetooth Helligkeit Hover", "Smart Dock Pins Reihenfolge Uhr Vollbild",
-            "Darstellung Farbe Akzent Animation Barrierefreiheit", "Bildschirme Monitor Anzeige", "Tastenkürzel Shortcut Hotkey",
-            "Profile Presets Import Export", "Allgemein Autostart Diagnose Sprache Version", "Produktivität Dateiablage Zwischenablage Notizen Aufgaben"
-        ];
-        string[] english =
-        [
-            "Overview", "Dynamic Island Notch media audio volume Bluetooth brightness hover",
-            "Smart Dock pins reorder date time fullscreen", "Appearance theme color accent animation accessibility",
-            "Displays monitor screens", "Shortcuts hotkeys keyboard", "Profiles presets import export",
-            "General startup diagnostics language version", "Productivity file shelf clipboard notes tasks reminders"
-        ];
-        var search = CultureInfo.CurrentCulture.CompareInfo;
-        FrameworkElement[] pagesForSearch = [OverviewPage, NotchPage, DockPage, ThemePage, DisplayPage, ShortcutPage, ProfilesPage, GeneralPage, ProductivityPage];
-        _searchLabels ??= pagesForSearch.Select(page => string.Join(' ', SearchLabels(page))).ToArray();
-        var terms = query.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-        int first = -1;
-        for (int i = 0; i < Navigation.Items.Count; i++)
-        {
-            var item = (ListBoxItem)Navigation.Items[i];
-            string labels = (Ui.German ? keywords[i] : english[i]) + " " + _searchLabels[i];
-            bool visible = terms.All(term => search.IndexOf(labels, term,
-                CompareOptions.IgnoreCase | CompareOptions.IgnoreNonSpace) >= 0);
-            if (query.Length == 0 && AdvancedNavigation?.IsChecked != true && (i is 4 or 6))
-                visible = false;
-            item.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
-            if (visible && first < 0) first = i;
-        }
-        if (Navigation.SelectedItem is not ListBoxItem { Visibility: Visibility.Visible })
-            Navigation.SelectedIndex = first;
-        if (query.Length > 0 && Navigation.SelectedIndex >= 0)
-            foreach (var section in SearchSections(pagesForSearch[Navigation.SelectedIndex]))
-                section.IsExpanded = true;
-        NoPage.Visibility = first < 0 ? Visibility.Visible : Visibility.Collapsed;
-    }
-
-    private static IEnumerable<Expander> SearchSections(DependencyObject element)
-    {
-        if (element is Expander section) yield return section;
-        foreach (var child in LogicalTreeHelper.GetChildren(element).OfType<FrameworkElement>())
-            foreach (var nested in SearchSections(child)) yield return nested;
-    }
-
-    private static IEnumerable<string> SearchLabels(DependencyObject element)
-    {
-        if (element is TextBlock { Text.Length: > 0 } text)
-            yield return text.Text;
-        else if (element is ContentControl { Content: string label })
-            yield return label;
-
-        foreach (var child in LogicalTreeHelper.GetChildren(element).OfType<FrameworkElement>())
-            foreach (var label in SearchLabels(child))
-                yield return label;
-    }
+    private void ApplySettingsSearch() => FindSettings();
 
     private static AppSettings WithVisual(AppSettings settings, Customization value) => settings with { Customization = value };
     private static AppSettings WithNotch(AppSettings settings, NotchLayout value) =>

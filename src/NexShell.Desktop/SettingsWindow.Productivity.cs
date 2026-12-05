@@ -12,11 +12,10 @@ public partial class SettingsWindow
     private void BuildProductivity()
     {
         var root = Host(ProductivityHost);
-        BuildModes(root);
-        BuildWidgets(root);
-        BuildPhone(root);
-        BuildGaming(root);
-        BuildPrivacy(root);
+        var modes = Host(ModesHost);
+        BuildModes(modes);
+        BuildGaming(modes);
+        DetailCards(modes, leaveFirst: true);
         var shelf = Card(root, "Dateiablage", "Dateien und Ordner auf die erweiterbare Notch ziehen. Die Ablage speichert Verweise auf lokale Originale.");
         ModuleCheck(shelf, "Dateiablage aktivieren", p => p.Shelf, (p, value) => p with { Shelf = value });
         ModuleCheck(shelf, "Dateidrops auf der Notch erlauben", p => p.ShelfDrop, (p, value) => p with { ShelfDrop = value });
@@ -57,6 +56,17 @@ public partial class SettingsWindow
         ModuleNumber(reminderOptions, "Standardvorlauf für neue Erinnerungen in Minuten (0 = aus)", 0, 1440, 1, " min",
             p => p.DefaultReminderMinutes, (p, value) => p with { DefaultReminderMinutes = value });
         ModuleActions(tasks, ProductivityModule.Tasks, "Aufgaben öffnen", "Alle Aufgaben löschen", "Alle lokalen Aufgaben löschen?");
+        BuildWidgets(root);
+        BuildPhone(root);
+        BuildPrivacy(root);
+        DetailCards(root, leaveFirst: false);
+        var sections = root.Children.OfType<Expander>().ToArray();
+        foreach (var (index, label) in new[] { (0, "Produktivität"), (4, "Aktivitäten"), (5, "Verbindung und Datenschutz") })
+        {
+            var title = new TextBlock { Text = Ui.Text(label), Margin = new Thickness(0, 20, 0, 1) };
+            title.SetResourceReference(StyleProperty, "SectionTitle");
+            root.Children.Insert(root.Children.IndexOf(sections[index]), title);
+        }
     }
 
     private void ModuleActions(Panel panel, ProductivityModule module, string open, string delete, string confirm)

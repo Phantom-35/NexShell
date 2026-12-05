@@ -68,6 +68,7 @@ internal sealed class DockWorkspace(string profile, OutputAudio outputAudio, Act
     private GameTarget? _gameTarget;
 
     private DockIcons Icons => _icons ??= new DockIcons(Shell);
+    internal Task<System.Windows.Media.ImageSource?> GetIcon(string key, string? executable) => Icons.Get(key, executable);
     private ShellApps Shell => _shell ??= new ShellApps();
 
     public void Update(AppSettings settings, Display? display, bool notchOnDisplay, bool animate)

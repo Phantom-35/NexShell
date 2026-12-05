@@ -34,6 +34,7 @@ public partial class NotchWindow : OverlayWindow
     private bool _returnToLinks;
     private readonly IslandReturn _return = new();
     internal bool Returning => _return.Active;
+    protected override bool IgnoreForegroundDismiss => _return.Active;
     internal event Action? QuickMicrophone;
     internal event Action? QuickGameMode;
     internal event Action? QuickTimer;
@@ -60,8 +61,9 @@ public partial class NotchWindow : OverlayWindow
 
     protected override void ObserveDismissPointer()
     {
-        if (_return.Observe(NativeWindows.PointerPosition, Environment.TickCount64))
-            ModuleLayoutChanged?.Invoke();
+        int tolerance = (int)Math.Ceiling(3 * VisualTreeHelper.GetDpi(this).DpiScaleX);
+        if (!_return.Observe(NativeWindows.PointerPosition, Environment.TickCount64, tolerance)) return;
+        HoverChanged?.Invoke(Surface.IsMouseOver);
     }
     private GamingWorkspace? _gamingWork;
     private bool _gamingCompact;
@@ -365,7 +367,14 @@ public partial class NotchWindow : OverlayWindow
             InterfaceIcon.Set(HeaderGlyph, "IconShield");
         }
         if (_gamingCompact) InterfaceIcon.Set(HeaderGlyph, "IconGame");
-        HeaderTitle.Visibility = HeaderValue.Visibility = LinkVisibility(!_gamingCompact);
+        bool clockFirst = !_view.Expanded && notice is null && !_view.FileDrag;
+        CompactTime.Visibility = LinkVisibility(clockFirst);
+        CompactTime.FontSize = Math.Clamp(_settings.Customization.Notch.CompactHeight * .56, 20, 32);
+        HeaderTitle.Visibility = HeaderValue.Visibility = LinkVisibility(!clockFirst);
+        HeaderCover.Visibility = LinkVisibility(!clockFirst || titleInHeader && !_gamingCompact);
+        Grid.SetColumn(HeaderCover, clockFirst ? 2 : 0);
+        GamingValues.HorizontalAlignment = HorizontalAlignment.Right;
+        HeaderCover.ToolTip = clockFirst && titleInHeader ? (media?.Title ?? "") : null;
         GamingValues.Visibility = LinkVisibility(_gamingCompact);
         HeaderTitle.ToolTip = HeaderTitle.Text;
         HeaderValue.Text = _view.FileDrag || _view.Expanded && notice is null && _activity == IslandActivity.Home && !HasModule
@@ -383,7 +392,9 @@ public partial class NotchWindow : OverlayWindow
             NoticeMeter.Width = 2.45 * Math.Clamp(amount, 0, 100);
         }
         AutomationProperties.SetName(Toggle, Ui.Text(_view.Expanded ? "Notch einklappen" : "Notch ausklappen"));
-        AutomationProperties.SetHelpText(Toggle, $"{HeaderTitle.Text} · {HeaderValue.Text}");
+        AutomationProperties.SetHelpText(Toggle, clockFirst
+            ? string.Join(" · ", new[] { LocalTime(), _gamingCompact ? "Gaming" : titleInHeader ? media?.Title : null }.OfType<string>())
+            : $"{HeaderTitle.Text} · {HeaderValue.Text}");
     }
 
     private void PaintMedia()
@@ -896,11 +907,14 @@ public partial class NotchWindow : OverlayWindow
     internal void RefreshClock()
     {
         _clock.Stop();
-        if (_view.Media is not null || _view.FileDrag)
+        if (_view.Hidden || _view.FileDrag)
             return;
         var now = DateTime.Now;
-        if (_view.Notice is null) HeaderValue.Text = now.ToString("t", CultureInfo.CurrentCulture);
-        ExpandedTime.Text = now.ToString("t", CultureInfo.CurrentCulture);
+        string time = now.ToString("t", CultureInfo.CurrentCulture);
+        CompactTime.Text = time;
+        if (_view.Expanded && (_activity != IslandActivity.Home || HasModule) && _view.Media is null && _view.Notice is null)
+            HeaderValue.Text = time;
+        ExpandedTime.Text = time;
         DateText.Text = now.ToString("D", CultureInfo.CurrentCulture);
         _clock.Interval = TimeSpan.FromMilliseconds(60000 - now.Second * 1000 - now.Millisecond);
         _clock.Start();
@@ -1153,9 +1167,10 @@ public partial class NotchWindow : OverlayWindow
         void Close()
         {
             bool showLinks = navigate && _returnToLinks;
+            if (navigate) KeepAfterNavigation();
             DismissModule();
             _showModuleLinks = showLinks;
-            if (navigate) KeepAfterNavigation();
+            if (navigate) ResetDismissFocus();
             else _return.Reset();
             ModuleClosed?.Invoke();
         }

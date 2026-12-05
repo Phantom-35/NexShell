@@ -1,6 +1,3 @@
-using System.Drawing.Drawing2D;
-using System.Runtime.InteropServices;
-
 namespace NexShell.Windows;
 
 public sealed class TrayControl : IDisposable
@@ -12,9 +9,9 @@ public sealed class TrayControl : IDisposable
     private readonly ToolStripMenuItem _dock;
     private bool _german = true;
 
-    public TrayControl(Action showSettings, Action toggleNotch, Action toggleDock, Action exit, Action openLibrary)
+    public TrayControl(Icon icon, Action showSettings, Action toggleNotch, Action toggleDock, Action exit, Action openLibrary)
     {
-        _icon = CreateIcon();
+        _icon = icon;
         _menu = new ContextMenuStrip();
         _menu.Items.Add("Einstellungen öffnen", null, (_, _) => showSettings());
         _menu.Items.Add("App-Suche öffnen", null, (_, _) => openLibrary());
@@ -56,23 +53,4 @@ public sealed class TrayControl : IDisposable
         _icon.Dispose();
     }
 
-    private static Icon CreateIcon()
-    {
-        using var bitmap = new Bitmap(32, 32);
-        using var pen = new Pen(Color.FromArgb(120, 241, 197), 3) { StartCap = LineCap.Round, EndCap = LineCap.Round };
-        using var fill = new SolidBrush(Color.FromArgb(18, 30, 32));
-        using var graphics = Graphics.FromImage(bitmap);
-        graphics.SmoothingMode = SmoothingMode.AntiAlias;
-        graphics.FillEllipse(fill, 1, 1, 30, 30);
-        graphics.DrawLines(pen, [new Point(9, 22), new Point(9, 10), new Point(23, 22), new Point(23, 10)]);
-        nint handle = bitmap.GetHicon();
-        try
-        {
-            using var borrowed = Icon.FromHandle(handle);
-            return (Icon)borrowed.Clone();
-        }
-        finally { DestroyIcon(handle); }
-    }
-
-    [DllImport("user32.dll")] private static extern bool DestroyIcon(nint icon);
 }

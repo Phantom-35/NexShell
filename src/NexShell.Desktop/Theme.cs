@@ -71,6 +71,7 @@ internal sealed class Theme(ResourceDictionary resources)
         Set("StageRail", Mix(surface, dark ? Parse("#283B56") : Parse("#CEDDF0"), .18), SystemColors.WindowColor);
         Set("StagePreview", Mix(canvas, dark ? Colors.Black : Parse("#D7E3F3"), .19), SystemColors.WindowColor);
         Set("StageGlow", Parse(dark ? "#243653" : "#D0DFF2"), SystemColors.WindowColor);
+        Set("SettingsHero", dark ? Parse("#202E44") : Parse("#DAE6F5"), SystemColors.WindowColor);
         Set("SwitchThumb", Readable(raised), SystemColors.WindowTextColor);
         resources["AtmosphereVisibility"] = highContrast ? Visibility.Collapsed : Visibility.Visible;
 

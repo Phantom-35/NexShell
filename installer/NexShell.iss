@@ -19,7 +19,7 @@
 AppId={#ProductId}
 AppName={#ProductName}
 AppVersion={#ReleaseVersion}
-AppPublisher=NexShell
+AppPublisher=PhanDev Studios
 AppPublisherURL=https://github.com/Phantom-35/NexShell
 AppUpdatesURL=https://github.com/Phantom-35/NexShell/releases
 DefaultDirName={localappdata}\Programs\{#ProductFolder}
@@ -32,6 +32,7 @@ MinVersion=10.0.26100
 OutputBaseFilename=NexShell-Setup-{#ReleaseVersion}-x64
 VersionInfoVersion={#ReleaseVersion}
 VersionInfoDescription=NexShell Setup
+SetupIconFile={#PublishDir}\Assets\NexShell.ico
 UninstallDisplayIcon={app}\NexShell.exe
 SetupMutex=NexShell.Setup
 CloseApplications=yes
@@ -67,8 +68,8 @@ Name: "desktopicon"; Description: "{cm:DesktopIcon}"; Flags: unchecked
 Source: "{#PublishDir}\*"; DestDir: "{app}"; Excludes: "*.pdb"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Icons]
-Name: "{userprograms}\{#ProductName}"; Filename: "{app}\NexShell.exe"
-Name: "{userdesktop}\{#ProductName}"; Filename: "{app}\NexShell.exe"; Tasks: desktopicon
+Name: "{userprograms}\{#ProductName}"; Filename: "{app}\NexShell.exe"; IconFilename: "{app}\NexShell.exe"
+Name: "{userdesktop}\{#ProductName}"; Filename: "{app}\NexShell.exe"; IconFilename: "{app}\NexShell.exe"; Tasks: desktopicon
 
 [Run]
 #ifndef QaPackage

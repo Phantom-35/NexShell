@@ -34,9 +34,11 @@ public sealed class IslandReturn
         Active = true;
     }
 
-    public bool Observe((int X, int Y)? pointer, long now)
+    public bool Observe((int X, int Y)? pointer, long now, int tolerance = 3)
     {
-        if (!Active || now < _settled || pointer is null || pointer == _origin) return false;
+        if (!Active || now < _settled || pointer is not { } current) return false;
+        if (_origin is { } origin && Math.Max(Math.Abs((long)origin.X - current.X),
+            Math.Abs((long)origin.Y - current.Y)) <= tolerance) return false;
         Reset();
         return true;
     }

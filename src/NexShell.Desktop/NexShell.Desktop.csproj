@@ -8,12 +8,16 @@
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
     <SelfContained>false</SelfContained>
     <AssemblyName>NexShell</AssemblyName>
-    <Version>0.13.0</Version>
+    <Version>0.14.0</Version>
+    <ApplicationIcon>Assets/NexShell.ico</ApplicationIcon>
+    <Company>PhanDev Studios</Company>
     <ApplicationManifest>app.manifest</ApplicationManifest>
   </PropertyGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="NexShell.Desktop.Tests" />
     <EmbeddedResource Include="Texts.json" LogicalName="NexShell.Desktop.Texts.json" />
+    <Resource Include="Assets/NexShell.ico;Assets/NexShell.png" />
+    <None Update="Assets/NexShell.ico" CopyToPublishDirectory="PreserveNewest" />
     <ProjectReference Include="../NexShell.Core/NexShell.Core.csproj" />
     <ProjectReference Include="../NexShell.Windows/NexShell.Windows.csproj" />
     <ProjectReference Include="../NexShell.Phone/NexShell.Phone.csproj" />

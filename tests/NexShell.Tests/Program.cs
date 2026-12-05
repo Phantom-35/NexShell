@@ -100,11 +100,12 @@ static void IslandReturnNavigation()
     transition.Begin((110, 340), 1000, 195);
     Equal(true, IslandLayout.IsExpanded(false, false, false, true, transition.Active));
     Equal(false, transition.Observe((110, 340), 1196));
-    Equal(true, transition.Observe((112, 341), 1197));
+    Equal(false, transition.Observe((112, 341), 1197));
+    Equal(true, transition.Observe((116, 341), 1198));
     Equal(true, !IslandLayout.IsExpanded(false, false, false, true, transition.Active));
     transition.Begin((20, 20), 1200, 0);
     Equal(false, transition.Observe((20, 20), 1200));
-    Equal(true, transition.Observe((21, 20), 1201));
+    Equal(true, transition.Observe((24, 20), 1201));
 }
 
 static void TaskbarMismatch()

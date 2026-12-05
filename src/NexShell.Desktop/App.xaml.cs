@@ -108,6 +108,7 @@ public partial class App : Application
             _modes = new ModeWorkspace(_widgets, _gaming, _dock, _notch.ResumeSpotify);
             _notch.Modes = _modes;
             _modes.Changed += _notch.PresentMode;
+            _modes.Changed += () => _settingsWindow?.UpdateActiveProfile(_modes.Current);
             _widgets.TimerChanged += RefreshFocusDock;
             _taskbar = new TaskbarSession(RefreshTaskbarSession);
             _dock.TaskbarRestoreRequested += _taskbar.Restore;
@@ -137,7 +138,7 @@ public partial class App : Application
                 _dock.RefreshClock();
                 _productivity.Recheck();
             });
-            _tray = new TrayControl(() => Queue(OpenSettings),
+            _tray = new TrayControl(Brand.TrayIcon(), () => Queue(OpenSettings),
                 () => Queue(() => Change(_settings with { ShowNotch = !_settings.ShowNotch })),
                 () => Queue(() => Change(_settings with { ShowDock = !_settings.ShowDock })),
                 () => Queue(() => ExitApplication()),
@@ -207,6 +208,8 @@ public partial class App : Application
         if (_settingsWindow is null)
         {
             var window = new SettingsWindow(_preview);
+            if (_dock is { } dockWorkspace) window.AppIcon = dockWorkspace.GetIcon;
+            window.UpdateActiveProfile(_modes?.Current);
             window.Changed += Change;
             window.ToggleNotch += () => _notch?.ToggleExpanded();
             window.MediaControl += action => _notch?.Use(action);

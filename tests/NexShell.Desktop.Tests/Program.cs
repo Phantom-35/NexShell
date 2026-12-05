@@ -36,9 +36,55 @@ internal static class Program
         if (args is ["--desktop-glass-soak"]) return DesktopPreviewProbe.RunGlassSoak(application);
         if (args is ["--desktop-displacement"]) return DesktopPreviewProbe.RunDisplacement(application);
         if (args is ["--desktop-focus"]) return DesktopPreviewProbe.RunFocus(application);
+        if (args is ["--desktop-island-return"]) return DesktopPreviewProbe.RunIslandReturn(application);
         VerifySwitch(application);
         VerifyLauncher(application);
+        VerifySettings(application);
         return 0;
+    }
+
+    private static void VerifySettings(Application application)
+    {
+        application.Resources.MergedDictionaries.Add(new ResourceDictionary
+        {
+            Source = new Uri("pack://application:,,,/NexShell;component/Atmosphere.xaml")
+        });
+        Ui.Apply(application.Resources, UiLanguage.German);
+        var window = new SettingsWindow(preview: true);
+        try
+        {
+            var settings = new AppSettings { WelcomeDismissed = true };
+            window.Update(settings, [], null, null, true, []);
+            var navigation = (ListBox)window.FindName("Navigation");
+            Assert(navigation.Items.Count == 7, "Seven top-level settings destinations are required.");
+            foreach (var (index, name) in new[] { (0, "OverviewPage"), (1, "NotchPage"), (2, "DockPage"),
+                (3, "ThemePage"), (4, "ModesPage"), (5, "ProductivityPage"), (6, "GeneralPage") })
+            {
+                navigation.SelectedIndex = index;
+                Assert(((FrameworkElement)window.FindName(name)).Visibility == Visibility.Visible, $"{name} is unreachable.");
+            }
+            var search = (TextBox)window.FindName("SettingsSearch");
+            var results = (Panel)window.FindName("SearchResults");
+            search.Text = "FPS source";
+            var fps = results.Children.OfType<Button>().FirstOrDefault(button =>
+                System.Windows.Automation.AutomationProperties.GetName(button) == "FPS-Datenquelle");
+            Assert(fps is not null, "English search should find a hidden FPS setting in the German interface.");
+            fps!.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+            Assert(navigation.SelectedIndex == 4 && search.Text.Length == 0, "A settings result must route to the correct page.");
+            search.Text = "recovery";
+            Assert(results.Children.OfType<Button>().Any(button =>
+                System.Windows.Automation.AutomationProperties.GetName(button) == "Windows-Taskleiste wiederherstellen"),
+                "A recovery synonym must locate the actual recovery action.");
+
+            var decoder = System.Windows.Media.Imaging.BitmapDecoder.Create(Brand.IconUri,
+                System.Windows.Media.Imaging.BitmapCreateOptions.None, System.Windows.Media.Imaging.BitmapCacheOption.OnLoad);
+            Assert(decoder.Frames.Select(frame => frame.PixelWidth).Order().SequenceEqual(new[] { 16, 20, 24, 32, 40, 48, 64, 128, 256 }),
+                "The embedded Windows icon must contain all nine sizes.");
+            using var icon = Brand.TrayIcon();
+            Assert(icon.Width == 20 && window.Icon is not null, "Tray and window should both load the brand resource.");
+            Console.WriteLine("PASS seven settings destinations, bilingual search routing, recovery synonym and Windows icon sizes.");
+        }
+        finally { window.Close(); }
     }
 
     private static void VerifySwitch(Application application)

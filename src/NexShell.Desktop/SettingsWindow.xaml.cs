@@ -38,9 +38,7 @@ public partial class SettingsWindow : Window
     internal event Action? ClearLauncherLearning;
     internal void ShowLauncherPreferences()
     {
-        Navigation.SelectedIndex = 2;
-        Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Loaded,
-            () => LauncherPreferencesHost.BringIntoView());
+        Reveal(2, LauncherPreferencesHost);
     }
     internal event Action? ExitRequested;
 
@@ -48,6 +46,8 @@ public partial class SettingsWindow : Window
     {
         _preview = preview;
         InitializeComponent();
+        Icon = Brand.WindowIcon();
+        PrepareSettingsPages();
         VersionLabel.Text = typeof(App).Assembly.GetName().Version?.ToString(3) ?? "";
         Closed += (_, _) =>
         {
@@ -82,7 +82,6 @@ public partial class SettingsWindow : Window
 
     private readonly OverlayChrome _sampleChrome = new();
     private readonly OverlayChrome _dockSampleChrome = new();
-    private readonly OverlayChrome _railChrome = new();
 
     private void SettingsButtonPress(object sender, MouseButtonEventArgs e) => SettingsButtonMotion(sender, e);
 
@@ -111,8 +110,6 @@ public partial class SettingsWindow : Window
             NotchScale.Value = settings.NotchScale;
             IslandSampleScale.ScaleX = IslandSampleScale.ScaleY = settings.NotchScale / 100d;
             _sampleChrome.Apply(IslandMaterialSample, settings.Customization.Notch.EffectiveSurface, GlassDensity.Compact);
-            _railChrome.Apply(SettingsGlassRail, new SurfaceStyle { Material = SurfaceMaterial.Glass, Radius = 23, Opacity = 91 },
-                GlassDensity.SettingsRail);
             UpdateIslandSizePresets(settings.NotchScale);
             NotchMedia.IsChecked = settings.NotchMedia;
             NotchAutomaticMedia.IsChecked = settings.NotchAutomaticMedia;
@@ -146,13 +143,11 @@ public partial class SettingsWindow : Window
                 DisplayPicker.SelectedItem = options.First(choice => choice.Value == settings.MonitorId);
                 _displays = displays;
             }
-            ActiveDisplay.Text = active?.Name ?? Ui.Text("Kein Bildschirm verfügbar");
-            if (dock != active)
-                ActiveDisplay.Text = Ui.Format("Notch · {0}   |   Dock · {1}", ActiveDisplay.Text, dock?.Name ?? Ui.Text("Kein Bildschirm verfügbar"));
             bool missingTarget = new[] { settings.NotchMonitorId ?? settings.MonitorId, settings.DockMonitorId ?? settings.MonitorId }
                 .Any(id => id is not (null or OverlayPlacement.PrimaryMonitor) && !displays.Any(display => display.Id == id));
             DisplayInfo.Text = Ui.Format(missingTarget
-                ? "Der gewählte Bildschirm ist getrennt. Aktuell: {0}." : "Aktuell: {0}.", ActiveDisplay.Text);
+                ? "Der gewählte Bildschirm ist getrennt. Aktuell: {0}." : "Aktuell: {0}.",
+                string.Join(" / ", new[] { active?.Name, dock?.Name }.OfType<string>().Distinct()));
 
             if (!ReferenceEquals(catalog, _catalog) || !_value.Pins.SequenceEqual(settings.Pins, StringComparer.OrdinalIgnoreCase))
             {
@@ -165,6 +160,7 @@ public partial class SettingsWindow : Window
             }
             _value = settings;
             UpdateCustomization(settings, displays);
+            RefreshOverview(settings, active, dock);
             if (_darkCaption != dark)
             {
                 _darkCaption = dark;
@@ -198,7 +194,14 @@ public partial class SettingsWindow : Window
     {
         if (PageScroll is null || !ReferenceEquals(e.Source, Navigation))
             return;
-        FrameworkElement[] pages = [OverviewPage, NotchPage, DockPage, ThemePage, DisplayPage, ShortcutPage, ProfilesPage, GeneralPage, ProductivityPage];
+        if (SearchPage.IsVisible && Navigation.SelectedIndex >= 0)
+        {
+            _clearingSearch = true;
+            SettingsSearch.Clear();
+            _clearingSearch = false;
+        }
+        var pages = SettingsPages();
+        SearchPage.Visibility = Visibility.Collapsed;
         for (int i = 0; i < pages.Length; i++)
         {
             pages[i].BeginAnimation(OpacityProperty, null);

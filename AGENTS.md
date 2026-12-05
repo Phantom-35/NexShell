@@ -9,6 +9,8 @@
 
 ## Verbindliche Oberflächenregeln
 
+- Das Settings Center priorisiert häufige Aufgaben und zeigt vertiefende Optionen im jeweiligen Kontext. Die Suche führt zum tatsächlichen Steuerelement. Verwende die eigene NexShell-Marke konsistent. Größen- und Fokuswechsel zählen nicht als Zeigerbewegung. Visuelle Abnahme prüft die tatsächliche Anwendung. [Abnahme 0.14.0](docs/PRODUCT_ACCEPTANCE_0.14.0.md)
+
 - **Island First und Dock Second.** Priorisiere die Information und gib ihr Platz. Normale Rücknavigation hält die Island über den Größenübergang offen. Ein Modus liefert nachvollziehbare Bedienfunktionen und nimmt temporäre Änderungen bei seinem Ende zurück. Taskleistenänderungen brauchen einen unabhängigen Rückweg. Build-Erfolg und visuelle Produktabnahme bleiben getrennte Nachweise. [Abnahme 0.13.0](docs/PRODUCT_ACCEPTANCE_0.13.0.md)
 
 - Gewöhnliche Mausklicks behalten funktionalen Fokus und erzeugen keine dauerhafte Fokuskontur. Zeige Tastaturfokus separat von Hover, Pressed und aktiver Auswahl. Experimenteller Taskleisten-Ersatz beginnt mit automatischem Rückbau und bleibt auf den Zielmonitor begrenzt. [Abnahme 0.12.2](docs/PRODUCT_ACCEPTANCE_0.12.2.md)

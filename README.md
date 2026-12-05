@@ -1,5 +1,9 @@
 # NexShell
 
+<img src="src/NexShell.Desktop/Assets/NexShell.png" width="56" alt="NexShell App-Symbol">
+
+NexShell von PhanDev Studios. 0.14.0 führt das neue Settings Center, die kompakte Island-Uhr und das eigene Windows-App-Symbol ein. [Produktabnahme](docs/PRODUCT_ACCEPTANCE_0.14.0.md)
+
 0.13.0 bringt eine adaptive Island, Arbeitsprofile für Fokus und Gaming sowie eine stabilere experimentelle Taskleisten-Übernahme. Das vorhandene Windows-Desktop- und Glasmaterial bleibt die gemeinsame Oberfläche. [Produktabnahme](docs/PRODUCT_ACCEPTANCE_0.13.0.md)
 
 0.12.1 verbessert die Lesbarkeit im Control Center und bereitet Live-Glas für Dock-Panels vor. Das Startmenü erhält kompakte Flyouts, der Dock-App-Start eine fenstergebundene Animation und der Fokus-Timer eine eindeutige Anzeige. [Produktabnahme](docs/PRODUCT_ACCEPTANCE_0.12.1.md)

@@ -163,6 +163,8 @@
                                 <ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" />
                                 <ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
+                            <TextBlock x:Name="CompactTime" FontSize="26" FontWeight="SemiBold" Visibility="Collapsed"
+                                       VerticalAlignment="Center" Typography.NumeralAlignment="Tabular" />
                             <Border x:Name="HeaderCover" Width="23" Height="23" CornerRadius="7" Background="Transparent">
                                 <Path x:Name="HeaderGlyph" Style="{StaticResource InterfaceGlyph}" Width="15" Height="15" />
                             </Border>

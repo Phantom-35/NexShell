@@ -1,5 +1,7 @@
 # Designsystem
 
+0.14.0 führt die Graphit-Silber-Wortmarke, sieben klare Settings-Einstiege und kontextbezogene Detailabschnitte ein. Häufige Aufgaben erhalten Vorrang. Die kompakte Uhr steht links. Geometriewechsel lösen kein absichtliches Verlassen aus. [Gestaltung und Abnahme](PRODUCT_ACCEPTANCE_0.14.0.md)
+
 ## 0.13.0 · Aktivitäten und Abstände
 
 Island First und Dock Second gelten für alle normalen Ansichten. Die Hauptaktivität erhält Platz für verständliche Typografie und wenige eindeutige Aktionen. Sekundäre Informationen stehen in einer kleineren Rolle. Zeit- und Messwerte verwenden tabellarische Ziffern. Die gemeinsamen Panel-Innenabstände, Überschriften und Symbolabstände gelten für Start, Systemdetails und Produktivität. Profile liefern tatsächliche Funktionen und führen temporäre Änderungen kontrolliert zurück. Normale Rücknavigation bleibt bei animierter Größenänderung sichtbar. Jeder Taskleisten-Ersatz bleibt reversibel. Visuelle Abnahme verwendet den tatsächlichen Desktop. [Entscheidungen und Nachweise](PRODUCT_ACCEPTANCE_0.13.0.md)

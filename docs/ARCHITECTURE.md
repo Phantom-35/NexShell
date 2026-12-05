@@ -1,5 +1,7 @@
 # Architektur
 
+0.14.0 ordnet die vorhandenen Einstellungsbindungen neu, verwendet dasselbe Schema 13 und durchsucht tatsächliche Controls auch in eingeklappten Abschnitten. Die Island trennt Fokuswechsel, physischen Zeiger und Außenklick. [Architektur und Abnahme](PRODUCT_ACCEPTANCE_0.14.0.md)
+
 0.13.0 ergänzt einen gemeinsamen Moduszustand für Fokus und Gaming. Die Island priorisiert ihn gegenüber der gewöhnlichen Medienansicht und hält explizite Navigation über Größenänderungen stabil. App- und Medienaktionen nutzen vorhandene lokale Dienste. Der Taskleisten-Guard besitzt die AppBar und gegebenenfalls die temporäre Windows-Auto-Hide-Änderung. Das Journal enthält die Wiederherstellung und liest das frühere Format. [Architektur und Abnahme](PRODUCT_ACCEPTANCE_0.13.0.md)
 
 0.12.1 bereitet den nativen Layer der Dock-Inline-Fläche auf dem UI-Dispatcher vor und platziert ihn synchron zum ersten WPF-Layout. Launcher und Control Center teilen den Host. Der App-Start wartet auf dieselben Fensteridentitäten wie der Dock-Tracker. [Abnahme](PRODUCT_ACCEPTANCE_0.12.1.md)

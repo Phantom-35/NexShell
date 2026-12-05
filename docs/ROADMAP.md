@@ -1,5 +1,7 @@
 # Roadmap
 
+0.14.0 bereitet Settings, Markenidentität und Island-Navigation zur Beta-Abnahme vor. Weitere DPI-, Hardware- und Recovery-Matrix bleiben eigene Prüfziele. [Abnahme](PRODUCT_ACCEPTANCE_0.14.0.md)
+
 0.13.0 erprobt die reversible Taskleisten-Übernahme und liefert gemeinsame Arbeitsprofile. Die vollständige Crash- und Monitor-Matrix, praktische Spotify- und Phone-Connect-Abnahmen sowie weitere projektweite visuelle Nachweise bleiben offen. [Umfang](PRODUCT_ACCEPTANCE_0.13.0.md)
 
 0.12.2 integriert den experimentellen Taskleisten-Ersatz für einen freigegebenen Monitorrand. Der lokale Test belegt AppBar und Timer-Rückbau. Die getrennte Crash-, Multi-Monitor-Ziel- und Vollbildabnahme bleibt offen. [Nachweise](PRODUCT_ACCEPTANCE_0.12.2.md)

@@ -15,6 +15,10 @@ public partial class SettingsWindow
         var chooser = ChoiceBox("Arbeitsprofile");
         ModeProfile? displayed = null;
         card.Children.Add(chooser);
+        var profileSummary = FieldLabel(card, "");
+        profileSummary.TextWrapping = TextWrapping.Wrap;
+        var profileApps = new StackPanel();
+        card.Children.Add(profileApps);
         var details = Disclosure(card, "Profil bearbeiten");
         FieldLabel(details, "Profilname");
         var name = new TextBox { MaxLength = 48 };
@@ -117,6 +121,16 @@ public partial class SettingsWindow
                 _value.Modes.FirstOrDefault(item => item.Id == selected.Value) is not { } profile ||
                 ReferenceEquals(displayed, profile)) return;
             displayed = profile;
+            profileSummary.Text = string.Join(" · ", new[] {
+                Ui.Text(profile.Kind == ModeKind.Gaming ? "Gaming" : "Fokus"),
+                profile.Quiet ? Ui.Text("NexShell-Routinehinweise reduziert") : null,
+                profile.Timer ? Ui.Text("Fokus-Timer") : null,
+                profile.TaskId is not null ? Ui.Text("Aktuelle Aufgabe") : null,
+                profile.ResumeSpotify || profile.SpotifyPlaylist is not null ? "Spotify" : null
+            }.OfType<string>());
+            profileApps.Children.Clear();
+            foreach (var key in profile.Apps)
+                profileApps.Children.Add(AppRow(key, _catalog?.FirstOrDefault(item => item.Key == key)?.Name ?? DockModel.Label(key)));
             name.Text = ModeWorkspace.Name(profile);
             kind.SelectedValue = profile.Kind;
             kind.IsEnabled = remove.IsEnabled = Custom(profile.Id);
@@ -137,7 +151,8 @@ public partial class SettingsWindow
             foreach (string key in chosen)
             {
                 var label = _catalog?.FirstOrDefault(item => item.Key == key)?.Name ?? DockModel.Label(key);
-                ActionButton(apps, label + " ×", () => { chosen.Remove(key); RenderApps(); });
+                var button = LinkButton(Ui.Format("{0} entfernen", label), AppRow(key, label + " ×"), () => { chosen.Remove(key); RenderApps(); });
+                apps.Children.Add(button);
             }
         }
 

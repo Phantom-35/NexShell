@@ -1,5 +1,7 @@
 # Dynamic Notch · Entwicklungsbericht Phase 3
 
+0.14.0 zeigt eine tabellarische Uhr links in der kompakten Ansicht. Die Navigation hält die Island auch bei einem außerhalb der verkleinerten Form ruhenden Zeiger offen. Der Schutz behandelt Layout, Fokus und Zeigerposition separat. [Abnahme](PRODUCT_ACCEPTANCE_0.14.0.md)
+
 Seit 0.13.0 folgt die erweiterte Island der aktuellen Aktivität. Standard, Fokus, Gaming und der Player teilen sich eine Hülle. Schnellaktionen und das Modulverzeichnis haben getrennte Rollen. Bewusste Rücknavigation hält die Island über den Größenübergang offen. [Aktuelle Bedienung und Abnahme](PRODUCT_ACCEPTANCE_0.13.0.md)
 
 0.10.8 verwendet wahlweise Glas oder deckendes Schwarz unabhängig vom Dock. Cover und Mediensteuerung gehören in beiden Fällen zur erweiterten Island. Die Medienquellen stehen in flachen Einträgen innerhalb derselben Ansicht. [Material](LIQUID_GLASS_RENDERER.md)

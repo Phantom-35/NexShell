@@ -1,5 +1,7 @@
 # Tests und Messungen
 
+0.14.0 ergänzt die WPF-Prüfung für Settings-Routen, Suche und Windows-Icons. `--desktop-island-return` benutzt echte Mausklicks und prüft tatsächliche Zeigerposition, Rücknavigation, Wiederbetreten und Außenklick. [Bericht](PRODUCT_ACCEPTANCE_0.14.0.md)
+
 ## 0.13.0 · Adaptive Island
 
 Die getrennte Desktop-Prüfung umfasst den Rückweg **Standard → Module → Notizen → Module → Standard**, echte Zeigerbewegung, tatsächliche Hardwaremesswerte, Start sowie Control Center und Bluetooth im experimentellen Ersatzmodus. Die vollständige Abnahme trennt diese Beobachtungen von Modelltests und offenen Hardware- sowie Crash-Szenarien. [Protokoll](PRODUCT_ACCEPTANCE_0.13.0.md)

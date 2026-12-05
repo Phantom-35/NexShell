@@ -20,6 +20,11 @@ internal static class Ui
     public static int Revision { get; private set; }
 
     public static string Text(string german) => German ? german : ByGerman.GetValueOrDefault(german)?.English ?? german;
+    public static string SearchForms(string label)
+    {
+        var entry = ByGerman.GetValueOrDefault(label) ?? Catalog.FirstOrDefault(value => value.English == label);
+        return entry is null ? label : entry.German + " " + entry.English;
+    }
     public static string Format(string german, params object?[] values) => string.Format(CultureInfo.CurrentCulture, Text(german), values);
 
     public static void Apply(ResourceDictionary resources, UiLanguage language)

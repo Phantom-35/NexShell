@@ -47,6 +47,7 @@ public class OverlayWindow : Window
     protected void ResetDismissFocus() => _watchedForeground = NativeWindows.ForegroundWindow;
 
     protected virtual void ObserveDismissPointer() { }
+    protected virtual bool IgnoreForegroundDismiss => false;
 
     private void CheckDismiss()
     {
@@ -57,7 +58,7 @@ public class OverlayWindow : Window
         bool lost = foreground != 0 && foreground != _watchedForeground &&
             !NativeWindows.BelongsToWindow(foreground, _handle);
         _watchedForeground = foreground;
-        if (outside || lost) DismissTransient(explicitRequest: false);
+        if (outside || lost && !IgnoreForegroundDismiss) DismissTransient(explicitRequest: false);
         else ObserveDismissPointer();
     }
 
