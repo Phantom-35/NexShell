@@ -6,6 +6,41 @@
     FontFamily="{StaticResource InterfaceFont}" FontSize="14" UseLayoutRounding="True">
 
     <Window.Resources>
+        <Style x:Key="SettingsTab" TargetType="ListBoxItem">
+            <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+            <Setter Property="Foreground" Value="{DynamicResource Muted}" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ListBoxItem">
+                        <Border x:Name="Tab" Padding="6,7" Background="Transparent" BorderBrush="Transparent" BorderThickness="0,0,0,2">
+                            <ContentPresenter HorizontalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Tab" Property="Background" Value="{DynamicResource Hover}" />
+                            </Trigger>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter Property="Foreground" Value="{DynamicResource Text}" />
+                                <Setter Property="FontWeight" Value="SemiBold" />
+                                <Setter TargetName="Tab" Property="BorderBrush" Value="{DynamicResource Accent}" />
+                            </Trigger>
+                            <Trigger Property="IsMouseCaptured" Value="True">
+                                <Setter TargetName="Tab" Property="Background" Value="{DynamicResource AccentFill}" />
+                            </Trigger>
+                            <MultiDataTrigger>
+                                <MultiDataTrigger.Conditions>
+                                    <Condition Binding="{Binding IsKeyboardFocused, RelativeSource={RelativeSource Self}}" Value="True"/>
+                                    <Condition Binding="{Binding Keyboard, Source={x:Static local:FocusCue.Current}}" Value="True"/>
+                                </MultiDataTrigger.Conditions>
+                                <Setter TargetName="Tab" Property="Background" Value="{DynamicResource AccentFill}" />
+                            </MultiDataTrigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
         <Style x:Key="Card" TargetType="Border">
             <Setter Property="BorderBrush" Value="{DynamicResource Outline}" />
             <Setter Property="BorderThickness" Value="0,1,0,0" />
@@ -88,6 +123,9 @@
                                 <Setter TargetName="Track" Property="Background" Value="{DynamicResource AccentFill}" />
                                 <Setter TargetName="SettingsThumb" Property="Fill" Value="{DynamicResource Accent}" />
                             </Trigger>
+                            <Trigger Property="IsChecked" Value="{x:Null}">
+                                <Setter TargetName="Track" Property="BorderBrush" Value="{DynamicResource Accent}" />
+                            </Trigger>
                             <Trigger Property="IsMouseOver" Value="True">
                                 <Setter TargetName="Track" Property="BorderBrush" Value="{DynamicResource Accent}" />
                             </Trigger>
@@ -111,25 +149,23 @@
         </Style>
     </Window.Resources>
     <Grid Background="{DynamicResource Stage}" ClipToBounds="True">
-        <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="208" />
-            <ColumnDefinition Width="*" />
-        </Grid.ColumnDefinitions>
-        <Border Background="{DynamicResource StageRail}" BorderBrush="{DynamicResource Outline}" BorderThickness="0,0,1,0">
-            <DockPanel Margin="16,22,16,16" LastChildFill="True">
-                <DockPanel DockPanel.Dock="Top" Margin="4,0,0,23">
-                    <Image Source="Assets/NexShell.png" Width="44" Height="44" Margin="0,0,11,0" />
-                    <StackPanel VerticalAlignment="Center">
-                        <TextBlock Text="NexShell" FontSize="20" FontWeight="SemiBold"/>
-                        <TextBlock Text="PhanDev Studios" Style="{StaticResource SecondaryText}" FontSize="11"/>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+        <Border Background="{DynamicResource StageRail}" BorderBrush="{DynamicResource Outline}" BorderThickness="0,0,0,1">
+            <StackPanel>
+                <Grid Margin="24,15,24,11">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="2*" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <Image Source="Assets/NexShell.png" Width="32" Height="32" Margin="0,0,9,0" />
+                        <TextBlock Text="NexShell" FontSize="20" FontWeight="SemiBold" VerticalAlignment="Center" />
                     </StackPanel>
-                </DockPanel>
-                <StackPanel DockPanel.Dock="Bottom" Margin="2,12,2,0">
-                    <Border Background="{DynamicResource Outline}" Height="1" Margin="0,0,0,10"/>
-                    <Button Style="{StaticResource TextAction}" HorizontalAlignment="Left" Content="{DynamicResource Ui.ExitNexShell}" Click="Exit_Click" />
-                    <TextBlock x:Name="VersionLabel" Style="{StaticResource SecondaryText}" FontSize="11" Margin="4,5,0,0"/>
-                </StackPanel>
-                <Border DockPanel.Dock="Top" Margin="0,0,0,11" CornerRadius="16" Background="{DynamicResource Raised}"
+                <Border Grid.Column="1" MinWidth="190" MaxWidth="340" VerticalAlignment="Center" CornerRadius="9" Background="{DynamicResource Raised}"
                         BorderThickness="1">
                     <Border.Style>
                         <Style TargetType="Border">
@@ -169,72 +205,78 @@
                     </TextBlock>
                     </Grid>
                 </Border>
-                <ListBox x:Name="Navigation" SelectionChanged="Navigation_Changed" ItemContainerStyle="{StaticResource RailItem}"
-                         AutomationProperties.Name="{DynamicResource Ui.SettingsPages}" BorderThickness="0" Background="Transparent">
+
+                    <StackPanel Grid.Column="2" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                        <TextBlock x:Name="VersionLabel" Style="{StaticResource SecondaryText}" FontSize="11" VerticalAlignment="Center" />
+                        <Button Style="{StaticResource DockIconButton}" Width="32" Height="32" Margin="6,0,0,0"
+                                ToolTip="{DynamicResource Ui.ExitNexShell}" AutomationProperties.Name="{DynamicResource Ui.ExitNexShell}" Click="Exit_Click">
+                            <Path Style="{StaticResource InterfaceGlyph}" Data="{StaticResource IconPower}" />
+                        </Button>
+                    </StackPanel>
+                </Grid>
+                <ListBox x:Name="Navigation" SelectionChanged="Navigation_Changed" ItemContainerStyle="{StaticResource SettingsTab}" HorizontalContentAlignment="Stretch"
+                         AutomationProperties.Name="{DynamicResource Ui.SettingsPages}" BorderThickness="0" Background="Transparent" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                    <ListBox.ItemsPanel>
+                        <ItemsPanelTemplate><UniformGrid Rows="1" /></ItemsPanelTemplate>
+                    </ListBox.ItemsPanel>
                     <ListBoxItem AutomationProperties.Name="{DynamicResource Ui.Overview}">
-                        <StackPanel Orientation="Horizontal">
-                            <Path Data="{StaticResource IconOverview}" Width="16" Height="16" Stretch="Uniform" Stroke="{DynamicResource Accent}" StrokeThickness="1.4" Margin="0,0,10,0" />
-                            <TextBlock Text="{DynamicResource Ui.Overview}" />
+                        <StackPanel HorizontalAlignment="Center">
+                            <Path Data="{StaticResource IconOverview}" Width="16" Height="16" Stretch="Uniform" Stroke="{DynamicResource Accent}" StrokeThickness="1.4" Margin="0,0,0,4" />
+                            <TextBlock TextAlignment="Center" TextTrimming="CharacterEllipsis" Text="{DynamicResource Ui.Overview}" />
                         </StackPanel>
                     </ListBoxItem>
                     <ListBoxItem AutomationProperties.Name="Dynamic Island">
-                        <StackPanel Orientation="Horizontal">
-                            <Path Data="{StaticResource IconNotch}" Width="16" Height="16" Stretch="Uniform" Stroke="{DynamicResource Accent}" StrokeThickness="1.5" Margin="0,0,10,0" />
-                            <TextBlock Text="Dynamic Island" />
+                        <StackPanel HorizontalAlignment="Center">
+                            <Path Data="{StaticResource IconNotch}" Width="16" Height="16" Stretch="Uniform" Stroke="{DynamicResource Accent}" StrokeThickness="1.5" Margin="0,0,0,4" />
+                            <TextBlock TextAlignment="Center" TextTrimming="CharacterEllipsis" Text="Dynamic Island" />
                         </StackPanel>
                     </ListBoxItem>
                     <ListBoxItem AutomationProperties.Name="Smart Dock">
-                        <StackPanel Orientation="Horizontal">
-                            <Path Data="{StaticResource IconDock}" Width="16" Height="16" Stretch="Uniform" Stroke="{DynamicResource Accent}" StrokeThickness="1.5" Margin="0,0,10,0" />
-                            <TextBlock Text="Smart Dock" />
+                        <StackPanel HorizontalAlignment="Center">
+                            <Path Data="{StaticResource IconDock}" Width="16" Height="16" Stretch="Uniform" Stroke="{DynamicResource Accent}" StrokeThickness="1.5" Margin="0,0,0,4" />
+                            <TextBlock TextAlignment="Center" TextTrimming="CharacterEllipsis" Text="Smart Dock" />
                         </StackPanel>
                     </ListBoxItem>
                     <ListBoxItem AutomationProperties.Name="{DynamicResource Ui.Design14}">
-                        <StackPanel Orientation="Horizontal">
-                            <Path Data="{StaticResource IconAppearance}" Width="16" Height="16" Stretch="Uniform" Stroke="{DynamicResource Accent}" StrokeThickness="1.5" Margin="0,0,10,0" />
-                            <TextBlock Text="{DynamicResource Ui.Design14}" />
+                        <StackPanel HorizontalAlignment="Center">
+                            <Path Data="{StaticResource IconAppearance}" Width="16" Height="16" Stretch="Uniform" Stroke="{DynamicResource Accent}" StrokeThickness="1.5" Margin="0,0,0,4" />
+                            <TextBlock TextAlignment="Center" TextTrimming="CharacterEllipsis" Text="{DynamicResource Ui.Design14}" />
                         </StackPanel>
                     </ListBoxItem>
                     <ListBoxItem AutomationProperties.Name="{DynamicResource Ui.Modes14}">
-                        <StackPanel Orientation="Horizontal">
-                            <Path Data="{StaticResource IconProfiles}" Width="16" Height="16" Stretch="Uniform" Stroke="{DynamicResource Accent}" StrokeThickness="1.5" Margin="0,0,10,0" />
-                            <TextBlock Text="{DynamicResource Ui.Modes14}" />
+                        <StackPanel HorizontalAlignment="Center">
+                            <Path Data="{StaticResource IconProfiles}" Width="16" Height="16" Stretch="Uniform" Stroke="{DynamicResource Accent}" StrokeThickness="1.5" Margin="0,0,0,4" />
+                            <TextBlock TextAlignment="Center" TextTrimming="CharacterEllipsis" Text="{DynamicResource Ui.Modes14}" />
                         </StackPanel>
                     </ListBoxItem>
                     <ListBoxItem AutomationProperties.Name="{DynamicResource Ui.Modules14}">
-                        <StackPanel Orientation="Horizontal">
-                            <Path Data="{StaticResource IconOverview}" Width="16" Height="16" Stretch="Uniform" Stroke="{DynamicResource Accent}" StrokeThickness="1.5" Margin="0,0,10,0" />
-                            <TextBlock Text="{DynamicResource Ui.Modules14}" />
+                        <StackPanel HorizontalAlignment="Center">
+                            <Path Data="{StaticResource IconOverview}" Width="16" Height="16" Stretch="Uniform" Stroke="{DynamicResource Accent}" StrokeThickness="1.5" Margin="0,0,0,4" />
+                            <TextBlock TextAlignment="Center" TextTrimming="CharacterEllipsis" Text="{DynamicResource Ui.Modules14}" />
                         </StackPanel>
                     </ListBoxItem>
                     <ListBoxItem AutomationProperties.Name="{DynamicResource Ui.WidgetText89}">
-                        <StackPanel Orientation="Horizontal">
-                            <Path Data="{StaticResource IconSettings}" Width="16" Height="16" Stretch="Uniform" Stroke="{DynamicResource Accent}" StrokeThickness="1.5" Margin="0,0,10,0" />
-                            <TextBlock Text="{DynamicResource Ui.WidgetText89}" />
+                        <StackPanel HorizontalAlignment="Center">
+                            <Path Data="{StaticResource IconSettings}" Width="16" Height="16" Stretch="Uniform" Stroke="{DynamicResource Accent}" StrokeThickness="1.5" Margin="0,0,0,4" />
+                            <TextBlock TextAlignment="Center" TextTrimming="CharacterEllipsis" Text="{DynamicResource Ui.WidgetText89}" />
                         </StackPanel>
                     </ListBoxItem>
                 </ListBox>
-            </DockPanel>
+            </StackPanel>
         </Border>
-        <DockPanel Grid.Column="1" LastChildFill="True">
+        <DockPanel Grid.Row="1" LastChildFill="True">
             <Border x:Name="Status" DockPanel.Dock="Bottom" Padding="30,12" Background="{DynamicResource Raised}"
                     BorderBrush="{DynamicResource Outline}" BorderThickness="0,1,0,0" Visibility="Collapsed">
                 <TextBlock x:Name="StatusText" Foreground="{DynamicResource Warning}" AutomationProperties.LiveSetting="Polite" />
             </Border>
-            <ScrollViewer x:Name="PageScroll" Focusable="False" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+            <ScrollViewer x:Name="PageScroll" Focusable="False" PanningMode="VerticalOnly" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                 <Grid Margin="30,25,30,30" MaxWidth="770">
                     <StackPanel x:Name="OverviewPage">
-                        <Border CornerRadius="19" Background="{DynamicResource SettingsHero}" ClipToBounds="True">
-                            <Grid>
-                                <Image Source="{StaticResource SpectrumArtwork}" Stretch="Uniform" Width="305" HorizontalAlignment="Right"
-                                       Margin="0,-89,-80,-78" Opacity=".52" Visibility="{DynamicResource AtmosphereVisibility}" IsHitTestVisible="False"/>
-                                <StackPanel Margin="25,22,20,23">
-                                    <TextBlock Text="{DynamicResource Ui.Desktop14}" Style="{StaticResource PageTitle}" />
-                                    <TextBlock Text="{DynamicResource Ui.DesktopSubtitle14}" Style="{StaticResource SecondaryText}" Margin="0,4,0,12"/>
-                                    <TextBlock x:Name="OverviewStatus" FontSize="12" FontWeight="SemiBold"/>
-                                </StackPanel>
-                            </Grid>
-                        </Border>
+                        <DockPanel Margin="0,0,0,14">
+                            <TextBlock x:Name="OverviewStatus" DockPanel.Dock="Right" Style="{StaticResource SecondaryText}"
+                                       FontSize="12" Margin="8,0,0,0" VerticalAlignment="Center" />
+                            <TextBlock Text="{DynamicResource Ui.Desktop14}" Style="{StaticResource PageTitle}" />
+                        </DockPanel>
                         <Border x:Name="Welcome" Style="{StaticResource Card}" Margin="0,16,0,0" Visibility="Collapsed">
                             <StackPanel>
                                 <TextBlock Text="{DynamicResource Ui.BetaWelcome}" Style="{StaticResource SectionTitle}" />
@@ -302,9 +344,7 @@
                         <Border Style="{StaticResource Card}">
                             <StackPanel>
                                 <TextBlock Text="{DynamicResource Ui.Media}" Style="{StaticResource SectionTitle}" />
-                                <CheckBox x:Name="NotchMedia" Content="{DynamicResource Ui.UseWindowsMediaSessions}" Checked="NotchOptionsChanged" Unchecked="NotchOptionsChanged" />
-                                <CheckBox x:Name="NotchAutomaticMedia" Content="{DynamicResource Ui.ShowPlaybackAutomaticallyWhenThe}" Checked="NotchOptionsChanged" Unchecked="NotchOptionsChanged" />
-                                <CheckBox x:Name="NotchCompactMedia" Content="{DynamicResource Ui.ShowTitleAndCoverIn}" Checked="NotchOptionsChanged" Unchecked="NotchOptionsChanged" />
+                                <CheckBox x:Name="NotchMedia" Indeterminate="NotchOptionsChanged" Content="{DynamicResource Ui.IslandMedia15}" Checked="NotchOptionsChanged" Unchecked="NotchOptionsChanged" />
                                 <TextBlock x:Name="MediaControlTitle" Style="{StaticResource SecondaryText}" Margin="0,8,0,6" />
                                 <WrapPanel>
                                     <Button x:Name="NotchPrevious" Content="{DynamicResource Ui.PreviousTrack}" Tag="Previous" Click="MediaControlClicked" Margin="0,0,6,5" />
@@ -317,14 +357,9 @@
                         <Border Style="{StaticResource Card}">
                             <StackPanel>
                                 <TextBlock Text="{DynamicResource Ui.SystemAndNotifications}" Style="{StaticResource SectionTitle}" />
-                                <CheckBox x:Name="NotchVolume" Content="{DynamicResource Ui.VolumeAndMute}" Checked="NotchOptionsChanged" Unchecked="NotchOptionsChanged" />
+                                <CheckBox x:Name="RoutineNotices" Content="{DynamicResource Ui.RoutineNotices15}"
+                                          Checked="NotchOptionsChanged" Unchecked="NotchOptionsChanged" Indeterminate="NotchOptionsChanged" />
                                 <CheckBox x:Name="NotchBattery" Content="{DynamicResource Ui.BatteryAndChargingNotifications}" Checked="NotchOptionsChanged" Unchecked="NotchOptionsChanged" />
-                                <CheckBox x:Name="NotchBrightness" Content="{DynamicResource Ui.BrightnessForACompatibleBuilt}" Checked="NotchOptionsChanged" Unchecked="NotchOptionsChanged" />
-                                <CheckBox x:Name="NotchBluetooth" Content="{DynamicResource Ui.ConnectedBluetoothDevices}" Checked="NotchOptionsChanged" Unchecked="NotchOptionsChanged" />
-                                <TextBlock Text="{DynamicResource Ui.TemporaryNotificationDuration}" Style="{StaticResource SecondaryText}" Margin="0,9,0,4" />
-                                <Slider x:Name="NotchDuration" Minimum="1" Maximum="8" TickFrequency="1" SmallChange="1" LargeChange="1"
-                                        AutomationProperties.Name="{DynamicResource Ui.NotificationDurationInSeconds}" ValueChanged="NotchOptionsChanged" />
-                                <TextBlock Text="{Binding Value, ElementName=NotchDuration, StringFormat={}{0:0} s}" Style="{StaticResource SecondaryText}" HorizontalAlignment="Right" />
                             </StackPanel>
                         </Border>
                     </StackPanel>

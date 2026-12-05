@@ -44,6 +44,9 @@ public sealed record AppSettings
     public string? MonitorId { get; init; }
     public string? NotchMonitorId { get; init; }
     public string? DockMonitorId { get; init; }
+    public bool DockOnAllDisplays { get; init; }
+    public string[] ExtraDockMonitors { get; init; } = [];
+    public bool ReserveReplacementDockSpace { get; init; } = true;
     public Customization Customization { get; init; } = new();
     public PrivacyOptions Privacy { get; init; } = new();
     public GamingOptions Gaming { get; init; } = new();
@@ -56,6 +59,7 @@ public sealed record AppSettings
     public bool GlobalShortcuts { get; init; } = true;
     public bool StartInBackground { get; init; }
     public string[] Pins { get; init; } = [];
+    public string[] StartPins { get; init; } = [];
 
     public static bool IsExecutablePath(string? path)
     {
@@ -65,6 +69,9 @@ public sealed record AppSettings
             && !path.Any(char.IsControl)
             && path.EndsWith(".exe", StringComparison.OrdinalIgnoreCase);
     }
+
+    private static string[] NormalizePins(string[]? pins) => (pins ?? []).Where(DockModel.IsPin)
+        .Distinct(StringComparer.OrdinalIgnoreCase).Take(MaxPins).ToArray();
 
     public AppSettings Normalize() => this with
     {
@@ -78,6 +85,8 @@ public sealed record AppSettings
         MonitorId = string.IsNullOrWhiteSpace(MonitorId) ? null : MonitorId,
         NotchMonitorId = OverlayPlacement.NormalizeMonitor(NotchMonitorId),
         DockMonitorId = OverlayPlacement.NormalizeMonitor(DockMonitorId),
+        ExtraDockMonitors = (ExtraDockMonitors ?? []).Where(id => id is { Length: > 0 and <= 4096 } &&
+            !string.IsNullOrWhiteSpace(id)).Distinct(StringComparer.OrdinalIgnoreCase).Take(16).ToArray(),
         Customization = (Customization ?? new()).Normalize(),
         Privacy = (Privacy ?? new()).Normalize(),
         Gaming = (Gaming ?? new()).Normalize(),
@@ -88,6 +97,7 @@ public sealed record AppSettings
         Profiles = (Profiles ?? []).Where(profile => profile?.IsValid() == true)
             .DistinctBy(profile => profile.Name, StringComparer.OrdinalIgnoreCase).Take(MaxProfiles).ToArray(),
         Shortcuts = (Shortcuts ?? []).Where(shortcut => shortcut?.Valid == true).DistinctBy(shortcut => shortcut.Action).ToArray(),
-        Pins = (Pins ?? []).Where(DockModel.IsPin).Distinct(StringComparer.OrdinalIgnoreCase).Take(MaxPins).ToArray()
+        Pins = NormalizePins(Pins),
+        StartPins = NormalizePins(StartPins)
     };
 }

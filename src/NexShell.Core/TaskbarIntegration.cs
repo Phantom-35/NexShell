@@ -6,7 +6,7 @@ public enum TaskbarResponse { Observe, RehideOnce, Restore }
 public static class TaskbarIntegration
 {
     public static bool CanReserveBottom(PixelRect monitor, PixelRect work, int height) =>
-        monitor.Width > 0 && height >= 24 && height <= 240 && height * 2 < work.Height &&
+        monitor.Width > 0 && work.Height > 0 && (height == 0 || height is >= 24 and <= 240 && height * 2 < work.Height) &&
         work.Y + work.Height == monitor.Y + monitor.Height;
 
     public static PixelRect ReserveBottom(PixelRect shellOffer, int requestedHeight) =>

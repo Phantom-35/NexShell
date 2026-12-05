@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.15.0 · Vereinfachte Desktop-Bedienung · Beta
+
+- Horizontale Settings-Navigation, gemeinsame Desktop-Vorschau, grafische Monitorübersicht und weniger technische Einstellungscontrols.
+- Getrennte Pins für Dock und Start. Stabile Start- und Control-Center-Aktionen beim Anheften und Umsortieren.
+- Mehrere Docks mit gemeinsamen App-Daten. Wahl zwischen reserviertem und schwebendem Dock innerhalb des experimentellen Taskleisten-Tests.
+- Eine virtualisierte Startliste mit flüssigerem projektweitem Scrollen. Native Vorschauen nach ungefähr 600 ms ohne dazwischenliegenden Namenshinweis.
+- Pausierte Medien bleiben in der Island erreichbar.
+
 ## 0.14.0 · Settings Center, App-Symbol und Island · Beta
 
 - Sieben Settings-Seiten mit kontextbezogenen Details, visuellen Vorschauen und zweisprachiger Direktsuche.

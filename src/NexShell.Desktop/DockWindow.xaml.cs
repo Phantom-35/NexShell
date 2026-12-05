@@ -16,7 +16,11 @@ namespace NexShell.Desktop;
 
 public partial class DockWindow : OverlayWindow
 {
-    private sealed record Tile(Button Button, Border Indicator, TextBlock Count);
+    private sealed record Tile(Button Button, Border Indicator, TextBlock Count, Grid Artwork)
+    {
+        public int IconRevision { get; set; }
+        public string? IconKey { get; set; }
+    }
     private readonly record struct Metrics(int Icon, int Gap, int Padding, bool System, bool Clock, bool Overflow)
     {
         public int Width => Math.Max(36, Icon + 18);
@@ -46,6 +50,10 @@ public partial class DockWindow : OverlayWindow
     private AppLibrary? _libraryPanel;
     private Button? _searchButton;
     private Button? _overflowButton;
+    private Button? _quickButton;
+    private Button? _clockButton;
+    private Border? _startDivider;
+    private Border? _endDivider;
     private Button? _panelAnchor;
     private string? _windowGroup;
     private DockEntry? _windowGroupData;
@@ -54,6 +62,8 @@ public partial class DockWindow : OverlayWindow
     private Button? _hoverButton;
     private DockPreviewHost? _preview;
     private string? _previewKey;
+    private const int PreviewHoverMilliseconds = 600;
+    private bool _previewUnavailable;
     private TrackedWindow[] _previewSources = [];
     private long _previewDeadline;
     private nint _previewForeground;
@@ -76,6 +86,7 @@ public partial class DockWindow : OverlayWindow
     private long _lensFrame;
 
     internal event Action<bool>? OpenLibrary;
+    internal event Action? OpeningPanel;
     internal event Action<AppLibrary>? LibraryClosed;
     internal event Action? OpenSettings;
     internal event Action<string>? LaunchProgram;
@@ -224,7 +235,7 @@ public partial class DockWindow : OverlayWindow
             else
             {
                 _layout = metrics;
-                Build(shown);
+                Build(shown, reloadIcons);
             }
         }
         foreach (var entry in shown)
@@ -312,8 +323,7 @@ public partial class DockWindow : OverlayWindow
         _libraryPanel?.UpdateViewport(InlinePanel.Height);
         Surface.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
         HoverLabel.Visibility = small || InlinePanel.Visibility == Visibility.Visible ? Visibility.Collapsed
-            : _preview is not null ? Visibility.Hidden
-            : _hoverButton is null ? Visibility.Hidden : Visibility.Visible;
+            : CanShowLabel ? Visibility.Visible : Visibility.Hidden;
         if (!small) HoverLabel.MaxWidth = Math.Max(40, Math.Min(360, Surface.DesiredSize.Width - 16));
         DockFrame.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
         var size = DockFrame.DesiredSize;
@@ -396,120 +406,155 @@ public partial class DockWindow : OverlayWindow
         }
     }
 
-    private void Build(DockEntry[] shown)
+    private void Build(DockEntry[] shown, bool reloadIcons)
     {
         Surface.Height = double.NaN;
         Surface.Padding = new Thickness(_layout.Padding, Math.Max(5, _layout.Padding - 1), _layout.Padding, Math.Max(5, _layout.Padding - 1));
-        StopPreview();
-        ClearLabel();
-        StopLens(reset: true);
-        _lens.Clear();
-        Items.Children.Clear();
-        _tiles.Clear();
+        var desiredKeys = shown.Select(entry => entry.Key).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        foreach (var key in _tiles.Keys.Where(key => !desiredKeys.Contains(key)).ToArray())
+        {
+            if (_hoverKey == key) { StopPreview(); ClearLabel(); }
+            _tiles.Remove(key);
+            _lens.RemoveAll(item => item.Key == key);
+        }
+
         _shown = shown;
         _languageRevision = Ui.Revision;
-        _searchButton = CreateButton(Ui.Text("NexShell Start"), "IconLauncher", (sender, _) => ToggleLibrary((Button)sender, false));
-        WatchLabel(_searchButton);
-        Items.Children.Add(_searchButton);
-        _overflowButton = null;
-        Items.Children.Add(Divider());
+        EnsureFixedControls();
+        var children = new List<UIElement> { _searchButton!, _startDivider! };
         foreach (var entry in shown)
         {
-            var artwork = CreateGlyph(entry.Key == LocalProgram.Explorer ? "IconFolder" : "IconApp");
-            var indicator = new Border
+            if (!_tiles.TryGetValue(entry.Key, out var tile))
             {
-                Height = 2, Width = 6, CornerRadius = new CornerRadius(1), VerticalAlignment = VerticalAlignment.Bottom,
-                HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 0, 0, 4)
-            };
-            indicator.SetResourceReference(Border.BackgroundProperty, "Accent");
-            var count = new TextBlock { FontSize = 9, HorizontalAlignment = HorizontalAlignment.Right,
-                VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 1, 4, 0) };
-            count.SetResourceReference(TextBlock.ForegroundProperty, "Accent");
-            var imageArea = new Grid();
-            imageArea.Children.Add(artwork);
-            var contents = new Grid { IsHitTestVisible = false };
-            contents.Children.Add(imageArea);
-            contents.Children.Add(indicator);
-            contents.Children.Add(count);
-            var tile = CreateButton(entry.Name, "IconApp", (sender, _) => UseEntry(entry.Key, (Button)sender));
-            tile.Content = contents;
-            _tiles.Add(entry.Key, new Tile(tile, indicator, count));
-            tile.PreviewMouseRightButtonUp += (_, e) =>
-            {
-                e.Handled = true;
-                ShowWindows(entry.Key, tile, actions: true);
-            };
-            tile.PreviewKeyDown += (_, e) =>
-            {
-                if (e.Key != Key.Apps && (e.Key != Key.F10 || Keyboard.Modifiers != ModifierKeys.Shift)) return;
-                e.Handled = true;
-                ShowWindows(entry.Key, tile, actions: true);
-            };
-            WatchLabel(tile, entry.Key);
-            if (entry.Pin is not null)
-                EnableReorder(tile, entry.Pin);
-            Items.Children.Add(tile);
-            if (_icons is not null && (entry.CanLaunch || entry.Executable is not null))
-                _ = SetIcon(imageArea, _icons.Get(entry.CanLaunch ? entry.Key : entry.Executable!, entry.Executable), _layout.Icon);
+                tile = CreateTile(entry);
+                _tiles.Add(entry.Key, tile);
+            }
+            SizeButton(tile.Button);
+            tile.Button.AllowDrop = entry.Pin is not null;
+            if (tile.Artwork.Children[0] is WpfPath glyph)
+                glyph.Width = glyph.Height = Math.Max(15, _layout.Icon * .75);
+            else if (tile.Artwork.Children[0] is Image image)
+                image.Width = image.Height = _layout.Icon;
+            children.Add(tile.Button);
         }
-        if (_layout.Overflow)
+
+        if (_layout.Overflow) children.Add(_overflowButton!);
+        if (_layout.System || _layout.Clock) children.Add(_endDivider!);
+        if (_layout.System) children.Add(_quickButton!);
+        if (_layout.Clock) children.Add(_clockButton!);
+        var desired = children.ToHashSet();
+        for (int i = Items.Children.Count - 1; i >= 0; i--)
+            if (!desired.Contains(Items.Children[i])) Items.Children.RemoveAt(i);
+
+        // Only app tiles move around the fixed Start and Control Center controls.
+        for (int i = 0; i < children.Count; i++)
         {
-            _overflowButton = CreateButton(Ui.Text("Weitere Apps"), "IconOverview", (sender, _) => ToggleLibrary((Button)sender, true));
-            WatchLabel(_overflowButton);
-            Items.Children.Add(_overflowButton);
+            var child = children[i];
+            if (i < Items.Children.Count && ReferenceEquals(Items.Children[i], child)) continue;
+            if (Items.Children.Contains(child)) Items.Children.Remove(child);
+            Items.Children.Insert(i, child);
         }
-        if (_layout.System || _layout.Clock)
-            Items.Children.Add(Divider());
-        if (_layout.System)
+        foreach (var entry in shown)
         {
-            var quick = CreateButton(Ui.Text("System-Schnellzugriffe"), "IconSettings", (sender, _) => ShowUtilities((Button)sender));
-            WatchLabel(quick);
-            Items.Children.Add(quick);
+            var tile = _tiles[entry.Key];
+            string? iconKey = entry.CanLaunch ? entry.Key : entry.Executable;
+            if (iconKey is null || _icons is null || !reloadIcons && tile.IconKey == iconKey) continue;
+            tile.IconKey = iconKey;
+            _ = SetIcon(tile, _icons.Get(iconKey, entry.Executable), ++tile.IconRevision);
         }
-        if (_time.Parent is StackPanel old)
-            old.Children.Clear();
-        if (_layout.Clock)
+        if (_layout.Clock) RefreshClock();
+        _lensHasPointer = Surface.IsMouseOver;
+        if (_lensHasPointer) _lensPointer = Mouse.GetPosition(Items).X;
+        StartLens();
+    }
+
+    private Tile CreateTile(DockEntry entry)
+    {
+        var artwork = CreateGlyph(entry.Key == LocalProgram.Explorer ? "IconFolder" : "IconApp");
+        var indicator = new Border
         {
-            var clock = new Button { Width = 80, Height = _layout.Height, Padding = new Thickness(0), Style = (Style)FindResource("DockIconButton") };
+            Height = 2, Width = 6, CornerRadius = new CornerRadius(1), VerticalAlignment = VerticalAlignment.Bottom,
+            HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 0, 0, 4)
+        };
+        indicator.SetResourceReference(Border.BackgroundProperty, "Accent");
+        var count = new TextBlock { FontSize = 9, HorizontalAlignment = HorizontalAlignment.Right,
+            VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 1, 4, 0) };
+        count.SetResourceReference(TextBlock.ForegroundProperty, "Accent");
+        var imageArea = new Grid();
+        imageArea.Children.Add(artwork);
+        var contents = new Grid { IsHitTestVisible = false };
+        contents.Children.Add(imageArea);
+        contents.Children.Add(indicator);
+        contents.Children.Add(count);
+        var tile = CreateButton(entry.Name, "IconApp", (sender, _) => UseEntry(entry.Key, (Button)sender));
+        tile.Content = contents;
+        var result = new Tile(tile, indicator, count, imageArea);
+        tile.PreviewMouseRightButtonUp += (_, e) =>
+        {
+            e.Handled = true;
+            ShowWindows(entry.Key, tile, actions: true);
+        };
+        tile.PreviewKeyDown += (_, e) =>
+        {
+            if (e.Key != Key.Apps && (e.Key != Key.F10 || Keyboard.Modifiers != ModifierKeys.Shift)) return;
+            e.Handled = true;
+            ShowWindows(entry.Key, tile, actions: true);
+        };
+        WatchLabel(tile, entry.Key);
+        EnableReorder(tile, entry.Key);
+        var scale = new ScaleTransform(1, 1);
+        var offset = new TranslateTransform();
+        var transform = new TransformGroup();
+        transform.Children.Add(scale);
+        transform.Children.Add(offset);
+        imageArea.RenderTransformOrigin = new Point(.5, 1);
+        imageArea.RenderTransform = transform;
+        _lens.Add(new(entry.Key, tile, scale, offset));
+        return result;
+    }
+
+    private void EnsureFixedControls()
+    {
+        if (_searchButton is null)
+        {
+            _searchButton = CreateButton("", "IconLauncher", (sender, _) => ToggleLibrary((Button)sender, false));
+            _overflowButton = CreateButton("", "IconOverview", (sender, _) => ToggleLibrary((Button)sender, true));
+            _quickButton = CreateButton("", "IconSettings", (sender, _) => ShowUtilities((Button)sender));
+            _startDivider = Divider();
+            _endDivider = Divider();
+            _clockButton = new Button { Width = 80, Padding = new Thickness(0), Style = (Style)FindResource("DockIconButton") };
             var clockText = new StackPanel();
             clockText.Children.Add(_time);
             clockText.Children.Add(_date);
-            clock.Content = clockText;
-            clock.Click += (_, _) => OpenSystemPage?.Invoke(SystemPage.DateTime);
-            Items.Children.Add(clock);
-            WatchLabel(clock);
-            RefreshClock();
+            _clockButton.Content = clockText;
+            _clockButton.Click += (_, _) => OpenSystemPage?.Invoke(SystemPage.DateTime);
+            foreach (var control in new[] { _searchButton, _overflowButton, _quickButton, _clockButton }) WatchLabel(control);
         }
-        foreach (var (key, tile) in _tiles)
+        AutomationProperties.SetName(_searchButton, Ui.Text("NexShell Start"));
+        AutomationProperties.SetName(_overflowButton!, Ui.Text("Weitere Apps"));
+        AutomationProperties.SetName(_quickButton!, Ui.Text("System-Schnellzugriffe"));
+        foreach (var button in new[] { _searchButton, _overflowButton!, _quickButton! })
         {
-            if (tile.Button.Content is not Grid { Children.Count: > 0 } content ||
-                content.Children[0] is not FrameworkElement artwork) continue;
-            var scale = new ScaleTransform(1, 1);
-            var offset = new TranslateTransform();
-            var transform = new TransformGroup();
-            transform.Children.Add(scale);
-            transform.Children.Add(offset);
-            artwork.RenderTransformOrigin = new Point(.5, 1);
-            artwork.RenderTransform = transform;
-            _lens.Add(new(key, tile.Button, scale, offset));
+            SizeButton(button);
+            if (button.Content is WpfPath glyph) glyph.Width = glyph.Height = Math.Max(15, _layout.Icon * .75);
         }
+        _clockButton!.Height = _layout.Height;
     }
 
-    private static async Task SetIcon(Grid host, Task<ImageSource?> iconTask, int size)
+    private void SizeButton(Button button)
     {
-        if (await iconTask is { } icon && host.IsLoaded)
-        {
-            host.Children.Clear();
-            host.Children.Add(new Image { Source = icon, Width = size, Height = size, Stretch = Stretch.Uniform });
-        }
-        else if (iconTask.IsCompletedSuccessfully && iconTask.Result is { } deferred)
-        {
-            host.Loaded += (_, _) =>
-            {
-                host.Children.Clear();
-                host.Children.Add(new Image { Source = deferred, Width = size, Height = size, Stretch = Stretch.Uniform });
-            };
-        }
+        button.Width = _layout.Width;
+        button.Height = _layout.Height;
+        button.Margin = new Thickness(_layout.Gap / 2d, 0, _layout.Gap / 2d, 0);
+    }
+
+    private async Task SetIcon(Tile tile, Task<ImageSource?> iconTask, int revision)
+    {
+        var icon = await iconTask;
+        if (revision != tile.IconRevision || !Items.Children.Contains(tile.Button)) return;
+        tile.Artwork.Children.Clear();
+        tile.Artwork.Children.Add(icon is null ? CreateGlyph(tile.IconKey == LocalProgram.Explorer ? "IconFolder" : "IconApp")
+            : new Image { Source = icon, Width = _layout.Icon, Height = _layout.Icon, Stretch = Stretch.Uniform });
     }
 
     private static Border Divider()
@@ -762,22 +807,23 @@ public partial class DockWindow : OverlayWindow
     internal bool PresentLibrary(AppLibrary library, bool overflow)
     {
         if (_suspended || _searchButton is null) return false;
-        library.AnimateScrolling(_animate);
         if (_libraryPanel != library)
         {
             Expand();
             CloseInline(reposition: false);
             _libraryPanel = library;
-            OpenInline(overflow ? _overflowButton ?? _searchButton : _searchButton, library);
+            OpenInline(overflow && _layout.Overflow ? _overflowButton ?? _searchButton : _searchButton, library);
             SetKeyboardMode(true);
         }
         library.FocusSearch(overflow);
         return true;
     }
 
+    internal void DismissPanel() => CloseInline();
+
     internal void DismissLibrary()
     {
-        if (_libraryPanel is not null) CloseInline();
+        if (_libraryPanel is not null) DismissPanel();
     }
 
     private void ToggleLibrary(Button anchor, bool overflow)
@@ -803,6 +849,7 @@ public partial class DockWindow : OverlayWindow
 
     private void OpenInline(Button anchor, FrameworkElement content)
     {
+        OpeningPanel?.Invoke();
         StopLens(reset: true);
         StopPreview();
         ClearLabel();
@@ -864,7 +911,8 @@ public partial class DockWindow : OverlayWindow
             if (_settings.DockPreviews && app is not null && FindEntry(app)?.Windows.Length > 0)
             {
                 if (_previewKey != app) StopPreview();
-                _previewDeadline = NativeWindows.ElapsedMilliseconds + 290;
+                _previewUnavailable = false;
+                _previewDeadline = NativeWindows.ElapsedMilliseconds + PreviewHoverMilliseconds;
                 _previewPulse.Start();
             }
             else StopPreview();
@@ -876,14 +924,19 @@ public partial class DockWindow : OverlayWindow
         };
     }
 
+    private bool CanShowLabel => _hoverButton is not null && _preview is null &&
+        (!_settings.DockPreviews || _previewUnavailable || _hoverKey is not { } key || FindEntry(key)?.Windows.Length is not > 0);
+
     private void RefreshLabel()
     {
         if (_hoverButton is null || InlinePanel.Visibility == Visibility.Visible || _dragging) return;
-        if (_preview is not null) return;
         var entry = _hoverKey is { } key ? FindEntry(key) : null;
-        var window = _settings.DockPreviews ? entry?.Windows.FirstOrDefault(item => item.Active) ?? entry?.Windows.FirstOrDefault() : null;
-        HoverText.Text = window is null ? AutomationProperties.GetName(_hoverButton)
-            : window.Title + (entry!.Windows.Length > 1 ? " · " + Ui.Format("{0} Fenster", entry.Windows.Length) : "");
+        if (!CanShowLabel)
+        {
+            HoverLabel.Visibility = Visibility.Hidden;
+            return;
+        }
+        HoverText.Text = entry?.Name ?? AutomationProperties.GetName(_hoverButton);
         HoverLabel.Visibility = Visibility.Visible;
     }
 
@@ -904,7 +957,7 @@ public partial class DockWindow : OverlayWindow
                 RefreshLabel();
                 if (sourceChanged && _hoverButton?.IsMouseOver == true && _hoverKey is { } hovered && FindEntry(hovered)?.Windows.Length > 0)
                 {
-                    _previewDeadline = now + 130;
+                    _previewDeadline = now + PreviewHoverMilliseconds;
                     _previewPulse.Start();
                 }
             }
@@ -937,6 +990,8 @@ public partial class DockWindow : OverlayWindow
         if (_preview is null)
         {
             StopPreview();
+            _previewUnavailable = true;
+            RefreshLabel();
             return;
         }
         _previewKey = key;
@@ -978,14 +1033,14 @@ public partial class DockWindow : OverlayWindow
         return button;
     }
 
-    private void EnableReorder(Button button, string pin)
+    private void EnableReorder(Button button, string key)
     {
         button.AllowDrop = true;
         button.PreviewMouseLeftButtonDown += (_, e) => _dragStart = e.GetPosition(this);
         button.PreviewMouseLeftButtonUp += (_, _) => _dragStart = null;
         button.PreviewMouseMove += (_, e) =>
         {
-            if (e.LeftButton != MouseButtonState.Pressed || _dragging || _dragStart is not Point start || !button.IsMouseCaptured)
+            if (e.LeftButton != MouseButtonState.Pressed || _dragging || _dragStart is not Point start || !button.IsMouseCaptured || FindEntry(key)?.Pin is not { } pin)
                 return;
             var position = e.GetPosition(this);
             if (Math.Abs(position.X - start.X) < SystemParameters.MinimumHorizontalDragDistance
@@ -1016,10 +1071,10 @@ public partial class DockWindow : OverlayWindow
         button.Drop += (_, e) =>
         {
             button.ClearValue(Control.BorderBrushProperty);
-            if (_dragging && e.Data.GetData(PinFormat) is string source)
+            if (_dragging && e.Data.GetData(PinFormat) is string source && FindEntry(key)?.Pin is { } target)
             {
                 bool after = e.GetPosition(button).X >= button.ActualWidth / 2;
-                Dispatcher.BeginInvoke(() => MovePin?.Invoke(source, pin, after));
+                Dispatcher.BeginInvoke(() => MovePin?.Invoke(source, target, after));
             }
             e.Handled = true;
         };

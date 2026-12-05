@@ -1,5 +1,7 @@
 # Dynamic Notch · Entwicklungsbericht Phase 3
 
+0.15.0 erhält eine vorhandene pausierte Mediensitzung in der kompakten und erweiterten Standardansicht. Die Uhr und der reale Titel teilen die kompakte Ansicht. Ein laufender Arbeitsmodus behält seinen Vorrang und Medien bleiben über die Navigation erreichbar. [Abnahme](PRODUCT_ACCEPTANCE_0.15.0.md#medien)
+
 0.14.0 zeigt eine tabellarische Uhr links in der kompakten Ansicht. Die Navigation hält die Island auch bei einem außerhalb der verkleinerten Form ruhenden Zeiger offen. Der Schutz behandelt Layout, Fokus und Zeigerposition separat. [Abnahme](PRODUCT_ACCEPTANCE_0.14.0.md)
 
 Seit 0.13.0 folgt die erweiterte Island der aktuellen Aktivität. Standard, Fokus, Gaming und der Player teilen sich eine Hülle. Schnellaktionen und das Modulverzeichnis haben getrennte Rollen. Bewusste Rücknavigation hält die Island über den Größenübergang offen. [Aktuelle Bedienung und Abnahme](PRODUCT_ACCEPTANCE_0.13.0.md)

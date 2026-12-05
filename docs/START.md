@@ -9,6 +9,7 @@ Das ist der Einstieg in den Obsidian-Vault. [Projektstatus](PROJECT_STATUS.md) z
 
 | Notiz | Inhalt |
 | --- | --- |
+| [Produktabnahme 0.15.0](PRODUCT_ACCEPTANCE_0.15.0.md) | Settings, Dock-Stabilität, mehrere Docks, Launcher-Scrollfläche und pausierte Medien |
 | [Produktabnahme 0.14.0](PRODUCT_ACCEPTANCE_0.14.0.md) | Settings-Architektur, eigene Windows-Icons und Island-Navigation |
 | [Produktabnahme 0.13.0](PRODUCT_ACCEPTANCE_0.13.0.md) | Adaptive Island, Arbeitsprofile, Abstandssystem und Taskleisten-Rückbau |
 | [Produktabnahme 0.12.2](PRODUCT_ACCEPTANCE_0.12.2.md) | Taskleisten-Test, Rückwege und projektweiter Tastaturfokus |

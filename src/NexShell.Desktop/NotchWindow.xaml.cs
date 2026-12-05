@@ -370,7 +370,8 @@ public partial class NotchWindow : OverlayWindow
         bool clockFirst = !_view.Expanded && notice is null && !_view.FileDrag;
         CompactTime.Visibility = LinkVisibility(clockFirst);
         CompactTime.FontSize = Math.Clamp(_settings.Customization.Notch.CompactHeight * .56, 20, 32);
-        HeaderTitle.Visibility = HeaderValue.Visibility = LinkVisibility(!clockFirst);
+        HeaderTitle.Visibility = LinkVisibility(!clockFirst || titleInHeader && !_gamingCompact && !string.IsNullOrWhiteSpace(media?.Title));
+        HeaderValue.Visibility = LinkVisibility(!clockFirst);
         HeaderCover.Visibility = LinkVisibility(!clockFirst || titleInHeader && !_gamingCompact);
         Grid.SetColumn(HeaderCover, clockFirst ? 2 : 0);
         GamingValues.HorizontalAlignment = HorizontalAlignment.Right;

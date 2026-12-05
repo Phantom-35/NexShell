@@ -1,5 +1,7 @@
 # Designsystem
 
+0.15.0 verwendet eine horizontale Settings-Navigation mit fester Suche und einer gemeinsamen Desktop-Vorschau. Die aktuelle Rubrik hat eine Unterstreichung. Flache Seitenaktionen führen direkt zu den häufigen Zielen. Die Darstellungsparameter definieren Presets und bestehende Profile. [Designentscheidungen](PRODUCT_ACCEPTANCE_0.15.0.md#settings-center)
+
 0.14.0 führt die Graphit-Silber-Wortmarke, sieben klare Settings-Einstiege und kontextbezogene Detailabschnitte ein. Häufige Aufgaben erhalten Vorrang. Die kompakte Uhr steht links. Geometriewechsel lösen kein absichtliches Verlassen aus. [Gestaltung und Abnahme](PRODUCT_ACCEPTANCE_0.14.0.md)
 
 ## 0.13.0 · Aktivitäten und Abstände

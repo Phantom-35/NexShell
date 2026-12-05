@@ -111,19 +111,13 @@ public partial class SettingsWindow : Window
             IslandSampleScale.ScaleX = IslandSampleScale.ScaleY = settings.NotchScale / 100d;
             _sampleChrome.Apply(IslandMaterialSample, settings.Customization.Notch.EffectiveSurface, GlassDensity.Compact);
             UpdateIslandSizePresets(settings.NotchScale);
-            NotchMedia.IsChecked = settings.NotchMedia;
-            NotchAutomaticMedia.IsChecked = settings.NotchAutomaticMedia;
-            NotchAutomaticMedia.IsEnabled = settings.NotchMedia;
-            NotchCompactMedia.IsChecked = settings.NotchCompactMedia;
-            NotchCompactMedia.IsEnabled = settings.NotchMedia && settings.NotchAutomaticMedia;
-            NotchVolume.IsChecked = settings.NotchVolume;
+            NotchMedia.IsChecked = !settings.NotchMedia ? false :
+                settings.NotchAutomaticMedia && settings.NotchCompactMedia ? true : null;
+            RoutineNotices.IsChecked = Mixed(settings.NotchVolume, settings.NotchBrightness, settings.NotchBluetooth);
             NotchBattery.IsChecked = settings.NotchBattery;
-            NotchBrightness.IsChecked = settings.NotchBrightness;
-            NotchBluetooth.IsChecked = settings.NotchBluetooth;
             NotchAutoCollapse.IsChecked = settings.NotchAutoCollapse;
             NotchOpenOnHover.IsChecked = settings.NotchOpenOnHover;
             NotchHideFullscreen.IsChecked = settings.NotchHideFullscreen;
-            NotchDuration.Value = settings.NotchNoticeSeconds;
             DockScale.Value = settings.DockScale;
             DockSampleScale.ScaleX = DockSampleScale.ScaleY = settings.DockScale / 100d;
             _dockSampleChrome.Apply(DockMaterialSample, settings.Customization.Dock.Surface);
@@ -262,21 +256,29 @@ public partial class SettingsWindow : Window
     {
         if (_refreshing)
             return;
+        if (ReferenceEquals(sender, NotchMedia))
+        {
+            bool enabled = NotchMedia.IsChecked == true;
+            Submit(_value with { NotchMedia = enabled, NotchAutomaticMedia = enabled, NotchCompactMedia = enabled });
+            return;
+        }
+        if (ReferenceEquals(sender, RoutineNotices))
+        {
+            bool enabled = RoutineNotices.IsChecked == true;
+            Submit(_value with { NotchVolume = enabled, NotchBrightness = enabled, NotchBluetooth = enabled });
+            return;
+        }
         Submit(_value with
         {
-            NotchMedia = NotchMedia.IsChecked == true,
-            NotchAutomaticMedia = NotchAutomaticMedia.IsChecked == true,
-            NotchCompactMedia = NotchCompactMedia.IsChecked == true,
-            NotchVolume = NotchVolume.IsChecked == true,
             NotchBattery = NotchBattery.IsChecked == true,
-            NotchBrightness = NotchBrightness.IsChecked == true,
-            NotchBluetooth = NotchBluetooth.IsChecked == true,
             NotchAutoCollapse = NotchAutoCollapse.IsChecked == true,
             NotchOpenOnHover = NotchOpenOnHover.IsChecked == true,
-            NotchHideFullscreen = NotchHideFullscreen.IsChecked == true,
-            NotchNoticeSeconds = (int)NotchDuration.Value
+            NotchHideFullscreen = NotchHideFullscreen.IsChecked == true
         });
     }
+
+    private static bool? Mixed(bool first, bool second, bool third) =>
+        first == second && second == third ? first : null;
 
     private void Scale_Changed(object sender, RoutedPropertyChangedEventArgs<double> e)
     {

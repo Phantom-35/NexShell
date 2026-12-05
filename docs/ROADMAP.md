@@ -1,5 +1,7 @@
 # Roadmap
 
+0.15.0 vereinfacht das Settings Center und liefert mehrere Docks, unabhängige Pins und einen gemeinsamen Launcher-Scrollbereich. Taskleisten-Test mit und ohne Reservierung braucht weitere Recovery-Abnahme. Gemischte DPI, Monitor-Hotplug, Spotify und Phone Connect bleiben Prüfziele. [Abnahme](PRODUCT_ACCEPTANCE_0.15.0.md)
+
 0.14.0 bereitet Settings, Markenidentität und Island-Navigation zur Beta-Abnahme vor. Weitere DPI-, Hardware- und Recovery-Matrix bleiben eigene Prüfziele. [Abnahme](PRODUCT_ACCEPTANCE_0.14.0.md)
 
 0.13.0 erprobt die reversible Taskleisten-Übernahme und liefert gemeinsame Arbeitsprofile. Die vollständige Crash- und Monitor-Matrix, praktische Spotify- und Phone-Connect-Abnahmen sowie weitere projektweite visuelle Nachweise bleiben offen. [Umfang](PRODUCT_ACCEPTANCE_0.13.0.md)

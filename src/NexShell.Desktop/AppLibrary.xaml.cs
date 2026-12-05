@@ -11,8 +11,9 @@ namespace NexShell.Desktop;
 public partial class AppLibrary : UserControl
 {
     private sealed record Row(string Key, string Name, string? Executable, string? Pin, bool CanLaunch, int Windows,
-        bool Header = false, string? Reason = null)
+        bool Header = false, string? Reason = null, bool CatalogHeader = false)
     {
+        public bool LetterHeader => Header && !CatalogHeader;
         public string Detail => string.Join(" · ", new[] { Pin is not null ? Ui.Text("Angepinnt") : null, Windows > 0 ? Ui.Format("{0} Fenster", Windows) : null }
             .OfType<string>());
         public override string ToString() => Name;
@@ -21,13 +22,15 @@ public partial class AppLibrary : UserControl
     private Row[] _installed = [];
     private Row[] _running = [];
     private Row[] _pinned = [];
+    private Row[] _dockPinned = [];
+    private Dictionary<string, string> _dockPinKeys = new(StringComparer.OrdinalIgnoreCase);
+    private bool _dockOverflow;
     private int _languageRevision;
     private Dictionary<string, TrackedWindow[]> _windows = new(StringComparer.OrdinalIgnoreCase);
     private DockIcons? _icons;
     private bool _ready;
     private string? _loadStatus;
-    private readonly FluidScroll _scroll;
-    private readonly FluidScroll _groupScroll;
+    private bool _initialized;
     private Row[] _suggestions = [];
     private Row? _context;
     private FrameworkElement? _menuAnchor;
@@ -42,11 +45,15 @@ public partial class AppLibrary : UserControl
     internal event Action? RefreshRequested;
     internal event Action<string>? LaunchProgram;
     internal event Action<string>? TogglePin;
+    internal event Action<string>? ToggleDockPin;
     internal event Action<string, string, bool>? MovePin;
     internal event Action? AccountSettings;
     internal event Action? PreferencesRequested;
     internal event Action<string>? ExcludeRequested;
     internal event Action<TrackedWindow, bool>? WindowAction;
+
+    private static readonly Row CatalogHeader = new("", "", null, null, false, 0, Header: true, CatalogHeader: true);
+    private Border? _headerSlot;
 
     public AppLibrary() : this(SessionActions.Available, SessionActions.Execute) { }
 
@@ -55,6 +62,8 @@ public partial class AppLibrary : UserControl
         _available = available;
         _execute = execute;
         InitializeComponent();
+        LauncherLayout.Children.Remove(CatalogSections);
+        CatalogSections.Visibility = Visibility.Visible;
         AccountLabel.Text = SessionActions.DisplayName;
         AccountButton.ToolTip = AccountLabel.Text;
         AutomationProperties.SetName(AccountButton, Ui.Text("Benutzerkonto"));
@@ -69,13 +78,8 @@ public partial class AppLibrary : UserControl
             DismissFlyout();
             e.Handled = true;
         };
-        _scroll = new(Results);
-        _groupScroll = new(Group);
-        _scroll.Attach();
-        _groupScroll.Attach();
+        _initialized = true;
     }
-
-    internal void AnimateScrolling(bool animate) => _scroll.Animate = _groupScroll.Animate = animate;
 
     internal void SetSuggestions(LauncherSuggestion[] suggestions, bool personalized, bool canExclude)
     {
@@ -99,16 +103,38 @@ public partial class AppLibrary : UserControl
         ClearContext();
     }
 
+    private void HeaderSlotLoaded(object sender, RoutedEventArgs e) => AttachHeader((Border)sender);
+    private void HeaderSlotChanged(object sender, DependencyPropertyChangedEventArgs e) => AttachHeader((Border)sender);
+    private void HeaderSlotUnloaded(object sender, RoutedEventArgs e) => ReleaseHeader((Border)sender);
+
+    private void ReleaseHeader(Border slot)
+    {
+        if (ReferenceEquals(slot, _headerSlot))
+        {
+            slot.Child = null;
+            _headerSlot = null;
+        }
+    }
+
+    private void AttachHeader(Border slot)
+    {
+        if (!slot.IsLoaded || slot.DataContext is not Row { CatalogHeader: true })
+        {
+            ReleaseHeader(slot);
+            return;
+        }
+        if (ReferenceEquals(slot, _headerSlot)) return;
+        if (_headerSlot is not null) _headerSlot.Child = null;
+        _headerSlot = slot;
+        slot.Child = CatalogSections;
+    }
+
     private void PaintSuggestions()
     {
         bool home = string.IsNullOrWhiteSpace(Query.Text) && RunningOnly.IsChecked != true &&
             PinnedOnly.IsChecked != true && SessionView.Visibility != Visibility.Visible;
-        int pinCount = _shortPanel ? 4 : 8;
-        var pins = _pinned.Take(pinCount).ToArray();
-        if (PinnedApps.ItemsSource is not Row[] old || !old.SequenceEqual(pins)) PinnedApps.ItemsSource = pins;
+        if (PinnedApps.ItemsSource is not Row[] old || !old.SequenceEqual(_pinned)) PinnedApps.ItemsSource = _pinned;
         PinnedSection.Visibility = home && _pinned.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
-        AllPins.Content = Ui.Format("Alle {0} anzeigen", _pinned.Length);
-        AllPins.Visibility = _pinned.Length > pinCount ? Visibility.Visible : Visibility.Collapsed;
         var recommendations = _suggestions.Take(_shortPanel ? 2 : 4).ToArray();
         if (Suggestions.ItemsSource is not Row[] shown || !shown.SequenceEqual(recommendations))
             Suggestions.ItemsSource = recommendations;
@@ -116,32 +142,40 @@ public partial class AppLibrary : UserControl
         SuggestionSection.Visibility = home && _suggestions.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
     }
 
-    internal void Update(InstalledApp[] catalog, DockEntry[] entries, DockIcons icons, string status)
+    internal void Update(InstalledApp[] catalog, DockEntry[] entries, string[] startPins, DockIcons icons, string status)
     {
         _icons = icons;
         var index = entries.ToDictionary(entry => entry.Key, StringComparer.OrdinalIgnoreCase);
         _windows = entries.Where(entry => entry.Windows.Length > 0)
             .ToDictionary(entry => entry.Key, entry => entry.Windows, StringComparer.OrdinalIgnoreCase);
         var catalogKeys = catalog.Select(app => app.Key).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var startKeys = startPins.ToHashSet(StringComparer.OrdinalIgnoreCase);
+        Row ForStart(DockEntry entry) => FromEntry(entry) with { Pin = startKeys.Contains(entry.Key) ? entry.Key : null };
         var installed = catalog.Select(app => index.TryGetValue(app.Key, out var item)
-                ? FromEntry(item) : new Row(app.Key, app.Name, app.Executable, null, true, 0))
+                ? ForStart(item) : new Row(app.Key, app.Name, app.Executable, startKeys.Contains(app.Key) ? app.Key : null, true, 0))
             .Concat(entries.Where(entry => !catalogKeys.Contains(entry.Key) && (entry.Pin is not null || entry.Key == LocalProgram.Explorer))
-                .Select(FromEntry)).ToArray();
-        var running = entries.Where(entry => entry.Windows.Length > 0).Select(FromEntry).ToArray();
-        var pinned = entries.Where(entry => entry.Pin is not null).Select(FromEntry).ToArray();
+                .Select(ForStart)).DistinctBy(row => row.Key, StringComparer.OrdinalIgnoreCase).ToArray();
+        var installedByKey = installed.ToDictionary(row => row.Key, StringComparer.OrdinalIgnoreCase);
+        var running = entries.Where(entry => entry.Windows.Length > 0).Select(ForStart).ToArray();
+        var pinned = startPins.Select(key => installedByKey.GetValueOrDefault(key) ??
+            new Row(key, DockModel.Label(key), AppSettings.IsExecutablePath(key) ? key : null, key, AppSettings.IsExecutablePath(key), 0)).ToArray();
+        var dockPinned = entries.Where(entry => entry.Pin is not null).Select(ForStart).ToArray();
         bool languageChanged = _languageRevision != Ui.Revision;
         if (_loadStatus != status || languageChanged)
         {
             _loadStatus = status;
             Message(status);
         }
-        bool changed = !_ready || languageChanged || !(PinnedOnly.IsChecked == true ? pinned.SequenceEqual(_pinned)
+        bool changed = !_ready || languageChanged || _dockOverflow && !dockPinned.SequenceEqual(_dockPinned) || !(PinnedOnly.IsChecked == true ? pinned.SequenceEqual(_pinned)
             : RunningOnly.IsChecked == true ? running.SequenceEqual(_running) : installed.SequenceEqual(_installed));
         _languageRevision = Ui.Revision;
         _ready = true;
         _installed = installed;
         _running = running;
         _pinned = pinned;
+        _dockPinned = dockPinned;
+        _dockPinKeys = entries.Where(entry => entry.Pin is not null)
+            .ToDictionary(entry => entry.Key, entry => entry.Pin!, StringComparer.OrdinalIgnoreCase);
         if (changed) Filter();
         else PaintSuggestions();
     }
@@ -152,6 +186,7 @@ public partial class AppLibrary : UserControl
     {
         CloseSessionMenu();
         ClearContext();
+        _dockOverflow = overflow;
         PinnedOnly.IsChecked = overflow;
         if (overflow)
         {
@@ -159,6 +194,7 @@ public partial class AppLibrary : UserControl
             Query.Clear();
         }
         ClearGroup();
+        Filter(resetScroll: true);
         Query.Focus();
         Query.SelectAll();
     }
@@ -168,8 +204,9 @@ public partial class AppLibrary : UserControl
 
     private void FilterChanged(object sender, RoutedEventArgs e)
     {
-        if (_scroll is not null)
+        if (_initialized)
         {
+            if (PinnedOnly.IsChecked != true) _dockOverflow = false;
             CloseSessionMenu();
             ClearGroup();
             ClearContext();
@@ -180,8 +217,9 @@ public partial class AppLibrary : UserControl
     private void Filter(bool resetScroll = false)
     {
         var current = Results.SelectedItem as Row;
+        var pinSource = _dockOverflow ? _dockPinned : _pinned;
         var source = PinnedOnly.IsChecked == true
-            ? RunningOnly.IsChecked == true ? _pinned.Where(row => row.Windows > 0) : _pinned
+            ? RunningOnly.IsChecked == true ? pinSource.Where(row => row.Windows > 0) : pinSource
             : RunningOnly.IsChecked == true ? _running : _installed;
         bool search = !string.IsNullOrWhiteSpace(Query.Text);
         var culture = CultureInfo.CurrentCulture;
@@ -192,8 +230,8 @@ public partial class AppLibrary : UserControl
         var rows = search ? matches : matches.GroupBy(row => LauncherModel.AlphabetGroup(row.Name, culture))
             .SelectMany(group => new[] { new Row("", group.Key, null, null, false, 0, Header: true) }.Concat(group)).ToArray();
         ListTitle.Text = Ui.Text(search ? "Suchergebnisse" : "Alle Apps");
-        _scroll.Reset(resetScroll);
-        Results.ItemsSource = rows;
+        if (resetScroll) FluidScroll.Reset(Results, toTop: true);
+        Results.ItemsSource = new[] { CatalogHeader }.Concat(rows).ToArray();
         Results.SelectedItem = resetScroll ? matches.FirstOrDefault() :
             matches.FirstOrDefault(row => row.Key == current?.Key) ?? matches.FirstOrDefault();
         Message(matches.Length == 0 && search ? "Keine passenden Apps" : _loadStatus ?? "");
@@ -217,8 +255,6 @@ public partial class AppLibrary : UserControl
         _shortPanel = shortPanel;
         PaintSuggestions();
     }
-
-    private void AllPinsClicked(object sender, RoutedEventArgs e) => FocusSearch(overflow: true);
 
     private void PinnedContext(object sender, MouseButtonEventArgs e)
     {
@@ -325,7 +361,7 @@ public partial class AppLibrary : UserControl
         }
         SessionView.Margin = new Thickness(0, 0, 0, bottom);
         SessionView.Visibility = Visibility.Visible;
-        if (_scroll.Animate && Equals(FindResource("InterfaceMotion"), "animate"))
+        if (FluidScroll.Animate && Equals(FindResource("InterfaceMotion"), "animate"))
             SessionView.BeginAnimation(OpacityProperty, Motion.Curve(.6, 1, 105));
         (SessionContent.Children[0] as Button)?.Focus();
     }
@@ -389,12 +425,19 @@ public partial class AppLibrary : UserControl
         _context = row;
         if (row.CanLaunch)
             AddMenuRow("App starten", "IconApp", () => { DismissFlyout(); LaunchProgram?.Invoke(row.Key); });
-        if (row.Key != LocalProgram.Explorer && (row.CanLaunch || row.Pin is not null))
-            AddMenuRow(row.Pin is null ? "Anpinnen" : "Vom Dock lösen", row.Pin is null ? "IconPin" : "IconUnpin", () =>
+        void PinAction(bool pinned, string add, string remove, Action<string>? toggle) =>
+            AddMenuRow(pinned ? remove : add, pinned ? "IconUnpin" : "IconPin", () =>
             {
                 DismissFlyout();
-                TogglePin?.Invoke(row.Pin ?? row.Key);
+                toggle?.Invoke(row.Key);
             });
+
+        bool startPinned = _pinned.Any(pin => StringComparer.OrdinalIgnoreCase.Equals(pin.Key, row.Key));
+        bool dockPinned = _dockPinKeys.TryGetValue(row.Key, out var dockPin);
+        if (row.CanLaunch || startPinned)
+            PinAction(startPinned, "An Start anheften", "Von Start lösen", TogglePin);
+        if (row.Key != LocalProgram.Explorer && (row.CanLaunch || dockPinned))
+            PinAction(dockPinned, "Im Dock anheften", "Vom Dock lösen", key => ToggleDockPin?.Invoke(dockPin ?? key));
         if (_canExclude && row.Reason is not null)
             AddMenuRow((string)FindResource("Ui.HideLauncherSuggestion"), "IconHide", () => { DismissFlyout(); ExcludeRequested?.Invoke(row.Key); });
         if (SessionContent.Children.Count > 0) OpenFlyout(anchor, HorizontalAlignment.Right, nearRow: true);

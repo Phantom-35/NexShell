@@ -1,5 +1,7 @@
 # Update-Hinweis
 
+0.15.0 Beta 1 nutzt das vorhandene signierte Kanal- und Installerverfahren. Zur Prüfung lässt sich die echte Release-Abfrage von 0.14.0 ohne das Settings-Fenster starten und der öffentliche Download kryptografisch vergleichen. [Paketabnahme](PRODUCT_ACCEPTANCE_0.15.0.md#beta-und-upgrade)
+
 0.14.0 Beta 1 erscheint in 0.13.0 unter **Allgemein → Updates** nach Auswahl der Vorabversionen. Ab 0.14.0 liegt Softwareupdate unter **System**. Die öffentliche Signatur, der vollständige Download und das isolierte Upgrade mit Profil- und Datenerhalt wurden geprüft. [Release](https://github.com/Phantom-35/NexShell/releases/tag/0.14.0-beta.1) · [Paketabnahme](PRODUCT_ACCEPTANCE_0.14.0.md#veröffentlichung-und-installation)
 
 0.13.0 Beta 1 ist über die Update-Suche der installierten 0.12.2 verfügbar. Öffentliche Signatur, vollständiger Download und getrenntes Upgrade mit Neustart und unveränderten Einstellungen wurden geprüft. Stable bleibt 0.10.5. [Release](https://github.com/Phantom-35/NexShell/releases/tag/0.13.0-beta.1) · [Paketabnahme](PRODUCT_ACCEPTANCE_0.13.0.md#veröffentlichung)

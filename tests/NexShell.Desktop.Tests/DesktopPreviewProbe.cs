@@ -282,6 +282,10 @@ internal static partial class DesktopPreviewProbe
             var tile = items.Children.OfType<Button>().Single(button => AutomationProperties.GetName(button).StartsWith(key, StringComparison.Ordinal));
             var center = tile.PointToScreen(new Point(tile.ActualWidth / 2, tile.ActualHeight / 2));
             SetCursorPos((int)center.X, (int)center.Y);
+            await Task.Delay(320);
+            if (((FrameworkElement)dock.FindName("HoverLabel")).IsVisible ||
+                app.Windows.Cast<Window>().Any(w => w.Title == Ui.Text("Dock-Fenstervorschau") && w.IsVisible))
+                throw new InvalidOperationException("Preview dwell must not display an intervening title or open early.");
             Window? preview = null;
             await Until(() =>
             {

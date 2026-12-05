@@ -1,5 +1,7 @@
 # NexShell Start
 
+Seit 0.15.0 scrollen unabhängige Start-Pins, Empfehlungen und der alphabetische Katalog gemeinsam. Der vorhandene Dock-Overflow verwendet die separate Dock-Pin-Liste. [Launcher-Architektur](PRODUCT_ACCEPTANCE_0.15.0.md#dock-und-start)
+
 0.12.1 verankert Energie-, Konto- und App-Aktionen in kompakten Flyouts. Die Fußleiste bleibt an Ort und Stelle. Außenklick und Escape schließen zuerst das Flyout. Die Power-Auswahl löst die unterstützte Windows-Aktion direkt aus. [Produktabnahme](PRODUCT_ACCEPTANCE_0.12.1.md)
 
 0.11.0 verwendet bis zu 636 × 610 DIP. Das neue Raster enthält die vorhandenen Dock-Pins. Die Empfehlungen bleiben ein eigener Bereich für lokale Lernsignale. Unten öffnen Benutzerkonto und Energieaktionen eingebettete Ansichten. [Startmenü und Capabilities](PRODUCT_ACCEPTANCE_0.11.0.md#start-und-control-center)

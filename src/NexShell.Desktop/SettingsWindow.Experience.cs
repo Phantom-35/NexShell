@@ -94,9 +94,21 @@ public partial class SettingsWindow
     private void BuildOverview()
     {
         var root = Host(OverviewHost);
-        Heading(root, "Deine Oberfläche");
-        var previews = new UniformGrid { Columns = 2, Margin = new Thickness(0, 10, 0, 14) };
-        root.Children.Add(previews);
+        var desktop = new Grid { Height = 228, ClipToBounds = true };
+        var artwork = new LinearGradientBrush(Color.FromRgb(25, 34, 52), Color.FromRgb(59, 83, 106), new Point(0, 1), new Point(1, 0));
+        artwork.GradientStops.Add(new GradientStop(Color.FromRgb(39, 59, 85), .54));
+        desktop.Background = artwork;
+        var horizon = new System.Windows.Shapes.Path
+        {
+            Data = Geometry.Parse("M0,177 C200,189 320,34 620,22 L760,49 C462,43 387,230 0,210 Z M60,228 C334,242 452,116 760,91 L760,103 C476,147 381,271 60,237 Z"),
+            Fill = new SolidColorBrush(Color.FromArgb(65, 159, 200, 222)), Stretch = Stretch.Fill,
+            VerticalAlignment = VerticalAlignment.Stretch, IsHitTestVisible = false
+        };
+        desktop.Children.Add(horizon);
+        root.Children.Add(new Border { CornerRadius = new CornerRadius(14), ClipToBounds = true,
+            Child = desktop, Margin = new Thickness(0, 3, 0, 16) });
+        var previewLinks = new UniformGrid { Columns = 2, Margin = new Thickness(0, 0, 0, 15) };
+        root.Children.Add(previewLinks);
 
         _overviewClock = new TextBlock { FontSize = 21, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center };
         _overviewClock.Typography.NumeralAlignment = FontNumeralAlignment.Tabular;
@@ -131,17 +143,20 @@ public partial class SettingsWindow
         {
             var capsule = new Border { Child = sample, HorizontalAlignment = HorizontalAlignment.Center,
                 VerticalAlignment = VerticalAlignment.Center, Padding = new Thickness(10, 6, 10, 6) };
-            var stage = new Border { Child = capsule, Height = 83, CornerRadius = new CornerRadius(14) };
-            stage.SetResourceReference(Border.BackgroundProperty, "SettingsHero");
+            var preview = LinkButton(title, capsule, () => NavigateTo(page));
+            preview.HorizontalAlignment = HorizontalAlignment.Center;
+            preview.VerticalAlignment = page == 1 ? VerticalAlignment.Top : VerticalAlignment.Bottom;
+            preview.Margin = page == 1 ? new Thickness(0, 12, 0, 0) : new Thickness(0, 0, 0, 12);
+            preview.Padding = new Thickness(3);
+            desktop.Children.Add(preview);
             var contents = new StackPanel();
-            contents.Children.Add(stage);
-            contents.Children.Add(new TextBlock { Text = title, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 9, 0, 0) });
+            contents.Children.Add(new TextBlock { Text = title, FontWeight = FontWeights.SemiBold });
             var caption = new TextBlock { Text = Ui.Text(description), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 3, 0, 0) };
             caption.SetResourceReference(StyleProperty, "SecondaryText");
             contents.Children.Add(caption);
             var button = LinkButton(title, contents, () => NavigateTo(page));
             button.Margin = new Thickness(page == 2 ? 6 : 0, 0, page == 1 ? 6 : 0, 0);
-            previews.Children.Add(button);
+            previewLinks.Children.Add(button);
             return capsule;
         }
 
@@ -179,6 +194,8 @@ public partial class SettingsWindow
         if (_overviewIsland is null || _overviewDock is null) return;
         OverviewStatus.Text = settings.ShowNotch && island is not null || settings.ShowDock && dock is not null
             ? Ui.Text("NexShell aktiv") : Ui.Text("Desktop-Oberflächen ausgeblendet");
+        _overviewIsland.Visibility = settings.ShowNotch ? Visibility.Visible : Visibility.Hidden;
+        _overviewDock.Visibility = settings.ShowDock ? Visibility.Visible : Visibility.Hidden;
         _overviewIslandChrome.Apply(_overviewIsland, settings.Customization.Notch.EffectiveSurface, GlassDensity.Compact);
         _overviewDockChrome.Apply(_overviewDock, settings.Customization.Dock.Surface);
         _overviewIsland.LayoutTransform = new ScaleTransform(settings.NotchScale / 110d, settings.NotchScale / 110d);

@@ -14,7 +14,10 @@ internal sealed class DockWorkspace(string profile, OutputAudio outputAudio, Act
     private WindowTracker? _tracker;
     private ShellApps? _shell;
     private DockIcons? _icons;
-    private DockWindow? _window;
+    private readonly Dictionary<string, DockWindow> _docks = new(StringComparer.OrdinalIgnoreCase);
+    private IReadOnlyList<Display> _displays = [];
+    private DockWindow? PrimaryDock => _display is { } display ? _docks.GetValueOrDefault(display.Id) : null;
+    private DockWindow? _libraryOwner;
     private AppLibrary? _library;
     private AppSettings _settings = new();
     private bool _focusHidden;
@@ -28,8 +31,8 @@ internal sealed class DockWorkspace(string profile, OutputAudio outputAudio, Act
         if (!_settings.ShowDock || _display is null) return default;
         _replacementPending = true;
         Render();
-        _taskbarTarget = _window is { OverlayHandle: not 0 } window ? NativeWindows.MonitorBounds(window.OverlayHandle) : null;
-        return (_window?.OverlayHandle ?? 0, _window?.TaskbarHeight ?? 0);
+        _taskbarTarget = PrimaryDock is { OverlayHandle: not 0 } window ? NativeWindows.MonitorBounds(window.OverlayHandle) : null;
+        return (PrimaryDock?.OverlayHandle ?? 0, _settings.ReserveReplacementDockSpace ? PrimaryDock?.TaskbarHeight ?? 0 : 0);
     }
 
     internal void UpdateTaskbarSession(bool pending, bool active, Display? display)
@@ -45,7 +48,7 @@ internal sealed class DockWorkspace(string profile, OutputAudio outputAudio, Act
     {
         if (_focusHidden == hidden) return;
         _focusHidden = hidden;
-        if (hidden) _window?.DismissLibrary();
+        if (hidden) _libraryOwner?.DismissPanel();
         Render();
     }
     private TrackedWindow[] _windows = [];
@@ -71,11 +74,12 @@ internal sealed class DockWorkspace(string profile, OutputAudio outputAudio, Act
     internal Task<System.Windows.Media.ImageSource?> GetIcon(string key, string? executable) => Icons.Get(key, executable);
     private ShellApps Shell => _shell ??= new ShellApps();
 
-    public void Update(AppSettings settings, Display? display, bool notchOnDisplay, bool animate)
+    public void Update(AppSettings settings, Display? display, bool notchOnDisplay, bool animate, IReadOnlyList<Display> displays)
     {
         if (_disposed)
             return;
         _settings = settings;
+        _displays = displays;
         _learning.Enable(settings.LauncherLearning && settings.ShowDock && display is not null);
         bool displayChanged = _display != display;
         _display = display;
@@ -216,11 +220,20 @@ internal sealed class DockWorkspace(string profile, OutputAudio outputAudio, Act
     {
         if (_disposed)
             return;
-        if ((!_settings.ShowDock || _display is null) && _library is null)
+        var targets = _display is { } main && (_settings.ShowDock || _library is not null)
+            ? new[] { main }.Concat(_settings.ShowDock
+                ? _displays.Where(display => !StringComparer.OrdinalIgnoreCase.Equals(main.Id, display.Id)
+                    && (_settings.DockOnAllDisplays || _settings.ExtraDockMonitors.Contains(display.Id, StringComparer.OrdinalIgnoreCase)))
+                : []).ToArray()
+            : [];
+        var targetIds = targets.Select(display => display.Id).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        foreach (var id in _docks.Keys.Where(id => !targetIds.Contains(id)).ToArray())
         {
-            _window?.Suspend();
-            return;
+            var removed = _docks[id];
+            _docks.Remove(id);
+            removed.Close();
         }
+        if (targets.Length == 0) return;
 
         var entries = DockModel.Project(_settings.Pins, Catalog, _windows, LocalProgram.Explorer);
         if (_settings.LauncherLearning && _settings.ShowDock)
@@ -229,28 +242,35 @@ internal sealed class DockWorkspace(string profile, OutputAudio outputAudio, Act
             var handle = active?.Windows.FirstOrDefault(window => window.Active)?.Handle ?? 0;
             _learning.Observe(active?.Key, () => NativeWindows.BelongsToWindow(NativeWindows.ForegroundWindow, handle) ? active?.Key : null);
         }
-        if ((_settings.ShowDock || _library is not null) && _display is { } display)
+        foreach (var display in targets)
         {
-            _window ??= CreateDock();
-            bool temporarilyVisible = _replacementPending && !_replacingTaskbar;
-            bool hide = _library is null && !temporarilyVisible && (!_replacingTaskbar && _focusHidden || _settings.DockHideInFullscreen &&
-                _fullscreen is { } area && OverlayPlacement.ContainsCenter(area, display.WorkArea));
-            var presentation = _library is not null && !_settings.ShowDock ? _settings with { ShowDock = true } : _settings;
-            if (_replacementPending || _replacingTaskbar) presentation = presentation with { DockAutoHide = false };
-            _window.ReplacesTaskbar = _replacingTaskbar;
-            _window.TaskbarTarget = _taskbarTarget;
-            try { _window.Update(display, presentation, entries, _animate, hide, Icons, reloadIcons); }
+            if (!_docks.TryGetValue(display.Id, out var dock))
+            {
+                dock = CreateDock();
+                _docks.Add(display.Id, dock);
+            }
+            bool primaryDock = StringComparer.OrdinalIgnoreCase.Equals(_display?.Id, display.Id);
+            if (primaryDock && _library is not null) _libraryOwner ??= dock;
+            bool recovering = primaryDock && _replacementPending;
+            bool replacing = primaryDock && _replacingTaskbar;
+            bool temporarilyVisible = recovering && !replacing;
+            bool hide = !ReferenceEquals(_libraryOwner, dock) && !temporarilyVisible &&
+                (!replacing && _focusHidden || _settings.DockHideInFullscreen && _fullscreen is { } area &&
+                    OverlayPlacement.ContainsCenter(area, display.Bounds ?? display.WorkArea));
+            var presentation = _settings with { ShowDock = true };
+            if (recovering || replacing) presentation = presentation with { DockAutoHide = false };
+            dock.ReplacesTaskbar = replacing;
+            dock.TaskbarTarget = primaryDock ? _taskbarTarget : null;
+            try { dock.Update(display, presentation, entries, _animate, hide, Icons, reloadIcons); }
             catch (System.ComponentModel.Win32Exception ex)
             {
-                _window.Suspend();
-                if (_replacementPending || _replacingTaskbar) TaskbarRestoreRequested?.Invoke();
+                dock.Suspend();
+                if (recovering || replacing) TaskbarRestoreRequested?.Invoke();
                 report("Das Smart Dock konnte nicht auf dem Zielbildschirm positioniert werden.", ex);
             }
         }
-        else
-            _window?.Suspend();
 
-        _library?.Update(Catalog, entries, Icons, _status);
+        _library?.Update(Catalog, entries, _settings.StartPins, Icons, _status);
     }
 
     private bool IsInstalled(string key) => StringComparer.OrdinalIgnoreCase.Equals(key, LocalProgram.Explorer) ||
@@ -267,11 +287,17 @@ internal sealed class DockWorkspace(string profile, OutputAudio outputAudio, Act
     private DockWindow CreateDock()
     {
         var window = new DockWindow(outputAudio);
-        window.OpenLibrary += ShowLibrary;
+        window.OpenLibrary += overflow => ShowLibrary(overflow, window);
+        window.OpeningPanel += () =>
+        {
+            foreach (var other in _docks.Values.Where(dock => dock != window).ToArray()) other.DismissPanel();
+        };
         window.LibraryClosed += library =>
         {
             if (_library != library) return;
             _library = null;
+            _libraryOwner = null;
+            if (_disposed) return;
             window.Dispatcher.BeginInvoke(DispatcherPriority.Background, () => { UpdateTracking(); Render(); });
         };
         window.OpenSettings += openSettings;
@@ -285,22 +311,26 @@ internal sealed class DockWorkspace(string profile, OutputAudio outputAudio, Act
         return window;
     }
 
-    public void ShowLibrary(bool overflow = false)
+    public void ShowLibrary(bool overflow = false) => ShowLibrary(overflow, PrimaryDock);
+
+    private void ShowLibrary(bool overflow, DockWindow? owner)
     {
         if (_disposed || _display is null) return;
+        if (_libraryOwner is not null && _libraryOwner != owner) _libraryOwner.DismissPanel();
         if (_library is null)
         {
             var library = new AppLibrary();
             library.RefreshRequested += () => _ = LoadCatalog();
             library.LaunchProgram += key =>
             {
-                _window?.DismissLibrary();
+                _libraryOwner?.DismissPanel();
                 _ = Launch(key);
             };
-            library.TogglePin += TogglePin;
-            library.MovePin += MovePin;
-            library.AccountSettings += () => { _window?.DismissLibrary(); OpenPage(SystemPage.Account); };
-            library.PreferencesRequested += () => { _window?.DismissLibrary(); openLauncherSettings(); };
+            library.TogglePin += key => TogglePin(key, start: true);
+            library.ToggleDockPin += TogglePin;
+            library.MovePin += (source, target, after) => MovePin(source, target, after, start: true);
+            library.AccountSettings += () => { _libraryOwner?.DismissPanel(); OpenPage(SystemPage.Account); };
+            library.PreferencesRequested += () => { _libraryOwner?.DismissPanel(); openLauncherSettings(); };
             library.ExcludeRequested += key =>
             {
                 _learning.Exclude(key);
@@ -308,20 +338,23 @@ internal sealed class DockWorkspace(string profile, OutputAudio outputAudio, Act
             };
             library.WindowAction += (window, minimize) =>
             {
-                _window?.DismissLibrary();
+                _libraryOwner?.DismissPanel();
                 UseWindow(window, minimize);
             };
             _library = library;
+            _libraryOwner = owner;
             UpdateTracking();
             Render();
         }
         var candidates = Catalog.Prepend(new InstalledApp(LocalProgram.Explorer, Ui.Text("Datei-Explorer"), LocalProgram.Explorer));
-        _library.SetSuggestions(_learning.Recommend(candidates, _settings.Pins.Append(LocalProgram.Explorer)),
+        _library.SetSuggestions(_learning.Recommend(candidates, _settings.StartPins),
             _settings.LauncherLearning, _learning.CanExclude);
-        if (_library is { } current && _window?.PresentLibrary(current, overflow) != true)
+        if (_library is { } current && _libraryOwner?.PresentLibrary(current, overflow) != true)
         {
             _library = null;
+            _libraryOwner = null;
             UpdateTracking();
+            Render();
             return;
         }
         if (!_loaded && !_loading) _ = LoadCatalog();
@@ -369,7 +402,7 @@ internal sealed class DockWorkspace(string profile, OutputAudio outputAudio, Act
         if (_disposed || app is null && (!existingPin || !AppSettings.IsExecutablePath(key)))
             return (title, ModeActionResult.Unavailable);
         if (_tracker is not null) ReadWindows();
-        if (_window?.IsLaunching(key) == true || _windows.Any(window =>
+        if (_docks.Values.Any(dock => dock.IsLaunching(key)) || _windows.Any(window =>
             window.AppId is { } id && StringComparer.OrdinalIgnoreCase.Equals(DockModel.CatalogKey(id), key) ||
             window.Executable is { } path && StringComparer.OrdinalIgnoreCase.Equals(path, app?.Executable ?? key)))
             return (title, ModeActionResult.AlreadyOpen);
@@ -378,7 +411,7 @@ internal sealed class DockWorkspace(string profile, OutputAudio outputAudio, Act
 
     private async Task<bool> LaunchCore(string key)
     {
-        if (_disposed || _window?.IsLaunching(key) == true)
+        if (_disposed || _docks.Values.Any(dock => dock.IsLaunching(key)))
             return false;
         if (DockModel.IsCatalogKey(key) && !Catalog.Any(app => StringComparer.OrdinalIgnoreCase.Equals(app.Key, key)))
         {
@@ -387,7 +420,7 @@ internal sealed class DockWorkspace(string profile, OutputAudio outputAudio, Act
         }
         try
         {
-            _window?.BeginLaunch(key);
+            foreach (var dock in _docks.Values) dock.BeginLaunch(key);
             await Shell.LaunchAsync(key);
             // Some packaged apps expose their frame before the application window is attached.
             await Task.Delay(700);
@@ -402,7 +435,7 @@ internal sealed class DockWorkspace(string profile, OutputAudio outputAudio, Act
         {
             if (!_disposed)
             {
-                _window?.FinishLaunch(key);
+                foreach (var dock in _docks.Values) dock.FinishLaunch(key);
                 ActionFailed("Die ausgewählte App konnte nicht gestartet werden.", ex);
             }
             return false;
@@ -422,25 +455,33 @@ internal sealed class DockWorkspace(string profile, OutputAudio outputAudio, Act
         catch (System.ComponentModel.Win32Exception ex) { ActionFailed("Die Windows-Einstellungen konnten nicht geöffnet werden.", ex); }
     }
 
-    private void TogglePin(string key)
+    private void TogglePin(string key) => TogglePin(key, start: false);
+
+    private void TogglePin(string key, bool start)
     {
-        if (!DockModel.IsPin(key))
-            return;
+        if (!DockModel.IsPin(key)) return;
+        var pins = start ? _settings.StartPins : _settings.Pins;
         var comparer = StringComparer.OrdinalIgnoreCase;
-        if (_settings.Pins.Contains(key, comparer))
-            save(_settings with { Pins = _settings.Pins.Where(pin => !comparer.Equals(pin, key)).ToArray() });
-        else if (_settings.Pins.Length < AppSettings.MaxPins)
-            save(_settings with { Pins = [.. _settings.Pins, key] });
+        if (pins.Contains(key, comparer))
+            SavePins(pins.Where(pin => !comparer.Equals(pin, key)).ToArray(), start);
+        else if (pins.Length < AppSettings.MaxPins)
+            SavePins([.. pins, key], start);
         else
-            ActionFailed(Ui.Format("Das Dock unterstützt bis zu {0} Pins.", AppSettings.MaxPins), null);
+            ActionFailed(Ui.Format(start ? "Start unterstützt bis zu {0} Pins." : "Das Dock unterstützt bis zu {0} Pins.",
+                AppSettings.MaxPins), null);
     }
 
-    private void MovePin(string source, string target, bool after)
+    private void MovePin(string source, string target, bool after) => MovePin(source, target, after, start: false);
+
+    private void MovePin(string source, string target, bool after, bool start)
     {
-        var order = DockModel.MovePin(_settings.Pins, source, target, after);
-        if (!ReferenceEquals(order, _settings.Pins))
-            save(_settings with { Pins = order });
+        var pins = start ? _settings.StartPins : _settings.Pins;
+        var order = DockModel.MovePin(pins, source, target, after);
+        if (!ReferenceEquals(order, pins)) SavePins(order, start);
     }
+
+    private void SavePins(string[] pins, bool start) =>
+        save(start ? _settings with { StartPins = pins } : _settings with { Pins = pins });
 
     private void ActionFailed(string message, Exception? ex)
     {
@@ -451,7 +492,10 @@ internal sealed class DockWorkspace(string profile, OutputAudio outputAudio, Act
             openSettings();
     }
 
-    public void RefreshClock() => _window?.RefreshClock();
+    public void RefreshClock()
+    {
+        foreach (var dock in _docks.Values) dock.RefreshClock();
+    }
 
     public void Dispose()
     {
@@ -462,6 +506,8 @@ internal sealed class DockWorkspace(string profile, OutputAudio outputAudio, Act
         _gameWatch.Stop();
         _gameWatch.Tick -= CheckGameTarget;
         UpdateTracking();
+        foreach (var dock in _docks.Values.ToArray()) dock.Close();
+        _docks.Clear();
         _shell?.Dispose();
     }
 }

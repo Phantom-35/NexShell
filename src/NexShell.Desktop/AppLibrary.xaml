@@ -9,54 +9,9 @@
             <RowDefinition Height="*" />
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
-        <StackPanel>
-            <Border BorderThickness="0,0,0,1" Padding="0,0,0,8">
-                <Border.Style>
-                    <Style TargetType="Border">
-                        <Setter Property="BorderBrush" Value="{DynamicResource Outline}" />
-                        <Style.Triggers>
-                            <DataTrigger Binding="{Binding IsKeyboardFocused, ElementName=Query}" Value="True">
-                                <Setter Property="BorderBrush" Value="{DynamicResource Accent}" />
-                            </DataTrigger>
-                        </Style.Triggers>
-                    </Style>
-                </Border.Style>
-                <DockPanel>
-                    <Button DockPanel.Dock="Right" Style="{StaticResource DockIconButton}" Width="34" Height="36" Click="PreferencesClicked"
-                            AutomationProperties.Name="{DynamicResource Ui.LauncherSettings}" ToolTip="{DynamicResource Ui.LauncherSettings}">
-                        <Path Style="{StaticResource InterfaceGlyph}" Data="{StaticResource IconSettings}"/>
-                    </Button>
-                    <Button DockPanel.Dock="Right" Style="{StaticResource DockIconButton}" Width="34" Height="36" Click="RefreshClicked"
-                            AutomationProperties.Name="{DynamicResource Ui.Refresh}" ToolTip="{DynamicResource Ui.Refresh}">
-                        <Path Style="{StaticResource InterfaceGlyph}" Data="{StaticResource IconRefresh}"/>
-                    </Button>
-                    <Path DockPanel.Dock="Left" Style="{StaticResource InterfaceGlyph}" Data="{StaticResource IconSearch}"
-                          Stroke="{DynamicResource Muted}" Margin="3,0,12,0" />
-                    <Grid>
-                        <TextBox x:Name="Query" MaxLength="120" FontSize="18" MinHeight="46" Padding="0,8" BorderThickness="0" Background="Transparent"
-                                 Foreground="{DynamicResource Text}" CaretBrush="{DynamicResource Accent}"
-                                 AutomationProperties.Name="{DynamicResource Ui.SearchApps}" TextChanged="FilterChanged" PreviewKeyDown="SearchKey" />
-                        <TextBlock Text="{DynamicResource Ui.SearchApps}" FontSize="19" VerticalAlignment="Center"
-                                   IsHitTestVisible="False" Foreground="{DynamicResource Muted}">
-                            <TextBlock.Style>
-                                <Style TargetType="TextBlock">
-                                    <Setter Property="Visibility" Value="Collapsed"/>
-                                    <Style.Triggers>
-                                        <DataTrigger Binding="{Binding Text, ElementName=Query}" Value="">
-                                            <Setter Property="Visibility" Value="Visible"/>
-                                        </DataTrigger>
-                                    </Style.Triggers>
-                                </Style>
-                            </TextBlock.Style>
-                        </TextBlock>
-                    </Grid>
-                </DockPanel>
-            </Border>
+        <StackPanel Grid.Row="1" x:Name="CatalogSections" Visibility="Collapsed">
             <StackPanel x:Name="PinnedSection" Margin="{StaticResource SectionStart}" Visibility="Collapsed">
-                <DockPanel>
-                    <Button DockPanel.Dock="Right" x:Name="AllPins" Style="{StaticResource TextAction}" Click="AllPinsClicked" />
-                    <TextBlock Text="{DynamicResource Ui.StartPinned}" FontWeight="SemiBold" FontSize="16" Margin="2,2,0,3" />
-                </DockPanel>
+                <TextBlock Text="{DynamicResource Ui.StartPinned}" FontWeight="SemiBold" FontSize="16" Margin="2,2,0,3" />
                 <ItemsControl x:Name="PinnedApps">
                     <ItemsControl.ItemsPanel>
                         <ItemsPanelTemplate><UniformGrid Columns="4" /></ItemsPanelTemplate>
@@ -115,6 +70,50 @@
                 <TextBlock x:Name="ListTitle" Margin="2,0,4,0" FontSize="17" FontWeight="SemiBold" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
             </DockPanel>
         </StackPanel>
+        <StackPanel>
+            <Border BorderThickness="0,0,0,1" Padding="0,0,0,8">
+                <Border.Style>
+                    <Style TargetType="Border">
+                        <Setter Property="BorderBrush" Value="{DynamicResource Outline}" />
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding IsKeyboardFocused, ElementName=Query}" Value="True">
+                                <Setter Property="BorderBrush" Value="{DynamicResource Accent}" />
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Border.Style>
+                <DockPanel>
+                    <Button DockPanel.Dock="Right" Style="{StaticResource DockIconButton}" Width="34" Height="36" Click="PreferencesClicked"
+                            AutomationProperties.Name="{DynamicResource Ui.LauncherSettings}" ToolTip="{DynamicResource Ui.LauncherSettings}">
+                        <Path Style="{StaticResource InterfaceGlyph}" Data="{StaticResource IconSettings}"/>
+                    </Button>
+                    <Button DockPanel.Dock="Right" Style="{StaticResource DockIconButton}" Width="34" Height="36" Click="RefreshClicked"
+                            AutomationProperties.Name="{DynamicResource Ui.Refresh}" ToolTip="{DynamicResource Ui.Refresh}">
+                        <Path Style="{StaticResource InterfaceGlyph}" Data="{StaticResource IconRefresh}"/>
+                    </Button>
+                    <Path DockPanel.Dock="Left" Style="{StaticResource InterfaceGlyph}" Data="{StaticResource IconSearch}"
+                          Stroke="{DynamicResource Muted}" Margin="3,0,12,0" />
+                    <Grid>
+                        <TextBox x:Name="Query" MaxLength="120" FontSize="18" MinHeight="46" Padding="0,8" BorderThickness="0" Background="Transparent"
+                                 Foreground="{DynamicResource Text}" CaretBrush="{DynamicResource Accent}"
+                                 AutomationProperties.Name="{DynamicResource Ui.SearchApps}" TextChanged="FilterChanged" PreviewKeyDown="SearchKey" />
+                        <TextBlock Text="{DynamicResource Ui.SearchApps}" FontSize="19" VerticalAlignment="Center"
+                                   IsHitTestVisible="False" Foreground="{DynamicResource Muted}">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock">
+                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding Text, ElementName=Query}" Value="">
+                                            <Setter Property="Visibility" Value="Visible"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+                    </Grid>
+                </DockPanel>
+            </Border>
+        </StackPanel>
         <ListBox Grid.Row="1" x:Name="Results" Background="Transparent" BorderThickness="0"
                  ItemContainerStyle="{StaticResource LauncherRow}" ScrollViewer.CanContentScroll="True"
                  ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.VerticalScrollBarVisibility="Auto"
@@ -125,6 +124,8 @@
             <ListBox.ItemTemplate>
                 <DataTemplate>
                     <Grid>
+                        <Border x:Name="CatalogHeaderSlot" Visibility="Collapsed" Loaded="HeaderSlotLoaded"
+                                Unloaded="HeaderSlotUnloaded" DataContextChanged="HeaderSlotChanged" />
                         <Grid x:Name="ApplicationRow">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="34" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" />
@@ -143,6 +144,10 @@
                         <DataTrigger Binding="{Binding Header}" Value="True">
                             <Setter TargetName="ApplicationRow" Property="Visibility" Value="Collapsed" />
                             <Setter TargetName="Letter" Property="Visibility" Value="Visible" />
+                        </DataTrigger>
+                        <DataTrigger Binding="{Binding CatalogHeader}" Value="True">
+                            <Setter TargetName="CatalogHeaderSlot" Property="Visibility" Value="Visible" />
+                            <Setter TargetName="Letter" Property="Visibility" Value="Collapsed" />
                         </DataTrigger>
                     </DataTemplate.Triggers>
                 </DataTemplate>

@@ -31,7 +31,7 @@ internal static class TaskbarGuard
         if (args is ["--restore-taskbar"]) return RestoreManually() ? 0 : 1;
         if (args is not ["--taskbar-guard", var pid, var token, var hwnd, var pixels] ||
             !int.TryParse(pid, out int parentId) || !Guid.TryParseExact(token, "N", out _) ||
-            !long.TryParse(hwnd, out long dockHandle) || !int.TryParse(pixels, out int height) || height is < 24 or > 240)
+            !long.TryParse(hwnd, out long dockHandle) || !int.TryParse(pixels, out int height) || height != 0 && (height is < 24 or > 240))
             return 2;
 
         try
@@ -356,6 +356,11 @@ internal static class TaskbarGuard
         public static BottomAppBar? TryRegister(PixelRect monitor, int height)
         {
             var bar = new BottomAppBar(monitor);
+            if (height == 0)
+            {
+                bar.Top = monitor.Y + monitor.Height;
+                return bar;
+            }
             var data = bar.Info();
             data.Callback = bar._callback;
             const uint register = 0;

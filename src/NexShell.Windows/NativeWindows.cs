@@ -32,7 +32,10 @@ public static class NativeWindows
                 : info.Device;
             var work = info.Work;
             displays.Add(new Display(id, $"{number} · {name}", (info.Flags & 1) != 0,
-                new(work.Left, work.Top, work.Right - work.Left, work.Bottom - work.Top)));
+                new(work.Left, work.Top, work.Right - work.Left, work.Bottom - work.Top))
+            {
+                Bounds = new(info.Bounds.Left, info.Bounds.Top, info.Bounds.Right - info.Bounds.Left, info.Bounds.Bottom - info.Bounds.Top)
+            });
             return true;
         }, 0);
         return displays.OrderByDescending(display => display.Primary).ThenBy(display => display.Name).ToArray();

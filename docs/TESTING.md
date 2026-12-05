@@ -1,5 +1,7 @@
 # Tests und Messungen
 
+0.15.0 ergänzt Pin-/Monitor-Migration und den interaktiven Windows-Test `--desktop-simplification` für zwei Dock-Platzierungen, Panelrouting, 1.000 virtuelle App-Zeilen und eine neutrale pausierte Mediensitzung. `--desktop-preview` prüft zusätzlich die Wartezeit ohne Titelblitz. [Abnahme](PRODUCT_ACCEPTANCE_0.15.0.md#prüfungen)
+
 0.14.0 ergänzt die WPF-Prüfung für Settings-Routen, Suche und Windows-Icons. `--desktop-island-return` benutzt echte Mausklicks und prüft tatsächliche Zeigerposition, Rücknavigation, Wiederbetreten und Außenklick. [Bericht](PRODUCT_ACCEPTANCE_0.14.0.md)
 
 ## 0.13.0 · Adaptive Island

@@ -1,5 +1,7 @@
 # Smart Dock · Entwicklungsbericht Phase 2
 
+0.15.0 kann mehrere Docks aus einem Workspace anzeigen. Pins und laufende Fenster sind gemeinsam, Start-Pins eigenständig. Das Startmenü hat eine Scrollfläche, seine Suche und sein Fußbereich bleiben stehen. Live-Vorschauen öffnen nach etwa 600 ms. Der explizite Taskleisten-Test bietet auf dem Haupt-Dock reservierten oder schwebenden Betrieb. [Abnahme](PRODUCT_ACCEPTANCE_0.15.0.md)
+
 0.13.0 kann beim ausdrücklich gestarteten Taskleisten-Test den unteren Rand durch temporäres Windows-Auto-Hide freigeben. Die AppBar und ein eigenes physisches Dock-Koordinatensystem halten die Position stabil. Der unabhängige Guard stellt die ursprüngliche Einstellung wieder her. [Versuch und Rückwege](PRODUCT_ACCEPTANCE_0.13.0.md)
 
 0.12.2 enthält einen monitorbezogenen experimentellen Taskleisten-Ersatz mit 25-Sekunden-Test, AppBar-Reservierung und eigenständig startbarer Recovery. Der untere Rand muss für die Reservierung freigegeben sein. Die Übernahme gilt höchstens bis zum Ende der NexShell-Sitzung. [Bedienung und Rückwege](PRODUCT_ACCEPTANCE_0.12.2.md)

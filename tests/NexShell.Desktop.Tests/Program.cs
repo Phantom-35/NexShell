@@ -29,6 +29,7 @@ internal static class Program
         Ui.Apply(application.Resources, UiLanguage.English);
         Assert(Ui.Text("Arbeitsprofile") == "Activity profiles", "Mode profile resources must load in English.");
         Ui.Apply(application.Resources, UiLanguage.System);
+        if (args is ["--desktop-simplification"]) return DesktopPreviewProbe.RunSimplification(application);
         if (args is ["--desktop-preview"]) return DesktopPreviewProbe.Run(application);
         if (args is ["--desktop-launch"]) return DesktopPreviewProbe.RunLaunch(application);
         if (args is ["--desktop-glass"]) return DesktopPreviewProbe.RunGlass(application);

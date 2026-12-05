@@ -12,7 +12,7 @@ internal sealed class TaskbarSession(Action changed) : IDisposable
     private readonly DispatcherTimer _pulse = new(DispatcherPriority.Background) { Interval = TimeSpan.FromMilliseconds(200) };
     private string? _notice;
 
-    public bool Running => _guard is { HasExited: false } && !_restoring;
+    public bool Running => _guard is { HasExited: false } && !_restoring && _stop?.WaitOne(0) != true;
     public bool CanStart => _guard is null && !_restoring;
     public bool Ready => Running && _ready?.WaitOne(0) == true;
     public bool Confirmed => Ready && _keep?.WaitOne(0) == true;

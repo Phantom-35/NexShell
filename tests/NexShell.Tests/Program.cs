@@ -17,6 +17,7 @@ using NexShell.Core;
     ("150% placement on a monitor left of and above primary", PlaceAtMixedDpi),
     ("Large overlays are clamped to the available work area", FitSmallDisplay),
     ("Version 1 executable pins migrate alongside catalog settings", MigrateDockSettings),
+    ("Start pins, Dock pins and additional displays are independent", IndependentDockSettings),
     ("Catalog and legacy pins merge with active and minimized windows", MergeDockGroups),
     ("Distinct AppUserModelIDs retain separate groups", KeepDistinctProfiles),
     ("Missing catalog apps retain their pin and order", PreserveMissingPin),
@@ -94,6 +95,38 @@ using NexShell.Core;
     ("OBS v5 loopback authenticates and confirms record, scene and audio requests", PrivacyTests.Obs)
 ];
 
+static void IndependentDockSettings() => WithStore((folder, store) =>
+{
+    File.WriteAllText(Path.Combine(folder, "settings.json"), """
+        {"version":13,"pins":["app:Calculator","app:Notepad"],"dockMonitorId":"LEFT",
+         "notchMonitorId":"RIGHT","notchAutomaticMedia":false,"notchBluetooth":false}
+        """);
+    var previous = store.Load().Value;
+    Equal(true, previous.Pins.SequenceEqual(["app:Calculator", "app:Notepad"]));
+    Equal(0, previous.StartPins.Length);
+    Equal(false, previous.DockOnAllDisplays);
+    Equal(true, previous.ReserveReplacementDockSpace);
+    var changed = previous with
+    {
+        StartPins = ["app:Notepad", "app:New", "app:notepad", @"..\invalid.exe"],
+        ExtraDockMonitors = ["RIGHT", "right", ""],
+        ReserveReplacementDockSpace = false
+    };
+    store.Save(changed.Normalize());
+    var saved = store.Load().Value;
+    Equal(true, saved.Pins.SequenceEqual(previous.Pins));
+    Equal(true, saved.StartPins.SequenceEqual(["app:Notepad", "app:New"]));
+    Equal(true, saved.ExtraDockMonitors.SequenceEqual(["RIGHT"]));
+    Equal("LEFT", saved.DockMonitorId!);
+    Equal("RIGHT", saved.NotchMonitorId!);
+    Equal(false, saved.NotchAutomaticMedia);
+    Equal(false, saved.NotchBluetooth);
+    Equal(false, saved.ReserveReplacementDockSpace);
+    var monitor = new PixelRect(-1920, 0, 1920, 1080);
+    Equal(true, TaskbarIntegration.CanReserveBottom(monitor, monitor, 0));
+    Equal(false, TaskbarIntegration.CanReserveBottom(monitor, monitor with { Height = 1030 }, 0));
+});
+
 static void IslandReturnNavigation()
 {
     var transition = new IslandReturn();
@@ -136,7 +169,9 @@ static void IslandPriority()
     Equal(true, NotchState.Activity(ModeKind.Focus, true, Playback.Playing, false) == IslandActivity.Focus);
     Equal(true, NotchState.Activity(null, true, Playback.Playing, false) == IslandActivity.Gaming);
     Equal(true, NotchState.Activity(ModeKind.Gaming, true, Playback.Paused, true) == IslandActivity.Media);
-    Equal(true, NotchState.Activity(null, false, Playback.Paused, false) == IslandActivity.Home);
+    Equal(IslandActivity.Media, NotchState.Activity(null, false, Playback.Paused, false));
+    Equal(IslandActivity.Home, NotchState.Activity(null, false, Playback.Stopped, false));
+    Equal(IslandActivity.Focus, NotchState.Activity(ModeKind.Focus, false, Playback.Paused, false));
 }
 
 static void GamingAutoTransitions()

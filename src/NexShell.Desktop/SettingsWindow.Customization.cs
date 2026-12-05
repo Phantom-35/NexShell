@@ -18,6 +18,7 @@ public partial class SettingsWindow
     internal event Action? TaskbarRestore;
     private TextBlock? _trialStatus;
     private Button? _trialStart, _trialKeep;
+    private FrameworkElement? _taskbarSpace;
     private (string Status, bool Start, bool Keep) _trial = ("Windows-Taskleiste ist verfügbar.", true, false);
 
     internal void PaintTaskbarTrial(string status, bool start, bool keep)
@@ -25,6 +26,7 @@ public partial class SettingsWindow
         _trial = (status, start, keep);
         if (_trialStatus is not null) _trialStatus.Text = Ui.Text(status);
         if (_trialStart is not null) _trialStart.IsEnabled = start;
+        if (_taskbarSpace is not null) _taskbarSpace.IsEnabled = start;
         if (_trialKeep is not null) _trialKeep.Visibility = keep ? Visibility.Visible : Visibility.Collapsed;
     }
 
@@ -226,6 +228,7 @@ public partial class SettingsWindow
         taskbar.Children.Add(_trialStatus);
         var trialHelp = FieldLabel(taskbar, "Der Test kann Windows-Auto-Hide vorübergehend für alle Monitore einschalten. Das Dock ersetzt die Taskleiste nur auf seinem Bildschirm.");
         trialHelp.TextWrapping = TextWrapping.Wrap;
+        BuildTaskbarSpaceChoices(taskbar);
         _trialStart = ActionButton(taskbar, "NexShell als Taskleisten-Ersatz testen (experimentell)", () => TaskbarTrial?.Invoke());
         _trialKeep = ActionButton(taskbar, "Für diese Sitzung beibehalten", () => TaskbarKeep?.Invoke());
         ActionButton(taskbar, "Windows-Taskleiste wiederherstellen", () => TaskbarRestore?.Invoke());
@@ -262,10 +265,6 @@ public partial class SettingsWindow
             (s, v) => WithDock(s, s.Customization.Dock with { HoverZoom = v }));
         Check(content, "Automatisch am Rand einblenden", s => s.Customization.Dock.RevealOnHover,
             (s, v) => WithDock(s, s.Customization.Dock with { RevealOnHover = v }));
-        Number(content, "Einblendverzögerung", 0, 1400, 10, " ms", s => s.Customization.Dock.RevealDelay,
-            (s, v) => WithDock(s, s.Customization.Dock with { RevealDelay = v }));
-        Number(content, "Ausblendverzögerung", 200, 4000, 50, " ms", s => s.Customization.Dock.CollapseDelay,
-            (s, v) => WithDock(s, s.Customization.Dock with { CollapseDelay = v }));
         Surface(host, s => s.Customization.Dock.Surface, (s, v) => WithDock(s, s.Customization.Dock with { Surface = v }));
         ActionButton(content, "Dock-Layout zurücksetzen", () => Submit(WithDock(_value, new())));
     }
@@ -278,17 +277,136 @@ public partial class SettingsWindow
         ColorBox(block, "Hintergrundfarbe", s => read(s).Background, (s, v) => write(s, read(s) with { Background = v }), optional: true);
         ColorBox(block, "Rahmenfarbe", s => read(s).Border, (s, v) => write(s, read(s) with { Border = v }), optional: true);
         Number(block, "Deckkraft", 78, 100, 1, " %", s => read(s).Opacity, (s, v) => write(s, read(s) with { Opacity = v }));
-        Number(block, "Eckenradius", 0, 32, 1, " DIP", s => read(s).Radius, (s, v) => write(s, read(s) with { Radius = v }));
-        Number(block, "Rahmenstärke", 0, 3, 1, " DIP", s => read(s).BorderWidth, (s, v) => write(s, read(s) with { BorderWidth = v }));
-        Number(block, "Schatten", 0, 12, 1, " DIP", s => read(s).Shadow, (s, v) => write(s, read(s) with { Shadow = v }));
+    }
+
+    private void BuildTaskbarSpaceChoices(Panel host)
+    {
+        FieldLabel(host, "Arbeitsfläche beim Taskleisten-Test");
+        var choices = new System.Windows.Controls.Primitives.UniformGrid { Columns = 2, Margin = new Thickness(0, 4, 0, 5) };
+        _taskbarSpace = choices;
+        host.Children.Add(choices);
+        var group = Guid.NewGuid().ToString();
+        foreach (bool reserve in new[] { true, false })
+        {
+            var title = Ui.Text(reserve ? "Platz reservieren" : "Über Anwendungen schweben");
+            var scene = new Grid { Height = 46, Margin = new Thickness(0, 1, 0, 6) };
+            scene.SetResourceReference(Panel.BackgroundProperty, "StagePreview");
+            var application = new Border { Margin = new Thickness(5, 5, 5, reserve ? 15 : 4), CornerRadius = new CornerRadius(4) };
+            application.SetResourceReference(Border.BackgroundProperty, "Raised");
+            scene.Children.Add(application);
+            var dock = new Border { Width = 49, Height = 7, CornerRadius = new CornerRadius(3.5),
+                HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Bottom,
+                Margin = new Thickness(0, 0, 0, 4) };
+            dock.SetResourceReference(Border.BackgroundProperty, "Accent");
+            scene.Children.Add(dock);
+            var tile = new StackPanel { Margin = new Thickness(1, 4, 7, 4) };
+            tile.Children.Add(scene);
+            var option = new RadioButton { Content = title, GroupName = group };
+            AutomationProperties.SetName(option, title);
+            option.Checked += (_, _) => { if (!_refreshing) Submit(_value with { ReserveReplacementDockSpace = reserve }); };
+            _readers.Add(settings => option.IsChecked = settings.ReserveReplacementDockSpace == reserve);
+            tile.Children.Add(option);
+            choices.Children.Add(tile);
+        }
+        var detail = FieldLabel(host, "Schwebend kann das Dock maximierte Fenster überdecken. Ohne Taskleisten-Test gilt die Windows-Arbeitsfläche.");
+        detail.TextWrapping = TextWrapping.Wrap;
     }
 
     private void BuildDisplays()
     {
-        var panel = Card(Host(DisplayTargetsHost), "Unabhängige Ziele",
+        var panel = Card(Host(DisplayTargetsHost), "Bildschirme",
             "Bei einem getrennten Bildschirm verwendet NexShell den primären Bildschirm.");
+        var map = new Canvas { Height = 138, Width = 380, ClipToBounds = true };
+        panel.Children.Add(new Viewbox { Child = map, StretchDirection = StretchDirection.DownOnly,
+            HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 7, 0, 9) });
+        var extra = new StackPanel();
+        var all = new CheckBox { Content = Ui.Text("Dock auf allen Bildschirmen anzeigen") };
+        all.Checked += (_, _) => { if (!_refreshing) Submit(_value with { DockOnAllDisplays = true }); };
+        all.Unchecked += (_, _) => { if (!_refreshing) Submit(_value with { DockOnAllDisplays = false }); };
         Target(panel, "Ziel für Dynamic Notch", s => s.NotchMonitorId, (s, v) => s with { NotchMonitorId = v });
         Target(panel, "Ziel für Smart Dock", s => s.DockMonitorId, (s, v) => s with { DockMonitorId = v });
+        panel.Children.Add(all);
+        panel.Children.Add(extra);
+        IReadOnlyList<Display>? last = null;
+        AppSettings? lastSettings = null;
+        var checks = new Dictionary<string, CheckBox>(StringComparer.OrdinalIgnoreCase);
+        _readers.Add(settings =>
+        {
+            var main = OverlayPlacement.ResolveTarget(_availableTargets, settings.DockMonitorId, settings.MonitorId);
+            var island = OverlayPlacement.ResolveTarget(_availableTargets, settings.NotchMonitorId, settings.MonitorId);
+            all.IsChecked = settings.DockOnAllDisplays;
+            if (!ReferenceEquals(last, _availableTargets))
+            {
+                last = _availableTargets;
+                checks.Clear();
+                extra.Children.Clear();
+                foreach (var display in _availableTargets)
+                {
+                    var item = new CheckBox { Content = Ui.Format("Dock zusätzlich auf {0}", display.Name) };
+                    item.Checked += (_, _) => Edit(true);
+                    item.Unchecked += (_, _) => Edit(false);
+                    extra.Children.Add(item);
+                    checks[display.Id] = item;
+                    void Edit(bool enabled)
+                    {
+                        if (_refreshing) return;
+                        var ids = _value.ExtraDockMonitors.Where(id => !StringComparer.OrdinalIgnoreCase.Equals(id, display.Id));
+                        Submit(_value with { ExtraDockMonitors = (enabled ? ids.Append(display.Id) : ids).ToArray() });
+                    }
+                }
+                lastSettings = null;
+            }
+            foreach (var (id, box) in checks)
+            {
+                box.Visibility = id == main?.Id || settings.DockOnAllDisplays ? Visibility.Collapsed : Visibility.Visible;
+                box.IsChecked = settings.ExtraDockMonitors.Contains(id, StringComparer.OrdinalIgnoreCase);
+            }
+            if (lastSettings is { } prior && prior.NotchMonitorId == settings.NotchMonitorId &&
+                prior.DockMonitorId == settings.DockMonitorId && prior.MonitorId == settings.MonitorId &&
+                prior.ShowNotch == settings.ShowNotch && prior.ShowDock == settings.ShowDock &&
+                prior.DockOnAllDisplays == settings.DockOnAllDisplays && prior.ExtraDockMonitors.SequenceEqual(settings.ExtraDockMonitors))
+                return;
+            lastSettings = settings;
+            map.Children.Clear();
+            if (_availableTargets.Length == 0) return;
+            var bounds = _availableTargets.Select(display => display.Bounds ?? display.WorkArea).ToArray();
+            int left = bounds.Min(rect => rect.X), top = bounds.Min(rect => rect.Y);
+            int right = bounds.Max(rect => rect.X + rect.Width), bottom = bounds.Max(rect => rect.Y + rect.Height);
+            double scale = Math.Min(372d / Math.Max(1, right - left), 130d / Math.Max(1, bottom - top));
+            for (int i = 0; i < bounds.Length; i++)
+            {
+                var display = _availableTargets[i];
+                var rect = bounds[i];
+                bool hasDock = settings.ShowDock && (display.Id == main?.Id || settings.DockOnAllDisplays ||
+                    settings.ExtraDockMonitors.Contains(display.Id, StringComparer.OrdinalIgnoreCase));
+                bool hasIsland = settings.ShowNotch && display.Id == island?.Id;
+                string description = display.Name + (display.Primary ? " · " + Ui.Text("Hauptbildschirm") : "") +
+                    (hasIsland ? " · Island" : "") + (hasDock ? " · Dock" : "");
+                var body = new Grid();
+                var number = new TextBlock { Text = display.Name.Split('·')[0].Trim() + (display.Primary ? " ★" : ""),
+                    HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, FontSize = 12 };
+                body.Children.Add(number);
+                if (hasIsland) body.Children.Add(Marker(VerticalAlignment.Top, 16));
+                if (hasDock) body.Children.Add(Marker(VerticalAlignment.Bottom, 26));
+                var tile = new Border { Width = Math.Max(8, rect.Width * scale - 3), Height = Math.Max(8, rect.Height * scale - 3),
+                    BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(5), ToolTip = description,
+                    ClipToBounds = true, Child = body };
+                tile.SetResourceReference(Border.BackgroundProperty, "StagePreview");
+                tile.SetResourceReference(Border.BorderBrushProperty, hasIsland || hasDock ? "Accent" : "Outline");
+                AutomationProperties.SetName(tile, description);
+                Canvas.SetLeft(tile, 4 + (rect.X - left) * scale);
+                Canvas.SetTop(tile, 4 + (rect.Y - top) * scale);
+                map.Children.Add(tile);
+            }
+        });
+
+        static Border Marker(VerticalAlignment alignment, double width)
+        {
+            var marker = new Border { Width = width, Height = 3, Margin = new Thickness(2),
+                CornerRadius = new CornerRadius(1.5), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = alignment };
+            marker.SetResourceReference(Border.BackgroundProperty, "Accent");
+            return marker;
+        }
     }
 
     private void Target(Panel panel, string caption, Func<AppSettings, string?> read, Func<AppSettings, string?, AppSettings> write)

@@ -668,7 +668,11 @@
                             </MultiDataTrigger.Conditions>
                             <Setter TargetName="RowChrome" Property="BorderBrush" Value="{DynamicResource Accent}" />
                         </MultiDataTrigger>
-                        <DataTrigger Binding="{Binding Header}" Value="True">
+                        <DataTrigger Binding="{Binding CatalogHeader}" Value="True">
+                            <Setter Property="Focusable" Value="False"/>
+                            <Setter TargetName="RowChrome" Property="Background" Value="Transparent"/>
+                        </DataTrigger>
+                        <DataTrigger Binding="{Binding LetterHeader}" Value="True">
                             <Setter Property="IsEnabled" Value="False"/>
                             <Setter Property="Focusable" Value="False"/>
                             <Setter TargetName="RowChrome" Property="Background" Value="Transparent"/>

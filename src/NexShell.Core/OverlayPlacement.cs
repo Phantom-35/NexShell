@@ -1,7 +1,10 @@
 namespace NexShell.Core;
 
 public readonly record struct PixelRect(int X, int Y, int Width, int Height);
-public sealed record Display(string Id, string Name, bool Primary, PixelRect WorkArea);
+public sealed record Display(string Id, string Name, bool Primary, PixelRect WorkArea)
+{
+    public PixelRect? Bounds { get; init; }
+}
 public enum OverlayEdge { Top, Bottom }
 public enum OverlayAlignment { Center, Left, Right }
 

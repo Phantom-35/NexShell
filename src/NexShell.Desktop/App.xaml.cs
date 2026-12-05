@@ -92,6 +92,7 @@ public partial class App : Application
                 _log.Write($"Einstellungen geladen: {loaded.Status}.");
             _saveTimer.Tick += SaveTick;
 
+            FluidScroll.Register();
             _theme = new Theme(Resources);
             _hotkeys = new Hotkeys(InvokeShortcut);
             _startupEnabled = ReadStartup();
@@ -184,13 +185,14 @@ public partial class App : Application
         _privacy?.Update(_settings.ShowNotch ? _settings.Privacy : _settings.Privacy with { Camera = false, Obs = false, Indicators = false, Twitch = false, YouTube = false });
         var (notch, dock) = Targets();
         bool animate = Theme.Animate(_settings);
+        FluidScroll.Animate = animate;
         _tray?.Update(_settings.ShowNotch, _settings.ShowDock);
         _tray?.SetLanguage(Ui.German);
 
         _productivity?.Update(_settings);
         _modes?.Update(_settings);
         RefreshFocusDock();
-        _dock?.Update(_settings, dock, notch is not null, animate);
+        _dock?.Update(_settings, dock, notch is not null, animate, _displays);
         _notch?.Update(_settings, notch, dock, animate, _dock?.Fullscreen, _dock?.Catalog ?? []);
         UpdateShortcuts();
         _settingsWindow?.Update(_settings, _displays, notch, dock, _theme.IsDark, _dock?.Catalog ?? []);
@@ -382,11 +384,15 @@ public partial class App : Application
 
     private void Change(AppSettings settings)
     {
-        if (_taskbar?.Running == true &&
+        if (_taskbar is { Running: true } session &&
             (!settings.ShowDock || settings.DockMonitorId != _settings.DockMonitorId || settings.MonitorId != _settings.MonitorId ||
              settings.TaskbarIntegration != _settings.TaskbarIntegration || settings.DockScale != _settings.DockScale ||
+             settings.ReserveReplacementDockSpace != _settings.ReserveReplacementDockSpace ||
              settings.Customization.Dock != _settings.Customization.Dock))
-            _taskbar.Restore();
+        {
+            session.Restore();
+            _dock?.UpdateTaskbarSession(false, false, null);
+        }
         _settings = settings.Normalize();
         _actionMessage = null;
         _dirty = !_readOnly;

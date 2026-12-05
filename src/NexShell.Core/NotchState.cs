@@ -109,7 +109,7 @@ public sealed class NotchState
 
     public static IslandActivity Activity(ModeKind? profile, bool game, Playback? playback, bool requestedMedia) =>
         requestedMedia && playback is not null ? IslandActivity.Media : profile == ModeKind.Focus ? IslandActivity.Focus :
-        game || profile == ModeKind.Gaming ? IslandActivity.Gaming : playback == Playback.Playing ? IslandActivity.Media : IslandActivity.Home;
+        game || profile == ModeKind.Gaming ? IslandActivity.Gaming : playback is Playback.Playing or Playback.Paused ? IslandActivity.Media : IslandActivity.Home;
 
     public NotchPresentation Present(long now, bool showMediaAutomatically)
     {

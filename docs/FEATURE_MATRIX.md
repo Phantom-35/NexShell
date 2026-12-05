@@ -1,5 +1,7 @@
 # Feature-Matrix
 
+0.15.0 ergänzt zwei unabhängige Pin-Listen, monitorbezogene Dock-Ansichten, einen virtualisierten Start-Scrollbereich und den pausierten Medienzustand. Die Arbeitsflächenwahl gehört zum experimentellen Taskleisten-Test. [Abnahme](PRODUCT_ACCEPTANCE_0.15.0.md)
+
 0.14.0 liefert die neue Settings-Übersicht, bilingualen Zugriff auf konkrete Einstellungen, das eigene Windows-Icon sowie Navigation und Uhr für die Island. [Abnahme](PRODUCT_ACCEPTANCE_0.14.0.md)
 
 0.13.0 ergänzt konfigurierbare Fokus- und Gaming-Profile, adaptive Aktivitäten, geschützte Rücknavigation und die eigenständige Vorbereitung eines reversiblen Taskleisten-Tests. Spotify-Wiedergabe setzt eine geeignete lokale Mediensitzung voraus. [Abnahme und offene Nachweise](PRODUCT_ACCEPTANCE_0.13.0.md)
