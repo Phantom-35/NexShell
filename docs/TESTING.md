@@ -4,6 +4,8 @@
 
 `--desktop-focus` führt echtes Tab und einen Mausklick im neutralen Launcher-Fenster aus. Der zeitbegrenzte Taskleisten-Test aus dem regulären Settings Center umfasste Blockade bei festem Rand, vorübergehende 84-Pixel-Reservierung, 4-Pixel-Dock-Abstand, Journal, nach 25 Sekunden freigegebenen Arbeitsbereich und Wiederherstellung der ursprünglichen Windows-Einstellung. [Testprotokoll](PRODUCT_ACCEPTANCE_0.12.2.md)
 
+83 Core-Prüfungen, beide WPF-Prüfgruppen und Windows-CI bestanden. Ein getrenntes Upgrade von 0.12.1 auf 0.12.2 bestätigte Setup-Wartezeit, Neustart und Datenerhalt. In der regulären 0.12.1 bot das Settings Center die Beta an. Deren Update-Code verifizierte öffentliche Signatur und Prüfsumme. [Installierte Anwendung](PRODUCT_ACCEPTANCE_0.12.2.md#installierte-anwendung-und-veröffentlichung)
+
 ## 0.12.1 · Desktop und Start
 
 `--desktop-glass` prüft zusätzlich die erste Host-Platzierung, die tatsächliche Flyout-Geometrie, drei Audio-Themes und eine einzige Fokus-Anzeige. `--desktop-launch` prüft Start und Windows-Fensterübergang mit einem zeitverzögerten neutralen Prozess sowie Fehler und reduzierte Bewegung mit einem Testadapter. Energieaktionen werden automatisiert über einen Adapter geprüft. [Abnahme](PRODUCT_ACCEPTANCE_0.12.1.md)

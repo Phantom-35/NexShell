@@ -32,3 +32,11 @@ Windows 11 Home mit zwei angeschlossenen Monitoren. Über das Settings Center de
 Die interaktive Fokusprobe verwendet das echte WPF-Launcher-Control über einem neutralen Testfenster. Tab zeigte den Rahmen am Power-Button. Anklicken und Wegbewegen ließen ihn verschwinden, während der Button weiter den Eingabefokus behielt. Geprüft wurde die gerenderte Template-Eigenschaft. Eine visuelle Einzelabnahme jedes Moduls steht aus.
 
 Offen sind echte Ausfälle von Guard und Hauptprozess während der Übernahme, Explorer-Neustart, An-/Abmeldung, Suspend, Monitor-Hotplug, gemischte DPI, die Vollbildmatrix und ein Vergleich maximierter Drittprogramme. Für diese Fälle bleibt die [Recovery-Matrix](TASKBAR_RECOVERY_LAB.md) der Testplan.
+
+## Installierte Anwendung und Veröffentlichung
+
+Das Paket stammt aus Commit `17af5ac`. Der Release-Build hatte 0 Fehler und 0 Warnungen. 83 Core-Prüfungen, beide WPF-Prüfgruppen und GitHub Actions bestanden. Die Desktop-Regressionsprüfungen deckten Fokus, Live-Glas und Monitorwechsel, Power-Flyout, Audio-Theme, DWM-Vorschauen und den verzögerten Dock-App-Start ab.
+
+Das Upgrade einer getrennten 0.12.1-Testinstallation wartete auf den App-Setup-Mutex, startete den installierten Build 0.12.2 erneut und erhielt die Einstellungen bytegenau. Die Taskleisten-Test- und Rückbauaktionen waren im installierten Settings Center vorhanden. Der mitinstallierte Befehl `--restore-taskbar` beendete sich bei intakter Windows-Taskleiste erfolgreich. Den Rückbau eines ausgefallenen aktiven Guards im installierten Paket deckt diese Prüfung nicht ab.
+
+Die regulär installierte 0.12.1 zeigte nach der Suche auf dem Beta-Kanal **Herunterladen und installieren** für 0.12.2 Beta 1. Der Update-Code aus 0.12.1 bestätigte die RSA-PSS-Updatesignatur und lud 66.493.834 Byte mit der SHA-256-Prüfsumme des Release-Builds. Der stabile Kanal bleibt bei 0.10.5. [Beta-Release](https://github.com/Phantom-35/NexShell/releases/tag/0.12.2-beta.1) · [Windows-CI](https://github.com/Phantom-35/NexShell/actions/runs/47445782212)

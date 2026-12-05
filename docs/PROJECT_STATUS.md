@@ -1,6 +1,6 @@
 # Projektstatus
 
-**5. Dezember 2026 · 0.12.2 Beta 1.** Experimenteller Taskleisten-Test auf dem Hauptmonitor mit gemessener AppBar-Reservierung und automatischem Rückbau. Projektweiter visueller Tastaturfokus mit echtem Tab-/Maus-Test am Power-Button. Separater Notfallbefehl und Guard. Die Crash-Matrix bleibt offen. [Produktabnahme](PRODUCT_ACCEPTANCE_0.12.2.md)
+**5. Dezember 2026 · 0.12.2 Beta 1.** Paket aus Commit `17af5ac` veröffentlicht. Experimenteller Taskleisten-Test auf dem Hauptmonitor mit gemessener AppBar-Reservierung und automatischem Rückbau. Eingabemethodenabhängiger Fokus mit echtem Tab-/Maus-Test am Power-Button. Die installierte 0.12.1 findet die Beta. Signatur, vollständiger Download und getrenntes Upgrade mit Neustart und Datenerhalt bestanden. Stable bleibt 0.10.5. Die Crash-Matrix bleibt offen. [Release](https://github.com/Phantom-35/NexShell/releases/tag/0.12.2-beta.1) · [Produktabnahme](PRODUCT_ACCEPTANCE_0.12.2.md)
 
 **4. Dezember 2026 · 0.12.1 Beta 1.** Paket aus Commit `d843aea` veröffentlicht. Die installierte 0.12.0 zeigt die direkte Update-Aktion. Öffentliche Signatur, vollständiger Download und getrenntes Upgrade mit Neustart und Datenerhalt bestanden. Kontrastkorrektur, vorbereitete Glashülle, Start-Flyouts, Dock-Startanimation und eindeutiger Fokus-Timer wurden auf dem Desktop geprüft. Stable bleibt 0.10.5. Der Taskleisten-Ersatz wartet auf die isolierte Windows-Abnahme. [Release](https://github.com/Phantom-35/NexShell/releases/tag/0.12.1-beta.1) · [Prüfbericht](PRODUCT_ACCEPTANCE_0.12.1.md)
 

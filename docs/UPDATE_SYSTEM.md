@@ -1,5 +1,7 @@
 # Update-Hinweis
 
+0.12.2 Beta 1 ist über die Update-Suche der installierten 0.12.1 verfügbar. Öffentliche RSA-PSS-Signatur und SHA-256 wurden mit dem bisherigen Update-Code bestätigt. Das getrennte Upgrade startete 0.12.2 mit unveränderten Einstellungen. Das Setup prüft zusätzlich den Mutex des Taskleisten-Guards. Stable bleibt 0.10.5. [Release](https://github.com/Phantom-35/NexShell/releases/tag/0.12.2-beta.1) · [Abnahme](PRODUCT_ACCEPTANCE_0.12.2.md#installierte-anwendung-und-veröffentlichung)
+
 0.12.1 Beta 1 ist über die Update-Suche der installierten 0.12.0 verfügbar. Der Updater akzeptierte die abgetrennte RSA-PSS-Signatur und lud das veröffentlichte Paket vollständig. Eine getrennte Testinstallation bestätigte das Upgrade mit Neustart und bytegenau erhaltenen Einstellungen. Stable bleibt 0.10.5. [Release](https://github.com/Phantom-35/NexShell/releases/tag/0.12.1-beta.1) · [Abnahme](PRODUCT_ACCEPTANCE_0.12.1.md#installierte-anwendung-und-veröffentlichung)
 
 0.11.0 Beta 1 verwendet den bisherigen RSA-PSS-Updateschlüssel. Die reguläre 0.10.10 bot die direkte Installation an. Öffentlicher Download und Signaturprüfung aus 0.10.10 sowie ein isoliertes Upgrade mit Neustart und Datenerhalt bestanden. Stable bleibt 0.10.5. [Release](https://github.com/Phantom-35/NexShell/releases/tag/0.11.0-beta.1) · [Tests](TESTING.md)
