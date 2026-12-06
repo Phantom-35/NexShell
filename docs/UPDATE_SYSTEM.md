@@ -1,6 +1,6 @@
 # Update-Hinweis
 
-Ab 0.16.0 führt die feste Schaltfläche **Updates** direkt zu **System → Updates → Nach Updates suchen**. Der explizite Klick auf die Suche löst den Abruf aus. Die dreiteilige Dateiversion steigt auf 0.16.0, damit 0.15.0 die Vorabversion als neuer erkennt. [Windows-Einstellungen](SETTINGS_REDESIGN.md)
+Ab 0.16.0 führt die feste Schaltfläche **Updates** direkt zu **System → Updates → Nach Updates suchen**. Der explizite Klick auf die Suche löst den Abruf aus. 0.15.0 findet 0.16.0 Beta 1, verifiziert die öffentliche RSA-PSS-Signatur und prüft den vollständigen Download. Der stabile Kanal bleibt bei 0.10.5. [Release](https://github.com/Phantom-35/NexShell/releases/tag/0.16.0-beta.1) · [Paketabnahme](SETTINGS_REDESIGN.md#veröffentlichung)
 
 0.15.0 Beta 1 nutzt das vorhandene signierte Kanal- und Installerverfahren. Zur Prüfung lässt sich die echte Release-Abfrage von 0.14.0 ohne das Settings-Fenster starten und der öffentliche Download kryptografisch vergleichen. [Paketabnahme](PRODUCT_ACCEPTANCE_0.15.0.md#beta-und-upgrade)
 
