@@ -13,11 +13,14 @@ namespace NexShell.Desktop;
 
 public partial class SettingsWindow
 {
+    private enum IslandMaterial { Glass, Black, Solid, Tinted }
+
     internal event Action? TaskbarTrial;
     internal event Action? TaskbarKeep;
     internal event Action? TaskbarRestore;
     private TextBlock? _trialStatus;
-    private Button? _trialStart, _trialKeep;
+    private Button? _trialStart, _trialKeep, _taskbarRecovery;
+    private ComboBox? _islandMonitorPicker, _dockMonitorPicker;
     private FrameworkElement? _taskbarSpace;
     private (string Status, bool Start, bool Keep) _trial = ("Windows-Taskleiste ist verfügbar.", true, false);
 
@@ -77,7 +80,15 @@ public partial class SettingsWindow
         BuildShortcuts();
         BuildProfiles();
         BuildGeneral();
+        BuildModes(Host(ModesHost));
+        BuildGaming(Host(GamingHost));
         BuildProductivity();
+        BuildClipboard();
+        BuildWidgets(Host(WidgetsHost), Host(FocusHost));
+        BuildPhone(Host(PhoneHost));
+        BuildPrivacy(Host(PrivacyHost), Host(StreamingHost));
+        BuildStartPins();
+        BuildMonitorLinks();
         BuildOverview();
     }
 
@@ -89,8 +100,9 @@ public partial class SettingsWindow
             double scale = _textPercent / 100d;
             FontSize = 14 * scale;
             Resources["SecondaryTextSize"] = 13 * scale;
-            Resources["SectionTitleSize"] = 16 * scale;
-            Resources["PageTitleSize"] = 34 * scale;
+            Resources["SectionTitleSize"] = 17 * scale;
+            Resources["PageTitleSize"] = 41 * scale;
+            ResizeSettingsRail();
         }
         if (!ReferenceEquals(displays, _targetDisplays))
         {
@@ -151,35 +163,51 @@ public partial class SettingsWindow
     private void BuildAppearance()
     {
         var root = Host(AppearanceHost);
-        var colors = Card(root, "Individuelle Farben", "Farbwerte als #RRGGBB eingeben und mit Enter übernehmen.");
+        var colors = Disclosure(root, "Individuelle Farben");
+        FieldLabel(colors, "Farbwerte als #RRGGBB eingeben und mit Enter übernehmen.");
         Pick(colors, "Akzentquelle", Choices((AccentSource.Palette, "NexShell-Palette"), (AccentSource.Windows, "Windows-Akzent"), (AccentSource.Custom, "Eigene Farbe")),
             s => s.Customization.AccentSource, (s, v) => WithVisual(s, s.Customization with { AccentSource = v }));
         ColorBox(colors, "Eigene Akzentfarbe", s => s.Customization.CustomAccent,
             (s, v) => WithVisual(s, s.Customization with { CustomAccent = v! }), s => s.Customization.AccentSource == AccentSource.Custom);
         ColorBox(colors, "Hintergrund bei benutzerdefiniertem Farbmodus", s => s.Customization.CustomCanvas,
             (s, v) => WithVisual(s, s.Customization with { CustomCanvas = v! }), s => s.Theme == AppearanceMode.Custom);
-        var motion = Card(root, "Animation und Lesbarkeit", "Die Desktop-Overlays zeigen Änderungen sofort.");
+        var motion = Card(Host(MotionHost), "Animation und Lesbarkeit");
         Check(motion, "Animationen verwenden", s => s.Customization.Animations,
             (s, v) => WithVisual(s, s.Customization with { Animations = v }));
         Number(motion, "Animationsgeschwindigkeit", 50, 180, 5, " %", s => s.Customization.MotionPercent,
             (s, v) => WithVisual(s, s.Customization with { MotionPercent = v }));
         Number(motion, "Textgröße in den Einstellungen", 90, 130, 5, " %", s => s.Customization.TextPercent,
             (s, v) => WithVisual(s, s.Customization with { TextPercent = v }));
-        ActionButton(motion, "Notch-Vorschau umschalten", () => ToggleNotch?.Invoke());
-        ActionButton(motion, "Darstellung zurücksetzen", () => Submit(Customization.ApplyPreset(_value, ProfilePreset.Standard)));
+        ActionButton(colors, "Darstellung zurücksetzen", () => Submit(Customization.ApplyPreset(_value, ProfilePreset.Standard)));
     }
 
     private void BuildNotch()
     {
         var material = Card(Host(IslandMaterialHost), "Island-Material");
-        Pick(material, "Grundmaterial der Island", Choices((false, "Liquid Glass"), (true, "iPhone Black")),
-            s => s.Customization.Notch.BlackMaterial, (s, v) => WithNotch(s, s.Customization.Notch with
+        Pick(material, "Grundmaterial der Island", Choices((IslandMaterial.Glass, "Liquid Glass"),
+            (IslandMaterial.Black, "iPhone Black"), (IslandMaterial.Solid, "Einfarbig"), (IslandMaterial.Tinted, "Getönt")),
+            s => s.Customization.Notch.BlackMaterial ? IslandMaterial.Black : s.Customization.Notch.Surface.Material switch
             {
-                BlackMaterial = v,
-                Surface = v ? s.Customization.Notch.Surface : s.Customization.Notch.Surface with { Material = SurfaceMaterial.Glass }
+                SurfaceMaterial.Solid => IslandMaterial.Solid,
+                SurfaceMaterial.Tinted => IslandMaterial.Tinted,
+                _ => IslandMaterial.Glass
+            }, (s, v) => WithNotch(s, s.Customization.Notch with
+            {
+                BlackMaterial = v == IslandMaterial.Black,
+                Surface = s.Customization.Notch.Surface with
+                {
+                    Material = v switch
+                    {
+                        IslandMaterial.Black => s.Customization.Notch.Surface.Material,
+                        IslandMaterial.Solid => SurfaceMaterial.Solid,
+                        IslandMaterial.Tinted => SurfaceMaterial.Tinted,
+                        _ => SurfaceMaterial.Glass
+                    }
+                }
             }));
         var host = Host(NotchLayoutHost);
-        var shape = Card(host, "Form und Position", "Ein Randabstand von 0 verankert die Notch am Arbeitsbereich.");
+        var tuning = Disclosure(host, "Island-Layout und Farben");
+        var shape = Card(tuning, "Form und Position", "Ein Randabstand von 0 verankert die Notch am Arbeitsbereich.");
         Number(shape, "Kompakte Breite", 200, 400, 1, " DIP", s => s.Customization.Notch.CompactWidth,
             (s, v) => WithNotch(s, s.Customization.Notch with { CompactWidth = v }));
         Number(shape, "Kompakte Höhe", 42, 64, 1, " DIP", s => s.Customization.Notch.CompactHeight,
@@ -188,22 +216,23 @@ public partial class SettingsWindow
             (s, v) => WithNotch(s, s.Customization.Notch with { ExpandedWidth = v }));
         Number(shape, "Abstand zum oberen Rand", 0, 36, 1, " DIP", s => s.Customization.Notch.EdgeGap,
             (s, v) => WithNotch(s, s.Customization.Notch with { EdgeGap = v }));
-        var behavior = Card(host, "Feinsteuerung der Notch");
-        var quick = Card(host, "Island-Schnellaktionen");
+        var behavior = Host(IslandBehaviorHost);
+        var quick = Card(behavior, "Island-Schnellaktionen");
         Check(quick, "Mikrofon", s => s.IslandQuickMic, (s, v) => s with { IslandQuickMic = v });
         Check(quick, "Gaming", s => s.IslandQuickGaming, (s, v) => s with { IslandQuickGaming = v });
         Check(quick, "Fokus-Timer", s => s.IslandQuickFocus, (s, v) => s with { IslandQuickFocus = v });
         Check(quick, "Neue Notiz", s => s.IslandQuickNote, (s, v) => s with { IslandQuickNote = v });
         Check(quick, "Zwischenablage", s => s.IslandQuickClipboard, (s, v) => s with { IslandQuickClipboard = v });
-        Check(behavior, "Im Ruhezustand anzeigen", s => s.Customization.Notch.ShowIdle,
+        Check(Card(behavior, "Ruhezustand"), "Im Ruhezustand anzeigen", s => s.Customization.Notch.ShowIdle,
             (s, v) => WithNotch(s, s.Customization.Notch with { ShowIdle = v }));
-        Surface(host, s => s.Customization.Notch.Surface, (s, v) => WithNotch(s, s.Customization.Notch with { Surface = v }));
-        ActionButton(behavior, "Notch-Layout zurücksetzen", () => Submit(WithNotch(_value, new())));
+        Surface(tuning, s => s.Customization.Notch.Surface, (s, v) => WithNotch(s, s.Customization.Notch with { Surface = v }), includeMaterial: false);
+        ActionButton(tuning, "Notch-Layout zurücksetzen", () => Submit(WithNotch(_value, new())));
     }
 
     private void BuildDock()
     {
         var host = Host(DockLayoutHost);
+        Surface(host, s => s.Customization.Dock.Surface, (s, v) => WithDock(s, s.Customization.Dock with { Surface = v }));
         var launcher = Card(Host(LauncherPreferencesHost), "NexShell Start", "Vorschläge können lokal aus App-Wechseln lernen. NexShell speichert keine Fenstertitel oder Suchtexte.");
         Check(launcher, "App-Vorschläge personalisieren", s => s.LauncherLearning, (s, v) => s with { LauncherLearning = v });
         ActionButton(launcher, "Nutzungsdaten und Ausschlüsse löschen", () => ClearLauncherLearning?.Invoke());
@@ -222,16 +251,18 @@ public partial class SettingsWindow
         });
         taskbar.IsVisibleChanged += (_, _) => { if (taskbar.IsVisible) PaintTaskbarStatus(); };
         action.GotKeyboardFocus += (_, _) => PaintTaskbarStatus();
+        _taskbarRecovery = ActionButton(taskbar, "Windows-Taskleiste wiederherstellen", () => TaskbarRestore?.Invoke());
+        _taskbarRecovery.SetResourceReference(StyleProperty, "AccentButton");
+        var trial = Card((Panel)TaskbarIntegrationHost.Content, "Zeitlich begrenzter Test");
         _trialStatus = new TextBlock {
             TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 7, 0, 0) };
         _trialStatus.SetResourceReference(StyleProperty, "SecondaryText");
-        taskbar.Children.Add(_trialStatus);
-        var trialHelp = FieldLabel(taskbar, "Der Test kann Windows-Auto-Hide vorübergehend für alle Monitore einschalten. Das Dock ersetzt die Taskleiste nur auf seinem Bildschirm.");
+        trial.Children.Add(_trialStatus);
+        var trialHelp = FieldLabel(trial, "Der Test kann Windows-Auto-Hide vorübergehend für alle Monitore einschalten. Das Dock ersetzt die Taskleiste nur auf seinem Bildschirm.");
         trialHelp.TextWrapping = TextWrapping.Wrap;
-        BuildTaskbarSpaceChoices(taskbar);
-        _trialStart = ActionButton(taskbar, "NexShell als Taskleisten-Ersatz testen (experimentell)", () => TaskbarTrial?.Invoke());
-        _trialKeep = ActionButton(taskbar, "Für diese Sitzung beibehalten", () => TaskbarKeep?.Invoke());
-        ActionButton(taskbar, "Windows-Taskleiste wiederherstellen", () => TaskbarRestore?.Invoke());
+        BuildTaskbarSpaceChoices(trial);
+        _trialStart = ActionButton(trial, "NexShell als Taskleisten-Ersatz testen (experimentell)", () => TaskbarTrial?.Invoke());
+        _trialKeep = ActionButton(trial, "Für diese Sitzung beibehalten", () => TaskbarKeep?.Invoke());
         PaintTaskbarTrial(_trial.Status, _trial.Start, _trial.Keep);
         void PaintTaskbarStatus() => status.Text = Ui.Text(WindowsTaskbar.AutoHide switch
         {
@@ -239,18 +270,19 @@ public partial class SettingsWindow
             false => "Windows-Auto-Hide ist aus.",
             null => "Windows-Taskleistenstatus nicht verfügbar."
         });
-        var shape = Card(host, "Form und Position", "Weitere Pins bleiben über die App-Suche erreichbar.");
+        var shape = Card(host, "Form und Position");
         Pick(shape, "Ausrichtung am unteren Rand", Choices((OverlayAlignment.Center, "Zentriert"), (OverlayAlignment.Left, "Links"), (OverlayAlignment.Right, "Rechts")),
             s => s.Customization.Dock.Alignment, (s, v) => WithDock(s, s.Customization.Dock with { Alignment = v }));
-        Number(shape, "Symbolgröße", 18, 40, 1, " DIP", s => s.Customization.Dock.IconSize,
+        var dimensions = Disclosure(shape, "Symbolgrößen und Abstände");
+        Number(dimensions, "Symbolgröße", 18, 40, 1, " DIP", s => s.Customization.Dock.IconSize,
             (s, v) => WithDock(s, s.Customization.Dock with { IconSize = v }));
-        Number(shape, "Symbolabstand", 2, 14, 1, " DIP", s => s.Customization.Dock.ItemSpacing,
+        Number(dimensions, "Symbolabstand", 2, 14, 1, " DIP", s => s.Customization.Dock.ItemSpacing,
             (s, v) => WithDock(s, s.Customization.Dock with { ItemSpacing = v }));
-        Number(shape, "Innenabstand", 5, 20, 1, " DIP", s => s.Customization.Dock.Padding,
+        Number(dimensions, "Innenabstand", 5, 20, 1, " DIP", s => s.Customization.Dock.Padding,
             (s, v) => WithDock(s, s.Customization.Dock with { Padding = v }));
-        Number(shape, "Abstand zum unteren Rand", 0, 40, 1, " DIP", s => s.Customization.Dock.EdgeGap,
+        Number(dimensions, "Abstand zum unteren Rand", 0, 40, 1, " DIP", s => s.Customization.Dock.EdgeGap,
             (s, v) => WithDock(s, s.Customization.Dock with { EdgeGap = v }));
-        var content = Card(host, "Inhalte und Bewegung");
+        var content = Card(Host(DockBehaviorHost), "Inhalte und Bewegung");
         Check(content, "Uhr und Datum anzeigen", s => s.Customization.Dock.ShowClock,
             (s, v) => WithDock(s, s.Customization.Dock with { ShowClock = v }));
         Check(content, "System-Schnellzugriffe anzeigen", s => s.Customization.Dock.ShowSystem,
@@ -265,15 +297,19 @@ public partial class SettingsWindow
             (s, v) => WithDock(s, s.Customization.Dock with { HoverZoom = v }));
         Check(content, "Automatisch am Rand einblenden", s => s.Customization.Dock.RevealOnHover,
             (s, v) => WithDock(s, s.Customization.Dock with { RevealOnHover = v }));
-        Surface(host, s => s.Customization.Dock.Surface, (s, v) => WithDock(s, s.Customization.Dock with { Surface = v }));
-        ActionButton(content, "Dock-Layout zurücksetzen", () => Submit(WithDock(_value, new())));
+        ActionButton(dimensions, "Dock-Layout zurücksetzen", () => Submit(WithDock(_value, new())));
     }
 
-    private void Surface(Panel host, Func<AppSettings, SurfaceStyle> read, Func<AppSettings, SurfaceStyle, AppSettings> write)
+    private void Surface(Panel host, Func<AppSettings, SurfaceStyle> read, Func<AppSettings, SurfaceStyle, AppSettings> write, bool includeMaterial = true)
     {
-        var block = Card(host, "Fläche und Rahmen", "Getönt verwendet einen Farbverlauf. Leere Farbfelder übernehmen das Theme.");
-        Pick(block, "Material", Choices((SurfaceMaterial.Glass, "Adaptives Glas"), (SurfaceMaterial.Solid, "Einfarbig"), (SurfaceMaterial.Tinted, "Getönt")),
-            s => read(s).Material, (s, v) => write(s, read(s) with { Material = v }));
+        var card = Card(host, "Fläche und Rahmen");
+        if (includeMaterial)
+            Pick(card, "Material", Choices((SurfaceMaterial.Glass, "Adaptives Glas"), (SurfaceMaterial.Solid, "Einfarbig"), (SurfaceMaterial.Tinted, "Getönt")),
+                s => read(s).Material, (s, v) => write(s, read(s) with { Material = v }));
+        var block = includeMaterial ? Disclosure(card, "Farben und Deckkraft") : card;
+        FieldLabel(block, includeMaterial
+            ? "Getönt verwendet einen Farbverlauf. Leere Farbfelder übernehmen das Theme."
+            : "Leere Farbfelder übernehmen das Theme. iPhone Black verwendet eine feste schwarze Fläche.");
         ColorBox(block, "Hintergrundfarbe", s => read(s).Background, (s, v) => write(s, read(s) with { Background = v }), optional: true);
         ColorBox(block, "Rahmenfarbe", s => read(s).Border, (s, v) => write(s, read(s) with { Border = v }), optional: true);
         Number(block, "Deckkraft", 78, 100, 1, " %", s => read(s).Opacity, (s, v) => write(s, read(s) with { Opacity = v }));
@@ -323,8 +359,8 @@ public partial class SettingsWindow
         var all = new CheckBox { Content = Ui.Text("Dock auf allen Bildschirmen anzeigen") };
         all.Checked += (_, _) => { if (!_refreshing) Submit(_value with { DockOnAllDisplays = true }); };
         all.Unchecked += (_, _) => { if (!_refreshing) Submit(_value with { DockOnAllDisplays = false }); };
-        Target(panel, "Ziel für Dynamic Notch", s => s.NotchMonitorId, (s, v) => s with { NotchMonitorId = v });
-        Target(panel, "Ziel für Smart Dock", s => s.DockMonitorId, (s, v) => s with { DockMonitorId = v });
+        _islandMonitorPicker = Target(panel, "Ziel für Dynamic Notch", s => s.NotchMonitorId, (s, v) => s with { NotchMonitorId = v });
+        _dockMonitorPicker = Target(panel, "Ziel für Smart Dock", s => s.DockMonitorId, (s, v) => s with { DockMonitorId = v });
         panel.Children.Add(all);
         panel.Children.Add(extra);
         IReadOnlyList<Display>? last = null;
@@ -409,11 +445,10 @@ public partial class SettingsWindow
         }
     }
 
-    private void Target(Panel panel, string caption, Func<AppSettings, string?> read, Func<AppSettings, string?, AppSettings> write)
+    private ComboBox Target(Panel panel, string caption, Func<AppSettings, string?> read, Func<AppSettings, string?, AppSettings> write)
     {
-        FieldLabel(panel, caption);
         var box = ChoiceBox(caption);
-        panel.Children.Add(box);
+        SettingRow(panel, caption, box);
         Display[]? previous = null;
         string? previousId = null;
         box.SelectionChanged += (_, _) =>
@@ -440,6 +475,7 @@ public partial class SettingsWindow
                 box.SelectedItem = available.First(item => item.Value == id);
             }
         });
+        return box;
     }
 
     private void BuildShortcuts()
@@ -450,19 +486,17 @@ public partial class SettingsWindow
         foreach (var action in Enum.GetValues<ShortcutAction>())
         {
             string name = Ui.Text(ActionLabel(action));
-            var label = FieldLabel(pane, ActionLabel(action));
-            label.FontWeight = FontWeights.SemiBold;
-            var row = new StackPanel { Orientation = Orientation.Horizontal };
             var box = Input(name);
             box.IsReadOnly = true;
-            box.Width = 175;
-            var status = new TextBlock { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(10, 0, 0, 0) };
+            box.HorizontalAlignment = HorizontalAlignment.Stretch;
+            var status = new TextBlock { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 3, 0, 0) };
             status.SetResourceReference(TextBlock.ForegroundProperty, "Muted");
             _shortcutLabels.Add(action, status);
             AutomationProperties.SetLiveSetting(status, AutomationLiveSetting.Polite);
+            var row = new StackPanel();
             row.Children.Add(box);
             row.Children.Add(status);
-            pane.Children.Add(row);
+            SettingRow(pane, ActionLabel(action), row);
             box.GotKeyboardFocus += (_, _) => EditShortcut?.Invoke(true);
             box.LostKeyboardFocus += (_, _) => EditShortcut?.Invoke(false);
             box.PreviewKeyDown += (_, e) =>
@@ -519,28 +553,15 @@ public partial class SettingsWindow
     private void BuildProfiles()
     {
         var root = Host(ProfilesHost);
-        var presetPane = Card(root, "Design-Presets");
-        var preset = ChoiceBox("Design-Presets");
-        preset.ItemsSource = Choices((ProfilePreset.Standard, "Standard"), (ProfilePreset.Midnight, "Midnight"), (ProfilePreset.Glass, "Glass"),
-            (ProfilePreset.Light, "Hell"), (ProfilePreset.Compact, "Compact"));
-        preset.SelectedIndex = 0;
-        presetPane.Children.Add(preset);
-        ActionButton(presetPane, "Preset anwenden", () =>
-        {
-            if (preset.SelectedItem is Choice<ProfilePreset> item)
-                Submit(Customization.ApplyPreset(_value, item.Value));
-        });
-
         var profiles = Card(root, "Gespeicherte Profile", "Profile speichern Gestaltung und Verhalten. Pins, Bildschirm-IDs und Tastenkürzel bleiben privat.");
-        FieldLabel(profiles, "Profilname");
         var name = Input(Ui.Text("Profilname"));
         name.MaxLength = 48;
-        profiles.Children.Add(name);
+        SettingRow(profiles, "Profilname", name);
         ActionButton(profiles, "Aktuelle Gestaltung speichern", () => SaveProfile(AppearanceProfile.Capture(name.Text, _value)));
 
         var selection = ChoiceBox("Gespeicherte Profile");
         selection.DisplayMemberPath = nameof(AppearanceProfile.Name);
-        profiles.Children.Add(selection);
+        SettingRow(profiles, "Gespeicherte Profile", selection);
         AppearanceProfile[] current = [];
         _readers.Add(s =>
         {
@@ -637,8 +658,13 @@ public partial class SettingsWindow
         var language = Card(root, "Sprache");
         Pick(language, "Oberflächensprache", Choices((UiLanguage.System, "Windows übernehmen"), (UiLanguage.German, "Deutsch"), (UiLanguage.English, "Englisch")),
             s => s.Customization.Language, (s, v) => WithVisual(s, s.Customization with { Language = v }));
-        BuildRelease(root);
-        var about = Card(root, "Über NexShell");
+        ActionButton(Card(root, "NexShell"), "NexShell beenden", () => ExitRequested?.Invoke());
+        BuildRelease(Host(ReleaseHost));
+        var support = Host(DiagnosticsHost);
+        var recovery = Card(support, "Wiederherstellung");
+        ActionButton(recovery, "Rückweg zur Windows-Taskleiste öffnen", OpenTaskbarRecovery);
+        var diagnostics = Card(support, "Diagnose");
+        var about = Card(support, "Über NexShell");
         var signature = new DockPanel { Margin = new Thickness(0, 9, 0, 3) };
         var emblem = new Image { Source = Brand.WindowIcon(), Width = 42, Height = 42, Margin = new Thickness(0, 0, 12, 0) };
         DockPanel.SetDock(emblem, Dock.Left);
@@ -649,7 +675,6 @@ public partial class SettingsWindow
             VerticalAlignment = VerticalAlignment.Center
         });
         about.Children.Add(signature);
-        var diagnostics = Disclosure(language, "Diagnose");
         var info = new TextBlock { Margin = new Thickness(0, 12, 0, 5) };
         info.SetResourceReference(StyleProperty, "SecondaryText");
         diagnostics.Children.Add(info);
@@ -697,8 +722,8 @@ public partial class SettingsWindow
         var panel = new StackPanel();
         var box = new Border { Child = panel };
         box.SetResourceReference(StyleProperty, "Card");
-        var heading = new TextBlock { Text = Ui.Text(title) };
-        heading.SetResourceReference(StyleProperty, "SectionTitle");
+        var heading = new TextBlock { Text = Ui.Text(title), TextWrapping = TextWrapping.Wrap };
+        heading.SetResourceReference(StyleProperty, "SettingsSectionTitle");
         panel.Children.Add(heading);
         if (description is not null)
         {
@@ -712,10 +737,38 @@ public partial class SettingsWindow
 
     private static TextBlock FieldLabel(Panel panel, string title)
     {
-        var label = new TextBlock { Text = Ui.Text(title), Margin = new Thickness(0, 8, 0, 3) };
+        var label = new TextBlock { Text = Ui.Text(title), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 8, 0, 3) };
         panel.Children.Add(label);
         return label;
     }
+
+    private static void SettingRow(Panel panel, string title, FrameworkElement control)
+    {
+        var row = new Grid();
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(55, GridUnitType.Star) });
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(45, GridUnitType.Star), MaxWidth = 320 });
+        var label = new TextBlock { Text = Ui.Text(title), TextWrapping = TextWrapping.Wrap,
+            Margin = new Thickness(0, 0, 12, 0), VerticalAlignment = VerticalAlignment.Center };
+        row.Children.Add(label);
+        control.VerticalAlignment = VerticalAlignment.Center;
+        if (control is Control) control.HorizontalAlignment = HorizontalAlignment.Stretch;
+        Grid.SetColumn(control, 1);
+        row.Children.Add(control);
+        var line = new Border { Child = row, BorderThickness = new Thickness(0, 1, 0, 0),
+            Padding = new Thickness(5, 6, 5, 6), MinHeight = 42, Margin = new Thickness(0, 2, 0, 0) };
+        line.SetResourceReference(Border.BorderBrushProperty, "SettingsLine");
+        panel.Children.Add(line);
+    }
+
+    private void BuildMonitorLinks()
+    {
+        ActionButton(Host(IslandMonitorLink), "Bildschirm der Island wählen",
+            () => Reveal(SettingsArea.Displays, _islandMonitorPicker ?? (FrameworkElement)DisplayPage));
+        ActionButton(Host(DockMonitorLink), "Bildschirm des Docks wählen",
+            () => Reveal(SettingsArea.Displays, _dockMonitorPicker ?? (FrameworkElement)DisplayPage));
+    }
+
+    private void OpenTaskbarRecovery() => Reveal(SettingsArea.Dock, _taskbarRecovery ?? (FrameworkElement)DockTaskbar);
 
     private static ComboBox ChoiceBox(string title)
     {
@@ -733,7 +786,11 @@ public partial class SettingsWindow
 
     private static Button ActionButton(Panel panel, string title, Action run)
     {
-        var button = new Button { Content = Ui.Text(title), Margin = new Thickness(0, 8, 0, 0), HorizontalAlignment = HorizontalAlignment.Left };
+        var label = new TextBlock { Text = Ui.Text(title), TextWrapping = TextWrapping.Wrap };
+        var button = new Button { Content = label,
+            Margin = new Thickness(0, 8, 0, 0), HorizontalAlignment = HorizontalAlignment.Left };
+        label.SetBinding(TextBlock.ForegroundProperty, new System.Windows.Data.Binding(nameof(Control.Foreground)) { Source = button });
+        AutomationProperties.SetName(button, Ui.Text(title));
         button.Click += (_, _) => run();
         panel.Children.Add(button);
         return button;
@@ -741,10 +798,9 @@ public partial class SettingsWindow
 
     private void Pick<T>(Panel panel, string title, Choice<T>[] values, Func<AppSettings, T> read, Func<AppSettings, T, AppSettings> write)
     {
-        FieldLabel(panel, title);
         var box = ChoiceBox(title);
         box.ItemsSource = values;
-        panel.Children.Add(box);
+        SettingRow(panel, title, box);
         box.SelectionChanged += (_, _) =>
         {
             if (!_refreshing && box.SelectedItem is Choice<T> selected)
@@ -769,7 +825,6 @@ public partial class SettingsWindow
     private void Number(Panel panel, string title, int minimum, int maximum, int step, string unit,
         Func<AppSettings, int> read, Func<AppSettings, int, AppSettings> write)
     {
-        FieldLabel(panel, title);
         var slider = new Slider { Minimum = minimum, Maximum = maximum, TickFrequency = step, SmallChange = step,
             LargeChange = step * 3, IsMoveToPointEnabled = true, VerticalAlignment = VerticalAlignment.Center };
         AutomationProperties.SetName(slider, Ui.Text(title));
@@ -778,7 +833,7 @@ public partial class SettingsWindow
         DockPanel.SetDock(display, Dock.Right);
         row.Children.Add(display);
         row.Children.Add(slider);
-        panel.Children.Add(row);
+        SettingRow(panel, title, row);
         _readers.Add(settings =>
         {
             int value = read(settings);
@@ -794,10 +849,9 @@ public partial class SettingsWindow
     private void ColorBox(Panel panel, string title, Func<AppSettings, string?> read, Func<AppSettings, string?, AppSettings> write,
         Func<AppSettings, bool>? enabled = null, bool optional = false)
     {
-        FieldLabel(panel, title);
         var box = Input(Ui.Text(title));
         box.MaxLength = 7;
-        panel.Children.Add(box);
+        SettingRow(panel, title, box);
         void Commit()
         {
             if (_refreshing) return;

@@ -38,7 +38,7 @@ public partial class SettingsWindow : Window
     internal event Action? ClearLauncherLearning;
     internal void ShowLauncherPreferences()
     {
-        Reveal(2, LauncherPreferencesHost);
+        Reveal(SettingsArea.Dock, LauncherPreferencesHost);
     }
     internal event Action? ExitRequested;
 
@@ -48,7 +48,7 @@ public partial class SettingsWindow : Window
         InitializeComponent();
         Icon = Brand.WindowIcon();
         PrepareSettingsPages();
-        VersionLabel.Text = typeof(App).Assembly.GetName().Version?.ToString(3) ?? "";
+        VersionLabel.Text = $"NexShell {typeof(App).Assembly.GetName().Version?.ToString(3)}";
         Closed += (_, _) =>
         {
             _checkingRelease?.Cancel();
@@ -72,7 +72,7 @@ public partial class SettingsWindow : Window
             element.RenderTransform = thumb;
         }
 
-        double target = check.IsChecked == true ? 18 : 0;
+        double target = check.IsChecked switch { true => 18, null => 9, _ => 0 };
         double previous = thumb.X;
         thumb.BeginAnimation(TranslateTransform.XProperty, null);
         thumb.X = target;
@@ -188,6 +188,7 @@ public partial class SettingsWindow : Window
     {
         if (PageScroll is null || !ReferenceEquals(e.Source, Navigation))
             return;
+        ClearSettingsLocation();
         if (SearchPage.IsVisible && Navigation.SelectedIndex >= 0)
         {
             _clearingSearch = true;
@@ -201,6 +202,7 @@ public partial class SettingsWindow : Window
             pages[i].BeginAnimation(OpacityProperty, null);
             pages[i].Visibility = i == Navigation.SelectedIndex ? Visibility.Visible : Visibility.Collapsed;
         }
+        ShowSettingsHeader(pages.ElementAtOrDefault(Navigation.SelectedIndex));
         PageScroll.ScrollToTop();
         if (IsLoaded && Navigation.SelectedIndex is >= 0 && Navigation.SelectedIndex < pages.Length && Theme.Animate(_value))
             pages[Navigation.SelectedIndex].BeginAnimation(OpacityProperty, Motion.Curve(.78, 1, Theme.Motion(_value, 145)));
@@ -326,7 +328,6 @@ public partial class SettingsWindow : Window
     }
 
     private void ToggleNotch_Click(object sender, RoutedEventArgs e) => ToggleNotch?.Invoke();
-    private void Exit_Click(object sender, RoutedEventArgs e) => ExitRequested?.Invoke();
     private void Pins_SelectionChanged(object sender, SelectionChangedEventArgs e) => UpdatePinButtons();
     private void Pins_MouseDoubleClick(object sender, MouseButtonEventArgs e)
     {

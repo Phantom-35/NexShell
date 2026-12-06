@@ -8,7 +8,7 @@
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
     <SelfContained>false</SelfContained>
     <AssemblyName>NexShell</AssemblyName>
-    <Version>0.15.0</Version>
+    <Version>0.16.0</Version>
     <ApplicationIcon>Assets/NexShell.ico</ApplicationIcon>
     <Company>PhanDev Studios</Company>
     <ApplicationManifest>app.manifest</ApplicationManifest>
@@ -16,7 +16,7 @@
   <ItemGroup>
     <InternalsVisibleTo Include="NexShell.Desktop.Tests" />
     <EmbeddedResource Include="Texts.json" LogicalName="NexShell.Desktop.Texts.json" />
-    <Resource Include="Assets/NexShell.ico;Assets/NexShell.png" />
+    <Resource Include="Assets/NexShell.ico;Assets/NexShell.png;Assets/SettingsTitanium.jpg" />
     <None Update="Assets/NexShell.ico" CopyToPublishDirectory="PreserveNewest" />
     <ProjectReference Include="../NexShell.Core/NexShell.Core.csproj" />
     <ProjectReference Include="../NexShell.Windows/NexShell.Windows.csproj" />

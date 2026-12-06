@@ -9,28 +9,31 @@ public partial class SettingsWindow
     internal event Action<WidgetView>? OpenWidget;
     internal event Action? ClearWeather;
 
-    private void BuildWidgets(Panel root)
+    private void BuildWidgets(Panel root, Panel focusRoot)
     {
         var card = Card(root, "Widgets", "Wetter, Kalender, Weltuhr und Fokus-Timer erscheinen direkt in der Dynamic Island.");
         Switch(card, "Widgets aktivieren", value => value.Enabled, (options, value) => options with { Enabled = value });
-        Switch(card, "Wetter aktivieren", value => value.Weather, (options, value) => options with { Weather = value });
-        var privacy = FieldLabel(card, "Open-Meteo erhält bei der Städtesuche den Suchtext und bei Vorhersagen die ausgewählten Koordinaten. Der kostenlose Dienst ist für nichtkommerzielle Nutzung vorgesehen. Der Anbieter kann IP-Adressen und Koordinaten protokollieren.");
+        var weather = Card(root, "Wetter");
+        Switch(weather, "Wetter aktivieren", value => value.Weather, (options, value) => options with { Weather = value });
+        var privacy = FieldLabel(weather, "Open-Meteo erhält bei der Städtesuche den Suchtext und bei Vorhersagen die ausgewählten Koordinaten. Der kostenlose Dienst ist für nichtkommerzielle Nutzung vorgesehen. Der Anbieter kann IP-Adressen und Koordinaten protokollieren.");
         privacy.TextWrapping = TextWrapping.Wrap;
-        Source("Wetterstandort", value => value.Location?.Name, WidgetView.Weather, "Wetter öffnen");
+        Source(weather, "Wetterstandort", value => value.Location?.Name, WidgetView.Weather, "Wetter öffnen");
 
-        Switch(card, "Kalender aktivieren", value => value.Calendar, (options, value) => options with { Calendar = value });
-        Source("Kalenderquelle", value => value.CalendarPath is { } path ? System.IO.Path.GetFileName(path) : null, WidgetView.Calendar, "Kalender öffnen");
-        Switch(card, "Weltuhr aktivieren", value => value.WorldClock, (options, value) => options with { WorldClock = value });
-        Source("Ausgewählte Weltuhren", value => value.Zones.Length > 0 ? Ui.Format("{0} ausgewählt", value.Zones.Length) : null, WidgetView.WorldClock, "Weltuhr öffnen");
-        Switch(card, "Fokus-Timer aktivieren", value => value.Focus, (options, value) => options with { Focus = value });
-        Switch(card, "Weniger NexShell-Hinweise im Fokus", value => value.QuietFocus, (options, value) => options with { QuietFocus = value });
-        Switch(card, "Dock während Fokus ausblenden", value => value.HideDockDuringFocus, (options, value) => options with { HideDockDuringFocus = value });
-        Duration(card, "Standarddauer Fokus", 180, value => value.FocusMinutes, (options, value) => options with { FocusMinutes = value });
-        var advanced = Disclosure(card, "Widget-Optionen");
+        var sources = Card(root, "Kalender und Weltuhr");
+        Switch(sources, "Kalender aktivieren", value => value.Calendar, (options, value) => options with { Calendar = value });
+        Source(sources, "Kalenderquelle", value => value.CalendarPath is { } path ? System.IO.Path.GetFileName(path) : null, WidgetView.Calendar, "Kalender öffnen");
+        Switch(sources, "Weltuhr aktivieren", value => value.WorldClock, (options, value) => options with { WorldClock = value });
+        Source(sources, "Ausgewählte Weltuhren", value => value.Zones.Length > 0 ? Ui.Format("{0} ausgewählt", value.Zones.Length) : null, WidgetView.WorldClock, "Weltuhr öffnen");
+        var focus = Card(focusRoot, "Fokus-Timer");
+        Switch(focus, "Fokus-Timer aktivieren", value => value.Focus, (options, value) => options with { Focus = value });
+        Switch(focus, "Weniger NexShell-Hinweise im Fokus", value => value.QuietFocus, (options, value) => options with { QuietFocus = value });
+        Switch(focus, "Dock während Fokus ausblenden", value => value.HideDockDuringFocus, (options, value) => options with { HideDockDuringFocus = value });
+        Duration(focus, "Standarddauer Fokus", 180, value => value.FocusMinutes, (options, value) => options with { FocusMinutes = value });
+        var advanced = Disclosure(focus, "Pausen und Phasenwechsel");
         Duration(advanced, "Kurze Pause", 60, value => value.ShortMinutes, (options, value) => options with { ShortMinutes = value });
         Duration(advanced, "Lange Pause", 120, value => value.LongMinutes, (options, value) => options with { LongMinutes = value });
         Switch(advanced, "Timer-Phasen automatisch wechseln", value => value.AutoAdvance, (options, value) => options with { AutoAdvance = value });
-        Pick(advanced, "Format der Weltuhren",
+        Pick(sources, "Format der Weltuhren",
             Choices((ClockFormat.System, "System"), (ClockFormat.Twelve, "12 Stunden"), (ClockFormat.TwentyFour, "24 Stunden")),
             value => value.Widgets.ClockFormat, (settings, value) => settings with { Widgets = settings.Widgets with { ClockFormat = value } });
 
@@ -56,12 +59,14 @@ public partial class SettingsWindow
                 down.IsEnabled = i + 1 < shown.Length;
             }
         });
-        ActionButton(advanced, "Wettercache löschen", () => ClearWeather?.Invoke());
+        ActionButton(weather, "Wettercache löschen", () => ClearWeather?.Invoke());
 
-        void Source(string label, Func<WidgetOptions, string?> current, WidgetView view, string action)
+        ActionButton(card, "Fokus-Timer einrichten", () => Reveal(SettingsArea.Activities, ModesFocus));
+
+        void Source(Panel section, string label, Func<WidgetOptions, string?> current, WidgetView view, string action)
         {
-            var field = FieldLabel(card, label);
-            var button = ActionButton(card, action, () => OpenWidget?.Invoke(view));
+            var field = FieldLabel(section, label);
+            var button = ActionButton(section, action, () => OpenWidget?.Invoke(view));
             _readers.Add(settings =>
             {
                 field.Text = $"{Ui.Text(label)} · {current(settings.Widgets) ?? Ui.Text("Nicht ausgewählt")}";

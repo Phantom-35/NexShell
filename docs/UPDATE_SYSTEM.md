@@ -1,5 +1,7 @@
 # Update-Hinweis
 
+Ab 0.16.0 führt die feste Schaltfläche **Updates** direkt zu **System → Updates → Nach Updates suchen**. Der explizite Klick auf die Suche löst den Abruf aus. Die dreiteilige Dateiversion steigt auf 0.16.0, damit 0.15.0 die Vorabversion als neuer erkennt. [Windows-Einstellungen](SETTINGS_REDESIGN.md)
+
 0.15.0 Beta 1 nutzt das vorhandene signierte Kanal- und Installerverfahren. Zur Prüfung lässt sich die echte Release-Abfrage von 0.14.0 ohne das Settings-Fenster starten und der öffentliche Download kryptografisch vergleichen. [Paketabnahme](PRODUCT_ACCEPTANCE_0.15.0.md#beta-und-upgrade)
 
 0.14.0 Beta 1 erscheint in 0.13.0 unter **Allgemein → Updates** nach Auswahl der Vorabversionen. Ab 0.14.0 liegt Softwareupdate unter **System**. Die öffentliche Signatur, der vollständige Download und das isolierte Upgrade mit Profil- und Datenerhalt wurden geprüft. [Release](https://github.com/Phantom-35/NexShell/releases/tag/0.14.0-beta.1) · [Paketabnahme](PRODUCT_ACCEPTANCE_0.14.0.md#veröffentlichung-und-installation)

@@ -5,6 +5,8 @@ aliases:
 
 # Customization und User Experience
 
+Seit 0.16.0 stehen die unabhängigen Bildschirmziele unter **Bildschirme**. Designprofile liegen unter **Design → Designprofile**, laufende Aktivitäten und ihr Start unter **Modi & Profile**. Unter **Smart Dock → Apps & Start** werden beide Pin-Listen separat bearbeitet. [Vollständige Zuordnung](SETTINGS_REDESIGN.md#verzeichnis-der-einstellungen)
+
 Phase 4 erweitert die Windows-Anwendung auf Version 0.4.0. Das gleiche Settings Center steuert beide Desktop-Overlays. Änderungen werden sofort an den sichtbaren Overlays angezeigt, einschließlich Monitorwechsel, Größe, Abständen, Farbe und Deckkraft.
 
 ## Bedienung

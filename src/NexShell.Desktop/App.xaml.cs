@@ -235,6 +235,7 @@ public partial class App : Application
             };
             window.OpenGaming += () => _notch?.OpenGaming();
             window.ActivateMode += id => { if (_modes is { } modes) _ = modes.Activate(id); };
+            window.StopMode += () => _modes?.Stop();
             window.ProfileTasks = () => _productivity?.Tasks ?? [];
             window.OpenPrivacy += () => _notch?.OpenPrivacy();
             window.ObsPassword += value => _privacy?.SavePassword(value);

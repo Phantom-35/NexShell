@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.16.0 · Neue Windows-Einstellungen · Beta
+
+- Native WPF-Oberfläche mit Titanmotiv, Desktop-Vorschau, kompakter Seitenleiste und festen Untermenüs.
+- Schnellzugriff auf Island, Dock, Bildschirme, Design, Arbeitsprofile und Updates. Die deutsch-englische Suche öffnet den passenden Unterbereich und markiert das gefundene Steuerelement.
+- Getrennte Pin-Editoren für Dock und Start, eigener Datenschutzbereich und direkter Einstieg zur Wiederherstellung der Windows-Taskleiste.
+- Gemeinsame Materialauswahl für die Island und getrennte Bereiche für Designprofile, Fokus und Gaming. [Entwurf und Verzeichnis](docs/SETTINGS_REDESIGN.md)
+
 ## 0.15.0 · Vereinfachte Desktop-Bedienung · Beta
 
 - Horizontale Settings-Navigation, gemeinsame Desktop-Vorschau, grafische Monitorübersicht und weniger technische Einstellungscontrols.

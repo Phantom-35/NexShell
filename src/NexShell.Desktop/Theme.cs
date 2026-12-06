@@ -72,6 +72,25 @@ internal sealed class Theme(ResourceDictionary resources)
         Set("StagePreview", Mix(canvas, dark ? Colors.Black : Parse("#D7E3F3"), .19), SystemColors.WindowColor);
         Set("StageGlow", Parse(dark ? "#243653" : "#D0DFF2"), SystemColors.WindowColor);
         Set("SettingsHero", dark ? Parse("#202E44") : Parse("#DAE6F5"), SystemColors.WindowColor);
+        var settingsCanvas = customCanvas is not null ? canvas : Parse(dark ? "#0C101A" : "#EFF3F9");
+        var settingsPanel = customCanvas is not null ? surface : Parse(dark ? "#141D2C" : "#FFFFFF");
+        var settingsSignal = WithContrast(Parse(dark ? "#9CBCFF" : "#204EA7"), settingsPanel, 4.5);
+        Set("SettingsCanvas", settingsCanvas, SystemColors.WindowColor);
+        Set("SettingsRail", Mix(settingsCanvas, settingsPanel, .36), SystemColors.WindowColor);
+        Set("SettingsPanel", settingsPanel, SystemColors.WindowColor);
+        Set("SettingsLine", customCanvas is not null ? Mix(settingsPanel, text, .24) : Parse(dark ? "#2D3C54" : "#B9C9DE"), SystemColors.WindowTextColor);
+        Set("SettingsSignal", settingsSignal, SystemColors.HighlightColor);
+        Set("SettingsSignalText", Readable(settingsSignal), SystemColors.HighlightTextColor);
+        Set("SettingsSelection", Mix(settingsPanel, settingsSignal, .12), SystemColors.ControlColor);
+        Set("SettingsStageText", dark ? Parse("#EDF3FF") : text, SystemColors.WindowTextColor);
+        Set("SettingsStageSignal", dark ? Parse("#A7C6FF") : settingsSignal, SystemColors.WindowTextColor);
+        Set("SettingsScreenFrame", dark ? Parse("#0C1729") : Parse("#C5D3EA"), SystemColors.WindowColor);
+        resources["SettingsArtworkOpacity"] = dark ? 1d : .19d;
+        resources["SettingsScreenArtworkOpacity"] = dark ? .51d : .18d;
+        var screen = new LinearGradientBrush(dark ? Parse("#253F62") : Parse("#E6EFFD"),
+            dark ? Parse("#0C1729") : Parse("#ADBFDD"), new Point(0, 0), new Point(1, 1));
+        screen.Freeze();
+        resources["SettingsScreenBrush"] = highContrast ? Brush(SystemColors.WindowColor) : screen;
         Set("SwitchThumb", Readable(raised), SystemColors.WindowTextColor);
         resources["AtmosphereVisibility"] = highContrast ? Visibility.Collapsed : Visibility.Visible;
 

@@ -7,6 +7,7 @@ namespace NexShell.Desktop;
 public partial class SettingsWindow
 {
     internal event Action<Guid>? ActivateMode;
+    internal event Action? StopMode;
     internal Func<QuickTask[]>? ProfileTasks { get; set; }
 
     private void BuildModes(Panel root)
@@ -14,28 +15,34 @@ public partial class SettingsWindow
         var card = Card(root, "Arbeitsprofile", "Fokus und Gaming nutzen ausgewählte Apps, Aufgaben und Medienaktionen.");
         var chooser = ChoiceBox("Arbeitsprofile");
         ModeProfile? displayed = null;
-        card.Children.Add(chooser);
+        SettingRow(card, "Arbeitsprofile", chooser);
         var profileSummary = FieldLabel(card, "");
         profileSummary.TextWrapping = TextWrapping.Wrap;
         var profileApps = new StackPanel();
         card.Children.Add(profileApps);
+        var start = ActionButton(card, "Profil starten", () =>
+        {
+            if (chooser.SelectedItem is Choice<Guid> selected) ActivateMode?.Invoke(selected.Value);
+        });
+        start.SetResourceReference(StyleProperty, "SettingsHeroAction");
+        var stop = ActionButton(card, "Aktives Arbeitsprofil beenden", () => StopMode?.Invoke());
+        stop.IsEnabled = _runningMode is not null;
+        _stopModeButton = stop;
         var details = Disclosure(card, "Profil bearbeiten");
-        FieldLabel(details, "Profilname");
-        var name = new TextBox { MaxLength = 48 };
-        details.Children.Add(name);
+        var name = Input(Ui.Text("Profilname"));
+        name.MaxLength = 48;
+        SettingRow(details, "Profilname", name);
         var kind = ChoiceBox("Profiltyp");
         kind.SelectedValuePath = "Value";
         kind.ItemsSource = Choices((ModeKind.Focus, "Fokus"), (ModeKind.Gaming, "Gaming"));
-        details.Children.Add(kind);
+        SettingRow(details, "Profiltyp", kind);
         var quiet = Option("NexShell-Routinehinweise reduzieren");
         var timer = Option("Beim Start einen Fokus-Timer starten");
         var task = ChoiceBox("Aktuelle Aufgabe");
         task.SelectedValuePath = "Value";
-        FieldLabel(details, "Aktuelle Aufgabe");
-        details.Children.Add(task);
-        FieldLabel(details, "Apps beim Profilstart öffnen");
+        SettingRow(details, "Aktuelle Aufgabe", task);
         var app = ChoiceBox("Apps beim Profilstart öffnen");
-        details.Children.Add(app);
+        SettingRow(details, "Apps beim Profilstart öffnen", app);
         var apps = new StackPanel();
         details.Children.Add(apps);
         var chosen = new List<string>();
@@ -51,9 +58,9 @@ public partial class SettingsWindow
         var media = Disclosure(details, "Spotify-Aktionen");
         var resume = new CheckBox { Content = Ui.Text("Vorhandene Spotify-Wiedergabe starten oder fortsetzen") };
         media.Children.Add(resume);
-        FieldLabel(media, "Spotify-Playlist-Link");
-        var playlist = new TextBox { MaxLength = 250 };
-        media.Children.Add(playlist);
+        var playlist = Input(Ui.Text("Spotify-Playlist-Link"));
+        playlist.MaxLength = 250;
+        SettingRow(media, "Spotify-Playlist-Link", playlist);
         var feedback = FieldLabel(details, "");
         feedback.TextWrapping = TextWrapping.Wrap;
         ActionButton(details, "Profil speichern", Save);
@@ -61,10 +68,6 @@ public partial class SettingsWindow
         {
             if (chooser.SelectedItem is Choice<Guid> selected && Custom(selected.Value))
                 Submit(_value with { Modes = _value.Modes.Where(item => item.Id != selected.Value).ToArray() });
-        });
-        ActionButton(card, "Profil starten", () =>
-        {
-            if (chooser.SelectedItem is Choice<Guid> selected) ActivateMode?.Invoke(selected.Value);
         });
         ActionButton(card, "Profil anlegen", () =>
         {

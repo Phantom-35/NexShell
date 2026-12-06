@@ -51,10 +51,10 @@ public partial class SettingsWindow
         var advanced = Disclosure(card, "HTTPS und Netzwerk");
         var description = FieldLabel(advanced, "Verwende ein bereits vertrautes Serverzertifikat aus dem persönlichen Windows-Zertifikatspeicher. Akzeptiere keine Browser-Zertifikatswarnung.");
         description.TextWrapping = TextWrapping.Wrap;
-        var networkLabel = FieldLabel(advanced, "Private Netzwerkschnittstelle");
+        const string networkLabel = "Private Netzwerkschnittstelle";
         var networks = new ComboBox { DisplayMemberPath = nameof(NetworkChoice.Label) };
-        AutomationProperties.SetName(networks, networkLabel.Text);
-        advanced.Children.Add(networks);
+        AutomationProperties.SetName(networks, Ui.Text(networkLabel));
+        SettingRow(advanced, networkLabel, networks);
         var scan = ActionButton(advanced, "Private Netzwerke ermitteln", () => { });
         var networkResult = FieldLabel(advanced, "");
         scan.Click += async (_, _) =>
@@ -75,9 +75,8 @@ public partial class SettingsWindow
 
         TextBox Entry(string key)
         {
-            FieldLabel(advanced, key);
             var entry = Input(Ui.Text(key));
-            advanced.Children.Add(entry);
+            SettingRow(advanced, key, entry);
             return entry;
         }
 

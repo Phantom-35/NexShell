@@ -2,7 +2,9 @@
 
 <img src="src/NexShell.Desktop/Assets/NexShell.png" width="56" alt="NexShell App-Symbol">
 
-NexShell von PhanDev Studios. 0.15.0 vereinfacht das Settings Center, verbessert NexShell Start und unterstützt mehrere Docks. [Produktabnahme](docs/PRODUCT_ACCEPTANCE_0.15.0.md)
+NexShell von PhanDev Studios. 0.16.0 gestaltet die native Windows-Einstellungsapp neu. Die Beta bringt eine Desktop-Vorschau, feste Untermenüs, Direktsuche sowie getrennte Editoren für Dock- und Start-Pins. [Entwurf](docs/SETTINGS_REDESIGN.md)
+
+0.15.0 verbessert NexShell Start und unterstützt mehrere Docks. [Produktabnahme](docs/PRODUCT_ACCEPTANCE_0.15.0.md)
 
 0.13.0 bringt eine adaptive Island, Arbeitsprofile für Fokus und Gaming sowie eine stabilere experimentelle Taskleisten-Übernahme. Das vorhandene Windows-Desktop- und Glasmaterial bleibt die gemeinsame Oberfläche. [Produktabnahme](docs/PRODUCT_ACCEPTANCE_0.13.0.md)
 
@@ -16,7 +18,7 @@ Produktivstart verwendet den vorhandenen Windows-Desktop. Zielsystem ist Windows
 
 ## Beta installieren
 
-In der regulär installierten Version ab 0.10.5 findest du die Beta unter **Allgemein → Updates**. Aktiviere **Vorabversionen einbeziehen**, klicke **Nach Updates suchen** und wähle **Herunterladen und installieren**. NexShell prüft das Paket, übergibt die Installation an Windows und startet anschließend wieder.
+Öffne **System → Updates**. In älteren Versionen liegen Updates unter **Allgemein**. Aktiviere **Vorabversionen einbeziehen**, klicke **Nach Updates suchen** und wähle **Herunterladen und installieren**. NexShell prüft das Paket, übergibt die Installation an Windows und startet anschließend wieder.
 
 Für eine Erstinstallation enthält das Setup die .NET-Laufzeiten. Starte NexShell danach über das Startmenü. [Anleitung](docs/USER_GUIDE.md) · [Beta bauen](docs/DEPLOYMENT.md) · [Abnahme](docs/MANUAL_ACCEPTANCE.md)
 

@@ -38,13 +38,18 @@ internal static class Program
         if (args is ["--desktop-displacement"]) return DesktopPreviewProbe.RunDisplacement(application);
         if (args is ["--desktop-focus"]) return DesktopPreviewProbe.RunFocus(application);
         if (args is ["--desktop-island-return"]) return DesktopPreviewProbe.RunIslandReturn(application);
+        if (args is ["--desktop-settings", var destination])
+        {
+            VerifySettings(application, destination);
+            return 0;
+        }
         VerifySwitch(application);
         VerifyLauncher(application);
         VerifySettings(application);
         return 0;
     }
 
-    private static void VerifySettings(Application application)
+    private static void VerifySettings(Application application, string? screenshots = null)
     {
         application.Resources.MergedDictionaries.Add(new ResourceDictionary
         {
@@ -54,28 +59,88 @@ internal static class Program
         var window = new SettingsWindow(preview: true);
         try
         {
-            var settings = new AppSettings { WelcomeDismissed = true };
-            window.Update(settings, [], null, null, true, []);
+            var display = new Display("qa-primary", "NexShell QA 1", true, new PixelRect(0, 0, 1920, 1040));
+            Display[] displays = [display, new("qa-secondary", "NexShell QA 2", false, new PixelRect(1920, 0, 1600, 860))];
+            var settings = new AppSettings { WelcomeDismissed = true, Pins = ["app:QA.1"] };
+            InstalledApp[] catalog = [new("app:QA.1", "Explorer", null), new("app:QA.2", "Terminal", null)];
+            void Load() => window.Update(settings, displays, display, display, settings.Theme == AppearanceMode.Dark, catalog);
+            window.Changed += value => { settings = value; Load(); };
+            Load();
             var navigation = (ListBox)window.FindName("Navigation");
-            Assert(navigation.Items.Count == 7, "Seven top-level settings destinations are required.");
+            Assert(navigation.Items.Count == 9, "Nine top-level settings destinations are required.");
             foreach (var (index, name) in new[] { (0, "OverviewPage"), (1, "NotchPage"), (2, "DockPage"),
-                (3, "ThemePage"), (4, "ModesPage"), (5, "ProductivityPage"), (6, "GeneralPage") })
+                (3, "DisplayPage"), (4, "ThemePage"), (5, "ModesPage"), (6, "ProductivityPage"), (7, "PrivacyPage"), (8, "GeneralPage") })
             {
                 navigation.SelectedIndex = index;
                 Assert(((FrameworkElement)window.FindName(name)).Visibility == Visibility.Visible, $"{name} is unreachable.");
             }
             var search = (TextBox)window.FindName("SettingsSearch");
             var results = (Panel)window.FindName("SearchResults");
-            search.Text = "FPS source";
-            var fps = results.Children.OfType<Button>().FirstOrDefault(button =>
-                System.Windows.Automation.AutomationProperties.GetName(button) == "FPS-Datenquelle");
-            Assert(fps is not null, "English search should find a hidden FPS setting in the German interface.");
-            fps!.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
-            Assert(navigation.SelectedIndex == 4 && search.Text.Length == 0, "A settings result must route to the correct page.");
-            search.Text = "recovery";
-            Assert(results.Children.OfType<Button>().Any(button =>
-                System.Windows.Automation.AutomationProperties.GetName(button) == "Windows-Taskleiste wiederherstellen"),
-                "A recovery synonym must locate the actual recovery action.");
+            Route("FPS source", "FPS-Datenquelle", 5, "ModesGaming");
+            Route("recovery", "Windows-Taskleiste wiederherstellen", 2, "DockTaskbar");
+            Route("clipboard history", "Zwischenablageverlauf aktivieren", 7, "PrivacyClipboard");
+            Route("Nach Updates", "Nach Updates suchen", 8, "GeneralUpdates");
+            Route("App für Start auswählen", "App für Start auswählen", 2, "DockApps");
+            var startPins = (ContentControl)window.FindName("StartPinsHost");
+            Controls(startPins).OfType<ComboBox>().Single().SelectedIndex = 0;
+            Controls(startPins).OfType<Button>().Single(button => NameOf(button) == "An Start anheften").RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+            Assert(settings.StartPins.SequenceEqual(new[] { "app:QA.1" }) && settings.Pins.SequenceEqual(new[] { "app:QA.1" }),
+                "The Start editor updates only the Start list.");
+            Controls(startPins).OfType<ListBox>().Single().SelectedIndex = 0;
+            Controls(startPins).OfType<Button>().Single(button => NameOf(button) == "Von Start lösen").RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+            Assert(settings.StartPins.Length == 0 && settings.Pins.Length == 1, "Removing a Start pin cannot remove its Dock pin.");
+
+            if (screenshots is not null)
+            {
+                System.IO.Directory.CreateDirectory(screenshots);
+                window.Show();
+                navigation.SelectedIndex = 0;
+                Capture("overview-dark");
+                navigation.SelectedIndex = 1;
+                Capture("island-dark");
+                navigation.SelectedIndex = 3;
+                Capture("displays-dark");
+                Route("App für Start auswählen", "App für Start auswählen", 2, "DockApps");
+                Capture("dock-apps-dark");
+                Route("clipboard history", "Zwischenablageverlauf aktivieren", 7, "PrivacyClipboard");
+                Capture("privacy-dark");
+                Route("FPS source", "FPS-Datenquelle", 5, "ModesGaming");
+                Capture("search-target-dark");
+                settings = settings with { Theme = AppearanceMode.Light, Customization = settings.Customization with { TextPercent = 130 } };
+                new Theme(application.Resources).Apply(settings, systemDark: false, "#CFD9EC");
+                Load();
+                window.Width = window.MinWidth;
+                window.Height = 720;
+                navigation.SelectedIndex = 0;
+                Capture("overview-light-compact");
+            }
+
+            void Route(string query, string label, int index, string subsection)
+            {
+                search.Text = query;
+                var button = results.Children.OfType<Button>().FirstOrDefault(control => NameOf(control) == label);
+                Assert(button is not null, $"Search for {query} did not find {label}.");
+                button!.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+                Assert(navigation.SelectedIndex == index && search.Text.Length == 0 &&
+                    ((FrameworkElement)window.FindName(subsection)).Visibility == Visibility.Visible, $"Search for {query} did not open {subsection}.");
+            }
+
+            void Capture(string name)
+            {
+                window.Dispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
+                window.UpdateLayout();
+                var content = (FrameworkElement)window.Content;
+                var bitmap = new System.Windows.Media.Imaging.RenderTargetBitmap((int)content.ActualWidth, (int)content.ActualHeight, 96, 96, PixelFormats.Pbgra32);
+                bitmap.Render(content);
+                var encoder = new System.Windows.Media.Imaging.PngBitmapEncoder();
+                encoder.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(bitmap));
+                using var output = System.IO.File.Create(System.IO.Path.Combine(screenshots!, $"{name}.png"));
+                encoder.Save(output);
+            }
+
+            static string NameOf(DependencyObject element) => System.Windows.Automation.AutomationProperties.GetName(element);
+            static IEnumerable<DependencyObject> Controls(DependencyObject parent) =>
+                LogicalTreeHelper.GetChildren(parent).OfType<DependencyObject>().SelectMany(child => Controls(child).Prepend(child));
 
             var decoder = System.Windows.Media.Imaging.BitmapDecoder.Create(Brand.IconUri,
                 System.Windows.Media.Imaging.BitmapCreateOptions.None, System.Windows.Media.Imaging.BitmapCacheOption.OnLoad);
@@ -83,7 +148,7 @@ internal static class Program
                 "The embedded Windows icon must contain all nine sizes.");
             using var icon = Brand.TrayIcon();
             Assert(icon.Width == 20 && window.Icon is not null, "Tray and window should both load the brand resource.");
-            Console.WriteLine("PASS seven settings destinations, bilingual search routing, recovery synonym and Windows icon sizes.");
+            Console.WriteLine("PASS nine native settings destinations, bilingual subsection routing, recovery, separate Start pins and Windows icon sizes.");
         }
         finally { window.Close(); }
     }

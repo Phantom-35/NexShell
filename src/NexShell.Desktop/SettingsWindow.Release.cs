@@ -12,6 +12,7 @@ namespace NexShell.Desktop;
 
 public partial class SettingsWindow
 {
+    private Button? _checkForUpdates;
     private CancellationTokenSource? _checkingRelease;
     private CancellationTokenSource? _downloadingRelease;
     private static readonly Uri LatestRelease = new("https://api.github.com/repos/Phantom-35/NexShell/releases/latest");
@@ -139,6 +140,7 @@ public partial class SettingsWindow
                     if (!_preview && available.Signature is not null && package is not null && UpdateDownload.InstalledHere())
                         direct = available;
                     download.Content = Ui.Text(direct is null ? "Setup herunterladen" : "Herunterladen und installieren");
+                    System.Windows.Automation.AutomationProperties.SetName(download, (string)download.Content);
                     download.IsEnabled = package is not null;
                     download.Visibility = package is null ? Visibility.Collapsed : Visibility.Visible;
                     metadata.Text = string.Join(" · ", new[] { available.Published?.ToLocalTime().ToString("d"),
@@ -155,6 +157,8 @@ public partial class SettingsWindow
                 check.IsEnabled = true;
             }
         });
+        _checkForUpdates = check;
+        check.SetResourceReference(StyleProperty, "SettingsHeroAction");
         card.Children.Remove(check);
         card.Children.Insert(card.Children.IndexOf(previews) + 1, check);
         card.Children.Remove(open);
