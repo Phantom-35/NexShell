@@ -124,7 +124,7 @@ internal static class IslandParts
     {
         if (selected) button.SetResourceReference(Control.ForegroundProperty, "Accent");
         else button.ClearValue(Control.ForegroundProperty);
-        button.FontWeight = selected ? FontWeights.SemiBold : FontWeights.Normal;
+        button.FontWeight = selected ? FontWeights.SemiBold : FontWeights.Medium;
         AutomationProperties.SetItemStatus(button, selected ? Ui.Text("aktiv") : "");
     }
 

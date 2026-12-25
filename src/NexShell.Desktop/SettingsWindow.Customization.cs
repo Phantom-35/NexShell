@@ -300,7 +300,43 @@ public partial class SettingsWindow
         Number(content, "Hover-Vergrößerung", 0, 60, 1, " %", s => s.Customization.Dock.HoverZoom,
             (s, v) => WithDock(s, s.Customization.Dock with { HoverZoom = v }));
 
+        BuildWindowButtons(Host(WindowButtonsHost));
         BuildTaskbar(Host(TaskbarIntegrationHost));
+    }
+
+    private SettingsRows? _buttonPrograms;
+    private CoveredProgram[] _covered = [];
+
+    private void BuildWindowButtons(Panel host)
+    {
+        var main = Card(host, null);
+        Check(main, "Farbige Fensterknöpfe statt der Windows-Knöpfe", s => s.WindowButtons, (s, v) => s with { WindowButtons = v });
+        Note(main, "Rot schließt, Gelb legt ins Dock, Grün macht Vollbild. Zeiger auf Grün lassen zeigt Anordnungen, Alt und Grün füllt bis zum Dock. Ausschalten bringt die Windows-Knöpfe sofort zurück.");
+        _buttonPrograms = Card(host, "Programme", "Ausgeschaltete Programme behalten ihre Windows-Knöpfe. Spiele im Vollbild und Programme mit Administratorrechten behalten sie immer.");
+        _readers.Add(_ => PaintWindowButtons(_covered));
+    }
+
+    internal void PaintWindowButtons(CoveredProgram[] programs)
+    {
+        _covered = programs;
+        if (_buttonPrograms is not { } rows) return;
+        rows.Children.Clear();
+        var known = programs.Concat(_value.WindowButtonsExcluded.Select(name => new CoveredProgram(name, name)))
+            .DistinctBy(item => item.Key, StringComparer.OrdinalIgnoreCase).OrderBy(item => item.Name, StringComparer.CurrentCultureIgnoreCase);
+        foreach (var program in known)
+        {
+            var box = new CheckBox
+            {
+                Content = program.Name, IsChecked = !_value.WindowButtonsExcluded.Contains(program.Key, StringComparer.OrdinalIgnoreCase)
+            };
+            box.Click += (_, _) =>
+            {
+                var others = _value.WindowButtonsExcluded.Where(name => !StringComparer.OrdinalIgnoreCase.Equals(name, program.Key));
+                Submit(_value with { WindowButtonsExcluded = (box.IsChecked == true ? others : others.Append(program.Key)).ToArray() });
+            };
+            rows.Children.Add(box);
+        }
+        if (rows.Children.Count == 0) Note(rows, "Offene Programme erscheinen hier, sobald die Knöpfe eingeschaltet sind.");
     }
 
     private void BuildTaskbar(Panel host)
@@ -465,7 +501,7 @@ public partial class SettingsWindow
                 var body = new Grid();
                 var label = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(6, 0, 6, 0) };
                 label.Children.Add(Caption(display.Name.Split('·')[0].Trim(), 13, FontWeights.SemiBold));
-                if (display.Primary) label.Children.Add(Caption(Ui.Text("Hauptbildschirm"), 12, FontWeights.Normal));
+                if (display.Primary) label.Children.Add(Caption(Ui.Text("Hauptbildschirm"), 12, FontWeights.Medium));
                 if (hasIsland) body.Children.Add(Marker(VerticalAlignment.Top, .17));
                 if (hasDock) body.Children.Add(Marker(VerticalAlignment.Bottom, .36));
                 body.Children.Add(label);

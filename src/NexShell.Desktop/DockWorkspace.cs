@@ -71,6 +71,15 @@ internal sealed class DockWorkspace(string profile, OutputAudio outputAudio, Act
     public event Action? CatalogChanged;
     public event Action<PixelRect?>? FullscreenChanged;
     public PixelRect? Fullscreen => _fullscreen;
+    private bool _peek;
+
+    /// <summary>Shows the Dock over a full-screen window while the pointer is at the lower edge.</summary>
+    public void Peek(bool visible)
+    {
+        if (_peek == visible) return;
+        _peek = visible;
+        Render();
+    }
     public event Action<GameTarget?>? GameTargetChanged;
     private GameTarget? _gameTarget;
 
@@ -307,7 +316,7 @@ internal sealed class DockWorkspace(string profile, OutputAudio outputAudio, Act
             bool primaryDock = StringComparer.OrdinalIgnoreCase.Equals(_display?.Id, display.Id);
             if (primaryDock && _library is not null) _libraryOwner ??= dock;
             bool hide = !ReferenceEquals(_libraryOwner, dock) &&
-                (!_replacingTaskbar && _focusHidden || _settings.DockHideInFullscreen && _fullscreen is { } area &&
+                (!_replacingTaskbar && _focusHidden || _settings.DockHideInFullscreen && !_peek && _fullscreen is { } area &&
                     OverlayPlacement.ContainsCenter(area, display.Bounds ?? display.WorkArea));
             var presentation = _settings with { ShowDock = true };
             // Without a taskbar a hidden Dock must still come back at the edge.

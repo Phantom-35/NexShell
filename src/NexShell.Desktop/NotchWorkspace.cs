@@ -763,10 +763,20 @@ internal sealed class NotchWorkspace : IDisposable
         if (visibilityChanged || hadDockControls != DockHasSystemControls) Render();
     }
 
+    /// <summary>Shows the Island over a full-screen window while the pointer is at the upper edge.</summary>
+    public void Peek(bool visible)
+    {
+        if (_peek == visible) return;
+        _peek = visible;
+        if (Enabled && UpdateHidden()) Render();
+    }
+
+    private bool _peek;
+
     private bool UpdateHidden()
     {
         bool allowGaming = _gaming.Active && _gaming.Options.Placement == GamingPlacement.VisibleOnTarget;
-        bool hidden = !_phone.InputArmed && !allowGaming && _settings.NotchHideFullscreen && _fullscreen is { } area
+        bool hidden = !_phone.InputArmed && !allowGaming && _settings.NotchHideFullscreen && !_peek && _fullscreen is { } area
             && _display is { } display && OverlayPlacement.ContainsCenter(area, display.WorkArea);
         if (hidden == _state.Hidden)
             return false;

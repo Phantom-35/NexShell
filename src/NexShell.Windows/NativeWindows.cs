@@ -47,6 +47,17 @@ public static class NativeWindows
         (GetAsyncKeyState(2) & 0x8000) != 0 || (GetAsyncKeyState(4) & 0x8000) != 0;
     public static bool PointerOnWindow(nint window) =>
         GetCursorPos(out var point) && BelongsToWindow(WindowFromPoint(point), window);
+    /// <summary>The pointer rests on a passive NexShell surface such as an open Dock menu or the Island.</summary>
+    public static bool PointerOnOverlay
+    {
+        get
+        {
+            if (!GetCursorPos(out var point)) return false;
+            nint window = GetAncestor(WindowFromPoint(point), 2);
+            return window != 0 && CaptionWindows.ProcessOf(window) == (uint)Environment.ProcessId &&
+                (GetWindowLongPtrW(window, -20) & 0x80) != 0 && CaptionWindows.Title(window) != "NexShell window buttons";
+        }
+    }
     public static (int X, int Y)? PointerPosition =>
         GetCursorPos(out var point) ? (point.X, point.Y) : null;
     public static bool BelongsToWindow(nint candidate, nint window) =>

@@ -614,7 +614,7 @@ internal sealed class WidgetPanel : UserControl, IDisposable
     private TextBlock Label(string value, double size, bool muted = false, bool strong = false)
     {
         var label = new TextBlock { Text = value, FontSize = size * _textSize / 100, Tag = size,
-            FontWeight = strong ? FontWeights.SemiBold : FontWeights.Normal, TextTrimming = TextTrimming.CharacterEllipsis,
+            FontWeight = strong ? FontWeights.SemiBold : FontWeights.Medium, TextTrimming = TextTrimming.CharacterEllipsis,
             VerticalAlignment = VerticalAlignment.Center };
         if (muted) label.SetResourceReference(TextBlock.ForegroundProperty, "Muted");
         return label;

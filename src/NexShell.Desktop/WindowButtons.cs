@@ -1,0 +1,310 @@
+using System.Diagnostics;
+using System.Windows;
+using System.Windows.Interop;
+using System.Windows.Threading;
+using NexShell.Core;
+using NexShell.Windows;
+
+namespace NexShell.Desktop;
+
+public sealed record CoveredProgram(string Key, string Name);
+
+/// <summary>
+/// Three coloured buttons instead of the Windows ones. They are small own windows on top of the original strip and
+/// run on their own thread, so a busy NexShell never makes them lag behind.
+/// </summary>
+internal sealed class WindowButtons : IDisposable
+{
+    private sealed class Frame(nint window, uint process) : IDisposable
+    {
+        public nint Window { get; } = window;
+        public uint Process { get; } = process;
+        public CaptionPlace Place;
+        public CaptionShape Shape;
+        public CaptionPiece? Bar, Dots, Strip;
+        public long NextLook;
+        public int Looks;
+        public IEnumerable<CaptionPiece> Pieces => new[] { Bar, Strip, Dots }.OfType<CaptionPiece>();
+        public void Dispose() { foreach (var piece in Pieces) piece.Dispose(); Bar = Dots = Strip = null; }
+    }
+
+    private readonly Thread _thread;
+    private readonly ManualResetEventSlim _started = new();
+    private readonly Dictionary<nint, Frame> _frames = [];
+    private readonly Dictionary<uint, CoveredProgram?> _programs = [];
+    private Dispatcher? _dispatcher;
+    private DispatcherTimer? _scan;
+    private DispatcherTimer? _recheck;
+    private CaptionWindows? _windows;
+    private ArrangeMenu? _menu;
+    private HashSet<string> _excluded;
+    private volatile CoveredProgram[] _seen = [];
+
+    public WindowButtons(IEnumerable<string> excluded)
+    {
+        _excluded = new(excluded, StringComparer.OrdinalIgnoreCase);
+        _thread = new Thread(Run) { IsBackground = true, Name = "NexShell window buttons", Priority = ThreadPriority.AboveNormal };
+        _thread.SetApartmentState(ApartmentState.STA);
+        _thread.Start();
+        _started.Wait(TimeSpan.FromSeconds(5));
+    }
+
+    /// <summary>Programs with a covered or excluded window since the start. Names only, no titles.</summary>
+    public CoveredProgram[] Programs => _seen;
+    public bool Failed { get; private set; }
+    internal string? Fault { get; private set; }
+    public event Action? ProgramsChanged;
+
+    private T? Ask<T>(Func<T> read) => Failed || _dispatcher is not { HasShutdownStarted: false } dispatcher ? default : dispatcher.Invoke(read);
+
+    internal int Count(CaptionKind kind) => Ask(() => _frames.Values.Count(frame => frame.Shape.Kind == kind));
+    internal (CaptionShape Shape, PixelRect Dots, nint[] Windows)? Find(nint window) => Ask(() =>
+        _frames.TryGetValue(window, out var frame) && frame.Dots is { } dots
+            ? ((CaptionShape, PixelRect, nint[])?)(frame.Shape, dots.Area, frame.Pieces.Select(piece => piece.Handle).ToArray()) : null);
+
+    internal void Press(nint window, CaptionButton button) => _dispatcher?.Invoke(() => { if (_frames.TryGetValue(window, out var frame)) Act(frame, button); });
+    internal PixelRect? ShowMenu(nint window) => Ask(() =>
+    {
+        if (!_frames.TryGetValue(window, out var frame)) return (PixelRect?)null;
+        ((CaptionDots?)frame.Dots?.Content)?.ShowSymbols();
+        OpenMenu(frame);
+        return _menu?.Area;
+    });
+
+    public void Exclude(IEnumerable<string> names)
+    {
+        var next = new HashSet<string>(names, StringComparer.OrdinalIgnoreCase);
+        _dispatcher?.BeginInvoke(() => { _excluded = next; Scan(); });
+    }
+
+    private void Run()
+    {
+        _dispatcher = Dispatcher.CurrentDispatcher;
+        _dispatcher.UnhandledException += (_, e) =>
+        {
+            // The buttons are an addition. Without them the original ones are simply visible again.
+            Trace.TraceWarning("NexShell window buttons stopped ({0:X8})", e.Exception.HResult);
+            e.Handled = true;
+            Failed = true;
+            Fault = e.Exception.ToString();
+            Stop();
+        };
+        try
+        {
+            _windows = new CaptionWindows();
+            _windows.Moved += Follow;
+            _windows.Changed += (window, front) => { if (front) Scan(); else if (_scan is { IsEnabled: false }) _scan.Start(); };
+            _scan = new DispatcherTimer(DispatcherPriority.Send) { Interval = TimeSpan.FromMilliseconds(25) };
+            _scan.Tick += (_, _) => Scan();
+            _recheck = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromMilliseconds(700) };
+            _recheck.Tick += (_, _) => Scan();
+            _recheck.Start();
+            _dispatcher.BeginInvoke(Scan);
+        }
+        finally { _started.Set(); }
+        Dispatcher.Run();
+    }
+
+    private void Scan()
+    {
+        _scan?.Stop();
+        if (_windows is null) return;
+        var candidates = CaptionWindows.Candidates();
+        foreach (nint gone in _frames.Keys.Except(candidates).ToArray())
+        {
+            CaptionWindows.Settle(gone);
+            _frames.Remove(gone, out var frame);
+            if (_menu?.Target == gone) CloseMenu();
+            frame!.Dispose();
+        }
+        foreach (nint window in candidates)
+        {
+            uint process = CaptionWindows.ProcessOf(window);
+            if (process == 0) continue;
+            if (_frames.TryGetValue(window, out var known) && known.Process != process) { known.Dispose(); _frames.Remove(window); known = null; }
+            var program = Program(process);
+            if (program is null || _excluded.Contains(program.Key))
+            {
+                if (known is not null) { known.Dispose(); _frames.Remove(window); }
+                continue;
+            }
+            if (known is null) _frames.Add(window, known = new Frame(window, process));
+            Look(known);
+            Draw(known);
+        }
+        // From back to front, so that every piece ends up directly above its own window.
+        foreach (nint window in candidates.Reverse())
+            if (_frames.TryGetValue(window, out var frame) && frame.Dots is not null)
+                CaptionWindows.StackAbove(window, frame.Pieces.Select(piece => piece.Handle).ToArray());
+    }
+
+    private CoveredProgram? Program(uint process)
+    {
+        if (_programs.TryGetValue(process, out var known)) return known;
+        CoveredProgram? program = null;
+        try
+        {
+            using var item = Process.GetProcessById((int)process);
+            string name = item.ProcessName, label = name;
+            try { if (item.MainModule?.FileVersionInfo.FileDescription is { Length: > 0 and <= 60 } text) label = text.Trim(); }
+            catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException) { }
+            program = new(name, label);
+        }
+        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or System.ComponentModel.Win32Exception) { }
+        if (_programs.Count > 256) _programs.Clear();
+        _programs[process] = program;
+        return program;
+    }
+
+    // The strip only changes with the scale, the state and while a program is still starting.
+    private void Look(Frame frame)
+    {
+        if (CaptionWindows.Place(frame.Window) is not { } place) { frame.Dispose(); return; }
+        long now = Environment.TickCount64;
+        bool changed = place.Scale != frame.Place.Scale || place.Maximized != frame.Place.Maximized;
+        frame.Place = place;
+        if (changed) { frame.Looks = 0; frame.NextLook = 0; }
+        if (now < frame.NextLook) return;
+        var answer = CaptionWindows.Inspect(frame.Window, place);
+        frame.NextLook = now + (frame.Looks++ < 6 ? 600 : 15000);
+        // A program that is busy for a moment does not answer and keeps what it has.
+        if (answer is not { } shape) return;
+        if (shape.Kind != frame.Shape.Kind) frame.Dispose();
+        frame.Shape = shape;
+        if (shape.Kind != CaptionKind.None && Program(frame.Process) is { } program && !_seen.Any(item => item.Key == program.Key))
+        {
+            _seen = [.. _seen, program];
+            ProgramsChanged?.Invoke();
+        }
+    }
+
+    private void Follow(nint window)
+    {
+        if (!_frames.TryGetValue(window, out var frame) || frame.Dots is null) return;
+        if (CaptionWindows.Place(window) is not { } place) return;
+        bool other = place.Scale != frame.Place.Scale || place.Maximized != frame.Place.Maximized;
+        frame.Place = place;
+        CaptionWindows.Settle(window);
+        Draw(frame);
+        if (_menu?.Target == window) CloseMenu();
+        if (other && _scan is { IsEnabled: false }) _scan.Start();
+    }
+
+    private void Draw(Frame frame)
+    {
+        if (frame.Shape.Kind == CaptionKind.None) return;
+        var (bounds, _, maximized, scale) = frame.Place;
+        var look = new CaptionLook(frame.Shape.Dark, CaptionWindows.IsForeground(frame.Window), scale, frame.Shape.CanMaximize,
+            CaptionWindows.Fills(frame.Window));
+        // A window in the size of the display or the work area has no frame and no round corners.
+        maximized |= look.Full;
+        int line = maximized ? 0 : 1;
+        int strip = Math.Min(frame.Shape.StripWidth, bounds.Width - 2 * line);
+        // A full window is not moved by accident. Dragging it brings the previous size back.
+        int grip = look.Full ? bounds.Width : strip;
+        if (frame.Shape.Kind == CaptionKind.Bar)
+        {
+            int height = frame.Shape.Height - line, dots = (int)Math.Round(CaptionDots.BarWidth * scale);
+            string title = CaptionWindows.Title(frame.Window);
+            (frame.Bar ??= new CaptionPiece(new CaptionBar(), clicksThrough: true))
+                .Update(new(bounds.X + line, bounds.Y + line, bounds.Width - 2 * line, height), look, element => ((CaptionBar)element).Set(look, title, !maximized));
+            (frame.Strip ??= Grip(frame, new CaptionStrip()))
+                .Update(new(bounds.X + bounds.Width - line - grip, bounds.Y + line, grip, height), look, _ => { });
+            (frame.Dots ??= Dots(frame, capsule: false))
+                .Update(new(bounds.X + line, bounds.Y + line, dots, height), look, element => ((CaptionDots)element).Set(look, !maximized));
+        }
+        else
+            (frame.Dots ??= Dots(frame, capsule: true))
+                .Update(new(bounds.X + bounds.Width - line - strip, bounds.Y + line, strip, (int)Math.Round(32 * scale)), look,
+                    element => ((CaptionDots)element).Set(look, false));
+    }
+
+    private CaptionPiece Dots(Frame frame, bool capsule)
+    {
+        var dots = new CaptionDots(capsule);
+        dots.Pressed += button => Act(frame, button);
+        dots.ArrangeRequested += () => OpenMenu(frame);
+        return Grip(frame, dots);
+    }
+
+    private CaptionPiece Grip(Frame frame, CaptionSurface surface)
+    {
+        (int X, int Y)? grip = null;
+        surface.DragStarted += point =>
+        {
+            grip = null;
+            if (!Valid(frame)) return;
+            var bounds = frame.Place.Bounds;
+            grip = (bounds.X + bounds.Width - point.X, bounds.Y - point.Y);
+            CaptionWindows.BeginDrag(frame.Window);
+        };
+        surface.DragMoved += point =>
+        {
+            if (grip is { } held && Valid(frame)) CaptionWindows.DragTo(frame.Window, point.X + held.X, point.Y + held.Y);
+        };
+        surface.ZoomRequested += () => { if (Valid(frame) && frame.Shape.CanMaximize) Zoom(frame); };
+        return new CaptionPiece(surface);
+    }
+
+    // Handles are reused by Windows. Never act on a window that is no longer the drawn one.
+    private static bool Valid(Frame frame) => CaptionWindows.ProcessOf(frame.Window) == frame.Process && CaptionWindows.IsCandidate(frame.Window);
+
+    private static void Zoom(Frame frame)
+    {
+        if (CaptionWindows.Fills(frame.Window)) CaptionWindows.Unfill(frame.Window);
+        else CaptionWindows.ToggleMaximize(frame.Window);
+    }
+
+    private void Act(Frame frame, CaptionButton button)
+    {
+        if (!Valid(frame)) return;
+        CloseMenu();
+        nint window = frame.Window;
+        switch (button)
+        {
+            case CaptionButton.Close: CaptionWindows.Close(window); break;
+            case CaptionButton.Minimize: CaptionWindows.MinimizeWindow(window); break;
+            case CaptionButton.Zoom: Zoom(frame); break;
+            case CaptionButton.Fill when CaptionWindows.Fills(window): CaptionWindows.Unfill(window); break;
+            case CaptionButton.Fill: _ = CaptionWindows.Fill(window); break;
+        }
+    }
+
+    private void OpenMenu(Frame frame)
+    {
+        if (!Valid(frame) || !frame.Shape.CanMaximize || frame.Dots is not { } dots) return;
+        CloseMenu();
+        nint window = frame.Window;
+        bool full = CaptionWindows.Fills(window);
+        _menu = new ArrangeMenu(window, frame.Shape.Dark, frame.Place, dots, full, spot => { CloseMenu(); if (Valid(frame)) _ = CaptionWindows.Arrange(window, spot); },
+            () => { CloseMenu(); if (Valid(frame)) { if (full) CaptionWindows.Unfill(window); else CaptionWindows.ToggleMaximize(window); } },
+            () => Act(frame, CaptionButton.Fill), CloseMenu);
+    }
+
+    private void CloseMenu()
+    {
+        var menu = _menu;
+        _menu = null;
+        menu?.Dispose();
+    }
+
+    private void Stop()
+    {
+        _scan?.Stop();
+        _recheck?.Stop();
+        CloseMenu();
+        _windows?.Dispose();
+        _windows = null;
+        CaptionWindows.UnfillAll();
+        foreach (var frame in _frames.Values) frame.Dispose();
+        _frames.Clear();
+        _dispatcher?.BeginInvokeShutdown(DispatcherPriority.Send);
+    }
+
+    public void Dispose()
+    {
+        if (_dispatcher is { HasShutdownStarted: false } dispatcher) dispatcher.BeginInvoke(DispatcherPriority.Send, Stop);
+        _thread.Join(TimeSpan.FromSeconds(2));
+        _started.Dispose();
+    }
+}

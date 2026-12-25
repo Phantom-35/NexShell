@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.20.0 · Farbige Fensterknöpfe und glatte Schrift · Beta
+
+- Drei farbige Punkte statt der Windows-Fensterknöpfe, einschaltbar unter Smart Dock → Fensterknöpfe und im Tray-Menü. Ausschalten bringt die Windows-Knöpfe sofort zurück. [Fensterknöpfe](docs/WINDOW_BUTTONS.md)
+- Grün füllt den ganzen Bildschirm, Dock und Island weichen und kommen am Rand zurück. Ein zweiter Klick stellt die vorherige Größe her.
+- Zeiger auf Grün zeigt Hälften, Viertel, „Bis zum Dock füllen“ und Vollbild. Alt + Grün füllt bis zum Dock.
+- Einzelne Programme lassen sich ausnehmen.
+- Schrift in allen Oberflächen in beide Richtungen geglättet und etwas kräftiger. Vorher hatten Buchstaben in Dock und Island sichtbare Stufen.
+
 ## 0.19.0 · Scharfes Dock, einfaches Phone Connect · Beta
 
 - Schrift, Linien und Symbole in Dock und Island liegen bei jeder Größe auf ganzen Bildpunkten. Bei 105 % wirkten sie vorher unscharf.

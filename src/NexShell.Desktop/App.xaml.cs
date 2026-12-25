@@ -29,6 +29,9 @@ public partial class App : Application
     private PrivacyWorkspace? _privacy;
     private DockWorkspace? _dock;
     private TaskbarSession? _taskbar;
+    private WindowButtons? _windowButtons;
+    private string[] _windowButtonsExcluded = [];
+    private EdgePeek? _peek;
     private ModeWorkspace? _modes;
     private SettingsWindow? _settingsWindow;
     private Hotkeys? _hotkeys;
@@ -154,7 +157,8 @@ public partial class App : Application
                 () => Queue(() => Change(_settings with { ShowDock = !_settings.ShowDock })),
                 () => Queue(() => ExitApplication()),
                 () => Queue(() => _dock.ShowLibrary()),
-                () => Queue(() => Change(_settings with { ReplaceTaskbar = !_settings.ReplaceTaskbar })));
+                () => Queue(() => Change(_settings with { ReplaceTaskbar = !_settings.ReplaceTaskbar })),
+                () => Queue(() => Change(_settings with { WindowButtons = !_settings.WindowButtons })));
             _instance.Listen(() => Queue(OpenSettings));
             RefreshDisplays();
             if (!background && !_settings.StartInBackground)
@@ -197,7 +201,7 @@ public partial class App : Application
         var (notch, dock) = Targets();
         bool animate = Theme.Animate(_settings);
         FluidScroll.Animate = animate;
-        _tray?.Update(_settings.ShowNotch, _settings.ShowDock, _settings.ReplaceTaskbar);
+        _tray?.Update(_settings.ShowNotch, _settings.ShowDock, _settings.ReplaceTaskbar, _settings.WindowButtons);
         _tray?.SetLanguage(Ui.German);
 
         _productivity?.Update(_settings);
@@ -206,12 +210,37 @@ public partial class App : Application
         _dock?.Update(_settings, dock, notch is not null, animate, _displays);
         // The Dock is on screen before the taskbar leaves.
         _taskbar?.Want(!_preview && _settings.ReplaceTaskbar && _settings.ShowDock && dock is not null);
+        UpdateWindowButtons();
         _notch?.Update(_settings, notch, dock, animate, _dock?.Fullscreen, _dock?.Catalog ?? []);
         UpdateShortcuts();
         _settingsWindow?.Update(_settings, _displays, notch, dock, _theme.IsDark, _dock?.Catalog ?? []);
         if (_notch?.Selection is { } selection)
             _settingsWindow?.UpdateMediaControls(selection.Item, selection.Count);
         ReportStatus();
+    }
+
+    private void UpdateWindowButtons()
+    {
+        if (!_settings.WindowButtons || _ending)
+        {
+            _windowButtons?.Dispose();
+            _windowButtons = null;
+            _peek?.Dispose();
+            _peek = null;
+            return;
+        }
+        if (_windowButtons is null)
+        {
+            _windowButtonsExcluded = _settings.WindowButtonsExcluded;
+            _windowButtons = new WindowButtons(_windowButtonsExcluded);
+            _windowButtons.ProgramsChanged += () => Queue(() => _settingsWindow?.PaintWindowButtons(_windowButtons?.Programs ?? []));
+            _peek = new EdgePeek(visible => _dock?.Peek(visible), visible => _notch?.Peek(visible));
+        }
+        else if (!_windowButtonsExcluded.SequenceEqual(_settings.WindowButtonsExcluded))
+        {
+            _windowButtonsExcluded = _settings.WindowButtonsExcluded;
+            _windowButtons.Exclude(_windowButtonsExcluded);
+        }
     }
 
     private void RefreshFocusDock() => _dock?.SetFocusHidden(_widgets?.HideDockInFocus == true || _modes?.HidesDock == true);
@@ -275,6 +304,7 @@ public partial class App : Application
             ReportStatus();
             window.Show();
             RefreshTaskbarSession();
+            window.PaintWindowButtons(_windowButtons?.Programs ?? []);
         }
         if (_settingsWindow.WindowState == WindowState.Minimized)
             _settingsWindow.WindowState = WindowState.Normal;
@@ -464,6 +494,8 @@ public partial class App : Application
         _saveTimer.Tick -= SaveTick;
         Persist();
         _taskbar?.Dispose();
+        _windowButtons?.Dispose();
+        _peek?.Dispose();
         _modes?.Dispose();
         _dock?.Dispose();
         _notch?.Dispose();

@@ -1,51 +1,46 @@
-# Fensterknöpfe links, Vollbild und Dock
+# Fensterknöpfe, Vollbild und Dock
 
-**Plan vom 25. Dezember 2026, wartet auf Freigabe.** Wunsch von Ben: Schließen, Minimieren und Vergrößern als drei farbige Punkte, mit demselben Verhalten wie auf dem Mac und mit einem Weg zurück zu Windows.
+**Umgesetzt am 25. Dezember 2026 für 0.20.0, von Ben freigegeben mit „Halte das Risiko gering“.** Drei farbige Punkte ersetzen auf Wunsch die Windows-Knöpfe. Ab Werk aus.
 
-## Vorbild
+## Verhalten
 
-Quelle: [Apple, Vollbild](https://support.apple.com/guide/mac-help/use-apps-in-full-screen-mchl9c21d2be/mac), [Apple, Fenster anordnen](https://support.apple.com/guide/mac-help/tile-app-windows-mchlef287e5d/mac).
+| Aktion | Wirkung |
+| --- | --- |
+| Rot | Schließanfrage wie vom Windows-Knopf. Die meisten Programme enden dabei. |
+| Gelb | Minimiert, Klick im Dock holt das Fenster zurück |
+| Grün | Ganzer Bildschirm. Dock und Island weichen und erscheinen, solange der Zeiger am unteren Rand oder oben in der Mitte ist. Noch einmal Grün stellt die vorherige Größe her. |
+| Zeiger auf Grün oder Grün halten | Hälften, Viertel, bis zum Dock füllen, Vollbild |
+| Alt + Grün, Doppelklick auf die Titelleiste | Füllt den Arbeitsbereich, das Dock bleibt |
+| Zeiger über den Punkten | Alle drei zeigen ihr Symbol, auch bei grauen Punkten im Hintergrund |
 
-| Aktion | Mac | NexShell |
-| --- | --- | --- |
-| Rot | Schließt das Fenster, das Programm läuft oft weiter | Normale Windows-Schließanfrage. Die meisten Programme enden dabei. |
-| Gelb | Legt das Fenster ins Dock | Minimiert, Klick im Dock holt es zurück |
-| Grün | Vollbild, Menüleiste und Dock weichen | Ganzer Bildschirm bis zum unteren Rand, Dock und Island weichen. Zeiger an den Rand holt sie zurück. |
-| Grün halten | Auswahl zum Anordnen | Hälften, Viertel, Füllen, Vollbild |
-| Alt + Grün, Doppelklick auf die Titelleiste | Füllt den Platz, Dock bleibt | Füllt bis zum Dock, Dock bleibt |
-| Ziehen | Frei, das Dock bleibt sichtbar | Gleich |
-| Zeiger über den Punkten | Alle drei zeigen ihr Symbol | Gleich |
-| Fenster im Hintergrund | Punkte grau, farbig unter dem Zeiger | Gleich |
+Vorbild: [Apple, Vollbild](https://support.apple.com/guide/mac-help/use-apps-in-full-screen-mchl9c21d2be/mac) und [Apple, Fenster anordnen](https://support.apple.com/guide/mac-help/tile-app-windows-mchlef287e5d/mac). Aussehen nach einem Foto von Ben. Alle Formen zeichnet NexShell selbst als Vektor. Das Produkt enthält keine Dateien und keine Namen von Apple. Ein Restrisiko wegen des ähnlichen Aussehens bleibt.
 
-Genaue Maße und Farbtöne des Vorbilds sind noch an einer Quelle zu prüfen. Formen und Symbole zeichnet NexShell selbst, ohne Dateien oder Namen von Apple.
+**Unterschied zum Mac:** Die Titelleiste bleibt im Vollbild sichtbar. Sie ist der Rückweg, falls NexShell endet. Es gibt keinen eigenen Bereich je Vollbildfenster.
 
-## Machbarkeit
+## Entscheidung: abdecken statt verändern
 
-Versuch auf Windows-Build 26300 mit frisch geöffneten Testfenstern: `WS_SYSMENU` entfernen, Bild vergleichen, vergrößern, wiederherstellen.
+Der erste Plan entfernte `WS_SYSMENU` am fremden Fenster und brauchte dafür Journal und Guard. Umgesetzt ist eine reine Abdeckung durch eigene, passive Fenster. NexShell ändert weder Stil noch Besitzer und lädt keinen Code in andere Programme. Nach Beenden oder Absturz liegen die Windows-Knöpfe wieder frei. Ein eigener Notfallweg entfällt deshalb.
 
-| Programm | Windows-Knöpfe verschwinden | Rückkehr |
-| --- | --- | --- |
-| Zeichentabelle, Explorer, Paint | ja | ja |
-| Rechner, Edge | nein, sie zeichnen eigene Knöpfe | ja |
-| Firefox | unklar, das Fenster war beim Vergleich noch nicht fertig geladen | ja |
+| Fenster | Darstellung |
+| --- | --- |
+| Eigene Titelleiste über dem Inhalt (Zeichentabelle, Paint) | Neutrale Leiste, Punkte links, Titel mittig |
+| Tabs oder Inhalt in der Titelleiste (Explorer, Edge, Firefox, Rechner) | Deckende Kapsel rechts über den alten Knöpfen. Links würde sie Tabs verdecken. |
+| Kein erkannter Knopfstreifen, Dialoge, Administratorrechte, ausgenommene Programme | Unverändert |
 
-- **Gruppe A, Windows zeichnet die Knöpfe:** Knöpfe ausblenden. Bei einfacher Titelleiste legt NexShell eine eigene darüber: Punkte links, Titel mittig. Im Explorer beginnen links die Tabs, dort gilt die Anordnung von Gruppe B.
-- **Gruppe B, das Programm zeichnet selbst:** Die Punkte sitzen in einer deckenden Fläche rechts über den alten Knöpfen. Links würden sie Tabs oder Menüs verdecken. Programme mit wählbarer Windows-Titelleiste können zu Gruppe A wechseln.
-- **Ausgenommen:** Spiele, Vollbildprogramme, Programme mit Administratorrechten, Dialoge und eine eigene Ausnahmeliste.
+- **Erkennung:** `WM_NCHITTEST` mit 60 ms Grenze, dieselbe Frage wie bei jeder Mausbewegung. Ohne klare Antwort bleibt das Fenster, wie es ist. Programme mit ganz eigenen Knöpfen können deshalb unverändert bleiben.
+- **Vollbild:** Windows hält maximierte Fenster im Arbeitsbereich. NexShell gibt einem normalen Fenster die Größe des Bildschirms und merkt sich die vorherige. Runde Ecken und Rahmenlinie schaltet es dafür über dokumentierte DWM-Attribute (33, 34) ab und danach wieder ein. Endet NexShell durch einen Absturz, bleibt das Fenster groß und lässt sich an der Titelleiste verkleinern.
+- **Eigener Thread:** Die Punkte folgen dem Fenster unabhängig vom Rest der App. Ein Fehler dort beendet nur die Punkte.
+- **Datenschutz:** Der Fenstertitel wird nur gezeichnet. Gespeichert werden die Prozessnamen ausgenommener Programme.
 
-Verworfen: Code in fremde Programme laden (Sicherheitsregel, Risiko bei Anti-Cheat) und Pixel fremder Fenster lesen.
+Verworfen: Code in fremde Programme laden (Sicherheitsregel, Anti-Cheat), Pixel fremder Fenster lesen, fremde Fenster als Besitzer setzen (koppelt die Eingabe beider Programme).
 
-## Rückweg
+## Prüfung
 
-1. Schalter in den Einstellungen. Aus stellt alle Fenster sofort zurück.
-2. Notfallkürzel und Startparameter wie beim [Taskleisten-Ersatz](TASKBAR.md).
-3. Journal vor jeder Änderung mit Fenster, Prozess, Startzeit und ursprünglichem Stil. Der getrennte Guard stellt nach einem Absturz alles zurück.
-4. Die Änderung gilt nur für offene Fenster. Nach einem Neustart sind die Windows-Knöpfe ohnehin da.
+**25. Dezember 2026, Windows-Build 26300, 96 DPI, zwei Bildschirme:**
 
-## Schritte
+- Nachlauf beim Ziehen mit 1500 px/s und 125 Hz: 98 bis 99 % der Bilder ohne Versatz, höchstens 12 px. Gemessen an zwei eigenen Testfenstern.
+- `--desktop-window-buttons [Bildordner]`: Reihenfolge, Folgen, Ziehen, echte Mausklicks auf alle drei Punkte, Vollbild und zurück, Füllen, Hälfte, Ausnahme, Abbau ohne Reste.
+- `--desktop-window-buttons-dock`: Dock und Island im Vollbild eines anderen Prozesses, Rand oben und unten, Rückkehr, Ausschalten im Vollbild.
+- Angesehen an Zeichentabelle, Paint, Explorer, Rechner, Edge und Firefox, normal und maximiert.
 
-1. Prototyp an Testfenstern: Nachlauf der Punkte beim Ziehen messen. Bleibt er sichtbar, wird vor dem Weiterbau neu entschieden.
-2. Rückweg und Guard, mit Absturztest.
-3. Gruppe A, danach Gruppe B.
-4. Grün als Vollbild mit weichendem Dock, Füllen und Anordnen.
-5. Einstellungen, Ausnahmeliste, Prüfung mit alltäglichen Programmen und zwei Bildschirmen.
+**Offen:** gemischte und höhere DPI, Discord und Spotify, Spiele, Programme mit Administratorrechten in der Praxis, längere Nutzung im installierten Build.

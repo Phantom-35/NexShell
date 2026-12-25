@@ -36,7 +36,7 @@ internal static class GlassParts
     {
         var block = new TextBlock
         {
-            Text = text, FontSize = size, FontWeight = strong ? FontWeights.SemiBold : FontWeights.Normal,
+            Text = text, FontSize = size, FontWeight = strong ? FontWeights.SemiBold : FontWeights.Medium,
             TextWrapping = wrap ? TextWrapping.Wrap : TextWrapping.NoWrap, TextTrimming = TextTrimming.CharacterEllipsis,
             VerticalAlignment = VerticalAlignment.Center
         };
