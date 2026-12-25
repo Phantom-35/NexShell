@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Globalization;
 using System.IO;
+using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Automation;
@@ -148,6 +149,7 @@ internal static partial class DesktopPreviewProbe
                     index % 2 == 0 ? LauncherReason.Time : LauncherReason.Habit)).ToArray(), personalized: true, canExclude: true);
                 launcher.Update(catalog, entries, startPins, icons, "");
                 if (!dock.PresentLibrary(launcher, overflow: false)) { Skip($"start-*-{theme}", "Start did not open"); return; }
+                HoldOpen(dock);
                 await Task.Delay(300);
                 await Shot($"start-home-{theme}", dock, panel, surface);
 
@@ -201,6 +203,7 @@ internal static partial class DesktopPreviewProbe
                 async Task<bool> Open()
                 {
                     Click(quick);
+                    HoldOpen(dock);
                     await Task.Delay(120);
                     return panel.IsVisible;
                 }
@@ -289,6 +292,7 @@ internal static partial class DesktopPreviewProbe
 
             async Task Shot(string name, Window host, FrameworkElement element, FrameworkElement? context = null)
             {
+                HoldOpen(host);
                 await Task.Delay(250);
                 element.UpdateLayout();
                 if (!element.IsVisible || element.ActualWidth < 1) { Skip(name, "surface is not visible"); return; }
@@ -298,9 +302,14 @@ internal static partial class DesktopPreviewProbe
                 bounds.Inflate(CaptureMargin, CaptureMargin);
                 bounds.Intersect(new Rect(0, 0, GetSystemMetrics(0), GetSystemMetrics(1)));
                 if (bounds.IsEmpty) { Skip(name, "surface is off the primary screen"); return; }
-                if (WindowFromPoint(probe) != new WindowInteropHelper(host).Handle)
+                // A fully clear pixel hit-tests through to the material layer, which is also ours.
+                nint hit = WindowFromPoint(probe);
+                _ = GetWindowThreadProcessId(hit, out uint owner);
+                if (hit != new WindowInteropHelper(host).Handle &&
+                    (owner != (uint)Environment.ProcessId || hit == new WindowInteropHelper(behind).Handle))
                 {
-                    Skip(name, "surface is covered by another window or the screen is locked");
+                    Skip(name, owner == (uint)Environment.ProcessId ? "surface was not on screen yet"
+                        : "surface is covered by another program or the screen is locked");
                     return;
                 }
                 var image = CopyScreen((int)bounds.X, (int)bounds.Y, (int)bounds.Width, (int)bounds.Height);
@@ -319,6 +328,11 @@ internal static partial class DesktopPreviewProbe
             Console.WriteLine($"SKIP {name}: {reason}");
         }
     }
+
+    // Overlays close as soon as another program gets the focus or the user clicks elsewhere, which
+    // would leave views missing at random. There is no product API for this, hence the private timer.
+    private static void HoldOpen(Window host) => (typeof(OverlayWindow)
+        .GetField("_dismissWatch", BindingFlags.Instance | BindingFlags.NonPublic)?.GetValue(host) as DispatcherTimer)?.Stop();
 
     private static void Click(Button button) => button.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
 
