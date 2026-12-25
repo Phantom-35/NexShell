@@ -13,15 +13,16 @@ namespace NexShell.Desktop;
 
 public partial class ProductivityPanel : UserControl, IDisposable
 {
-    private sealed record Row(object Key, string Title, string Detail, string Glyph, ImageSource? Preview = null,
-        string? TaskMark = null, string? TaskAction = null)
+    private sealed record Row(object Key, string Title, string Detail, Geometry Icon, ImageSource? Preview = null,
+        string? TaskAction = null, bool Favorite = false)
     {
+        public bool IsTask => TaskAction is not null;
         public override string ToString() => Title + " · " + Detail;
     }
 
     private readonly ProductivityWorkspace _work;
     private readonly Action _keyboard;
-    private bool _lastEditing;
+    private (bool Editing, int Count) _lastShape;
     private readonly Dictionary<string, ShelfFile> _files = new(StringComparer.OrdinalIgnoreCase);
     private CancellationTokenSource? _preview;
     private ProductivityModule _module;
@@ -43,6 +44,8 @@ public partial class ProductivityPanel : UserControl, IDisposable
         _work = work;
         _keyboard = keyboard;
         InitializeComponent();
+        Resources["HeadingSize"] = 15d;
+        Resources["DetailSize"] = 12d;
         _work.Changed += OnData;
         AddHandler(PreviewMouseLeftButtonDownEvent, new MouseButtonEventHandler((_, e) =>
         {
@@ -60,6 +63,11 @@ public partial class ProductivityPanel : UserControl, IDisposable
     internal bool Editing => _note is not null || _task is not null || _confirmAction is not null;
     internal bool ProtectOutsideDismiss => _taskDirty || _confirmAction is not null;
     internal int ShelfCount => _work.Shelf.Length;
+    internal int Count => _module switch
+    {
+        ProductivityModule.Shelf => _work.Shelf.Length, ProductivityModule.Clipboard => _work.History.Length,
+        ProductivityModule.Notes => _work.Notes.Length, _ => _work.Tasks.Length
+    };
     internal event Action? BackRequested;
     internal event Action? ModuleChanged;
     internal void RequestLeave(Action close) => AfterDiscard(close);
@@ -122,7 +130,8 @@ public partial class ProductivityPanel : UserControl, IDisposable
             _textScale = scale;
             FontSize = 14 * scale / 100d;
             Resources["SecondaryTextSize"] = 13 * scale / 100d;
-            Resources["SectionTitleSize"] = 16 * scale / 100d;
+            Resources["HeadingSize"] = 15 * scale / 100d;
+            Resources["DetailSize"] = 12 * scale / 100d;
         }
         if (_language != Ui.Revision)
         {
@@ -159,19 +168,20 @@ public partial class ProductivityPanel : UserControl, IDisposable
         bool noteEditor = _module == ProductivityModule.Notes && _note is not null;
         bool checklist = _module == ProductivityModule.Tasks && _task is null;
         bool stacked = shelf || checklist;
-        ListWidth.Width = stacked || noteEditor ? new GridLength(0) : new GridLength(3, GridUnitType.Star);
+        bool empty = Count == 0 && !shelf && _note is null && _task is null;
+        ListWidth.Width = stacked || noteEditor || empty ? new GridLength(0) : new GridLength(3, GridUnitType.Star);
         PickerRow.Height = checklist && _work.Tasks.Length > 0 ? new GridLength(1, GridUnitType.Star) : GridLength.Auto;
-        DetailRow.Height = checklist && _work.Tasks.Length > 0 ? new GridLength(100) : new GridLength(1, GridUnitType.Star);
-        Picker.Visibility = noteEditor || shelf && _work.Shelf.Length == 0 || checklist && _work.Tasks.Length == 0
+        DetailRow.Height = checklist && _work.Tasks.Length > 0 ? GridLength.Auto : new GridLength(1, GridUnitType.Star);
+        Picker.Visibility = noteEditor || empty || shelf && _work.Shelf.Length == 0 || checklist && _work.Tasks.Length == 0
             ? Visibility.Collapsed : Visibility.Visible;
-        Picker.Margin = stacked ? new Thickness(0, 0, 0, 7) : new Thickness(0, 0, 13, 0);
+        Picker.Margin = stacked ? new Thickness(0, 0, 0, 8) : new Thickness(0, 0, 12, 0);
         SearchRow.Visibility = shelf ? Visibility.Collapsed : Visibility.Visible;
         Grid.SetColumnSpan(Picker, stacked ? 2 : 1);
         Grid.SetRowSpan(Picker, stacked ? 1 : 2);
         Grid.SetRow(DetailFrame, stacked ? 1 : 0);
         Grid.SetRowSpan(DetailFrame, stacked ? 1 : 2);
-        Grid.SetColumn(DetailFrame, stacked ? 0 : 1);
-        Grid.SetColumnSpan(DetailFrame, stacked ? 2 : 1);
+        Grid.SetColumn(DetailFrame, stacked || empty ? 0 : 1);
+        Grid.SetColumnSpan(DetailFrame, stacked || empty ? 2 : 1);
         Items.MaxHeight = shelf ? 86 : double.PositiveInfinity;
         Items.Tag = shelf ? "Shelf" : null;
         if (shelf && ListTools.Children.Count == 2)
@@ -300,17 +310,17 @@ public partial class ProductivityPanel : UserControl, IDisposable
             _ => (Path.GetExtension(path).Length > 1 ? Path.GetExtension(path)[1..].ToUpperInvariant() : Ui.Text("Datei"))
                 + " · " + Size(file.Bytes ?? 0)
         };
-        return new(path, Path.GetFileName(path), info, file is { Folder: true } ? "\uE8B7" : "\uE8A5", file?.Image);
+        return new(path, Path.GetFileName(path), info, IslandParts.Icon(file is { Folder: true } ? "IconFolder" : "IconNote"), file?.Image);
     }
 
     private static Row ClipRow(ClipboardItem clip) => new(clip.Id,
         clip.Text is { } text ? FirstLine(text) : Ui.Text("Bild"),
-        (clip.Favorite ? "★  " : "") + clip.CopiedAt.ToLocalTime().ToString("g", CultureInfo.CurrentCulture)
-        + (clip.Pixels is null ? "" : " · " + Size(clip.Pixels.Length)), "\uE77F");
+        clip.CopiedAt.ToLocalTime().ToString("g", CultureInfo.CurrentCulture)
+        + (clip.Pixels is null ? "" : " · " + Size(clip.Pixels.Length)), IslandParts.Icon("IconClipboard"), Favorite: clip.Favorite);
 
     private static Row NoteRow(QuickNote note) => new(note.Id,
         string.IsNullOrWhiteSpace(note.Title) ? note.Text.Length == 0 ? Ui.Text("Notiz ohne Titel") : FirstLine(note.Text) : note.Title,
-        (note.Favorite ? "★  " : "") + note.Updated.ToLocalTime().ToString("g", CultureInfo.CurrentCulture), "\uE70B");
+        note.Updated.ToLocalTime().ToString("g", CultureInfo.CurrentCulture), IslandParts.Icon("IconNote"), Favorite: note.Favorite);
 
     private static Row TaskRow(QuickTask task)
     {
@@ -323,8 +333,8 @@ public partial class ProductivityPanel : UserControl, IDisposable
             _ => "Offen"
         };
         return new(task.Id, task.Title, Ui.Text(state)
-            + (task.Due is { } date ? " · " + date.ToString("d", CultureInfo.CurrentCulture) : ""), task.Done ? "\uE73E" : "\uE739",
-            TaskMark: task.Done ? "✓" : "○", TaskAction: Ui.Text(task.Done ? "Wieder öffnen" : "Als erledigt markieren"));
+            + (task.Due is { } date ? " · " + date.ToString("d", CultureInfo.CurrentCulture) : ""),
+            task.Done ? IslandParts.CircleDone : IslandParts.Circle, TaskAction: Ui.Text(task.Done ? "Wieder öffnen" : "Als erledigt markieren"));
     }
 
     private void TaskMarkClicked(object sender, RoutedEventArgs e)
@@ -392,9 +402,9 @@ public partial class ProductivityPanel : UserControl, IDisposable
             case ProductivityModule.Tasks: PaintTask(row); break;
         }
         StyleModuleLayout();
-        if (_lastEditing != Editing)
+        if (_lastShape != (Editing, Count))
         {
-            _lastEditing = Editing;
+            _lastShape = (Editing, Count);
             ModuleChanged?.Invoke();
         }
     }
@@ -587,8 +597,7 @@ public partial class ProductivityPanel : UserControl, IDisposable
         if (_work.Tasks.Length > 0)
         {
             var progress = new ProgressBar { Height = 4, Margin = new Thickness(0, 4, 0, 3), Maximum = _work.Tasks.Length, Value = completed };
-            progress.SetResourceReference(ForegroundProperty, "Accent");
-            progress.SetResourceReference(BackgroundProperty, "Raised");
+            progress.SetResourceReference(StyleProperty, "IslandWidgetProgress");
             AutomationProperties.SetName(progress, summary.Text);
             Details.Children.Add(progress);
         }
@@ -805,10 +814,7 @@ public partial class ProductivityPanel : UserControl, IDisposable
 
     private static Button Button(string label, Action action)
     {
-        var simple = new Button { Content = Ui.Text(label) };
-        simple.SetResourceReference(StyleProperty, "TextAction");
-        simple.Click += (_, _) => action();
-        return simple;
+        return IslandParts.Button(null, Ui.Text(label), action);
     }
 
     private static Button IconButton(string label, string glyph, Action action)
@@ -816,7 +822,7 @@ public partial class ProductivityPanel : UserControl, IDisposable
         var button = Button(label, action);
         InterfaceIcon.Set(button, glyph, 15);
         button.Width = 32;
-        button.Height = 30;
+        button.Height = 32;
         button.MinHeight = 0;
         button.ToolTip = Ui.Text(label);
         AutomationProperties.SetName(button, Ui.Text(label));
@@ -828,7 +834,7 @@ public partial class ProductivityPanel : UserControl, IDisposable
     {
         var button = Button(label, action);
         button.HorizontalAlignment = HorizontalAlignment.Left;
-        button.Margin = new Thickness(0, 5, 0, 0);
+        button.Margin = new Thickness(-10, 4, 0, 0);
         Details.Children.Add(button);
     }
 

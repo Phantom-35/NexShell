@@ -12,11 +12,14 @@ namespace NexShell.Desktop;
 internal sealed class PrivacyPanel : UserControl, IDisposable
 {
     private readonly PrivacyWorkspace _work;
-    private readonly StackPanel _body = new() { Margin = new Thickness(18, 8, 18, 8) };
+    private readonly StackPanel _body = new() { Margin = IslandParts.Insets };
     private readonly StackPanel _privacy = new(), _camera = new(), _stream = new(), _obsControls = new(), _chat = new();
     private readonly TextBlock _mic = Label(), _obs = Label(), _cameraMessage = Label(), _confirmation = Label();
     private readonly TextBlock _chatState = Label();
     private readonly StackPanel _chatMessages = new();
+    private readonly TextBlock _title = IslandParts.Title("");
+    private readonly List<Button> _tabs = [];
+    private int _width = 535;
     private readonly ScrollViewer _chatScroll;
     private readonly DispatcherTimer _chatRefresh = new(DispatcherPriority.Background) { Interval = TimeSpan.FromMilliseconds(400) };
     private readonly Button _pause;
@@ -36,60 +39,84 @@ internal sealed class PrivacyPanel : UserControl, IDisposable
     private int _page;
     private string[]? _shownScenes, _shownInputs;
     public event Action? LayoutChanged;
-    public int PreferredHeight => _page switch { 1 => _preview.Visibility == Visibility.Visible ? 303 : 151, 2 => _connectedLayout ? 383 : 150, 3 => 289, _ => 168 };
+    public int PreferredHeight => MeasuredHeight(_width);
+    internal int MeasuredHeight(int width)
+    {
+        _width = width;
+        return IslandParts.Height(_body, width, 120, 425);
+    }
     internal bool ProtectOutsideDismiss => _allow.Visibility == Visibility.Visible;
 
     public PrivacyPanel(PrivacyWorkspace work, Action close)
     {
         _work = work;
-        var scroll = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Content = _body };
-        Content = scroll;
-        Loaded += (_, _) => { if (TryFindResource("IslandWidgetScrollBar") is Style style) scroll.Resources[typeof(System.Windows.Controls.Primitives.ScrollBar)] = style; };
-        var nav = Row(_body);
-        Button(nav, "Zurück zu Medien", close);
-        Button(nav, "Datenschutz", () => Open(0));
-        if (work.Options.Camera) Button(nav, "Kamera", () => Open(1));
-        if (work.Options.Obs) Button(nav, "Streaming", () => Open(2));
-        if (work.Options.Twitch || work.Options.YouTube) Button(nav, "Livechat", () => Open(3));
+        Content = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Content = _body };
+        var tabs = new WrapPanel();
+        Tab(0, "Datenschutz");
+        if (work.Options.Camera) Tab(1, "Kamera");
+        if (work.Options.Obs) Tab(2, "Streaming");
+        if (work.Options.Twitch || work.Options.YouTube) Tab(3, "Livechat");
+        // With a single page there is nothing to switch.
+        _body.Children.Add(IslandParts.Header(_title, _tabs.Count > 1 ? tabs : null));
+        void Tab(int page, string name)
+        {
+            var button = Button(tabs, name, () => Open(page));
+            button.Tag = page;
+            _tabs.Add(button);
+        }
 
         _body.Children.Add(_privacy);
-        _privacy.Children.Add(_mic);
-        _micToggle = Button(Row(_privacy), "Mikrofon umschalten", work.ToggleMic);
-        _privacy.Children.Add(Label("Mikrofon-, Kamera- und Bildschirmaufnahme anderer Apps: unbekannt"));
-        _privacy.Children.Add(Label("Windows-Endpunkt und OBS-Audio wirken getrennt."));
+        var endpoint = IslandParts.Group(_privacy);
+        _micToggle = IslandParts.Button(null, Ui.Text("Mikrofon umschalten"), work.ToggleMic);
+        _mic.FontSize = 13;
+        _mic.FontWeight = FontWeights.SemiBold;
+        var micRow = IslandParts.Row(IslandParts.Icon("IconMic"), _mic, _micToggle);
+        micRow.Margin = new Thickness(8, 2, 0, 2);
+        endpoint.Children.Add(micRow);
+        foreach (var note in new[] { "Mikrofon-, Kamera- und Bildschirmaufnahme anderer Apps: unbekannt", "Windows-Endpunkt und OBS-Audio wirken getrennt." })
+        {
+            var label = IslandParts.Muted(Ui.Text(note));
+            label.Margin = new Thickness(36, 2, 8, 6);
+            endpoint.Children.Add(label);
+        }
         _body.Children.Add(_camera);
         _cameraChoice.DisplayMemberPath = nameof(CameraDevice.Name);
-        _cameraPicker = Choice(_camera, _cameraChoice, "Kamera auswählen", static item => (item as CameraDevice)?.Name);
+        var cameraGroup = IslandParts.Group(_camera);
+        _cameraPicker = Choice(cameraGroup, _cameraChoice, "Kamera auswählen", static item => (item as CameraDevice)?.Name);
         _cameraPicker.Visibility = Visibility.Collapsed;
         _cameraChoice.SelectionChanged += (_, _) => StopCamera();
-        var cameraRow = Row(_camera);
+        var cameraRow = Row(cameraGroup);
         _previewToggle = Button(cameraRow, "Vorschau starten", () =>
         {
             if (_cameraRun is not null) StopCamera();
             else _ = StartCamera();
         });
         Button(cameraRow, "Kameras aktualisieren", () => _ = ListCameras());
-        _camera.Children.Add(_cameraMessage);
+        _cameraMessage.Margin = new Thickness(10, 2, 10, 4);
+        cameraGroup.Children.Add(_cameraMessage);
         _camera.Children.Add(_preview);
         _frame.Tick += ReadFrame;
 
         _body.Children.Add(_stream);
-        _stream.Children.Add(_obs);
-        _connect = Button(Row(_stream), "Mit OBS verbinden", () =>
+        var connection = IslandParts.Group(_stream);
+        _obs.Margin = new Thickness(10, 6, 10, 0);
+        connection.Children.Add(_obs);
+        _connect = Button(Row(connection), "Mit OBS verbinden", () =>
         {
             if (work.Opening || work.Connected) work.Disconnect();
             else _ = work.Connect();
         });
         _stream.Children.Add(_obsControls);
-        _scenePicker = Choice(_obsControls, _scenes, "Szene auswählen", static item => item as string);
-        var sceneRow = Row(_obsControls);
+        var controls = IslandParts.Group(_obsControls, 10);
+        _scenePicker = Choice(controls, _scenes, "Szene auswählen", static item => item as string);
+        var sceneRow = Row(controls);
         _sceneChange = Button(sceneRow, "Szene wechseln", () => { if (_scenes.SelectedItem is string scene) _ = work.SetScene(scene); });
         _scenes.SelectionChanged += (_, _) => { if (!_sync) Refresh(); };
-        _inputPicker = Choice(_obsControls, _inputs, "OBS-Quelle auswählen", static item => item as string);
-        var sound = Row(_obsControls);
+        _inputPicker = Choice(controls, _inputs, "OBS-Quelle auswählen", static item => item as string);
+        var sound = Row(controls);
         _inputs.SelectionChanged += (_, _) => { if (!_sync) work.SelectInput(_inputs.SelectedItem as string); };
         _inputMute = Button(sound, "OBS-Quelle umschalten", () => _ = work.SetInputMute());
-        var actions = Row(_obsControls);
+        var actions = Row(controls);
         foreach (var (action, label) in new (ObsAction, string)[]
         {
             (ObsAction.StartRecord,"Aufnahme starten"), (ObsAction.StopRecord,"Aufnahme stoppen"),
@@ -107,7 +134,8 @@ internal sealed class PrivacyPanel : UserControl, IDisposable
         });
         _cancel = Button(decision, "Abbrechen", ResetConfirmation);
         _body.Children.Add(_chat);
-        var chatControls = Row(_chat);
+        var chatGroup = IslandParts.Group(_chat);
+        var chatControls = Row(chatGroup);
         if (work.Options.Twitch) Button(chatControls, "Twitch verbinden", () => _ = StartChat(ChatProvider.Twitch));
         if (work.Options.YouTube) Button(chatControls, "YouTube verbinden", () => _ = StartChat(ChatProvider.YouTube));
         Button(chatControls, "Chat trennen", StopChat);
@@ -117,13 +145,15 @@ internal sealed class PrivacyPanel : UserControl, IDisposable
             _pause!.Content = Ui.Text(_chatPaused ? "Scrollen fortsetzen" : "Scrollen pausieren");
             if (!_chatPaused) _chatScroll!.ScrollToEnd();
         });
-        _chat.Children.Add(_chatState);
+        _chatState.Margin = new Thickness(10, 4, 10, 4);
+        chatGroup.Children.Add(_chatState);
         _chatScroll = new ScrollViewer { Height = 190, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Content = _chatMessages };
         _chat.Children.Add(_chatScroll);
         _chatRefresh.Tick += ChatTick;
         _work.Chat.Changed += ChatChanged;
         _work.Changed += Refresh;
         _work.CameraStop += StopCamera;
+        _body.SizeChanged += (_, e) => { if (e.HeightChanged) Dispatcher.BeginInvoke(() => { if (!_closing) LayoutChanged?.Invoke(); }); };
         Open(0);
     }
 
@@ -134,19 +164,12 @@ internal sealed class PrivacyPanel : UserControl, IDisposable
 
     private static WrapPanel Row(Panel body)
     {
-        var row = new WrapPanel { Margin = new Thickness(0, 1, 0, 4) };
+        var row = new WrapPanel { Margin = new Thickness(0, 1, 0, 1) };
         body.Children.Add(row);
         return row;
     }
 
-    private static Button Button(Panel parent, string title, Action run)
-    {
-        var button = new Button { Content = Ui.Text(title), MinHeight = 28, Padding = new Thickness(7, 3, 7, 3), Margin = new Thickness(0, 0, 5, 4) };
-        button.SetResourceReference(StyleProperty, "TextAction");
-        button.Click += (_, _) => run();
-        parent.Children.Add(button);
-        return button;
-    }
+    private static Button Button(Panel parent, string title, Action run) => IslandParts.Button(parent, Ui.Text(title), run);
 
     private Expander Choice(Panel parent, ListBox list, string label, Func<object?, string?> name)
     {
@@ -158,10 +181,10 @@ internal sealed class PrivacyPanel : UserControl, IDisposable
         System.Windows.Automation.AutomationProperties.SetName(list, Ui.Text(label));
         ScrollViewer.SetHorizontalScrollBarVisibility(list, ScrollBarVisibility.Disabled);
         var selected = Label(Ui.Text(label));
-        selected.Margin = new Thickness(1, 0, 0, 0);
+        selected.Margin = new Thickness(0);
         selected.TextTrimming = TextTrimming.CharacterEllipsis;
         selected.TextWrapping = TextWrapping.NoWrap;
-        var expander = new Expander { Header = selected, Content = list, Margin = new Thickness(0, 2, 0, 4) };
+        var expander = new Expander { Header = selected, Content = list, Margin = new Thickness(10, 4, 10, 4) };
         expander.SetResourceReference(ForegroundProperty, "Text");
         parent.Children.Add(expander);
         list.SelectionChanged += (_, _) =>
@@ -188,6 +211,9 @@ internal sealed class PrivacyPanel : UserControl, IDisposable
         }
         if (page != 3 && _page == 3) StopChat();
         _page = page;
+        _title.Text = Ui.Text(page switch { 1 => "Kamera", 2 => "Streaming", 3 => "Livechat", _ => "Datenschutz" });
+        foreach (var tab in _tabs)
+            IslandParts.Select(tab, Equals(tab.Tag, page));
         _privacy.Visibility = page == 0 ? Visibility.Visible : Visibility.Collapsed;
         _camera.Visibility = page == 1 ? Visibility.Visible : Visibility.Collapsed;
         _stream.Visibility = page == 2 ? Visibility.Visible : Visibility.Collapsed;

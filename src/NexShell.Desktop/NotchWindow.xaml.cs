@@ -112,6 +112,9 @@ public partial class NotchWindow : OverlayWindow
     public NotchWindow()
     {
         InitializeComponent();
+        // Every module view scrolls with the same slim Island bar.
+        ModuleHost.Resources[typeof(System.Windows.Controls.Primitives.ScrollBar)] = FindResource("IslandWidgetScrollBar");
+        SourcesPanel.Resources[typeof(System.Windows.Controls.Primitives.ScrollBar)] = FindResource("IslandWidgetScrollBar");
         _chrome.TrackBackdrop(Surface, this);
         _clock.Tick += (_, _) => RefreshClock();
         _progress.Tick += (_, _) => PaintTimeline();
@@ -275,7 +278,7 @@ public partial class NotchWindow : OverlayWindow
         NotchContent.Visibility = LinkVisibility(!view.FileDrag && !_showSources && !moduleVisible && !_showModuleLinks);
         Surface.Margin = new Thickness(shadow, shadow, shadow, 0);
         HeaderRow.Height = new GridLength(layout.CompactHeight - 2 * material.BorderWidth);
-        Details.Width = viewport.Width - 38;
+        Details.Width = viewport.Width - 34;
         if (_showSources && !ReferenceEquals(_listedSources, sources)) PaintSources();
 
         _painting = true;
@@ -476,6 +479,7 @@ public partial class NotchWindow : OverlayWindow
             BrightnessValue.Text = $"{brightness.Percent} %";
         }
         StatusPanel.Visibility = battery is not null || bluetooth is { Ready: true } ? Visibility.Visible : Visibility.Collapsed;
+        SystemGroup.Visibility = LinkVisibility(volume is not null || brightness is not null || StatusPanel.Visibility == Visibility.Visible);
         BatteryText.Text = battery is null ? "" : string.Join(" · ", new[]
         {
             battery.Percent is int percent ? Ui.Format("Akku {0} %", percent) : Ui.Text("Akku"),
@@ -497,8 +501,8 @@ public partial class NotchWindow : OverlayWindow
 
     private void UpdateQuickNavigation(GamingWorkspace gaming, PrivacyWorkspace privacy)
     {
-        QuickLinks.Visibility = LinkVisibility(!_showModuleLinks && !HasModule);
-        DetailLinks.Visibility = LinkVisibility(!_showModuleLinks && HasModule);
+        QuickLinks.Visibility = LinkVisibility(!_showModuleLinks && !HasModule && !_showSources);
+        DetailLinks.Visibility = LinkVisibility(!_showModuleLinks && (HasModule || _showSources));
         ModuleDirectory.Visibility = LinkVisibility(_showModuleLinks);
         QuickMic.Visibility = LinkVisibility(_settings.IslandQuickMic && _settings.Privacy.Microphone);
         QuickGaming.Visibility = LinkVisibility(_settings.IslandQuickGaming && gaming.Enabled && gaming.Options.Gaming && _activity != IslandActivity.Gaming);
@@ -530,7 +534,7 @@ public partial class NotchWindow : OverlayWindow
         {
             panel = new StackPanel();
             panel.Children.Add(InterfaceIcon.Create(glyph, 16));
-            panel.Children.Add(new TextBlock { FontSize = 10, TextAlignment = TextAlignment.Center,
+            panel.Children.Add(new TextBlock { FontSize = 11, TextAlignment = TextAlignment.Center,
                 TextWrapping = TextWrapping.NoWrap, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 3, 0, 0) });
             button.Content = panel;
         }
@@ -572,7 +576,7 @@ public partial class NotchWindow : OverlayWindow
         if (HasModule) RequestModuleClose();
         else
         {
-            _showModuleLinks = false;
+            _showModuleLinks = _showSources = false;
             KeepAfterNavigation();
             ModuleLayoutChanged?.Invoke();
         }
@@ -588,12 +592,14 @@ public partial class NotchWindow : OverlayWindow
     {
         var layout = _settings.Customization.Notch;
         var viewport = _view.FileDrag ? IslandLayout.For(null, layout.ExpandedWidth) : Viewport(layout.ExpandedWidth);
+        // Pending visibility changes must be processed, or a switched activity keeps the previous height.
+        Details.UpdateLayout();
         Details.Measure(new Size(Details.Width, double.PositiveInfinity));
         var next = (_view.Expanded ? viewport.Width : _view.Notice is not null ? Math.Min(layout.ExpandedWidth - 12, Math.Max(258, layout.CompactWidth + 42))
             : _gamingCompact ? Math.Min(layout.ExpandedWidth - 12, Math.Max(layout.CompactWidth, _privacyStatus ? 373 : 314))
             : _privacyStatus || _view.Media is not null && _settings.NotchCompactMedia ? Math.Min(layout.ExpandedWidth - 12, layout.CompactWidth + 74) : layout.CompactWidth,
             !_view.Expanded ? layout.CompactHeight : layout.CompactHeight + (int)NavigationHeight + 10 +
-                (_view.FileDrag ? 87 : _showModuleLinks ? 8 : HasModule ? viewport.BodyHeight : _showSources ? 229 :
+                (_view.FileDrag ? 87 : _showModuleLinks ? 0 : HasModule ? viewport.BodyHeight :
                     (int)Math.Ceiling(Details.DesiredSize.Height)), _view.Expanded);
         if (_shape == next && !motionChanged)
             return;
@@ -633,14 +639,14 @@ public partial class NotchWindow : OverlayWindow
 
     private (int Width, int BodyHeight) Viewport(int width)
     {
-        if (_privacyPanel is { } privacy) return (Math.Max(width, 535), privacy.PreferredHeight);
-        if (_gamingPanel is { } gaming) return (Math.Max(width, 535), gaming.PreferredHeight);
-        if (_phonePanel is { } phone) return (Math.Max(width, 535), phone.PreferredHeight);
+        if (_privacyPanel is { } privacy) return (Math.Max(width, 535), privacy.MeasuredHeight(Math.Max(width, 535)));
+        if (_gamingPanel is { } gaming) return (Math.Max(width, 535), gaming.MeasuredHeight(Math.Max(width, 535)));
+        if (_phonePanel is { } phone) return (Math.Max(width, 535), phone.MeasuredHeight(Math.Max(width, 535)));
         if (_panel is { } productivity)
         {
-            var size = IslandLayout.For(Module, width, productivity.Editing);
+            var size = IslandLayout.For(Module, width, productivity.Editing, productivity.Count);
             return Module == ProductivityModule.Shelf && productivity.ShelfCount == 0 && !productivity.Editing
-                ? (size.Width, 148) : size;
+                ? (size.Width, 124) : size;
         }
         if (_widgetPanel is not { } panel) return IslandLayout.For(null, _activity switch
         {
@@ -665,7 +671,7 @@ public partial class NotchWindow : OverlayWindow
             GamingValues.Children.Clear();
             foreach (var _ in metrics)
             {
-                var cell = new TextBlock { Width = 62, FontSize = 10.5, FontWeight = FontWeights.SemiBold,
+                var cell = new TextBlock { Width = 64, FontSize = 11, FontWeight = FontWeights.SemiBold,
                     TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center };
                 cell.Typography.NumeralAlignment = FontNumeralAlignment.Tabular;
                 GamingValues.Children.Add(cell);
@@ -933,7 +939,8 @@ public partial class NotchWindow : OverlayWindow
         PrivacyBadge.Text = output
             ? "● " + PrivacyPanel.Duration(work.Streaming ? work.Stream : work.Record)
             : Ui.Text("Mic aus");
-        PrivacyBadge.Foreground = output ? Brushes.IndianRed : (Brush)FindResource("Accent");
+        PrivacyBadge.Foreground = !output ? (Brush)FindResource("Accent")
+            : SystemParameters.HighContrast ? SystemColors.WindowTextBrush : (Brush)FindResource("RecordingDot");
         AutomationProperties.SetName(PrivacyBadge, Ui.Text(label));
         PrivacyBadge.ToolTip = Ui.Text(label);
     }
@@ -1014,7 +1021,7 @@ public partial class NotchWindow : OverlayWindow
 
     private void PaintSelectedLink()
     {
-        Button selected = Module is { } module ? module switch
+        Button? selected = Module is { } module ? module switch
         {
             ProductivityModule.Shelf => ShelfLink, ProductivityModule.Clipboard => ClipboardLink,
             ProductivityModule.Notes => NotesLink, _ => TasksLink
@@ -1022,8 +1029,8 @@ public partial class NotchWindow : OverlayWindow
         {
             WidgetView.Weather => WeatherLink, WidgetView.Calendar => CalendarLink, WidgetView.WorldClock => WorldClockLink,
             WidgetView.Focus => FocusLink, _ => WidgetsLink
-        } : PhoneOpen ? PhoneLink : GamingOpen ? GamingLink : PrivacyOpen ? PrivacyLink : HomeLink;
-        if (ReferenceEquals(ModuleLinks.Tag, selected)) return;
+        } : PhoneOpen ? PhoneLink : GamingOpen ? GamingLink : PrivacyOpen ? PrivacyLink : null;
+        if (ReferenceEquals(ModuleLinks.Tag, selected) && selected is not null) return;
         ModuleLinks.Tag = selected;
         foreach (Button link in DirectoryButtons())
         {
@@ -1047,35 +1054,35 @@ public partial class NotchWindow : OverlayWindow
             NavigationStrip.Height = 48;
             return;
         }
-        SetQuick(HomeLink, "IconBack", "Zur Aktivität");
-        HomeLink.HorizontalAlignment = HorizontalAlignment.Left;
+        SetQuick(HomeLink, "IconBack", "Zurück", description: "Zur Aktivität");
+        SetQuick(MenuClose, "IconMore", "Module", active: true);
         foreach (Button button in DirectoryButtons())
         {
             if (button.Visibility != Visibility.Visible) continue;
             string label = AutomationProperties.GetName(button);
             if (button.Content is string glyph)
             {
-                var row = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(5, 0, 3, 0) };
+                var row = new StackPanel { Orientation = Orientation.Horizontal };
                 var icon = InterfaceIcon.Create(glyph, 15);
-                icon.Margin = new Thickness(0, 0, 7, 0);
+                icon.Margin = new Thickness(0, 0, 8, 0);
                 row.Children.Add(icon);
-                row.Children.Add(new TextBlock { FontFamily = new FontFamily("Segoe UI Variable, Segoe UI"), FontSize = 11,
-                    TextWrapping = TextWrapping.NoWrap, TextTrimming = TextTrimming.CharacterEllipsis, MaxWidth = 94 });
+                row.Children.Add(new TextBlock { FontSize = 12, VerticalAlignment = VerticalAlignment.Center,
+                    TextWrapping = TextWrapping.NoWrap, TextTrimming = TextTrimming.CharacterEllipsis, MaxWidth = 100 });
                 button.Content = row;
-                button.HorizontalContentAlignment = HorizontalAlignment.Left;
             }
             if (button.Content is StackPanel content && content.Children[1] is TextBlock heading)
                 heading.Text = label;
             if (!Equals(button.ToolTip, label)) button.ToolTip = label;
         }
         PaintProfileLinks();
-        ModuleDirectory.Measure(new Size(Math.Max(220, Viewport(_settings.Customization.Notch.ExpandedWidth).Width - 38),
+        ModuleDirectory.Measure(new Size(Math.Max(220, Viewport(_settings.Customization.Notch.ExpandedWidth).Width - 34),
             double.PositiveInfinity));
-        NavigationStrip.Height = ModuleDirectory.DesiredSize.Height + 4;
+        NavigationStrip.Height = ModuleDirectory.DesiredSize.Height;
     }
 
     private IEnumerable<Button> DirectoryButtons() =>
-        ModuleLinks.Children.OfType<Panel>().SelectMany(group => group.Children.OfType<Button>()).Prepend(HomeLink);
+        ModuleLinks.Children.OfType<Panel>()
+            .SelectMany(column => column.Children.OfType<Border>().SelectMany(frame => ((Panel)frame.Child).Children.OfType<Button>()));
 
     private void PaintProfileLinks()
     {
@@ -1316,30 +1323,22 @@ public partial class NotchWindow : OverlayWindow
     {
         _listedSources = _sources;
         SourcesPanel.Children.Clear();
-        var back = new Button { Content = Ui.Text("Zurück zu Medien"), HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 7, 0, 5) };
-        back.SetResourceReference(StyleProperty, "TextAction");
-        back.Click += (_, _) => Finish();
-        SourcesPanel.Children.Add(back);
+        SourcesPanel.Margin = new Thickness(0, 4, 0, 0);
+        SourcesPanel.Children.Add(IslandParts.Header(IslandParts.Title(Ui.Text("Quellen"))));
         var list = new StackPanel();
-        SourcesPanel.Children.Add(new ScrollViewer { MaxHeight = 166, Content = list, VerticalScrollBarVisibility = ScrollBarVisibility.Auto });
+        var frame = IslandParts.Group(SourcesPanel);
+        frame.Children.Add(new ScrollViewer { MaxHeight = 176, Content = list, VerticalScrollBarVisibility = ScrollBarVisibility.Auto });
         Add(Ui.Text("Automatisch auswählen"), null);
         foreach (var source in _sources)
             Add(source.Title is { } title ? $"{_sourceName(source)} · {title}" : _sourceName(source), source.Id);
 
-        void Finish()
-        {
-            _showSources = false;
-            ModuleLayoutChanged?.Invoke();
-        }
-
         void Add(string label, long? id)
         {
-            var choice = new Button { HorizontalContentAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 0, 5, 3) };
-            choice.SetResourceReference(StyleProperty, "TextAction");
+            var choice = IslandParts.Button(list, label, () => { _showSources = false; ModuleLayoutChanged?.Invoke(); SourceChanged?.Invoke(id); });
+            choice.MinHeight = 40;
+            choice.Margin = new Thickness(0);
+            choice.HorizontalContentAlignment = HorizontalAlignment.Left;
             choice.Content = new TextBlock { Text = label, TextWrapping = TextWrapping.NoWrap, TextTrimming = TextTrimming.CharacterEllipsis };
-            AutomationProperties.SetName(choice, label);
-            choice.Click += (_, _) => { Finish(); SourceChanged?.Invoke(id); };
-            list.Children.Add(choice);
         }
     }
 
