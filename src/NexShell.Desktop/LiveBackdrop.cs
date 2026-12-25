@@ -38,7 +38,7 @@ internal sealed class LiveBackdrop(Border surface, Window owner, Action<bool> ch
     // glass edge. Windows rejects any transform of a backdrop brush, so the rim
     // cannot bend the scene geometrically.
     private static readonly (float Inset, float Glow, float Saturation)[] Profile =
-        [(0, .15f, 1.95f), (1.5f, .10f, 1.85f), (3.5f, .06f, 1.75f), (6.5f, .028f, 1.65f), (10.5f, 0, 1.55f)];
+        [(0, .085f, 1.75f), (1, .055f, 1.7f), (2.5f, .03f, 1.65f), (4, .012f, 1.6f), (6, 0, 1.55f)];
 
     private sealed record Lens(SpriteVisual Visual, CompositionRoundedRectangleGeometry Geometry, CompositionGeometricClip Clip,
         (float Inset, float Glow, float Saturation) Step)
@@ -140,6 +140,7 @@ internal sealed class LiveBackdrop(Border surface, Window owner, Action<bool> ch
             if (width < 2 || height < 2) { HideLayer(); return; }
             float radius = Math.Clamp((float)(_radius * width / surface.ActualWidth - 1), 0, Math.Min(width, height) / 2f);
             var bounds = ((int)Math.Round(start.X) + 1, (int)Math.Round(start.Y) + 1, width, height, radius);
+            Attach(foreground);
             if (body is not null) { Contain(foreground, bounds); return; }
             if (_bounds == bounds && _visible) return;
             if (_host is null) CreateLayer();
@@ -276,8 +277,40 @@ internal sealed class LiveBackdrop(Border surface, Window owner, Action<bool> ch
         _target.Root = _root;
     }
 
-    private static nint Passive(nint hwnd, int message, nint wparam, nint lparam, ref bool handled)
+    // Glass in front of its content blurs every letter. Windows can restack topmost windows at any time,
+    // so both windows keep the order themselves.
+    private HwndSource? _content;
+
+    private void Attach(nint foreground)
     {
+        if (_content?.Handle == foreground) return;
+        Detach();
+        _content = HwndSource.FromHwnd(foreground);
+        _content?.AddHook(ContentMoved);
+    }
+
+    private void Detach()
+    {
+        if (_content is { IsDisposed: false }) _content.RemoveHook(ContentMoved);
+        _content = null;
+    }
+
+    private nint ContentMoved(nint hwnd, int message, nint wparam, nint lparam, ref bool handled)
+    {
+        if (message == WindowPosChanged && _visible && _host is { IsDisposed: false }
+            && (Marshal.PtrToStructure<WindowPosition>(lparam).Flags & NoZOrder) == 0)
+            _ = SetWindowPos(_host.Handle, hwnd, 0, 0, 0, 0, KeepPlace);
+        return 0;
+    }
+
+    private nint Passive(nint hwnd, int message, nint wparam, nint lparam, ref bool handled)
+    {
+        if (message == WindowPosChanging && _content is { IsDisposed: false } content)
+        {
+            var position = Marshal.PtrToStructure<WindowPosition>(lparam);
+            if ((position.Flags & NoZOrder) == 0 && position.After != content.Handle)
+                Marshal.StructureToPtr(position with { After = content.Handle }, lparam, false);
+        }
         if (message == 0x0084) { handled = true; return -1; } // HTTRANSPARENT
         if (message == 0x0021) { handled = true; return 3; } // MA_NOACTIVATE
         return 0;
@@ -316,6 +349,7 @@ internal sealed class LiveBackdrop(Border surface, Window owner, Action<bool> ch
                 owner.Closed -= OwnerClosed;
             }
             HideLayer();
+            Detach();
             SetActive(false);
             if (_target is not null) _target.Root = null;
             foreach (var lens in _lenses)
@@ -336,7 +370,9 @@ internal sealed class LiveBackdrop(Border surface, Window owner, Action<bool> ch
 
     public void Dispose() => Stop();
 
-    private const uint NoActivateShow = 0x0250;
+    private const uint NoActivateShow = 0x0250, KeepPlace = 0x0213, NoZOrder = 0x0004;
+    private const int WindowPosChanging = 0x0046, WindowPosChanged = 0x0047;
+    [StructLayout(LayoutKind.Sequential)] private record struct WindowPosition(nint Window, nint After, int X, int Y, int Width, int Height, uint Flags);
     [DllImport("dwmapi.dll")] private static extern int DwmSetWindowAttribute(nint hwnd, int attr, ref int value, int size);
     [DllImport("user32.dll", SetLastError = true)] [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool SetWindowPos(nint hwnd, nint behind, int x, int y, int width, int height, uint flags);

@@ -49,7 +49,7 @@ Fahre mit dem Zeiger über die Island und wähle **Widgets**. Wetter aktivierst 
 
 ## Phone Connect öffnen
 
-Aktiviere das Modul unter **Produktivität → Phone Connect** und konfiguriere unter **HTTPS und Netzwerk** ein bereits vertrauenswürdiges Serverzertifikat sowie die lokale private IPv4-Schnittstelle. Öffne in der Island **Telefon**, erzeuge den QR-Code und bestätige am PC den Vergleichscode. Beide Dateirichtungen und die Fernsteuerung werden getrennt für die Sitzung freigegeben. Die vollständige Einrichtung und die Browsergrenzen stehen im Entwicklungsbericht. [Phone Connect](docs/PHONE_CONNECT.md)
+Installiere Tailscale auf PC und Handy mit demselben Konto. Öffne in der Island **Phone Connect**, scanne den QR-Code und bestätige am PC den Vergleichscode. [Phone Connect](docs/PHONE_CONNECT.md)
 
 Ein selbstenthaltender lokaler Build bündelt beide .NET-Laufzeiten.
 

@@ -2,10 +2,10 @@ namespace NexShell.Core;
 
 public sealed record PrivacyOptions
 {
-    public bool Microphone { get; init; }
-    public bool Indicators { get; init; }
-    public bool Camera { get; init; }
-    public bool Mirror { get; init; }
+    public bool Microphone { get; init; } = true;
+    public bool Indicators { get; init; } = true;
+    public bool Camera { get; init; } = true;
+    public bool Mirror { get; init; } = true;
     public bool Obs { get; init; }
     public bool Twitch { get; init; }
     public bool YouTube { get; init; }

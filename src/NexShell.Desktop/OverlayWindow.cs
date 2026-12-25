@@ -70,6 +70,29 @@ public class OverlayWindow : Window
         _handle = new WindowInteropHelper(this).Handle;
         NativeWindows.SetPassive(_handle);
         HwndSource.FromHwnd(_handle)?.AddHook(WindowMessage);
+        ApplyScale();
+    }
+
+    private double _scale = 1;
+
+    /// <summary>The scale of the screen itself. The visual tree also carries the user's chosen size.</summary>
+    internal double ScreenScale => _handle == 0 ? 1 : HwndSource.FromHwnd(_handle)?.CompositionTarget?.TransformToDevice.M11 ?? 1;
+
+    // Layout rounds to the pixel grid of the DPI it knows. With the chosen size included, lines and
+    // letters land on real pixels at 105 % as well.
+    protected void ScaleContent(PixelHost stage, int percent)
+    {
+        _scale = percent / 100d;
+        stage.Scale = _scale;
+        ApplyScale();
+    }
+
+    private void ApplyScale()
+    {
+        if (_handle == 0) return;
+        double dpi = ScreenScale * _scale;
+        if (Math.Abs(System.Windows.Media.VisualTreeHelper.GetDpi(this).DpiScaleX - dpi) > .0001)
+            System.Windows.Media.VisualTreeHelper.SetRootDpi(this, new DpiScale(dpi, dpi));
     }
 
     internal void Present(Display display, double width, double height, OverlayEdge edge, int gap = 8,
@@ -114,6 +137,7 @@ public class OverlayWindow : Window
         if (message == DpiChanged)
             Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Loaded, () =>
             {
+                ApplyScale();
                 Place();
                 if (IsVisible) OnEffectiveDpiChanged();
             });

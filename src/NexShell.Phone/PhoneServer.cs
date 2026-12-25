@@ -4,6 +4,7 @@ using System.Security.Cryptography.X509Certificates;
 using System.Text.Json;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Hosting.Server.Features;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.Features;
 using Microsoft.AspNetCore.Server.Kestrel.Core;
@@ -29,7 +30,9 @@ public sealed class PhoneServer : IAsyncDisposable
     private readonly WebApplication _app;
     private readonly Func<IPAddress, bool> _inSubnet;
     private readonly IPhoneControls _controls;
-    private readonly X509Certificate2 _certificate;
+    private readonly X509Certificate2? _certificate;
+    // The only account whose devices may enter through the Tailscale share.
+    private readonly string? _account;
     private readonly int _port;
     private readonly long _limit;
     private readonly string _host;
@@ -44,8 +47,17 @@ public sealed class PhoneServer : IAsyncDisposable
     public PhoneTransfers Transfers { get; }
     public bool SessionEnded => Volatile.Read(ref _connected) != 0 && Pairing.Device is null;
 
+    /// <summary>
+    /// Listens on this PC only, on a free port that Windows picks. Tailscale ends TLS in front of it and names the account.
+    /// </summary>
+    public static PhoneServer Shared(string host, int port, string account, PhoneOptions options, string staging, Func<bool> open, IPhoneControls controls) =>
+        new(IPAddress.Loopback, 0, host, port, null, account, options, staging, address => open() && TailnetAddress(address), controls);
+
     public PhoneServer(IPAddress address, int port, string host, X509Certificate2 certificate, PhoneOptions options,
         string staging, Func<IPAddress, bool> inSubnet, IPhoneControls controls)
+        : this(address, port, host, port, Checked(address, host, certificate), null, options, staging, inSubnet, controls) { }
+
+    private static X509Certificate2 Checked(IPAddress address, string host, X509Certificate2 certificate)
     {
         if (!(IPAddress.IsLoopback(address) || PhoneOptions.PrivateIPv4(address)))
             throw new ArgumentException("Only a selected local address is allowed.");
@@ -54,6 +66,13 @@ public sealed class PhoneServer : IAsyncDisposable
         var eku = certificate.Extensions.OfType<X509EnhancedKeyUsageExtension>().FirstOrDefault();
         if (eku is not null && !eku.EnhancedKeyUsages.Cast<System.Security.Cryptography.Oid>().Any(x => x.Value == "1.3.6.1.5.5.7.3.1"))
             throw new ArgumentException("TLS certificate lacks server authentication.");
+        return certificate;
+    }
+
+    private PhoneServer(IPAddress address, int listen, string host, int port, X509Certificate2? certificate, string? account, PhoneOptions options,
+        string staging, Func<IPAddress, bool> inSubnet, IPhoneControls controls)
+    {
+        _account = account;
         _host = host;
         _port = port;
         Origin = new UriBuilder(Uri.UriSchemeHttps, host, port).Uri;
@@ -81,10 +100,10 @@ public sealed class PhoneServer : IAsyncDisposable
             server.Limits.MaxRequestLineSize = 1536;
             server.Limits.RequestHeadersTimeout = TimeSpan.FromSeconds(8);
             server.Limits.KeepAliveTimeout = TimeSpan.FromSeconds(25);
-            server.Listen(address, port, listener =>
+            server.Listen(address, listen, listener =>
             {
                 listener.Protocols = HttpProtocols.Http1;
-                listener.UseHttps(https =>
+                if (certificate is not null) listener.UseHttps(https =>
                 {
                     https.ServerCertificate = certificate;
                     https.SslProtocols = SslProtocols.Tls12 | SslProtocols.Tls13;
@@ -97,6 +116,26 @@ public sealed class PhoneServer : IAsyncDisposable
     }
 
     public Task Start(CancellationToken token) => _app.StartAsync(token);
+    public int LocalPort => new Uri(((IApplicationBuilder)_app).ServerFeatures.Get<IServerAddressesFeature>()!.Addresses.Single()).Port;
+
+    public static bool TailnetAddress(IPAddress address)
+    {
+        if (address.IsIPv4MappedToIPv6) address = address.MapToIPv4();
+        return address.GetAddressBytes() is [100, >= 64 and <= 127, _, _] or [0xfd, 0x7a, 0x11, 0x5c, 0xa1, 0xe0, ..];
+    }
+
+    // Tailscale removes these headers from what a device sends and writes its own. The phone's address replaces
+    // the loopback address of the share. A public Funnel request carries no account and stays outside.
+    private IPAddress? Visitor(HttpContext context)
+    {
+        var remote = context.Connection.RemoteIpAddress;
+        if (_account is null) return context.Request.IsHttps ? remote : null;
+        var headers = context.Request.Headers;
+        return remote is not null && IPAddress.IsLoopback(remote) && !headers.ContainsKey("Tailscale-Funnel-Request")
+            && headers["Tailscale-User-Login"] is { Count: 1 } login && string.Equals(login[0], _account, StringComparison.OrdinalIgnoreCase)
+            && headers["X-Forwarded-Proto"] is { Count: 1 } scheme && scheme[0] == "https"
+            && headers["X-Forwarded-For"] is { Count: 1 } from && IPAddress.TryParse(from[0], out var phone) ? phone : null;
+    }
 
     public void Grant(PhonePermission permissions)
     {
@@ -141,7 +180,7 @@ public sealed class PhoneServer : IAsyncDisposable
         response.Headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=(), display-capture=()";
         response.Headers.ContentSecurityPolicy = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'";
 
-        if (Volatile.Read(ref _closed) != 0 || !request.IsHttps || context.Connection.RemoteIpAddress is not { } address || !_inSubnet(address)
+        if (Volatile.Read(ref _closed) != 0 || Visitor(context) is not { } address || !_inSubnet(address)
             || !HostAllowed(request.Host, _host, _port))
         { Fail(context, 403); return; }
         if (!_traffic.Take(address)) { Fail(context, 429); return; }
@@ -324,7 +363,7 @@ public sealed class PhoneServer : IAsyncDisposable
             {
                 Pairing.Dispose();
                 Transfers.Dispose();
-                _certificate.Dispose();
+                _certificate?.Dispose();
             }
         }
     }

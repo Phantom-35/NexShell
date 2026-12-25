@@ -62,7 +62,7 @@ public sealed record DockLayout
     public int RevealDelay { get; init; } = 120;
     public int CollapseDelay { get; init; } = 650;
     public bool RevealOnHover { get; init; } = true;
-    public bool ShowClock { get; init; }
+    public bool ShowClock { get; init; } = true;
     public bool ShowSystem { get; init; } = true;
     public bool ShowRunning { get; init; } = true;
     public bool ShowSeconds { get; init; }

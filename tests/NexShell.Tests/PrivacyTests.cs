@@ -13,7 +13,7 @@ internal static class PrivacyTests
     internal static void Defaults()
     {
         var settings = (new AppSettings { Privacy = new() { ObsPort = 99999 } }).Normalize();
-        Check(settings.Privacy is { Microphone: false, Camera: false, Obs: false, Twitch: false, YouTube: false, ObsPort: 65535 }, "Opt-in and bounds.");
+        Check(settings.Privacy is { Microphone: true, Camera: true, Obs: false, Twitch: false, YouTube: false, ObsPort: 65535 }, "Useful parts on, accounts stay opt-in, bounds.");
         var shortcut = settings.Shortcuts.Single(x => x.Action == ShortcutAction.Microphone);
         Check(shortcut.Key == 'M' && shortcut.Modifiers == (ShortcutModifiers.Control | ShortcutModifiers.Alt), "Default key.");
         using var buffer = new MemoryStream();

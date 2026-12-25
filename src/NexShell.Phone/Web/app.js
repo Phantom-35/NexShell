@@ -1,7 +1,7 @@
 "use strict";
 const words = {
   en: {
-    pairTitle:"Connect to PC",pairHelp:"Scan the QR code in the Dynamic Island. Compare the code on both devices before approving on your PC.",
+    pairTitle:"Connect to PC",pairHelp:"Your PC shows the same code. Confirm it there.",
     device:"Device name",request:"Request access",files:"Files",trackpad:"Trackpad",media:"Media",slides:"Slides",connection:"Connection",
     pick:"Choose files",cancel:"Cancel",touch:"Drag to move · two fingers to scroll",
     left:"Left click",right:"Right click",double:"Double-click",sensitivity:"Sensitivity",previous:"Previous",next:"Next",
@@ -15,7 +15,7 @@ const words = {
     state:["Waiting","Transferring","Awaiting approval","Saving","Complete","Cancelled","Failed"]
   },
   de: {
-    pairTitle:"Mit PC verbinden",pairHelp:"Scanne den QR-Code in der Dynamic Island. Vergleiche den Code auf beiden Geräten und bestätige am PC.",
+    pairTitle:"Mit PC verbinden",pairHelp:"Dein PC zeigt denselben Code. Bestätige ihn dort.",
     device:"Gerätename",request:"Verbindung anfragen",files:"Dateien",trackpad:"Trackpad",media:"Medien",slides:"Folien",connection:"Verbindung",
     pick:"Dateien auswählen",cancel:"Abbrechen",touch:"Ziehen zum Bewegen · mit zwei Fingern scrollen",
     left:"Linksklick",right:"Rechtsklick",double:"Doppelklick",sensitivity:"Empfindlichkeit",previous:"Zurück",next:"Weiter",
@@ -35,7 +35,7 @@ const t = key => words[language][key];
 let offer = location.hash.startsWith("#pair=") ? location.hash.slice(6) : "";
 if (location.hash) history.replaceState(null, "", "/");
 let device, tab = "connection", timer, upload, busy = false, mediaStamp = "", coverUrl, statusKey = "";
-let transferStamp = "";
+let transferStamp = "", chosen = false;
 const sections = { files: 3, trackpad: 8, media: 4, slides: 16, connection: 0 };
 
 function message(key) {
@@ -74,15 +74,13 @@ function pairView(key) {
   $("cover").hidden = true;
   $("session").hidden = true;
   $("pairing").hidden = false;
-  $("pairForm").hidden = !offer;
   $("code").hidden = true;
   message(key);
 }
-$("pairForm").onsubmit = async event => {
-  event.preventDefault();
-  $("pairForm").hidden = true;
+async function pair() {
+  pairView("");
   try {
-    const { ticket, code } = await json("/api/pair", { token: offer, name: $("device").value });
+    const { ticket, code } = await json("/api/pair", { token: offer, name: "" });
     offer = "";
     $("code").textContent = code.replace(/^(.{3})(.{3})$/, "$1 $2");
     $("code").hidden = false;
@@ -92,7 +90,7 @@ $("pairForm").onsubmit = async event => {
     offer = "";
     pairView("denied");
   }
-};
+}
 async function claim(ticket) {
   try {
     const { status } = await json("/api/claim", { token: ticket });
@@ -105,7 +103,7 @@ async function claim(ticket) {
 }
 function allowed(name) { return name === "connection" || (device.permissions & sections[name]) !== 0; }
 function render() {
-  if (!allowed(tab)) tab = "connection";
+  if (!allowed(tab) || tab === "connection" && !chosen) tab = Object.keys(sections).find(allowed);
   $("session").hidden = false;
   $("pairing").hidden = true;
   const items = Object.keys(sections).filter(allowed);
@@ -117,7 +115,7 @@ function render() {
       button.type = "button";
       button.textContent = t(name);
       if (tab === name) button.setAttribute("aria-current", "page");
-      button.onclick = () => { tab = name; render(); if (name === "media") readMedia(); };
+      button.onclick = () => { chosen = true; tab = name; render(); if (name === "media") readMedia(); };
       return button;
     }));
   }
@@ -298,5 +296,5 @@ $("disconnect").onclick = async () => {
   pairView("expired");
 };
 translate();
-if (window.isSecureContext && location.protocol === "https:") refresh();
+if (window.isSecureContext && location.protocol === "https:") offer ? pair() : refresh();
 else { offer = ""; pairView("secure"); }

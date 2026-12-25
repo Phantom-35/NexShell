@@ -2,6 +2,19 @@
 
 Stand 2026-12-02. Das private Netzwerk ist Transportumgebung. Die Autorisierung erfolgt mit TLS, PC-bestätigter Kopplung und einem pro Funktion durchgesetzten Sitzungsrecht. Das Modell schützt gegen unberechtigte Netzwerkgeräte, fremde Websites und manipulierte Eingaben. Wer das Windows-Benutzerkonto, den Smartphone-Browser oder dessen Zertifikatsvertrauen bereits kontrolliert, liegt außerhalb der Vertrauensgrenze dieser lokalen Funktion.
 
+## Zugang über Tailscale (seit 0.19.0)
+
+Der Dienst lauscht nur auf `127.0.0.1`. Tailscale beendet TLS davor, entfernt mitgeschickte Identitätsangaben und setzt eigene. NexShell nimmt eine Anfrage nur an, wenn alle Punkte stimmen:
+
+- Verbindung kommt vom eigenen PC, ursprüngliches Schema ist HTTPS.
+- Das Tailscale-Konto des Geräts ist das Konto dieses PCs. Geteilte Geräte anderer Konten bleiben draußen.
+- Die Geräteadresse liegt im Tailscale-Bereich. Öffentliche Funnel-Anfragen werden abgelehnt.
+- Host, Origin, Sitzungscookie und Kopplungscode gelten unverändert.
+
+Das Konto allein öffnet keine Sitzung, die Bestätigung am PC bleibt Pflicht. Sie erteilt die in den Einstellungen gewählten Rechte, die Island zeigt sie vorher an. Grenze: Ein Programm unter demselben Windows-Konto könnte die Kopfzeilen lokal nachbilden. Es bräuchte weiterhin den QR-Code und die Bestätigung und liegt außerhalb der Vertrauensgrenze. Geprüft am 25. Dezember 2026 auf Windows-Build 26300 mit Tailscale 1.104.7: Gefälschte Kopfzeilen wurden ersetzt, und die Freigabe verschwand mit dem Kindprozess. Dieser Lauf nutzte HTTP, der HTTPS-Weg mit echtem Smartphone ist offen.
+
+Die folgende Tabelle beschreibt den Weg mit eigenem Zertifikat. Kopplung, Sitzung, Dateien und Fernsteuerung gelten für beide.
+
 ## Datenfluss und Bedrohungen
 
 | Risiko | Schutz und Grenze |
@@ -12,10 +25,10 @@ Stand 2026-12-02. Das private Netzwerk ist Transportumgebung. Die Autorisierung 
 | Cross-Site-Requests und DNS-Rebinding | Exakte Host-/Portprüfung, Netzwerk-/Subnetzprüfung, exakte Origin bei Schreibaktionen, eigener Header für API-Aufrufe, Ablehnung fremder Fetch-Kontexte und kein CORS. Eine Downloadnavigation benötigt eine separate einmalige, sitzungsgebundene Freigabe. Der Browser darf die Oberfläche nicht einbetten. Hostcookies sind nicht portgebunden. Ein eigener vertrauenswürdiger Hostname vermeidet die gemeinsame Cookiedomäne mit anderen Diensten. |
 | WebSocket-Hijacking | Die Phase nutzt HTTP und enthält keinen WebSocket- oder SignalR-Endpunkt. |
 | Unautorisierter Dateizugriff und Traversal | Keine API akzeptiert einen PC-Pfad. Upload-Namen und Windows-Gerätenamen werden geprüft. Staging-Dateien haben serverseitige IDs. Der PC öffnet nur eine ausdrücklich bereitgestellte File-Shelf-Referenz und beantwortet Downloadtickets nur in derselben Sitzung. |
-| Manipulierte Dateien | Nutzereinwilligung vor Publikation, Windows-Zonenmarkierung, atomare Umbenennung ohne Überschreiben und kontrollierte Dateinamen. NexShell öffnet oder entpackt eingehende Dateien nicht. Fehlende NTFS-/ADS-Unterstützung führt zu einem Speicherfehler. [Windows Attachment Manager](https://learn.microsoft.com/en-us/windows/client-management/mdm/policy-csp-attachmentmanager) |
+| Manipulierte Dateien | Nutzereinwilligung vor Publikation (über Tailscale mit der Gerätebestätigung), Windows-Zonenmarkierung, atomare Umbenennung ohne Überschreiben und kontrollierte Dateinamen. NexShell öffnet oder entpackt eingehende Dateien nicht. Fehlende NTFS-/ADS-Unterstützung führt zu einem Speicherfehler. [Windows Attachment Manager](https://learn.microsoft.com/en-us/windows/client-management/mdm/policy-csp-attachmentmanager) |
 | Ressourcenerschöpfung | Maximal 16 Verbindungen, begrenzte Header, Fristen, Verbindungs- und Aktionsbudgets je Quelladresse und global, bis zu zwei Streams, begrenzte Dateigrößen, RAM-Puffer und Freigabedauer. Ein lokaler Teilnehmer kann durch Fehlversuche einen QR-Code unbrauchbar machen. Der PC kann einen neuen erzeugen. |
 | Unsichere Netzwechsel | Eine explizit gewählte private RFC1918-IPv4-Schnittstelle, gleiches IPv4-Subnetz als zweite Schranke. Windows Network List Manager liefert die Kategorie. Adress- und Sitzungssignale sperren Anfragen, und eine periodische Prüfung erkennt Profiländerungen zusätzlich. VPN- und virtuelle Adapter sind nicht vorgesehen. Die Namensfilter können unbekannte Treiber nicht vollständig einordnen. |
-| Fernsteuerungsmissbrauch | Separat aktivierte und jeweils für eine Sitzung ausdrücklich genehmigte Rechte. Mengen und Parameter begrenzt. Keine Tastaturfernsteuerung, Shell, App-Ausführung, Aufnahmegeräte oder Bildschirmdaten. Maus und Folien respektieren Konsolensitzung, Desktop, Vordergrund und Windows-UIPI. Ein Transferrecht verleiht keine Eingaberechte. Trackpad-Klicks und Scrollen sind über eigenen NexShell-Fenstern gesperrt. Im NexShell-Vordergrund werden auch Bewegungen verworfen. Ein Betriebssystem, das eine bereits freigegebene Maus umfassend nutzen lässt, bleibt eine breite Eingabefreigabe. |
+| Fernsteuerungsmissbrauch | Separat aktivierbare Rechte, die nur für die am PC bestätigte Sitzung gelten. Mengen und Parameter begrenzt. Keine Tastaturfernsteuerung, Shell, App-Ausführung, Aufnahmegeräte oder Bildschirmdaten. Maus und Folien respektieren Konsolensitzung, Desktop, Vordergrund und Windows-UIPI. Ein Transferrecht verleiht keine Eingaberechte. Trackpad-Klicks und Scrollen sind über eigenen NexShell-Fenstern gesperrt. Im NexShell-Vordergrund werden auch Bewegungen verworfen. Ein Betriebssystem, das eine bereits freigegebene Maus umfassend nutzen lässt, bleibt eine breite Eingabefreigabe. |
 
 ## Speicher und Betrieb
 

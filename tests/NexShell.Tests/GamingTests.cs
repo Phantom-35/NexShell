@@ -11,7 +11,7 @@ internal static class GamingTests
         Check(settings.Gaming is { IntervalMilliseconds: 750, HistoryPoints: 180, CaptureTool: null }, "Normalize source and bounds");
         Check(settings.Gaming.Compact == (GamingMetric.Fps | GamingMetric.Gpu | GamingMetric.Vram), "Limit to three metrics");
         Check(settings.Gaming.Preferred.SequenceEqual(["Game.exe"]), "Executable basename only");
-        Check(!new GamingOptions().IsGaming(true, new(5, "Game.exe", true)), "Disabled by default");
+        Check(!new GamingOptions().IsGaming(false, new(5, "Game.exe", true)), "Ready by default, starts nothing by itself");
         Check(settings.Gaming.IsGaming(false, new(5, "game.exe", false)), "Configured foreground game");
         Check(!settings.Gaming.IsGaming(false, new(5, "other.exe", true)), "Preferred mode excludes other fullscreen apps");
         Check((settings.Gaming with { Auto = GamingAuto.Fullscreen }).IsGaming(false, new(5, "other.exe", true)), "Fullscreen mode uses geometry");

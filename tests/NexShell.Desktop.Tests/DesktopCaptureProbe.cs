@@ -124,9 +124,33 @@ internal static partial class DesktopPreviewProbe
                 var panel = (Border)dock.FindName("InlinePanel");
                 var items = (Panel)dock.FindName("Items");
                 if (group is "all" or "dock") await Shot($"dock-{theme}", dock, surface);
+                if (group is "all" or "dock") await StatusViews(theme, surface);
                 if (group is "all" or "start") await StartViews(theme, surface, panel, items);
                 if (group is "all" or "control") await ControlViews(theme, surface, panel, items);
                 dock.DismissPanel();
+            }
+
+            // The replacement Dock with every status item, at the sizes people really set.
+            async Task StatusViews(string theme, Border surface)
+            {
+                using var status = new SystemStatus(new OutputAudio());
+                foreach (int scale in new[] { 100, 105, 130 })
+                {
+                    var full = settings with { ReplaceTaskbar = true, DockScale = scale, Customization = settings.Customization with
+                        { Dock = settings.Customization.Dock with { ShowClock = true, ShowSystem = true, ShowTray = true } } };
+                    dock.ReplacesTaskbar = true;
+                    dock.SetSystem(status, [new("qa", "NexShell QA", ["Q:"], 1, 2)], new HashSet<nint>());
+                    dock.SetMedia(new MediaItem(1, "qa", "Abendlicht", "NexShell QA", null, scale == 130 ? null : DrawCover(0),
+                        scale == 105 ? Playback.Playing : Playback.Paused, MediaControls.Play | MediaControls.Pause, null));
+                    dock.Update(display, full, entries, animate: false, fullscreen: false, icons, reloadIcons: false);
+                    await Task.Delay(250);
+                    await Shot($"dock-status-{scale}-{theme}", dock, surface);
+                }
+                dock.ReplacesTaskbar = false;
+                dock.SetMedia(null);
+                dock.SetSystem(null, [], new HashSet<nint>());
+                dock.Update(display, settings, entries, animate: false, fullscreen: false, icons, reloadIcons: false);
+                await Task.Delay(200);
             }
 
             async Task StartViews(string theme, Border surface, Border panel, Panel items)
@@ -162,7 +186,7 @@ internal static partial class DesktopPreviewProbe
 
             async Task ControlViews(string theme, Border surface, Border panel, Panel items)
             {
-                var quick = items.Children.OfType<Button>()
+                var quick = Descendants<Button>(items)
                     .FirstOrDefault(button => AutomationProperties.GetName(button) == Ui.Text("System-Schnellzugriffe"));
                 if (quick is null) { Skip($"control-*-{theme}", "quick access button not found"); return; }
                 if (!await Open()) { Skip($"control-*-{theme}", "control center did not open"); return; }
@@ -298,7 +322,12 @@ internal static partial class DesktopPreviewProbe
                 await Module($"island-gaming-{theme}", () => island.ShowGaming(gaming));
                 gaming.Update(new(), island: true);
                 await Module($"island-privacy-{theme}", () => island.ShowPrivacy(privacy));
-                Skip($"island-phone-{theme}", "Phone Connect would start a local server");
+                // Opening the view starts no server. That takes the button.
+                using (var phone = new PhoneWorkspace(app.Dispatcher, profile, productivity, () => null))
+                {
+                    phone.Update(new(), island: true);
+                    await Module($"island-phone-{theme}", () => island.ShowPhone(phone, productivity, () => { }));
+                }
                 island.Suspend();
 
                 async Task Module(string name, Action open)

@@ -11,7 +11,10 @@ internal static partial class DesktopPreviewProbe
     public static int RunIslandReturn(Application app) => Run(app, async () =>
     {
         var display = NativeWindows.GetDisplays().First(item => item.Primary);
-        var settings = new AppSettings { NotchMedia = false, NotchVolume = false, NotchBattery = false };
+        // The directory has to be smaller than the views it returns from.
+        var settings = new AppSettings { NotchMedia = false, NotchVolume = false, NotchBattery = false, NotchBrightness = false, NotchBluetooth = false,
+            Phone = new() { Enabled = false }, Gaming = new() { Monitor = false, Gaming = false }, Widgets = new() { Weather = false },
+            Privacy = new() { Microphone = false, Indicators = false, Camera = false }, Productivity = new() { Clipboard = false } };
         var profile = Path.Combine(Path.GetTempPath(), "NexShell-QA", Guid.NewGuid().ToString("N"));
         using var productivity = new ProductivityWorkspace(profile, (_, _) => { });
         using var widgets = new WidgetWorkspace(profile, _ => { }, (_, _) => { });
@@ -53,9 +56,10 @@ internal static partial class DesktopPreviewProbe
                 var back = await Click("BackLink");
                 await Until(() => home.IsVisible &&
                     surface.ActualHeight < height - 8, $"{link} did not return to a smaller directory.");
+                await Task.Delay(260); // the shape reaches its final size
                 if (!GetCursorPos(out var still) || still.X != back.X || still.Y != back.Y ||
                     back.Y <= surface.PointToScreen(new Point(0, surface.ActualHeight)).Y)
-                    throw new InvalidOperationException($"{link} did not reproduce a stationary pointer below the smaller surface.");
+                    throw new InvalidOperationException($"{link} did not reproduce a stationary pointer below the smaller surface ({height:F0} to {surface.ActualHeight:F0}, pointer {still.X},{still.Y} expected {back.X},{back.Y}, edge {surface.PointToScreen(new Point(0, surface.ActualHeight)).Y:F0}).");
                 await Task.Delay(650);
                 if (surface.ActualHeight < 90) throw new InvalidOperationException($"{link} collapsed with stationary pointer.");
                 SetCursorPos(back.X + 1, back.Y);

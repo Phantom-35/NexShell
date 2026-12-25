@@ -86,7 +86,7 @@ internal static partial class DesktopPreviewProbe
             var panel = (Border)dock.FindName("InlinePanel");
             var buttons = (Panel)dock.FindName("Items");
             var start = buttons.Children.OfType<Button>().Single(button => AutomationProperties.GetName(button) == "NexShell Start");
-            var quick = buttons.Children.OfType<Button>().Single(button => AutomationProperties.GetName(button) ==
+            var quick = Descendants<Button>(buttons).Single(button => AutomationProperties.GetName(button) ==
                 Ui.Text("System-Schnellzugriffe"));
             await CheckColors("Dock", dock, surface, .50, .94);
             start.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
@@ -112,7 +112,7 @@ internal static partial class DesktopPreviewProbe
                 Ui.Format("{0} · Details", Ui.Text("Bluetooth")));
             bluetooth.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             await Until(() => Descendants<ReportedSwitch>(panel).Any(), "The Bluetooth detail did not open.");
-            await CheckColors("Bluetooth detail", dock, panel, .96, .76);
+            await CheckColors("Bluetooth detail", dock, panel, .92, .72);
             var back = Descendants<Button>(panel).Single(button => AutomationProperties.GetName(button) == Ui.Text("Zurück"));
             back.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             var showAudio = Descendants<Button>(panel).First(button => AutomationProperties.GetName(button) == Ui.Text("Audio-Ausgabe"));
@@ -208,6 +208,8 @@ internal static partial class DesktopPreviewProbe
             uint dark = (await Sample(Brushes.MidnightBlue))[0];
             uint light = (await Sample(Brushes.WhiteSmoke))[0];
             uint cool = (await Sample(Brushes.DeepSkyBlue))[0];
+            if (!Above(handle, material))
+                throw new InvalidOperationException($"{name}: the glass lies in front of its content.");
             if (Channel(light, 0) - Channel(dark, 0) < 40 ||
                 Channel(cool, 8) - Channel(dark, 8) < 36 ||
                 Channel(cool, 16) <= Channel(cool, 0))
@@ -235,10 +237,31 @@ internal static partial class DesktopPreviewProbe
                 behind.Background = color;
                 await Task.Delay(310);
                 if (WindowFromPoint(probe) != handle) throw new InvalidOperationException($"{name} sample is covered.");
+                // The compositor blends a new color over a varying number of frames.
+                var last = Read();
+                for (int attempt = 0; attempt < 12; attempt++)
+                {
+                    await Task.Delay(90);
+                    var next = Read();
+                    if (next.SequenceEqual(last)) break;
+                    last = next;
+                }
+                return last;
+            }
+
+            uint[] Read()
+            {
                 nint dc = GetDC(0);
                 try { return Enumerable.Range(probe.X - 5, 12).Select(px => GetPixel(dc, px, probe.Y)).ToArray(); }
                 finally { ReleaseDC(0, dc); }
             }
+        }
+
+        static bool Above(nint upper, nint lower)
+        {
+            for (nint window = GetWindow(upper, 2); window != 0; window = GetWindow(window, 2))
+                if (window == lower) return true;
+            return false;
         }
 
         static int Channel(uint pixel, int shift) => (int)(pixel >> shift & 255);

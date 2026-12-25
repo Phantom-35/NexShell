@@ -5,7 +5,7 @@ public enum AccentTone { Jade, Blue, Lilac, Coral, Amber, Neutral }
 
 public sealed record AppSettings
 {
-    public const int CurrentVersion = 13;
+    public const int CurrentVersion = 14;
     public const int MinScale = 80;
     public const int MaxScale = 140;
     public const int MaxPins = 32;
@@ -28,8 +28,8 @@ public sealed record AppSettings
     public bool NotchCompactMedia { get; init; } = true;
     public bool NotchVolume { get; init; } = true;
     public bool NotchBattery { get; init; } = true;
-    public bool NotchBrightness { get; init; }
-    public bool NotchBluetooth { get; init; }
+    public bool NotchBrightness { get; init; } = true;
+    public bool NotchBluetooth { get; init; } = true;
     public bool NotchAutoCollapse { get; init; } = true;
     public bool NotchOpenOnHover { get; init; } = true;
     public bool IslandQuickMic { get; init; } = true;

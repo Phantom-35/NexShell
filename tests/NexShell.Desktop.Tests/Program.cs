@@ -42,6 +42,7 @@ internal static class Program
         if (args is ["--desktop-taskbar", ..]) return DesktopPreviewProbe.RunTaskbar(application, args.ElementAtOrDefault(1));
         if (args is ["--desktop-taskbar-owner"]) return DesktopPreviewProbe.RunTaskbarOwner(application);
         if (args is ["--desktop-tidy"]) return DesktopPreviewProbe.RunTidy(application);
+        if (args is ["--desktop-phone"]) return DesktopPreviewProbe.RunPhone(application);
         if (args is ["--desktop-focus"]) return DesktopPreviewProbe.RunFocus(application);
         if (args is ["--desktop-island-return"]) return DesktopPreviewProbe.RunIslandReturn(application);
         if (args is ["--desktop-capture", var captureDirectory, ..]) return DesktopPreviewProbe.RunCapture(application, captureDirectory, args.ElementAtOrDefault(2) ?? "all");
