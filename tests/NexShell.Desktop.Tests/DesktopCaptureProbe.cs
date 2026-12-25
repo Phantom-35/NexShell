@@ -31,19 +31,7 @@ internal static partial class DesktopPreviewProbe
         }
         // Match the application manifest, so bounds and screen pixels share one coordinate system.
         _ = SetProcessDpiAwarenessContext(-4);
-        // Parallel worktrees share one screen; overlapping captures would cover each other.
-        using var screen = new Mutex(false, "NexShell.QA.Screen");
-        try
-        {
-            if (!screen.WaitOne(TimeSpan.FromSeconds(100)))
-            {
-                Console.Error.WriteLine("Another capture still owns the screen.");
-                return 3;
-            }
-        }
-        catch (AbandonedMutexException) { }
-        try { return Run(app, () => CaptureDesktop(app, Path.GetFullPath(destination), group)); }
-        finally { screen.ReleaseMutex(); }
+        return Run(app, () => CaptureDesktop(app, Path.GetFullPath(destination), group));
     }
 
     private static async Task CaptureDesktop(Application app, string destination, string group)
