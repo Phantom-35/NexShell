@@ -2,7 +2,7 @@
 
 <img src="src/NexShell.Desktop/Assets/NexShell.png" width="56" alt="NexShell App-Symbol">
 
-NexShell von PhanDev Studios. 0.16.0 gestaltet die native Windows-Einstellungsapp neu. Die Beta bringt eine Desktop-Vorschau, feste Untermenüs, Direktsuche sowie getrennte Editoren für Dock- und Start-Pins. [Entwurf](docs/SETTINGS_REDESIGN.md)
+NexShell von PhanDev Studios. 0.17.0 bringt Liquid Glass in alle Oberflächen, eine neu aufgebaute Dynamic Island, Modi, die Apps und Spotify-Playlist starten, und eine neue Schrift. [Gestaltung](docs/LIQUID_GLASS_DESIGN.md) · [Modi](docs/MODES.md)
 
 0.15.0 verbessert NexShell Start und unterstützt mehrere Docks. [Produktabnahme](docs/PRODUCT_ACCEPTANCE_0.15.0.md)
 
