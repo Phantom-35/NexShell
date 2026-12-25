@@ -123,9 +123,9 @@ public static class InternalBrightness
         }
     }
 
-    private static void Release(object value)
+    private static void Release(object? value)
     {
-        if (Marshal.IsComObject(value))
+        if (value is not null && Marshal.IsComObject(value))
             Marshal.ReleaseComObject(value);
     }
 }

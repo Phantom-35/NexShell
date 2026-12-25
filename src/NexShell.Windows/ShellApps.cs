@@ -151,9 +151,9 @@ public sealed class ShellApps : IDisposable
         finally { Release(shell); }
     }
 
-    private static void Release(object value)
+    private static void Release(object? value)
     {
-        if (Marshal.IsComObject(value))
+        if (value is not null && Marshal.IsComObject(value))
             Marshal.ReleaseComObject(value);
     }
 

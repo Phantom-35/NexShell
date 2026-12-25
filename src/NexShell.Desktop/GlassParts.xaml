@@ -1,0 +1,299 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:local="clr-namespace:NexShell.Desktop">
+    <Geometry x:Key="PartBack">M 14,4 L 7,11 14,18</Geometry>
+    <Geometry x:Key="PartBolt">M 12.5,2 L 5,12.5 H 10.5 L 9.5,20 17,9.5 H 11.5 Z</Geometry>
+    <Geometry x:Key="PartInfo">M 20,11 A 9,9 0 1 1 2,11 A 9,9 0 0 1 20,11 M 11,6.4 V 11.8 M 11,15.4 V 15.5</Geometry>
+    <Geometry x:Key="PartLoading">M 11,2 A 9,9 0 1 1 2,11</Geometry>
+    <Geometry x:Key="PartHotspot">M 11,11 V 11.1 M 7,15 A 5.6,5.6 0 1 1 15,15 M 4,18 A 9.9,9.9 0 1 1 18,18</Geometry>
+    <Geometry x:Key="PartProject">M 20,11 V 5 Q 20,3 18,3 H 4 Q 2,3 2,5 V 14 Q 2,16 4,16 H 9 M 13,14 H 20 V 19 H 13 Z</Geometry>
+    <Geometry x:Key="PartCaptions">M 4,4 H 18 Q 20,4 20,6 V 16 Q 20,18 18,18 H 4 Q 2,18 2,16 V 6 Q 2,4 4,4 Z M 6,10 H 10 M 13,10 H 16 M 6,14 H 13</Geometry>
+
+    <!-- The ring lies outside the control, so it never collides with the content. -->
+    <Style x:Key="PartFocus" TargetType="Border">
+        <Setter Property="BorderBrush" Value="{DynamicResource Accent}" />
+        <Setter Property="BorderThickness" Value="2" />
+        <Setter Property="IsHitTestVisible" Value="False" />
+        <Setter Property="Visibility" Value="Collapsed" />
+        <Style.Triggers>
+            <MultiDataTrigger>
+                <MultiDataTrigger.Conditions>
+                    <Condition Binding="{Binding IsKeyboardFocusWithin, RelativeSource={RelativeSource TemplatedParent}}" Value="True" />
+                    <Condition Binding="{Binding Keyboard, Source={x:Static local:FocusCue.Current}}" Value="True" />
+                </MultiDataTrigger.Conditions>
+                <Setter Property="Visibility" Value="Visible" />
+            </MultiDataTrigger>
+        </Style.Triggers>
+    </Style>
+    <Style x:Key="PartShade" TargetType="Border">
+        <Setter Property="Background" Value="{DynamicResource ListHover}" />
+        <Setter Property="IsHitTestVisible" Value="False" />
+        <Setter Property="Opacity" Value="0" />
+        <Style.Triggers>
+            <DataTrigger Binding="{Binding IsMouseOver, RelativeSource={RelativeSource TemplatedParent}}" Value="True">
+                <Setter Property="Opacity" Value="1" />
+            </DataTrigger>
+            <DataTrigger Binding="{Binding IsPressed, RelativeSource={RelativeSource TemplatedParent}}" Value="True">
+                <Setter Property="Background" Value="{DynamicResource Hover}" />
+            </DataTrigger>
+        </Style.Triggers>
+    </Style>
+
+    <Style x:Key="PartButton" TargetType="Button">
+        <Setter Property="Foreground" Value="{DynamicResource Text}" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+        <Setter Property="VerticalContentAlignment" Value="Center" />
+        <Setter Property="FontSize" Value="13" />
+    </Style>
+
+    <Style x:Key="PartRow" TargetType="Button" BasedOn="{StaticResource PartButton}">
+        <Setter Property="MinHeight" Value="44" />
+        <Setter Property="Padding" Value="8,4" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Grid Background="Transparent">
+                        <Border Style="{StaticResource PartShade}" CornerRadius="12" />
+                        <ContentPresenter Margin="{TemplateBinding Padding}" VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
+                                          HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" />
+                        <Border Style="{StaticResource PartFocus}" CornerRadius="12" />
+                    </Grid>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style x:Key="PartTile" TargetType="Button" BasedOn="{StaticResource PartButton}">
+        <Setter Property="Background" Value="{DynamicResource ControlTile}" />
+        <Setter Property="Padding" Value="12,6,10,6" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Border x:Name="Tile" Background="{TemplateBinding Background}" CornerRadius="16" BorderBrush="{DynamicResource Outline}">
+                        <Grid>
+                            <Border Style="{StaticResource PartShade}" CornerRadius="16" />
+                            <ContentPresenter Margin="{TemplateBinding Padding}" VerticalAlignment="Center" />
+                            <Border Style="{StaticResource PartFocus}" CornerRadius="16" />
+                        </Grid>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <DataTrigger Binding="{Binding Path=(SystemParameters.HighContrast)}" Value="True">
+                            <Setter TargetName="Tile" Property="BorderThickness" Value="1" />
+                        </DataTrigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style x:Key="PartRound" TargetType="Button" BasedOn="{StaticResource PartButton}">
+        <Setter Property="Background" Value="{DynamicResource Raised}" />
+        <Setter Property="Width" Value="32" />
+        <Setter Property="Height" Value="32" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Grid x:Name="Body">
+                        <Border x:Name="Disc" Background="{TemplateBinding Background}" CornerRadius="22" BorderBrush="{DynamicResource Outline}" />
+                        <Border Style="{StaticResource PartShade}" CornerRadius="22" />
+                        <local:ActionGlyph HorizontalAlignment="Center" VerticalAlignment="Center" Hovered="{TemplateBinding IsMouseOver}"
+                                           Pressed="{TemplateBinding IsPressed}" MotionMode="{DynamicResource InterfaceMotion}" />
+                        <Border Style="{StaticResource PartFocus}" CornerRadius="25" Margin="-3" />
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter TargetName="Body" Property="Opacity" Value=".55" />
+                        </Trigger>
+                        <DataTrigger Binding="{Binding Path=(SystemParameters.HighContrast)}" Value="True">
+                            <Setter TargetName="Disc" Property="BorderThickness" Value="1" />
+                        </DataTrigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- Tag carries the visible label. The chevron marks it as a way to a page, not as a switch. -->
+    <Style x:Key="PartShortcut" TargetType="Button" BasedOn="{StaticResource PartButton}">
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <StackPanel Background="Transparent">
+                        <Grid Width="44" Height="44">
+                            <Border x:Name="Disc" Background="{DynamicResource ControlTile}" CornerRadius="22" BorderBrush="{DynamicResource Outline}" />
+                            <Border Style="{StaticResource PartShade}" CornerRadius="22" />
+                            <local:ActionGlyph HorizontalAlignment="Center" VerticalAlignment="Center" Hovered="{TemplateBinding IsMouseOver}"
+                                               Pressed="{TemplateBinding IsPressed}" MotionMode="{DynamicResource InterfaceMotion}" />
+                            <Border Style="{StaticResource PartFocus}" CornerRadius="25" Margin="-3" />
+                        </Grid>
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,6,0,0">
+                            <TextBlock Text="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}" FontSize="11.5" TextWrapping="NoWrap" />
+                            <Path Data="{StaticResource PartBack}" Width="4" Height="7" Stretch="Uniform" Margin="4,1,0,0" StrokeThickness="1.3"
+                                  Stroke="{DynamicResource Muted}" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
+                                  RenderTransformOrigin=".5,.5">
+                                <Path.RenderTransform><ScaleTransform ScaleX="-1" /></Path.RenderTransform>
+                            </Path>
+                        </StackPanel>
+                    </StackPanel>
+                    <ControlTemplate.Triggers>
+                        <DataTrigger Binding="{Binding Path=(SystemParameters.HighContrast)}" Value="True">
+                            <Setter TargetName="Disc" Property="BorderThickness" Value="1" />
+                        </DataTrigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style x:Key="PartPill" TargetType="Button" BasedOn="{StaticResource PartButton}">
+        <Setter Property="Background" Value="{DynamicResource Raised}" />
+        <Setter Property="FontSize" Value="12" />
+        <Setter Property="Height" Value="32" />
+        <Setter Property="Padding" Value="14,0" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Grid>
+                        <Border x:Name="Body" Background="{TemplateBinding Background}" CornerRadius="16" BorderBrush="{DynamicResource Outline}" />
+                        <Border Style="{StaticResource PartShade}" CornerRadius="16" />
+                        <ContentPresenter Margin="{TemplateBinding Padding}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        <Border Style="{StaticResource PartFocus}" CornerRadius="16" />
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <DataTrigger Binding="{Binding Path=(SystemParameters.HighContrast)}" Value="True">
+                            <Setter TargetName="Body" Property="BorderThickness" Value="1" />
+                        </DataTrigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- The filled part always covers the symbol at the left end. The invisible track starts behind
+         the symbol, so the pointer, the grip and the end of the fill stay on the same position. -->
+    <Style x:Key="PartCapsule" TargetType="Slider">
+        <Setter Property="Minimum" Value="0" />
+        <Setter Property="Maximum" Value="100" />
+        <Setter Property="SmallChange" Value="1" />
+        <Setter Property="LargeChange" Value="5" />
+        <Setter Property="IsMoveToPointEnabled" Value="True" />
+        <Setter Property="IsSnapToTickEnabled" Value="False" />
+        <Setter Property="Height" Value="40" />
+        <Setter Property="Foreground" Value="{DynamicResource Accent}" />
+        <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Slider">
+                    <Grid x:Name="Lane" Background="Transparent">
+                        <Border x:Name="Base" Background="{DynamicResource Raised}" CornerRadius="20" BorderBrush="{DynamicResource Outline}" />
+                        <Border Background="{TemplateBinding Foreground}" CornerRadius="20" HorizontalAlignment="Left">
+                            <Border.Width>
+                                <MultiBinding Converter="{x:Static local:CapsuleFill.Instance}">
+                                    <Binding ElementName="Lane" Path="ActualWidth" />
+                                    <Binding RelativeSource="{RelativeSource TemplatedParent}" Path="Value" />
+                                    <Binding RelativeSource="{RelativeSource TemplatedParent}" Path="Minimum" />
+                                    <Binding RelativeSource="{RelativeSource TemplatedParent}" Path="Maximum" />
+                                </MultiBinding>
+                            </Border.Width>
+                        </Border>
+                        <Track x:Name="PART_Track" Margin="44,0,0,0">
+                            <Track.DecreaseRepeatButton>
+                                <RepeatButton Command="Slider.DecreaseLarge" Focusable="False">
+                                    <RepeatButton.Template><ControlTemplate TargetType="RepeatButton"><Border Background="Transparent" /></ControlTemplate></RepeatButton.Template>
+                                </RepeatButton>
+                            </Track.DecreaseRepeatButton>
+                            <Track.Thumb>
+                                <Thumb Width="16">
+                                    <Thumb.Template>
+                                        <ControlTemplate TargetType="Thumb">
+                                            <Grid Background="Transparent">
+                                                <Border x:Name="Grip" Width="3" Height="14" CornerRadius="1.5" Background="{DynamicResource Overlay}" Opacity=".42" />
+                                            </Grid>
+                                            <ControlTemplate.Triggers>
+                                                <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Grip" Property="Opacity" Value=".8" /></Trigger>
+                                                <Trigger Property="IsDragging" Value="True"><Setter TargetName="Grip" Property="Opacity" Value="1" /></Trigger>
+                                            </ControlTemplate.Triggers>
+                                        </ControlTemplate>
+                                    </Thumb.Template>
+                                </Thumb>
+                            </Track.Thumb>
+                            <Track.IncreaseRepeatButton>
+                                <RepeatButton Command="Slider.IncreaseLarge" Focusable="False">
+                                    <RepeatButton.Template><ControlTemplate TargetType="RepeatButton"><Border Background="Transparent" /></ControlTemplate></RepeatButton.Template>
+                                </RepeatButton>
+                            </Track.IncreaseRepeatButton>
+                        </Track>
+                        <Border Style="{StaticResource PartFocus}" CornerRadius="23" Margin="-3" />
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <DataTrigger Binding="{Binding Path=(SystemParameters.HighContrast)}" Value="True">
+                            <Setter TargetName="Base" Property="BorderThickness" Value="1" />
+                        </DataTrigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style x:Key="PartScrollBar" TargetType="ScrollBar">
+        <Setter Property="Width" Value="12" />
+        <Setter Property="MinWidth" Value="0" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ScrollBar">
+                    <Track x:Name="PART_Track" IsDirectionReversed="True" Margin="0,2">
+                        <Track.DecreaseRepeatButton>
+                            <RepeatButton Command="ScrollBar.PageUpCommand" Focusable="False">
+                                <RepeatButton.Template><ControlTemplate TargetType="RepeatButton"><Border Background="Transparent" /></ControlTemplate></RepeatButton.Template>
+                            </RepeatButton>
+                        </Track.DecreaseRepeatButton>
+                        <Track.Thumb>
+                            <Thumb>
+                                <Thumb.Template>
+                                    <ControlTemplate TargetType="Thumb">
+                                        <Grid Background="Transparent">
+                                            <Border x:Name="Grip" Width="4" CornerRadius="2" Background="{DynamicResource Muted}" Opacity=".45" />
+                                        </Grid>
+                                        <ControlTemplate.Triggers>
+                                            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Grip" Property="Opacity" Value=".85" /></Trigger>
+                                            <Trigger Property="IsDragging" Value="True"><Setter TargetName="Grip" Property="Opacity" Value="1" /></Trigger>
+                                        </ControlTemplate.Triggers>
+                                    </ControlTemplate>
+                                </Thumb.Template>
+                            </Thumb>
+                        </Track.Thumb>
+                        <Track.IncreaseRepeatButton>
+                            <RepeatButton Command="ScrollBar.PageDownCommand" Focusable="False">
+                                <RepeatButton.Template><ControlTemplate TargetType="RepeatButton"><Border Background="Transparent" /></ControlTemplate></RepeatButton.Template>
+                            </RepeatButton>
+                        </Track.IncreaseRepeatButton>
+                    </Track>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- The bar floats in the panel margin, so rows keep their width when a list starts to scroll. -->
+    <Style x:Key="PartScroll" TargetType="ScrollViewer">
+        <Setter Property="VerticalScrollBarVisibility" Value="Auto" />
+        <Setter Property="HorizontalScrollBarVisibility" Value="Disabled" />
+        <Setter Property="PanningMode" Value="VerticalOnly" />
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ScrollViewer">
+                    <Grid>
+                        <ScrollContentPresenter x:Name="PART_ScrollContentPresenter" />
+                        <ScrollBar x:Name="PART_VerticalScrollBar" Style="{StaticResource PartScrollBar}" HorizontalAlignment="Right" Cursor="Arrow"
+                                   Maximum="{TemplateBinding ScrollableHeight}" ViewportSize="{TemplateBinding ViewportHeight}"
+                                   Value="{Binding VerticalOffset, Mode=OneWay, RelativeSource={RelativeSource TemplatedParent}}"
+                                   Visibility="{TemplateBinding ComputedVerticalScrollBarVisibility}" />
+                    </Grid>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+</ResourceDictionary>
