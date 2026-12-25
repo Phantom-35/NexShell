@@ -1,6 +1,6 @@
 # Designsystem
 
-0.16.0 verwendet eine titanfarbene Desktop-Bühne, feste Werkzeugnavigation und klar markierte Untermenüs. Kobalt kennzeichnet Auswahl, Fokus und primäre Aktionen in den Einstellungen. Hellmodus und Windows-Kontrastdesigns bestimmen die Fläche und Lesbarkeit. Die Desktop-Vorschau folgt den gewählten NexShell-Materialien. [Windows-Einstellungen](SETTINGS_REDESIGN.md#visuelles-system)
+Die Einstellungen verwenden eine Seitenleiste auf Systemmaterial, ruhige Zeilengruppen und einen gezeichneten Miniatur-Desktop. Der Windows-Akzent kennzeichnet Auswahl, Schalter und primäre Aktionen. Hellmodus und Windows-Kontrastdesigns bestimmen die Fläche und Lesbarkeit. Die Desktop-Vorschau folgt den gewählten NexShell-Materialien. [Windows-Einstellungen](SETTINGS_REDESIGN.md#visuelles-system)
 
 0.15.0 verwendet eine horizontale Settings-Navigation mit fester Suche und einer gemeinsamen Desktop-Vorschau. Die aktuelle Rubrik hat eine Unterstreichung. Flache Seitenaktionen führen direkt zu den häufigen Zielen. Die Darstellungsparameter definieren Presets und bestehende Profile. [Designentscheidungen](PRODUCT_ACCEPTANCE_0.15.0.md#settings-center)
 

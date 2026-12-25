@@ -10,29 +10,33 @@ public partial class SettingsWindow
     private void BuildStartPins()
     {
         var card = Card(Host(StartPinsHost), "Start-Pins", "NexShell Start und das Smart Dock speichern ihre Pins separat.");
-        var list = new ListBox { DisplayMemberPath = nameof(Pin.Name), MaxHeight = 175, Margin = new Thickness(0, 4, 0, 6) };
-        list.SetResourceReference(ItemsControl.ItemContainerStyleProperty, "RailItem");
-        list.SetResourceReference(BackgroundProperty, "SettingsCanvas");
-        list.SetResourceReference(BorderBrushProperty, "SettingsLine");
+        var empty = new TextBlock { Text = Ui.Text("Noch keine Apps an Start angeheftet."), Margin = new Thickness(14, 13, 14, 13) };
+        empty.SetResourceReference(ForegroundProperty, "Muted");
+        card.Children.Add(empty);
+        var list = new ListBox();
+        list.SetResourceReference(StyleProperty, "SettingsList");
         AutomationProperties.SetName(list, Ui.Text("An Start angeheftete Apps"));
         card.Children.Add(list);
         var app = ChoiceBox("App für Start auswählen");
-        SettingRow(card, "App für Start auswählen", app);
-        var actions = new WrapPanel();
-        card.Children.Add(actions);
-        var add = ActionButton(actions, "An Start anheften", () =>
-        {
-            if (app.SelectedItem is Choice<string> item && CanAdd(item.Value))
-                Submit(_value with { StartPins = [.. _value.StartPins, item.Value] });
-        });
-        var up = ActionButton(actions, "Nach oben", () => Move(-1));
-        var down = ActionButton(actions, "Nach unten", () => Move(1));
-        var remove = ActionButton(actions, "Von Start lösen", () =>
+        var tools = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(14, 6, 14, 6) };
+        card.Children.Add(tools);
+        var up = Tool("Nach oben", "IconChevron", () => Move(-1), flip: true);
+        var down = Tool("Nach unten", "IconChevron", () => Move(1));
+        var remove = Tool("Von Start lösen", "IconDelete", () =>
         {
             if (list.SelectedItem is Pin selection)
                 Submit(_value with { StartPins = _value.StartPins.Where(key => !StringComparer.OrdinalIgnoreCase.Equals(key, selection.Path)).ToArray() });
         });
-        foreach (var button in actions.Children.OfType<Button>()) button.Margin = new Thickness(0, 6, 8, 1);
+        var pick = new StackPanel { Orientation = Orientation.Horizontal };
+        pick.Children.Add(app);
+        SettingRow(card, "App hinzufügen", pick);
+        var add = Pill("An Start anheften", () =>
+        {
+            if (app.SelectedItem is Choice<string> item && CanAdd(item.Value))
+                Submit(_value with { StartPins = [.. _value.StartPins, item.Value] });
+        });
+        add.Margin = new Thickness(8, 0, 0, 0);
+        pick.Children.Add(add);
         app.SelectionChanged += (_, _) => UpdateButtons();
         list.SelectionChanged += (_, _) => UpdateButtons();
 
@@ -63,8 +67,22 @@ public partial class SettingsWindow
         bool CanAdd(string key) => _value.StartPins.Length < AppSettings.MaxPins &&
             !_value.StartPins.Contains(key, StringComparer.OrdinalIgnoreCase);
 
+        Button Tool(string title, string glyph, Action run, bool flip = false)
+        {
+            var icon = InterfaceIcon.Create(glyph, 13);
+            if (flip) icon.LayoutTransform = new System.Windows.Media.RotateTransform(180);
+            var button = new Button { Content = icon, ToolTip = Ui.Text(title) };
+            button.SetResourceReference(StyleProperty, "SettingsIconButton");
+            AutomationProperties.SetName(button, Ui.Text(title));
+            button.Click += (_, _) => run();
+            tools.Children.Add(button);
+            return button;
+        }
+
         void UpdateButtons()
         {
+            empty.Visibility = list.Items.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+            list.Visibility = tools.Visibility = list.Items.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
             add.IsEnabled = app.SelectedItem is Choice<string> item && CanAdd(item.Value);
             int index = list.SelectedIndex;
             up.IsEnabled = index > 0;

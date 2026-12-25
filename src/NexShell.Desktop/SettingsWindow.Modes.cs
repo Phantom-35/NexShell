@@ -12,22 +12,26 @@ public partial class SettingsWindow
 
     private void BuildModes(Panel root)
     {
-        var card = Card(root, "Arbeitsprofile", "Fokus und Gaming nutzen ausgewählte Apps, Aufgaben und Medienaktionen.");
+        var card = Card(root, null, "Fokus und Gaming nutzen ausgewählte Apps, Aufgaben und Medienaktionen.");
         var chooser = ChoiceBox("Arbeitsprofile");
         ModeProfile? displayed = null;
-        SettingRow(card, "Arbeitsprofile", chooser);
-        var profileSummary = FieldLabel(card, "");
-        profileSummary.TextWrapping = TextWrapping.Wrap;
-        var profileApps = new StackPanel();
+        var summary = SettingRow(card, "Arbeitsprofil", chooser);
+        var profileApps = new SettingsRows();
         card.Children.Add(profileApps);
-        var start = ActionButton(card, "Profil starten", () =>
+        ActionButton(card, "Profil anlegen", () =>
         {
-            if (chooser.SelectedItem is Choice<Guid> selected) ActivateMode?.Invoke(selected.Value);
+            if (_value.Modes.Length >= 12) return;
+            var profile = new ModeProfile { Id = Guid.NewGuid(), Name = Ui.Text("Eigenes Profil"), Kind = ModeKind.Focus };
+            Submit(_value with { Modes = [.. _value.Modes, profile] });
+            chooser.SelectedItem = ((IEnumerable<Choice<Guid>>)chooser.ItemsSource).FirstOrDefault(item => item.Value == profile.Id);
         });
-        start.SetResourceReference(StyleProperty, "SettingsHeroAction");
         var stop = ActionButton(card, "Aktives Arbeitsprofil beenden", () => StopMode?.Invoke());
         stop.IsEnabled = _runningMode is not null;
         _stopModeButton = stop;
+        ActionButton(card, "Profil starten", () =>
+        {
+            if (chooser.SelectedItem is Choice<Guid> selected) ActivateMode?.Invoke(selected.Value);
+        }, "SettingsPrimary");
         var details = Disclosure(card, "Profil bearbeiten");
         var name = Input(Ui.Text("Profilname"));
         name.MaxLength = 48;
@@ -42,11 +46,13 @@ public partial class SettingsWindow
         task.SelectedValuePath = "Value";
         SettingRow(details, "Aktuelle Aufgabe", task);
         var app = ChoiceBox("Apps beim Profilstart öffnen");
-        SettingRow(details, "Apps beim Profilstart öffnen", app);
-        var apps = new StackPanel();
-        details.Children.Add(apps);
         var chosen = new List<string>();
-        ActionButton(details, "App hinzufügen", () =>
+        var pickApp = new StackPanel { Orientation = Orientation.Horizontal };
+        pickApp.Children.Add(app);
+        SettingRow(details, "Apps beim Profilstart öffnen", pickApp);
+        var apps = new SettingsRows();
+        details.Children.Add(apps);
+        var addApp = Pill("App hinzufügen", () =>
         {
             if (app.SelectedItem is Choice<string> picked && chosen.Count < 8 &&
                 !chosen.Contains(picked.Value, StringComparer.OrdinalIgnoreCase))
@@ -55,27 +61,22 @@ public partial class SettingsWindow
                 RenderApps();
             }
         });
+        addApp.Margin = new Thickness(8, 0, 0, 0);
+        pickApp.Children.Add(addApp);
         var media = Disclosure(details, "Spotify-Aktionen");
         var resume = new CheckBox { Content = Ui.Text("Vorhandene Spotify-Wiedergabe starten oder fortsetzen") };
         media.Children.Add(resume);
         var playlist = Input(Ui.Text("Spotify-Playlist-Link"));
         playlist.MaxLength = 250;
         SettingRow(media, "Spotify-Playlist-Link", playlist);
-        var feedback = FieldLabel(details, "");
-        feedback.TextWrapping = TextWrapping.Wrap;
-        ActionButton(details, "Profil speichern", Save);
+        var feedback = Note(details, "");
+        System.Windows.Automation.AutomationProperties.SetLiveSetting(feedback, System.Windows.Automation.AutomationLiveSetting.Polite);
         var remove = ActionButton(details, "Eigenes Profil entfernen", () =>
         {
             if (chooser.SelectedItem is Choice<Guid> selected && Custom(selected.Value))
                 Submit(_value with { Modes = _value.Modes.Where(item => item.Id != selected.Value).ToArray() });
-        });
-        ActionButton(card, "Profil anlegen", () =>
-        {
-            if (_value.Modes.Length >= 12) return;
-            var profile = new ModeProfile { Id = Guid.NewGuid(), Name = Ui.Text("Eigenes Profil"), Kind = ModeKind.Focus };
-            Submit(_value with { Modes = [.. _value.Modes, profile] });
-            chooser.SelectedItem = ((IEnumerable<Choice<Guid>>)chooser.ItemsSource).FirstOrDefault(item => item.Value == profile.Id);
-        });
+        }, "SettingsDestructive");
+        ActionButton(details, "Profil speichern", Save, "SettingsPrimary");
 
         InstalledApp[]? appCatalog = null;
         QuickTask[]? taskCatalog = null;
@@ -124,7 +125,7 @@ public partial class SettingsWindow
                 _value.Modes.FirstOrDefault(item => item.Id == selected.Value) is not { } profile ||
                 ReferenceEquals(displayed, profile)) return;
             displayed = profile;
-            profileSummary.Text = string.Join(" · ", new[] {
+            summary.Hint = string.Join(" · ", new[] {
                 Ui.Text(profile.Kind == ModeKind.Gaming ? "Gaming" : "Fokus"),
                 profile.Quiet ? Ui.Text("NexShell-Routinehinweise reduziert") : null,
                 profile.Timer ? Ui.Text("Fokus-Timer") : null,
@@ -154,8 +155,12 @@ public partial class SettingsWindow
             foreach (string key in chosen)
             {
                 var label = _catalog?.FirstOrDefault(item => item.Key == key)?.Name ?? DockModel.Label(key);
-                var button = LinkButton(Ui.Format("{0} entfernen", label), AppRow(key, label + " ×"), () => { chosen.Remove(key); RenderApps(); });
-                apps.Children.Add(button);
+                var row = AppRow(key, label);
+                var drop = Pill("Entfernen", () => { chosen.Remove(key); RenderApps(); });
+                System.Windows.Automation.AutomationProperties.SetName(drop, Ui.Format("{0} entfernen", label));
+                DockPanel.SetDock(drop, Dock.Right);
+                row.Children.Insert(0, drop);
+                apps.Children.Add(row);
             }
         }
 

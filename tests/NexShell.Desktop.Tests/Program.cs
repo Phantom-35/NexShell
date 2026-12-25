@@ -57,6 +57,7 @@ internal static class Program
             Source = new Uri("pack://application:,,,/NexShell;component/Atmosphere.xaml")
         });
         Ui.Apply(application.Resources, UiLanguage.German);
+        new Theme(application.Resources).Apply(new() { Theme = AppearanceMode.Dark }, systemDark: true, "#2B7DE0");
         var window = new SettingsWindow(preview: true);
         try
         {
@@ -95,25 +96,88 @@ internal static class Program
             {
                 System.IO.Directory.CreateDirectory(screenshots);
                 window.Show();
-                navigation.SelectedIndex = 0;
-                Capture("overview-dark");
-                navigation.SelectedIndex = 1;
-                Capture("island-dark");
-                navigation.SelectedIndex = 3;
-                Capture("displays-dark");
-                Route("App für Start auswählen", "App für Start auswählen", 2, "DockApps");
-                Capture("dock-apps-dark");
-                Route("clipboard history", "Zwischenablageverlauf aktivieren", 7, "PrivacyClipboard");
-                Capture("privacy-dark");
+                window.UpdateLayout();
+                // Everything the settings search can reach, for comparison between two builds.
+                var targets = typeof(SettingsWindow).GetMethod("SearchTargets", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!;
+                var pages = (FrameworkElement[])typeof(SettingsWindow).GetMethod("SettingsPages", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!.Invoke(window, null)!;
+                System.IO.File.WriteAllLines(System.IO.Path.Combine(screenshots, "search-targets.txt"), pages.Skip(1).SelectMany(page =>
+                    ((System.Collections.IEnumerable)targets.Invoke(window, [page, ""])!).Cast<object>().Select(target =>
+                        $"{page.Name}\t{target.GetType().GetProperty("Label")!.GetValue(target)}\t{target.GetType().GetProperty("Context")!.GetValue(target)}\t{((FrameworkElement)target.GetType().GetProperty("Element")!.GetValue(target)!).GetType().Name}")));
+                string[] names = ["overview", "island", "dock", "displays", "design", "modes", "modules", "privacy", "system"];
+                CaptureAll("dark", Enumerable.Range(0, names.Length));
+                foreach (var expander in pages.SelectMany(page => Controls(page).OfType<Expander>())) expander.IsExpanded = true;
+                CaptureAll("dark-expanded", Enumerable.Range(1, names.Length - 1));
+                foreach (var expander in pages.SelectMany(page => Controls(page).OfType<Expander>())) expander.IsExpanded = false;
                 Route("FPS source", "FPS-Datenquelle", 5, "ModesGaming");
                 Capture("search-target-dark");
-                settings = settings with { Theme = AppearanceMode.Light, Customization = settings.Customization with { TextPercent = 130 } };
-                new Theme(application.Resources).Apply(settings, systemDark: false, "#CFD9EC");
-                Load();
+                search.Text = "dock";
+                Capture("search-results-dark");
+                search.Text = "";
+                Repaint(settings with { Theme = AppearanceMode.Light });
+                CaptureAll("light", Enumerable.Range(0, names.Length));
                 window.Width = window.MinWidth;
-                window.Height = 720;
-                navigation.SelectedIndex = 0;
-                Capture("overview-light-compact");
+                window.Height = window.MinHeight;
+                Repaint(settings with { Customization = settings.Customization with { TextPercent = 130, Language = UiLanguage.English } });
+                CaptureAll("compact-130-english", Enumerable.Range(0, names.Length));
+                window.ClearValue(FrameworkElement.WidthProperty);
+                window.Width = 1120;
+                window.Height = 800;
+                Repaint(new AppSettings { WelcomeDismissed = true, Pins = settings.Pins, Theme = AppearanceMode.Dark });
+                CaptureScreen("screen-dark", 0);
+                Repaint(settings with { Theme = AppearanceMode.Light });
+                CaptureScreen("screen-light", 2);
+                window.AllowMaterial = false;
+                CaptureScreen("screen-light-opaque", 2);
+                Repaint(settings with { Theme = AppearanceMode.Dark });
+                CaptureScreen("screen-dark-opaque", 4);
+                window.AllowMaterial = true;
+
+                void Repaint(AppSettings value)
+                {
+                    settings = value;
+                    new Theme(application.Resources).Apply(settings, systemDark: settings.Theme == AppearanceMode.Dark, "#2B7DE0");
+                    Ui.Apply(application.Resources, settings.Customization.Language == UiLanguage.English ? UiLanguage.English : UiLanguage.German);
+                    Load();
+                }
+
+                // One picture per page and per tab, with the whole page length visible.
+                void CaptureAll(string variant, IEnumerable<int> indices)
+                {
+                    foreach (int index in indices)
+                    {
+                        navigation.SelectedIndex = index;
+                        var tabs = ((DependencyObject?)((ContentControl)window.FindName("SettingsPageHeader")).Content) is { } header
+                            ? Controls(header).OfType<ListBox>().SingleOrDefault() : null;
+                        for (int tab = 0; tab < (tabs?.Items.Count ?? 1); tab++)
+                        {
+                            if (tabs is not null) tabs.SelectedIndex = tab;
+                            Capture($"{variant}-{index}-{names[index]}" + (tabs is null ? "" : $"-{tab}"), full: variant != "compact-130-english");
+                        }
+                        if (tabs is not null) tabs.SelectedIndex = 0;
+                    }
+                }
+
+                // The sidebar material exists only in the desktop compositor, so this copies the screen.
+                void CaptureScreen(string name, int page)
+                {
+                    using var screen = new Mutex(false, "NexShell.QA.Screen");
+                    try { if (!screen.WaitOne(TimeSpan.FromSeconds(60))) { Console.Error.WriteLine($"Skipped {name}: the screen is in use."); return; } }
+                    catch (AbandonedMutexException) { }
+                    try
+                    {
+                        var behind = DesktopPreviewProbe.SettingsBackdrop(window);
+                        try
+                        {
+                            navigation.SelectedIndex = page;
+                            window.Topmost = true;
+                            window.Activate();
+                            Pump(700);
+                            DesktopPreviewProbe.SaveScreen(window, System.IO.Path.Combine(screenshots, $"{name}.png"));
+                        }
+                        finally { window.Topmost = false; behind.Close(); }
+                    }
+                    finally { screen.ReleaseMutex(); }
+                }
             }
 
             void Route(string query, string label, int index, string subsection)
@@ -126,17 +190,40 @@ internal static class Program
                     ((FrameworkElement)window.FindName(subsection)).Visibility == Visibility.Visible, $"Search for {query} did not open {subsection}.");
             }
 
-            void Capture(string name)
+            static void Pump(int milliseconds)
             {
-                window.Dispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
+                var frame = new DispatcherFrame();
+                var timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(milliseconds) };
+                timer.Tick += (_, _) => { timer.Stop(); frame.Continue = false; };
+                timer.Start();
+                Dispatcher.PushFrame(frame);
+            }
+
+            void Capture(string name, bool full = false)
+            {
+                Pump(20);
                 window.UpdateLayout();
+                double height = window.Height;
+                if (full)
+                {
+                    var scroll = (ScrollViewer)window.FindName("PageScroll");
+                    window.Height = Math.Max(height, window.ActualHeight + scroll.ScrollableHeight);
+                    window.UpdateLayout();
+                }
+                Pump(240);
                 var content = (FrameworkElement)window.Content;
                 var bitmap = new System.Windows.Media.Imaging.RenderTargetBitmap((int)content.ActualWidth, (int)content.ActualHeight, 96, 96, PixelFormats.Pbgra32);
+                // The render target cannot see the window material; its opaque fallback stands in for it.
+                var ground = new DrawingVisual();
+                using (var drawing = ground.RenderOpen())
+                    drawing.DrawRectangle((Brush)application.FindResource("SettingsRail"), null, new Rect(content.RenderSize));
+                bitmap.Render(ground);
                 bitmap.Render(content);
                 var encoder = new System.Windows.Media.Imaging.PngBitmapEncoder();
                 encoder.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(bitmap));
                 using var output = System.IO.File.Create(System.IO.Path.Combine(screenshots!, $"{name}.png"));
                 encoder.Save(output);
+                window.Height = height;
             }
 
             static string NameOf(DependencyObject element) => System.Windows.Automation.AutomationProperties.GetName(element);

@@ -1,5 +1,7 @@
 # Projektstatus
 
+**25. Dezember 2026 · Einstellungen im Liquid-Glass-Design, unveröffentlicht.** Seitenleiste auf Acrylic, einheitliche Zeilengruppen auf allen neun Seiten und eine Übersicht mit Miniatur-Desktop. Funktionen und Navigationsziele bleiben erhalten. [Entwurf und Prüfung](SETTINGS_REDESIGN.md#visuelles-system)
+
 **6. Dezember 2026 · 0.16.0 Beta 1 veröffentlicht.** Build aus `becba51` mit neun Hauptbereichen, festen Untermenüs, Direktsuche, Desktop-Bühne und getrennten Pin-Editoren. Windows-CI, 89 Kernprüfungen und drei WPF-Prüfgruppen bestanden. Das getrennte Upgrade von 0.15.0 öffnete die native App mit bytegenau erhaltenem Testprofil. Der veröffentlichte 0.15.0-Updater fand die Beta, akzeptierte ihre Signatur und verifizierte den vollständigen Download. Stable bleibt 0.10.5. [Release](https://github.com/Phantom-35/NexShell/releases/tag/0.16.0-beta.1) · [Entwurf und Nachweise](SETTINGS_REDESIGN.md)
 
 **5. Dezember 2026 · 0.15.0 Beta 1.** Neu sind die horizontale Settings-Navigation mit gemeinsamer Desktop-Vorschau, weniger Einstellungscontrols, mehrere Docks, getrennte Start-Pins, durchgängiges Scrollen und eine sichtbare pausierte Mediensitzung. Veröffentlicht aus `f7e6aae`. Release-Build und Windows-CI bestanden mit 89 Kernprüfungen und drei WPF-Prüfgruppen. Der echte 0.14.0-Code akzeptierte die öffentliche Beta-Signatur und lud das vollständige Paket. Stable bleibt 0.10.5. [Release](https://github.com/Phantom-35/NexShell/releases/tag/0.15.0-beta.1) · [Abnahmebericht](PRODUCT_ACCEPTANCE_0.15.0.md)

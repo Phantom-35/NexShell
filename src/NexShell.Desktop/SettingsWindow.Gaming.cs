@@ -11,7 +11,7 @@ public partial class SettingsWindow
     internal event Action? OpenGaming;
     private void BuildGaming(Panel root)
     {
-        var card = Card(root, "Gaming und Performance", "Passive Windows-Messwerte und ein kompakter Gaming-Modus in der Dynamic Island.");
+        var card = Card(root, null, "Passive Windows-Messwerte und ein kompakter Gaming-Modus in der Dynamic Island.");
         Switch("Performance-Monitoring aktivieren", p => p.Monitor, (p, value) => p with { Monitor = value });
         Switch("Gaming-Modus erlauben", p => p.Gaming, (p, value) => p with { Gaming = value });
         Pick(card, "Automatische Spielerkennung", Choices((GamingAuto.Off, "Aus"), (GamingAuto.Preferred, "Bevorzugte Anwendungen"), (GamingAuto.Fullscreen, "Vollbildanwendungen")),
@@ -19,9 +19,6 @@ public partial class SettingsWindow
         Pick(card, "Gaming bei Vollbild", Choices((GamingPlacement.FollowSettings, "Island-Vollbildregel verwenden"), (GamingPlacement.VisibleOnTarget, "Gaming-Island einblenden"),
             (GamingPlacement.PreferSecondDisplay, "Zweiten Monitor bevorzugen")), s => s.Gaming.Placement, (s, v) => s with { Gaming = s.Gaming with { Placement = v } });
         Switch("Performance-Warnungen", p => p.Warnings, (p, value) => p with { Warnings = value });
-        var open = ActionButton(card, "Performance öffnen", () => OpenGaming?.Invoke());
-        _readers.Add(s => open.IsEnabled = s.ShowNotch && (s.Gaming.Gaming || s.Gaming.Monitor));
-
         var compact = Disclosure(card, "Kompakte Messwerte (bis zu drei)");
         foreach (var (metric, label) in new (GamingMetric, string)[] { (GamingMetric.Fps,"FPS"), (GamingMetric.Gpu,"GPU"), (GamingMetric.Vram,"VRAM"),
             (GamingMetric.Cpu,"CPU"), (GamingMetric.Ram,"RAM"), (GamingMetric.Temperature,"Temperatur") })
@@ -35,7 +32,7 @@ public partial class SettingsWindow
             });
         }
         var profiles = Disclosure(card, "Bevorzugte Anwendungen");
-        var selected = new StackPanel();
+        var selected = new SettingsRows();
         profiles.Children.Add(selected);
         string? prior = null;
         _readers.Add(s =>
@@ -45,10 +42,13 @@ public partial class SettingsWindow
             if (signature == prior) return;
             prior = signature;
             selected.Children.Clear();
-            if (values.Length == 0) FieldLabel(selected, "In der Island die aktive Anwendung merken.");
+            if (values.Length == 0) Note(selected, "In der Island die aktive Anwendung merken.");
             foreach (var name in values)
-                ActionButton(selected, $"{name} ×", () => Submit(_value with { Gaming = _value.Gaming with
-                    { Preferred = _value.Gaming.Preferred.Where(item => item != name).ToArray() } }));
+            {
+                var row = SettingRow(selected, name, Pill("Entfernen", () => Submit(_value with { Gaming = _value.Gaming with
+                    { Preferred = _value.Gaming.Preferred.Where(item => item != name).ToArray() } }), "SettingsDestructive"));
+                System.Windows.Automation.AutomationProperties.SetName((Button)row.Content, Ui.Format("{0} entfernen", name));
+            }
         });
 
         var advanced = Disclosure(card, "Performance-Quellen und Verlauf");
@@ -58,16 +58,18 @@ public partial class SettingsWindow
             (s, v) => s with { Gaming = s.Gaming with { HistoryPoints = v } });
         Pick(advanced, "FPS-Datenquelle", Choices((FpsProvider.Automatic, "Automatisch"), (FpsProvider.PresentMon, "PresentMon"), (FpsProvider.Rtss, "RTSS")),
             s => s.Gaming.FpsSource, (s, v) => s with { Gaming = s.Gaming with { FpsSource = v } });
-        var helper = FieldLabel(advanced, "PresentMon 2.6.0 in den Einstellungen auswählen");
-        helper.TextWrapping = TextWrapping.Wrap;
-        _readers.Add(s => helper.Text = s.Gaming.CaptureTool is { } path ? Path.GetFileName(path) : Ui.Text("PresentMon 2.6.0 in den Einstellungen auswählen"));
-        ActionButton(advanced, "PresentMon auswählen", () =>
+        var choose = Pill("PresentMon auswählen", () =>
         {
             var picker = new OpenFileDialog { Filter = "PresentMon 2.6.0 (EXE)|*.exe", CheckFileExists = true };
             if (picker.ShowDialog(this) == true)
                 Submit(_value with { Gaming = _value.Gaming with { CaptureTool = picker.FileName } });
         });
-        ActionButton(advanced, "PresentMon deaktivieren", () => Submit(_value with { Gaming = _value.Gaming with { CaptureTool = null } }));
+        var tool = SettingRow(advanced, "PresentMon", choose);
+        _readers.Add(s => tool.Hint = s.Gaming.CaptureTool is { } path ? Path.GetFileName(path) : Ui.Text("Nicht ausgewählt"));
+        var release = ActionButton(advanced, "PresentMon deaktivieren", () => Submit(_value with { Gaming = _value.Gaming with { CaptureTool = null } }), "SettingsDestructive");
+        _readers.Add(s => release.IsEnabled = s.Gaming.CaptureTool is not null);
+        var open = ActionButton(card, "Performance öffnen", () => OpenGaming?.Invoke());
+        _readers.Add(s => open.IsEnabled = s.ShowNotch && (s.Gaming.Gaming || s.Gaming.Monitor));
         void Switch(string title, Func<GamingOptions, bool> read, Func<GamingOptions, bool, GamingOptions> change) =>
             Check(card, title, s => read(s.Gaming), (s, v) => s with { Gaming = change(s.Gaming, v) });
     }
