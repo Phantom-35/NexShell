@@ -121,6 +121,7 @@
                         <RowDefinition x:Name="HeaderRow" Height="46" />
                         <RowDefinition Height="*" /><RowDefinition Height="Auto" />
                     </Grid.RowDefinitions>
+                    <Border x:Name="MotionBody" Grid.RowSpan="3" IsHitTestVisible="False" Opacity="0" />
                     <Grid x:Name="AlbumImages" Grid.RowSpan="3" IsHitTestVisible="False" Visibility="Collapsed"
                           ClipToBounds="True" OpacityMask="{StaticResource CoverFade}">
                         <Border x:Name="OldCoverImage" RenderOptions.BitmapScalingMode="HighQuality" />

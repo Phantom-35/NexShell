@@ -23,6 +23,8 @@ Geometrische Brechung ist auf diesem Weg gesperrt. Windows lehnt einen Transform
 
 **Ausnahme Island.** Die Island bleibt kompakt: Titel 15 halbfett, Zeilen ungefähr 40, Innenabstand 16. Der Island-Kopf nennt das Modul, der Inhalt wiederholt den Namen nicht. Gemeinsame Bausteine: [IslandParts](../src/NexShell.Desktop/IslandParts.cs)
 
+**Material der Island.** Eigener, ruhigerer Glaskörper mit Licht von oben. Er lässt weniger Kontrast des Hintergrunds durch als das Dock, damit ein buntes Wallpaper die Fläche nicht fleckig macht. Während einer Formänderung ist der Körper kurz geschlossen. [Island](DYNAMIC_NOTCH.md)
+
 **Heller Modus.** Ebenen werden durch durchscheinendes Weiß heller. Schwarze Schleier wirken auf hellem Glas grau.
 
 Hell, Dunkel und Windows-Kontrast gelten überall. Farben kommen aus dynamischen Rollen.

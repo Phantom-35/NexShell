@@ -751,6 +751,7 @@ public partial class NotchWindow : OverlayWindow
             if (IsVisible)
                 Dispatcher.BeginInvoke(() => { if (IsVisible && version == _animationVersion) ModuleLayoutChanged?.Invoke(); });
         });
+        Settle(milliseconds);
         var rotate = (RotateTransform)Chevron.RenderTransform;
         if (rotate.IsFrozen)
         {
@@ -770,6 +771,22 @@ public partial class NotchWindow : OverlayWindow
             if (version == _animationVersion && !_view.Expanded)
                 Details.Visibility = Visibility.Collapsed;
         });
+    }
+
+    // The live glass belongs to another window and trails a moving shape by a few frames. The body closes
+    // for the journey and clears up again once both agree.
+    private void Settle(double milliseconds)
+    {
+        MotionBody.BeginAnimation(OpacityProperty, null);
+        if (milliseconds <= 0 || SystemParameters.HighContrast ||
+            _settings.Customization.Notch.EffectiveSurface.Material != SurfaceMaterial.Glass) return;
+        MotionBody.Background = GlassBody.Island.Solid(IslandPalette.IsLight(Surface));
+        var hold = new DoubleAnimationUsingKeyFrames { FillBehavior = FillBehavior.Stop };
+        hold.KeyFrames.Add(new LinearDoubleKeyFrame(1, TimeSpan.FromMilliseconds(40)));
+        hold.KeyFrames.Add(new LinearDoubleKeyFrame(1, TimeSpan.FromMilliseconds(milliseconds + 80)));
+        hold.KeyFrames.Add(new EasingDoubleKeyFrame(0, TimeSpan.FromMilliseconds(milliseconds + 80 + Theme.Motion(_settings, 220)),
+            new CubicEase { EasingMode = EasingMode.EaseOut }));
+        MotionBody.BeginAnimation(OpacityProperty, hold);
     }
 
     private (int Width, int BodyHeight) Viewport(int width)

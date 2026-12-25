@@ -8,6 +8,8 @@ Optionale Integrationen benötigen eigene Voraussetzungen. Webcam und Mikrofon s
 
 Das Raster im Smart Dock öffnet **NexShell Start**. Suche nach Namen, nutze die alphabetische Übersicht oder starte angeheftete Apps. Unter **Smart Dock → Apps & Start** kannst du Dock- und Start-Pins separat bearbeiten, personalisierte Vorschläge einschalten und ihre lokalen Nutzungsdaten löschen. Das Reglersymbol rechts öffnet die Schnellsteuerung. Unter **Dynamic Island → Ansicht** lässt sich das Material der Island auswählen. [Launcher](INTELLIGENT_LAUNCHER.md) · [Control Center](NATIVE_CONTROL_CENTER.md)
 
+Soll das Dock die Windows-Taskleiste ersetzen, schalte es unter **Einstellungen → Smart Dock → Windows-Taskleiste** ein. NexShell übernimmt dann bei jedem Start. Zurück geht es mit demselben Schalter, per Rechtsklick auf das Dock oder mit **Strg + Alt + Umschalt + F12**. [Dock als Windows-Taskleiste](TASKBAR.md)
+
 Über **Updates** in der Kopfzeile gelangst du zu **System → Updates**. Aktiviere **Vorabversionen einbeziehen**, wenn du Betas finden möchtest. In der regulären Installation lädt **Herunterladen und installieren** das von NexShell geprüfte Update, startet die Installation und öffnet NexShell danach erneut. Windows kann beim Setup eine Sicherheitsabfrage anzeigen. [Update-Verfahren](UPDATE_SYSTEM.md)
 
 Beende NexShell im Infobereich. Deinstalliere es unter **Windows-Einstellungen → Apps → Installierte Apps**. Einstellungen und lokale Moduldaten bleiben standardmäßig erhalten. Beim interaktiven Entfernen kannst du der Löschung der erkannten NexShell-Profildateien zustimmen. Persönliche Originaldateien und empfangene Dateien werden dabei nicht gelöscht.

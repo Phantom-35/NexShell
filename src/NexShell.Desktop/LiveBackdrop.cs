@@ -185,9 +185,10 @@ internal sealed class LiveBackdrop(Border surface, Window owner, Action<bool> ch
         SetActive(true);
     }
 
-    // WPF shows a layout pass later than the compositor shows its shape. Observed on Windows 26300 at 60 Hz:
-    // about two frames while growing, three while shrinking; it varies.
-    private const int GrowingLag = 2, ShrinkingLag = 3;
+    // WPF shows a layout pass about two or three frames later than the compositor shows its shape, and it varies.
+    // The glass therefore always takes the smaller side: a narrow edge without blur goes unnoticed, glass
+    // outside the body looks like a second window.
+    private const int GrowingLag = 4, ShrinkingLag = 2;
 
     private void Follow(object? sender, EventArgs e)
     {

@@ -54,6 +54,10 @@ internal sealed record GlassBody
         ]
     };
 
+    /// <summary>What the glass looks like on a calm background. Carries the shape while it moves.</summary>
+    public LinearGradientBrush Solid(bool light) =>
+        Fill(Theme.Mix(light ? Light : Dark, light ? Colors.Black : Colors.White, light ? .07 : .06), 255, light);
+
     /// <summary>Light from above: a bright upper edge that runs out along the sides.</summary>
     public LinearGradientBrush Edge(bool light) => new()
     {
