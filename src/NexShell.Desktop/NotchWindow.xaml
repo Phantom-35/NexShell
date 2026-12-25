@@ -4,7 +4,7 @@
     xmlns:local="clr-namespace:NexShell.Desktop"
     Title="NexShell Dynamic Notch" WindowStyle="None" ResizeMode="NoResize"
     ShowActivated="False" ShowInTaskbar="False" AllowsTransparency="True" Background="Transparent"
-    Topmost="True" FontFamily="{StaticResource InterfaceFont}">
+    Topmost="True" FontFamily="{StaticResource InterfaceFont}" FontWeight="Medium">
     <local:OverlayWindow.Resources>
         <SolidColorBrush x:Key="RecordingDot" Color="#E5484D"/>
         <LinearGradientBrush x:Key="CoverFade" StartPoint="0,0" EndPoint="1,1">

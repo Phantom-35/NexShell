@@ -90,6 +90,7 @@ using NexShell.Core;
     ("PresentMon rows isolate process, track swapchain, and reject malformed values", GamingTests.Rows),
     ("Frame averages and slowest percentile require sufficient samples", GamingTests.Frames),
     ("Bounded histories, benchmark summary, and warning hysteresis", GamingTests.Session),
+    ("Window buttons cover only a known strip and fit every display", CaptionTests.Run),
     ("Gaming alerts preserve higher-priority requests and file drops", GamingTests.Priority),
     ("Existing settings migration suppresses first-launch onboarding", BetaSettings),
     ("Official update metadata validates tags, source, channel, and release ordering", BetaReleases),

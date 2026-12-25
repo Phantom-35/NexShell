@@ -672,7 +672,7 @@ public partial class NotchWindow : OverlayWindow
         ((TextBlock)panel.Children[1]).Text = title;
         if (active) button.SetResourceReference(Control.ForegroundProperty, "Accent");
         else button.ClearValue(Control.ForegroundProperty);
-        ((TextBlock)panel.Children[1]).FontWeight = active ? FontWeights.SemiBold : FontWeights.Normal;
+        ((TextBlock)panel.Children[1]).FontWeight = active ? FontWeights.SemiBold : FontWeights.Medium;
         AutomationProperties.SetName(button, title);
         AutomationProperties.SetHelpText(button, help);
         button.ToolTip = help;

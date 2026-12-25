@@ -22,6 +22,10 @@ public sealed record AppSettings
     public TaskbarMode TaskbarIntegration { get; init; }
     /// <summary>The Dock takes over as soon as NexShell runs. The Windows taskbar returns when it ends.</summary>
     public bool ReplaceTaskbar { get; init; }
+    /// <summary>Three coloured buttons cover the Windows ones. Nothing in other programs is changed.</summary>
+    public bool WindowButtons { get; init; }
+    /// <summary>Process names whose windows keep the Windows buttons.</summary>
+    public string[] WindowButtonsExcluded { get; init; } = [];
     public bool LauncherLearning { get; init; }
     public bool NotchMedia { get; init; } = true;
     public bool NotchAutomaticMedia { get; init; } = true;
@@ -89,6 +93,7 @@ public sealed record AppSettings
         DockMonitorId = OverlayPlacement.NormalizeMonitor(DockMonitorId),
         ExtraDockMonitors = (ExtraDockMonitors ?? []).Where(id => id is { Length: > 0 and <= 4096 } &&
             !string.IsNullOrWhiteSpace(id)).Distinct(StringComparer.OrdinalIgnoreCase).Take(16).ToArray(),
+        WindowButtonsExcluded = CaptionModel.NormalizeExcluded(WindowButtonsExcluded),
         Customization = (Customization ?? new()).Normalize(),
         Privacy = (Privacy ?? new()).Normalize(),
         Gaming = (Gaming ?? new()).Normalize(),

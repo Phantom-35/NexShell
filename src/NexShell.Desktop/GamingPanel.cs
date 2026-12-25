@@ -87,7 +87,7 @@ internal sealed class GamingPanel : UserControl, IDisposable
     private static TextBlock Text(Panel? parent, string text, int size, bool strong)
     {
         var value = new TextBlock { Text = text, FontSize = size, Tag = size,
-            FontWeight = strong ? FontWeights.SemiBold : FontWeights.Normal, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 1, 0, 3) };
+            FontWeight = strong ? FontWeights.SemiBold : FontWeights.Medium, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 1, 0, 3) };
         if (!strong) value.SetResourceReference(TextBlock.ForegroundProperty, "Muted");
         parent?.Children.Add(value);
         return value;

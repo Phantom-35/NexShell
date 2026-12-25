@@ -339,6 +339,7 @@
                                    IsHitTestVisible="False" Foreground="{DynamicResource Muted}">
                             <TextBlock.Style>
                                 <Style TargetType="TextBlock">
+                                    <Setter Property="CacheMode" Value="{StaticResource SmoothText}"/>
                                     <Setter Property="Visibility" Value="Collapsed" />
                                     <Style.Triggers>
                                         <DataTrigger Binding="{Binding Text, ElementName=Query}" Value="">
@@ -396,7 +397,7 @@
                             </StackPanel>
                         </Grid>
                         <TextBlock x:Name="Letter" Visibility="Collapsed" Text="{Binding Name}" Style="{StaticResource StartHeading}"
-                                   FontWeight="Normal" VerticalAlignment="Center" />
+                                   FontWeight="Medium" VerticalAlignment="Center" />
                     </Grid>
                     <DataTemplate.Triggers>
                         <DataTrigger Binding="{Binding Best}" Value="True">

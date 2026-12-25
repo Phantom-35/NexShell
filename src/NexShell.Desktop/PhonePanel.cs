@@ -257,7 +257,7 @@ internal sealed class PhonePanel : UserControl, IDisposable
     private TextBlock Text(Panel parent, string value, int size, bool muted = false, bool strong = false)
     {
         var block = new TextBlock { Text = value, FontSize = size * _scale, Tag = size,
-            FontWeight = strong ? FontWeights.SemiBold : FontWeights.Normal, TextWrapping = TextWrapping.Wrap,
+            FontWeight = strong ? FontWeights.SemiBold : FontWeights.Medium, TextWrapping = TextWrapping.Wrap,
             Margin = parent is WrapPanel ? new Thickness(0, 0, 8, 0) : new Thickness(10, 3, 10, 3), VerticalAlignment = VerticalAlignment.Center };
         if (muted) block.SetResourceReference(TextBlock.ForegroundProperty, "Muted");
         parent.Children.Add(block);

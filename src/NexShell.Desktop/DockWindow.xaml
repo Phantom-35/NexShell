@@ -4,7 +4,7 @@
     xmlns:local="clr-namespace:NexShell.Desktop"
     Title="NexShell Smart Dock" WindowStyle="None" ResizeMode="NoResize"
     ShowActivated="False" ShowInTaskbar="False" AllowsTransparency="True" Background="Transparent"
-    Topmost="True" FontFamily="{StaticResource InterfaceFont}" RenderOptions.BitmapScalingMode="HighQuality">
+    Topmost="True" FontFamily="{StaticResource InterfaceFont}" FontWeight="Medium" RenderOptions.BitmapScalingMode="HighQuality">
     <local:PixelHost x:Name="Stage" Bottom="True">
         <StackPanel x:Name="DockFrame" UseLayoutRounding="True">
             <Border x:Name="InlinePanel" Visibility="Collapsed" HorizontalAlignment="Center"

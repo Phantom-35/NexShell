@@ -127,7 +127,11 @@
             </Setter.Value>
         </Setter>
     </Style>
+    <!-- WPF smooths letters in see-through windows only sideways, which leaves steps in every curve.
+         Drawn at twice the size and scaled down, they are smooth in both directions. -->
+    <BitmapCache x:Key="SmoothText" RenderAtScale="2"/>
     <Style TargetType="TextBlock">
+        <Setter Property="CacheMode" Value="{StaticResource SmoothText}"/>
         <Setter Property="Foreground" Value="{DynamicResource Text}" />
         <Setter Property="TextWrapping" Value="Wrap" />
     </Style>
