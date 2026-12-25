@@ -16,7 +16,7 @@ public sealed record WidgetOptions
 {
     private static readonly WidgetView[] DefaultOrder = [WidgetView.Weather, WidgetView.Calendar, WidgetView.WorldClock, WidgetView.Focus];
     public bool Enabled { get; init; } = true;
-    public bool Weather { get; init; }
+    public bool Weather { get; init; } = true;
     public bool Calendar { get; init; } = true;
     public bool WorldClock { get; init; } = true;
     public bool Focus { get; init; } = true;

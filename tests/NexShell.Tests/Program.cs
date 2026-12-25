@@ -78,9 +78,11 @@ using NexShell.Core;
     ("Focus restart restores remaining time and handles clock skew and phase changes", FocusRecovery),
     ("Focus completion and media share the Island without disrupting drag or hiding", WidgetNotch),
     ("Focus quiet mode hides routine notices while retaining urgent and pairing notices", QuietFocusNotices),
-    ("Phone setup defaults to disabled and stays outside design profiles", PhoneTests.Options),
+    ("Phone setup is ready by default and stays outside design profiles", PhoneTests.Options),
     ("Pairing approval, rejection, expiry, replay, permissions and revocation", PhoneTests.Pairing),
     ("Transfer names, no overwriting, staged data, stream bounds and cancellation", PhoneTests.Transfers),
+    ("Phone share reads the own Tailscale identity and leaves other shares alone", PhoneTests.Tunnel),
+    ("Phone share admits only the own account over HTTPS and still requires pairing", PhoneTests.Shared),
     ("Phone Windows commands have fixed actions and finite, bounded arguments", PhoneTests.Commands),
     ("Real Kestrel TLS handles paired upload, download, host/origin checks and disconnect", PhoneTests.Https),
     ("Gaming options normalize and only opt-in activates an application", GamingTests.Options),
@@ -113,8 +115,11 @@ static void IndependentDockSettings() => WithStore((folder, store) =>
     {
         StartPins = ["app:Notepad", "app:New", "app:notepad", @"..\invalid.exe"],
         ExtraDockMonitors = ["RIGHT", "right", ""],
-        ReserveReplacementDockSpace = false
+        ReserveReplacementDockSpace = false,
+        NotchBluetooth = false,
+        Phone = previous.Phone with { Trackpad = false }
     };
+    Equal(true, previous.NotchBluetooth && previous.Phone.Enabled && previous.Phone.Trackpad && previous.Privacy.Indicators);
     store.Save(changed.Normalize());
     var saved = store.Load().Value;
     Equal(true, saved.Pins.SequenceEqual(previous.Pins));
@@ -123,7 +128,7 @@ static void IndependentDockSettings() => WithStore((folder, store) =>
     Equal("LEFT", saved.DockMonitorId!);
     Equal("RIGHT", saved.NotchMonitorId!);
     Equal(false, saved.NotchAutomaticMedia);
-    Equal(false, saved.NotchBluetooth);
+    Equal(false, saved.NotchBluetooth || saved.Phone.Trackpad);
     Equal(false, saved.ReserveReplacementDockSpace);
     var monitor = new PixelRect(-1920, 0, 1920, 1080);
     Equal(true, TaskbarIntegration.CanReserveBottom(monitor, monitor, 0));
@@ -844,7 +849,7 @@ static void NotchSettingsMigration() => WithStore((folder, store) =>
         """);
     var previous = store.Load().Value;
     Equal(true, previous.NotchMedia);
-    Equal(false, previous.NotchBluetooth);
+    Equal(true, previous.NotchBluetooth);
     Equal(true, previous.DockAutoHide);
     Equal("app:Existing.App", previous.Pins.Single());
     store.Save(previous with { NotchNoticeSeconds = 95, NotchVolume = false, NotchOpenOnHover = true });
@@ -1228,7 +1233,8 @@ static void WidgetMigration() => WithStore((folder, store) =>
     var legacy = store.Load().Value;
     Equal(false, legacy.NotchOpenOnHover);
     Equal(27, legacy.Customization.Notch.Surface.Radius);
-    Equal(false, legacy.Widgets.Weather);
+    Equal(true, legacy.Widgets is { Weather: true, Location: null });
+    Equal(false, legacy.Privacy.Microphone || legacy.Privacy.Camera || legacy.Productivity.Clipboard);
     Equal("app:demo", legacy.Pins.Single());
     var options = new WidgetOptions { Weather = true, Location = new("Synthetic place", 20, 10),
         CalendarPath = @"C:\Test\calendar.ics", Zones = ["bad-zone", "Asia/Kathmandu", "Asia/Kathmandu", "Europe/Berlin"],

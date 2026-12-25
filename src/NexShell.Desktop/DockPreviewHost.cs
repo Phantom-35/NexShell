@@ -42,10 +42,10 @@ internal sealed class DockPreviewHost : IDisposable
     public static DockPreviewHost? Open(Window owner, Button anchor, FrameworkElement dock, Display display,
         IReadOnlyList<TrackedWindow> windows, DockIcons? icons, DockEntry entry, Action<TrackedWindow> activate, Action<TrackedWindow> close)
     {
-        var dpi = VisualTreeHelper.GetDpi(anchor);
+        double dpi = PresentationSource.FromVisual(anchor)?.CompositionTarget?.TransformToDevice.M11 ?? 1;
         var center = anchor.PointToScreen(new Point(anchor.ActualWidth / 2, 0));
         var top = dock.PointToScreen(new Point(0, 0));
-        var placement = DockPreviewPlacement.Fit(display.WorkArea, (int)center.X, (int)top.Y, dpi.DpiScaleX, windows.Count);
+        var placement = DockPreviewPlacement.Fit(display.WorkArea, (int)center.X, (int)top.Y, dpi, windows.Count);
         if (placement.Count == 0) return null;
 
         var preview = new DockPreviewHost(owner);

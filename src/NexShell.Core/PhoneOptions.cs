@@ -7,11 +7,11 @@ public enum PhonePermission { None = 0, Upload = 1, Download = 2, Media = 4, Tra
 
 public sealed record PhoneOptions
 {
-    public bool Enabled { get; init; }
+    public bool Enabled { get; init; } = true;
     public bool Files { get; init; } = true;
-    public bool Media { get; init; }
-    public bool Trackpad { get; init; }
-    public bool Slides { get; init; }
+    public bool Media { get; init; } = true;
+    public bool Trackpad { get; init; } = true;
+    public bool Slides { get; init; } = true;
     public string? Address { get; init; }
     public string? Host { get; init; }
     public string? Certificate { get; init; }

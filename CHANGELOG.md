@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.19.0 · Scharfes Dock, einfaches Phone Connect · Beta
+
+- Schrift, Linien und Symbole in Dock und Island liegen bei jeder Größe auf ganzen Bildpunkten. Bei 105 % wirkten sie vorher unscharf.
+- Fehler behoben: Die Glasschicht konnte vor ihren Inhalt rutschen. Dann war Text verwischt oder eine Fläche leer.
+- Rechte Dock-Seite neu: eine Fläche mit Windows-Symbolen für Infobereich, USB, Netzwerk, Lautstärke und Akku, daneben Uhr und Datum.
+- Cover mit Play/Pause im Dock, sobald etwas läuft. Mausrad oder Rechtsklick wechselt den Titel.
+- Phone Connect ohne Adresse, Port und Zertifikat: Tailscale auf PC und Handy, QR-Code scannen, Code vergleichen, fertig. [Phone Connect](docs/PHONE_CONNECT.md)
+- Fast alle Funktionen sind von Anfang an eingeschaltet. Ein vorhandenes Profil bekommt sie beim Update einmalig, spätere Änderungen bleiben. Mikrofon, Kamera und Zwischenablage behalten dort ihren Stand.
+- Der Infobereich versucht es ein zweites Mal, wenn Windows das erste Tastenkürzel verschluckt.
+
 ## 0.18.0 · Dock als Taskleiste und neue Island · Beta
 
 - Dynamic Island hochwertiger gestaltet: eigenes, ruhigeres Glas mit feiner Lichtkante, größere Uhr, großes Cover mit passendem Farbschein und klarere Modus-Kacheln.

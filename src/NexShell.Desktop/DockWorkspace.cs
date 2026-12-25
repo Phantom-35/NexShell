@@ -29,6 +29,17 @@ internal sealed class DockWorkspace(string profile, OutputAudio outputAudio, Act
     private readonly HashSet<nint> _attention = [];
     private Dictionary<nint, PixelRect> _places = [];
     public event Action? TaskbarRestoreRequested;
+    public event Action<MediaAction>? MediaRequested;
+    private MediaItem? _media;
+
+    // True when a button has to appear or disappear, so the caller lays the docks out again.
+    public bool SetMedia(MediaItem? media)
+    {
+        _media = media;
+        bool moved = false;
+        foreach (var dock in _docks.Values) moved |= dock.SetMedia(media);
+        return moved;
+    }
 
     internal void UpdateReplacement(bool active)
     {
@@ -303,6 +314,7 @@ internal sealed class DockWorkspace(string profile, OutputAudio outputAudio, Act
             if (_replacingTaskbar && _focusHidden) presentation = presentation with { DockAutoHide = true };
             dock.ReplacesTaskbar = _replacingTaskbar;
             dock.SetSystem(_systemStatus, _devices, _attention);
+            dock.SetMedia(_media);
             var own = separate ? DockModel.Project(_settings.Pins, Catalog,
                 DockModel.OnDisplay(_windows, _places, display.Bounds ?? display.WorkArea, areas, primaryDock), LocalProgram.Explorer) : entries;
             try
@@ -366,6 +378,7 @@ internal sealed class DockWorkspace(string profile, OutputAudio outputAudio, Act
         window.Report += message => ActionFailed(message, null);
         window.OpenDockSettings += openDockSettings;
         window.CloseWindow += CloseWindow;
+        window.MediaRequested += action => MediaRequested?.Invoke(action);
         window.RestoreTaskbar += () => TaskbarRestoreRequested?.Invoke();
         return window;
     }

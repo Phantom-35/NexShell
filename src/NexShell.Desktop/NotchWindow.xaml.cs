@@ -61,7 +61,7 @@ public partial class NotchWindow : OverlayWindow
 
     protected override void ObserveDismissPointer()
     {
-        int tolerance = (int)Math.Ceiling(3 * VisualTreeHelper.GetDpi(this).DpiScaleX);
+        int tolerance = (int)Math.Ceiling(3 * ScreenScale);
         if (!_return.Observe(NativeWindows.PointerPosition, Environment.TickCount64, tolerance)) return;
         HoverChanged?.Invoke(Surface.IsMouseOver);
     }
@@ -316,6 +316,7 @@ public partial class NotchWindow : OverlayWindow
         finally { _painting = false; }
 
         double ratio = settings.NotchScale / 100d;
+        ScaleContent(Stage, settings.NotchScale);
         Present(display, Envelope.Width * ratio, Envelope.Height * ratio, OverlayEdge.Top, layout.EdgeGap);
         _chrome.PresentBackdrop();
         WatchDismiss(view.Expanded && !view.FileDrag);

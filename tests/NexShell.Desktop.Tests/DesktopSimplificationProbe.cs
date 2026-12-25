@@ -45,7 +45,7 @@ internal static partial class DesktopPreviewProbe
             if (windows.Length != displays.Count) throw new InvalidOperationException("One real Dock per selected monitor is required.");
             var onTarget = windows.Single(window => NativeWindows.MonitorBounds(window.OverlayHandle) == (target.Bounds ?? target.WorkArea));
             var items = (StackPanel)onTarget.FindName("Items");
-            Button Action(string caption) => items.Children.OfType<Button>()
+            Button Action(string caption) => Descendants<Button>(items)
                 .Single(button => AutomationProperties.GetName(button) == caption);
             var controlCenter = Action(Ui.Text("System-Schnellzugriffe"));
             var start = Action("NexShell Start");
@@ -104,7 +104,7 @@ internal static partial class DesktopPreviewProbe
                 throw new InvalidOperationException("The recycled catalog header must return with its interactive pins.");
 
             var other = windows.FirstOrDefault(window => window != onTarget) ?? onTarget;
-            var panelAction = ((Panel)other.FindName("Items")).Children.OfType<Button>().Single(button =>
+            var panelAction = Descendants<Button>((Panel)other.FindName("Items")).Single(button =>
                 AutomationProperties.GetName(button) == Ui.Text("System-Schnellzugriffe"));
             panelAction.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
             var controlPanel = (ContentControl)other.FindName("InlineContent");

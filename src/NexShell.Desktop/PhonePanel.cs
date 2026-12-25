@@ -102,10 +102,11 @@ internal sealed class PhonePanel : UserControl, IDisposable
     private void Ready()
     {
         var group = Group(_body);
-        Text(group, Ui.Text("Öffne die lokale Seite per QR-Code und bestätige das Gerät hier. Die Verbindung erfordert vertrauenswürdiges HTTPS."), 12, muted: true);
+        Text(group, Ui.Text("Dateien schicken, Musik steuern und das Handy als Trackpad nutzen. QR-Code scannen, Code vergleichen, fertig."), 12, muted: true);
         var row = Actions(group);
         if (_work.Starting) Button(row, "Abbrechen", () => _work.Stop("Kopplung abgebrochen"));
         else if (_work.Status != "Bestätigung gesendet") Button(row, "QR-Code erzeugen", _work.StartPair);
+        if (_work.Help is { } help) Button(row, help.Label, _work.OpenHelp);
         if (_work.Running && _work.Status == "Bestätigung gesendet")
             Button(row, "Abbrechen", () => _work.Stop("Kopplung abgebrochen"));
     }
@@ -137,10 +138,26 @@ internal sealed class PhonePanel : UserControl, IDisposable
         Text(group, request.Name + " · " + Ui.Text(request.Browser), 13, muted: true);
         Text(group, request.Code.Insert(3, " "), 36, strong: true);
         Text(group, Ui.Text("Nur bestätigen, wenn dein Telefon denselben Code zeigt."), 12, muted: true);
+        // Confirming grants these rights at once, so they belong next to the button.
+        var rights = Rights.Where(item => item.Permission != PhonePermission.Slides && _work.Options.Available.HasFlag(item.Permission)).ToArray();
+        if (rights.Length > 0)
+        {
+            Caption(_body, "Das Handy darf danach");
+            var list = Group(_body);
+            foreach (var (_, label) in rights) Text(list, Ui.Text(label), 12);
+            group = list;
+        }
         var row = Actions(group);
         Button(row, "Gerät bestätigen", () => _work.Approve(request.Code));
         Button(row, "Ablehnen", _work.Reject);
     }
+
+    private static readonly (PhonePermission Permission, string Label)[] Rights =
+    [
+        (PhonePermission.Upload, "Dateien vom Telefon empfangen"), (PhonePermission.Download, "Dateien ans Telefon senden"),
+        (PhonePermission.Media, "Medienfernbedienung"), (PhonePermission.Trackpad, "Trackpad"),
+        (PhonePermission.Slides, "PowerPoint-Folien steuern")
+    ];
 
     private void ShowDevice(PhoneDevice device, PhoneTransfer[] items)
     {
@@ -151,12 +168,7 @@ internal sealed class PhonePanel : UserControl, IDisposable
         var rights = Group(_body);
         if (_work.Options.Available == PhonePermission.None)
             Text(rights, Ui.Text("Funktionsfreigaben im Settings Center aktivieren."), 12, muted: true);
-        foreach (var (permission, label) in new (PhonePermission, string)[]
-        {
-            (PhonePermission.Upload, "Dateien vom Telefon empfangen"), (PhonePermission.Download, "Dateien ans Telefon senden"),
-            (PhonePermission.Media, "Medienfernbedienung"), (PhonePermission.Trackpad, "Trackpad"),
-            (PhonePermission.Slides, "PowerPoint-Folien steuern")
-        })
+        foreach (var (permission, label) in Rights)
         {
             if (!_work.Options.Available.HasFlag(permission)) continue;
             var toggle = new CheckBox { Content = Ui.Text(label), IsChecked = device.Permissions.HasFlag(permission), Margin = new Thickness(10, 3, 10, 3) };

@@ -4,7 +4,7 @@
 
 ## Material
 
-Der Windows-Compositor bearbeitet den weichgezeichneten Live-Hintergrund mit einer Farbmatrix: kräftigere Farben, begrenzte Helligkeit. Dadurch bleibt Text ohne fast deckende Tönung lesbar. Fünf ineinanderliegende Formen heben Licht und Sättigung zum Rand hin an. NexShell erhält weiterhin keine Hintergrundpixel. [GlassEffect](../src/NexShell.Desktop/GlassEffect.cs) · [LiveBackdrop](../src/NexShell.Desktop/LiveBackdrop.cs)
+Der Windows-Compositor bearbeitet den weichgezeichneten Live-Hintergrund mit einer Farbmatrix: kräftigere Farben, begrenzte Helligkeit. Dadurch bleibt Text ohne fast deckende Tönung lesbar. Fünf ineinanderliegende Formen heben Licht und Sättigung zum Rand hin an. Das Glas liegt in einem eigenen Fenster direkt unter dem Inhalt. Beide Fenster halten diese Reihenfolge selbst ein. `PixelHost` legt Schrift und Linien bei jeder eingestellten Größe auf ganze Bildpunkte. NexShell erhält weiterhin keine Hintergrundpixel. [GlassEffect](../src/NexShell.Desktop/GlassEffect.cs) · [LiveBackdrop](../src/NexShell.Desktop/LiveBackdrop.cs)
 
 Geometrische Brechung ist auf diesem Weg gesperrt. Windows lehnt einen Transform-Effekt auf dem Hintergrundpinsel ab: „Backdrop brushes cannot be transformed.“ (lokal geprüft am 25. Dezember 2026, Build 26300). Neu bewerten, wenn Windows eine solche Funktion dokumentiert.
 

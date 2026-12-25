@@ -9,11 +9,11 @@ public enum GamingPlacement { FollowSettings, VisibleOnTarget, PreferSecondDispl
 
 public sealed record GamingOptions
 {
-    public bool Monitor { get; init; }
-    public bool Gaming { get; init; }
+    public bool Monitor { get; init; } = true;
+    public bool Gaming { get; init; } = true;
     public GamingAuto Auto { get; init; }
     public GamingPlacement Placement { get; init; }
-    public bool Warnings { get; init; }
+    public bool Warnings { get; init; } = true;
     public GamingMetric Compact { get; init; } = GamingMetric.Fps | GamingMetric.Gpu | GamingMetric.Vram;
     public string[] Preferred { get; init; } = [];
     public FpsProvider FpsSource { get; init; }

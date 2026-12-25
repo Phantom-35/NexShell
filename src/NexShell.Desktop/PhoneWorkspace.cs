@@ -24,6 +24,7 @@ internal sealed class PhoneWorkspace : IPhoneControls, IDisposable
     private CancellationTokenSource? _commands;
     private PhoneServer? _server;
     private PhoneLan? _network;
+    private PhoneTunnel? _tunnel;
     private Task _stopping = Task.CompletedTask;
     private long _sinceNetworkCheck;
     private bool _readingNetwork;
@@ -38,6 +39,8 @@ internal sealed class PhoneWorkspace : IPhoneControls, IDisposable
     public bool Starting => _startup is not null;
     public bool Running => _server is not null;
     public string? Status { get; private set; }
+    /// <summary>A page that solves what the status describes.</summary>
+    public (string Label, string Address)? Help { get; private set; }
     public PairOffer? Offer => _server?.Pairing.Offer;
     public PhoneRequest? Pending => _server?.Pairing.Pending;
     public PhoneDevice? Device => _server?.Pairing.Device;
@@ -79,18 +82,19 @@ internal sealed class PhoneWorkspace : IPhoneControls, IDisposable
             return;
         }
         var config = Options;
-        if (config.Address is not { } address || config.Host is not { } host || config.Certificate is not { } fingerprint)
-        { Feedback("Zuerst HTTPS und Netzwerk konfigurieren."); return; }
-
-        using var start = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        bool own = config is { Address: not null, Host: not null, Certificate: not null };
+        using var start = new CancellationTokenSource(TimeSpan.FromSeconds(own ? 10 : 20));
         _startup = start;
         Status = null;
+        Help = null;
         Changed?.Invoke();
         PhoneServer? candidate = null;
         X509Certificate2? certificate = null;
         try
         {
             if (!PhoneInput.SafeDesktop()) { Feedback("Nur am entsperrten lokalen Windows-Desktop verfügbar."); return; }
+            if (!own) { await Share(config, start); return; }
+            var (address, host, fingerprint) = (config.Address!, config.Host!, config.Certificate!);
             var network = await Task.Run(() => PhoneNetworks.Eligible().FirstOrDefault(n => n.Address.ToString() == address), start.Token);
             if (network is null) { Feedback("Kein passendes privates Windows-Netzwerk."); return; }
             if (IPAddress.TryParse(host, out var hostIp) && !hostIp.Equals(network.Address))
@@ -103,16 +107,7 @@ internal sealed class PhoneWorkspace : IPhoneControls, IDisposable
             }
             certificate = await Task.Run(() => Certificate(fingerprint), start.Token);
             if (certificate is null) { Feedback("Passendes Zertifikat mit privatem Schlüssel fehlt."); return; }
-            if (!_prepared)
-            {
-                await Task.Run(() =>
-                {
-                    Directory.CreateDirectory(_profile);
-                    PhoneTransfers.CleanInterrupted(_staging);
-                }, start.Token);
-                _prepared = true;
-            }
-            start.Token.ThrowIfCancellationRequested();
+            await Prepare(start.Token);
             Watch();
             _network = network;
             Interlocked.Exchange(ref _lanAllowed, 1);
@@ -121,17 +116,13 @@ internal sealed class PhoneWorkspace : IPhoneControls, IDisposable
             certificate = null; // Ownership passes to the server after construction.
             await candidate.Start(start.Token);
             start.Token.ThrowIfCancellationRequested();
-            _server = candidate;
+            Run(candidate);
             candidate = null;
-            _commands = new();
-            _sinceNetworkCheck = Environment.TickCount64;
-            _server.BeginPairing();
-            _pulse.Start();
         }
         catch (OperationCanceledException) { if (!start.IsCancellationRequested || ReferenceEquals(_startup, start)) Feedback("Kopplung abgebrochen oder Zeitlimit erreicht."); }
-        catch (Exception ex) when (ex is IOException or ArgumentException or InvalidOperationException or CryptographicException
+        catch (Exception ex) when (ex is IOException or ArgumentException or InvalidOperationException or CryptographicException or System.ComponentModel.Win32Exception
             or UnauthorizedAccessException or System.Net.Sockets.SocketException or System.Runtime.InteropServices.ExternalException)
-        { Feedback("HTTPS konnte nicht gestartet werden. Prüfe Zertifikat, Port und Netzwerk."); }
+        { Feedback(own ? "HTTPS konnte nicht gestartet werden. Prüfe Zertifikat, Port und Netzwerk." : "Die Verbindung konnte nicht gestartet werden. Versuche es noch einmal."); }
         finally
         {
             try
@@ -146,6 +137,81 @@ internal sealed class PhoneWorkspace : IPhoneControls, IDisposable
                 Changed?.Invoke();
             }
         }
+    }
+
+    private async Task Prepare(CancellationToken token)
+    {
+        if (!_prepared)
+        {
+            await Task.Run(() =>
+            {
+                Directory.CreateDirectory(_profile);
+                PhoneTransfers.CleanInterrupted(_staging);
+            }, token);
+            _prepared = true;
+        }
+        token.ThrowIfCancellationRequested();
+    }
+
+    private void Run(PhoneServer server)
+    {
+        _server = server;
+        _commands = new();
+        _sinceNetworkCheck = Environment.TickCount64;
+        server.BeginPairing();
+        _pulse.Start();
+    }
+
+    // Nothing to configure: the PC and the phone already know each other through the same Tailscale account.
+    private async Task Share(PhoneOptions config, CancellationTokenSource start)
+    {
+        var (identity, problem) = await Task.Run(() => PhoneTunnel.Read(start.Token), start.Token);
+        if (identity is null)
+        {
+            Help = problem switch
+            {
+                TunnelProblem.Missing => ("Tailscale laden", "https://tailscale.com/download"),
+                TunnelProblem.NoHttps => ("HTTPS einschalten", "https://login.tailscale.com/admin/dns"),
+                _ => null
+            };
+            Feedback(problem switch
+            {
+                TunnelProblem.Missing => "Einmalig nötig: Tailscale auf PC und Handy, mit demselben Konto.",
+                TunnelProblem.SignedOut => "Tailscale ist aus. Schalte es am PC ein und versuche es noch einmal.",
+                TunnelProblem.NoHttps => "Nur einmal nötig: Klicke auf der Tailscale-Seite ganz unten auf „Enable HTTPS“. Danach hier noch einmal versuchen.",
+                TunnelProblem.PortsTaken => "Tailscale gibt auf diesem PC schon andere Dienste frei.",
+                _ => "Tailscale antwortet gerade nicht. Versuche es noch einmal."
+            });
+            return;
+        }
+        await Prepare(start.Token);
+        Watch();
+        Interlocked.Exchange(ref _lanAllowed, 1);
+        PhoneServer? server = PhoneServer.Shared(identity.Host, identity.Port, identity.User, config, _staging, () => Volatile.Read(ref _lanAllowed) != 0, this);
+        PhoneTunnel? tunnel = null;
+        try
+        {
+            await server.Start(start.Token);
+            int port = server.LocalPort;
+            tunnel = await Task.Run(() => PhoneTunnel.Open(identity, port, start.Token), start.Token);
+            if (tunnel is null) { Feedback("Tailscale antwortet gerade nicht. Versuche es noch einmal."); return; }
+            start.Token.ThrowIfCancellationRequested();
+            _tunnel = tunnel;
+            Run(server);
+            (server, tunnel) = (null, null);
+        }
+        finally
+        {
+            tunnel?.Dispose();
+            if (server is not null) await server.DisposeAsync();
+        }
+    }
+
+    public void OpenHelp()
+    {
+        if (Help is not { } help) return;
+        try { using var page = Process.Start(new ProcessStartInfo(help.Address) { UseShellExecute = true }); }
+        catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException) { Feedback("Die Seite konnte nicht geöffnet werden."); }
     }
 
     private static X509Certificate2? Certificate(string fingerprint)
@@ -172,16 +238,29 @@ internal sealed class PhoneWorkspace : IPhoneControls, IDisposable
             return;
         }
         server.Transfers.Prune();
+        GrantChosen(server);
+        // The sender is the user's own device, confirmed on this PC. Files need no second question.
+        if (_tunnel is not null && !_saving && server.Transfers.Items.FirstOrDefault(item => item is
+                { Direction: TransferDirection.Incoming, State: TransferState.Review }) is { } arrived)
+        {
+            _saving = true;
+            try { await SaveFile(arrived.Id); }
+            finally { _saving = false; }
+            if (!ReferenceEquals(_server, server)) return;
+        }
         var pending = Pending?.Code;
         if (pending is not null && pending != _seenRequest) RequestArrived?.Invoke();
         _seenRequest = pending;
         Changed?.Invoke();
-        if (Environment.TickCount64 - _sinceNetworkCheck < 2000 || _readingNetwork || _network is not { } previous) return;
+        if (Environment.TickCount64 - _sinceNetworkCheck < 2000 || _readingNetwork) return;
+        var previous = _network;
+        var tunnel = _tunnel;
+        if (previous is null && tunnel is null) return;
         _readingNetwork = true;
         _sinceNetworkCheck = Environment.TickCount64;
         try
         {
-            var valid = await Task.Run(() => PhoneNetworks.Eligible().Any(n => n.Adapter == previous.Adapter
+            var valid = previous is null ? tunnel!.Alive : await Task.Run(() => PhoneNetworks.Eligible().Any(n => n.Adapter == previous.Adapter
                 && n.Address.Equals(previous.Address) && n.Prefix == previous.Prefix));
             if (ReferenceEquals(_server, server) && (!valid || !PhoneInput.SafeDesktop())) Stop("Netzwerk oder Windows-Sitzung gewechselt");
             else if (ReferenceEquals(_server, server) && Status == "Bestätigung gesendet" && Device is not null) { Status = null; Changed?.Invoke(); }
@@ -194,6 +273,18 @@ internal sealed class PhoneWorkspace : IPhoneControls, IDisposable
             else _idleSince = 0;
         }
         finally { _readingNetwork = false; }
+    }
+
+    private bool _saving;
+    private bool _granted;
+
+    // Confirming the device grants what the settings allow. Slides need a running show and stay a separate step.
+    private void GrantChosen(PhoneServer server)
+    {
+        if (Device is null) { _granted = false; return; }
+        if (_granted) return;
+        _granted = true;
+        server.Grant(Options.Available & ~PhonePermission.Slides);
     }
 
     private long _idleSince;
@@ -226,13 +317,21 @@ internal sealed class PhoneWorkspace : IPhoneControls, IDisposable
 
     public void CancelTransfer(Guid id) { _server?.Transfers.Cancel(id); Changed?.Invoke(); }
 
-    public async void Save(Guid id)
+    public async void Save(Guid id) => await SaveFile(id);
+
+    private async Task SaveFile(Guid id)
     {
         if (_server is not { } server || Device?.Permissions.HasFlag(PhonePermission.Upload) != true) return;
         string folder = Options.Folder ?? Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
         if (string.IsNullOrEmpty(folder)) { Feedback("Bitte einen lokalen Empfangsordner wählen."); return; }
         var path = await server.Transfers.Accept(id, folder);
-        if (path is null) { Feedback("Datei konnte nicht gespeichert werden."); return; }
+        if (path is null)
+        {
+            // Without this the same file would fail again on every pulse.
+            if (_tunnel is not null) server.Transfers.Cancel(id);
+            Feedback("Datei konnte nicht gespeichert werden.");
+            return;
+        }
         if (_productivity.Enabled(ProductivityModule.Shelf)) _productivity.AddFiles([path]);
         _lastFolder = folder;
         Feedback("Datei gespeichert");
@@ -262,6 +361,9 @@ internal sealed class PhoneWorkspace : IPhoneControls, IDisposable
         var server = _server;
         _server = null;
         _network = null;
+        _granted = false;
+        _tunnel?.Dispose();
+        _tunnel = null;
         if (server is not null)
         {
             server.Disconnect();
@@ -284,6 +386,7 @@ internal sealed class PhoneWorkspace : IPhoneControls, IDisposable
     {
         if (_watching) return;
         _watching = true;
+        // Tailscale keeps its addresses when the cable or WLAN changes.
         NetworkChange.NetworkAddressChanged += AddressChanged;
         NetworkChange.NetworkAvailabilityChanged += AvailabilityChanged;
         SystemEvents.SessionSwitch += SessionChanged;
@@ -300,8 +403,8 @@ internal sealed class PhoneWorkspace : IPhoneControls, IDisposable
         SystemEvents.PowerModeChanged -= PowerChanged;
     }
 
-    private void AddressChanged(object? sender, EventArgs e) => Invalidate();
-    private void AvailabilityChanged(object? sender, NetworkAvailabilityEventArgs e) => Invalidate();
+    private void AddressChanged(object? sender, EventArgs e) { if (Volatile.Read(ref _network) is not null) Invalidate(); }
+    private void AvailabilityChanged(object? sender, NetworkAvailabilityEventArgs e) { if (Volatile.Read(ref _network) is not null) Invalidate(); }
     private void SessionChanged(object sender, SessionSwitchEventArgs e) => Invalidate();
     private void PowerChanged(object sender, PowerModeChangedEventArgs e) { if (e.Mode is PowerModes.Suspend or PowerModes.Resume) Invalidate(); }
 

@@ -10,10 +10,10 @@ public sealed record ProductivitySettings
 {
     public bool Shelf { get; init; } = true;
     public bool ShelfDrop { get; init; } = true;
-    public bool KeepShelf { get; init; }
+    public bool KeepShelf { get; init; } = true;
     public bool ShelfPreviews { get; init; } = true;
     public int ShelfLimit { get; init; } = 24;
-    public bool Clipboard { get; init; }
+    public bool Clipboard { get; init; } = true;
     public bool ClipboardPaused { get; init; }
     public bool ClipboardActivity { get; init; }
     public bool KeepClipboard { get; init; }

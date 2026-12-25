@@ -109,6 +109,23 @@ public sealed class SettingsStore(string folder)
             if (settings is { Version: < 10 } previous && (previous.Shortcuts ?? []).All(item => item?.Action != ShortcutAction.Microphone))
                 settings = previous with { Shortcuts = [.. previous.Shortcuts ?? [], new(ShortcutAction.Microphone, ShortcutModifiers.Control | ShortcutModifiers.Alt, 'M')] };
             if (settings is { Version: < 11 }) settings = settings with { WelcomeDismissed = true };
+            // Version 14 turns the useful functions on once. Whoever turns one off afterwards keeps it off.
+            // Microphone, camera and clipboard stay as they were in an existing profile.
+            bool Chosen(string group, string name) => document.RootElement.TryGetProperty(group, out var part)
+                && part.ValueKind == JsonValueKind.Object && part.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.True;
+            if (settings is { Version: < 14 } quiet)
+                settings = quiet with
+                {
+                    NotchBrightness = true, NotchBluetooth = true,
+                    Phone = (quiet.Phone ?? new()) with { Enabled = true, Files = true, Media = true, Trackpad = true, Slides = true },
+                    Gaming = (quiet.Gaming ?? new()) with { Monitor = true, Gaming = true, Warnings = true },
+                    Privacy = (quiet.Privacy ?? new()) with
+                    {
+                        Indicators = true, Microphone = Chosen("privacy", "microphone"), Camera = Chosen("privacy", "camera")
+                    },
+                    Widgets = (quiet.Widgets ?? new()) with { Weather = true },
+                    Productivity = (quiet.Productivity ?? new()) with { KeepShelf = true, Clipboard = Chosen("productivity", "clipboard") }
+                };
             // Version 11 and older did not record whether false was a preference or a default.
             if (settings is { } previousDock && !document.RootElement.TryGetProperty("dockPreviews", out _) &&
                 (!document.RootElement.TryGetProperty("version", out var dockSchema) ||

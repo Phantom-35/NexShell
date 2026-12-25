@@ -12,7 +12,7 @@ internal static class PhoneTests
 {
     internal static void Options()
     {
-        Check(!new AppSettings().Phone.Enabled, "Phone Connect must start disabled.");
+        Check(new AppSettings().Phone is { Enabled: true, Address: null, Certificate: null }, "Phone Connect is ready without any setup.");
         var safe = new PhoneOptions { Enabled = true, Address = "192.168.27.40", Host = "phone.example.test",
             Certificate = new string('A', 40), Port = 10, LimitMiB = 500, SessionMinutes = 0 };
         var settings = (new AppSettings { Phone = safe }).Normalize();
@@ -115,6 +115,68 @@ internal static class PhoneTests
         Check(PhoneServer.HostAllowed(new HostString("PHONE.EXAMPLE.TEST", 56831), "phone.example.test", 56831), "Exact TLS host and port.");
         Check(!PhoneServer.HostAllowed(new HostString("other.example.test", 56831), "phone.example.test", 56831), "Different host rejected.");
     }
+
+    internal static void Tunnel()
+    {
+        string Status(string state, string domains, string user = "7") => $$$"""
+            {"BackendState":"{{{state}}}","CertDomains":{{{domains}}},"Self":{"DNSName":"pc.example.ts.net.","UserID":7},"User":{"{{{user}}}":{"LoginName":"qa@example.test"} } }
+            """;
+        Check(PhoneShare.Parse(Status("Running", "[\"pc.example.ts.net\"]")) == ("pc.example.ts.net", "qa@example.test", TunnelProblem.None), "Own host and account.");
+        Check(PhoneShare.Parse(Status("Stopped", "null")).Problem == TunnelProblem.SignedOut, "Stopped network.");
+        Check(PhoneShare.Parse(Status("Running", "null")).Problem == TunnelProblem.NoHttps, "HTTPS is off.");
+        Check(PhoneShare.Parse(Status("Running", "[\"other.example.ts.net\"]")).Problem == TunnelProblem.NoHttps, "Foreign certificate name.");
+        Check(PhoneShare.Parse(Status("Running", "[\"pc.example.ts.net\"]", "8")).Problem == TunnelProblem.SignedOut, "Unknown account.");
+        Check(PhoneShare.Parse("nonsense").Problem == TunnelProblem.Failed, "Unreadable answer.");
+        Check(PhoneShare.UsedPorts("""{"TCP":{"443":{}},"Foreground":{"a":{"TCP":{"8443":{}}}}}""").SetEquals([443, 8443]), "Existing shares stay untouched.");
+        Check(PhoneShare.UsedPorts("{}").Count == 0 && PhoneShare.UsedPorts("nonsense").Contains(443), "An unreadable configuration blocks every port.");
+        Check(PhoneServer.TailnetAddress(IPAddress.Parse("100.64.0.1")) && PhoneServer.TailnetAddress(IPAddress.Parse("fd7a:115c:a1e0::1"))
+            && !PhoneServer.TailnetAddress(IPAddress.Parse("100.63.0.1")) && !PhoneServer.TailnetAddress(IPAddress.Loopback), "Tailnet addresses only.");
+    }
+
+    internal static void Shared() => WithFolder(async folder =>
+    {
+        bool open = true;
+        await using var server = PhoneServer.Shared("pc.example.ts.net", 443, "qa@example.test", new PhoneOptions { LimitMiB = 8 },
+            Path.Combine(folder, "staging"), () => open, new TestControls());
+        await server.Start(default);
+        using var client = new HttpClient(new HttpClientHandler { UseProxy = false, UseCookies = false }) { Timeout = TimeSpan.FromSeconds(5) };
+        async Task<HttpResponseMessage> Ask(string path, Action<HttpRequestMessage>? change = null, string? body = null)
+        {
+            using var message = new HttpRequestMessage(body is null ? HttpMethod.Get : HttpMethod.Post, $"http://127.0.0.1:{server.LocalPort}{path}");
+            message.Headers.Host = "pc.example.ts.net";
+            message.Headers.Add("Tailscale-User-Login", "qa@example.test");
+            message.Headers.Add("X-Forwarded-Proto", "https");
+            message.Headers.Add("X-Forwarded-For", "100.100.1.2");
+            message.Headers.Add("X-NexShell", "1");
+            if (body is not null)
+            {
+                message.Headers.Add("Origin", "https://pc.example.ts.net");
+                message.Content = new StringContent(body, System.Text.Encoding.UTF8, "application/json");
+            }
+            change?.Invoke(message);
+            return await client.SendAsync(message);
+        }
+        async Task Refused(string reason, Action<HttpRequestMessage> change)
+        {
+            using var answer = await Ask("/", change);
+            Check(answer.StatusCode == HttpStatusCode.Forbidden, reason);
+        }
+        void Swap(HttpRequestMessage message, string name, string? value) { message.Headers.Remove(name); if (value is not null) message.Headers.Add(name, value); }
+        using (var page = await Ask("/")) Check(page.StatusCode == HttpStatusCode.OK, "The user's own device sees the page.");
+        await Refused("Another account.", m => Swap(m, "Tailscale-User-Login", "other@example.test"));
+        await Refused("No account.", m => Swap(m, "Tailscale-User-Login", null));
+        await Refused("Two accounts.", m => m.Headers.Add("Tailscale-User-Login", "other@example.test"));
+        await Refused("Unencrypted entry.", m => Swap(m, "X-Forwarded-Proto", null));
+        await Refused("Address outside the network.", m => Swap(m, "X-Forwarded-For", "192.168.1.4"));
+        await Refused("Public Funnel.", m => m.Headers.Add("Tailscale-Funnel-Request", "?1"));
+        await Refused("Foreign host name.", m => m.Headers.Host = "other.example.ts.net");
+        using (var state = await Ask("/api/state")) Check(state.StatusCode == HttpStatusCode.Unauthorized, "The account alone opens no session.");
+        var offer = server.BeginPairing()!;
+        using var pair = await Ask("/api/pair", body: $$"""{"token":"{{offer.Token}}","name":""}""");
+        Check(pair.StatusCode == HttpStatusCode.OK && server.Pairing.Pending is not null && server.Pairing.Device is null, "Pairing still waits for the PC.");
+        open = false;
+        await Refused("A closed share.", _ => { });
+    });
 
     internal static void Https() => WithFolder(async folder =>
     {

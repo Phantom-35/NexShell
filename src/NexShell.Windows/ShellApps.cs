@@ -89,8 +89,11 @@ public sealed class ShellApps : IDisposable
     {
         try
         {
-            if (DockModel.IsCatalogKey(key) && ReadShellIcon(key[DockModel.CatalogPrefix.Length..]) is { } icon)
+            if (DockModel.IsCatalogKey(key) && ReadShellIcon(@"shell:AppsFolder\" + key[DockModel.CatalogPrefix.Length..]) is { } icon)
                 return icon;
+            // The shell has large artwork; the classic associated icon stops at 32 pixels.
+            if (executable is not null && LocalProgram.IsAvailable(executable) && ReadShellIcon(executable) is { } large)
+                return large;
             using var png = executable is null ? null : LocalProgram.ReadIcon(executable);
             return png?.ToArray();
         }
@@ -159,14 +162,14 @@ public sealed class ShellApps : IDisposable
             Marshal.ReleaseComObject(value);
     }
 
-    private static byte[]? ReadShellIcon(string id)
+    private static byte[]? ReadShellIcon(string name)
     {
         Guid iid = typeof(IShellItemImageFactory).GUID;
-        if (SHCreateItemFromParsingName(@"shell:AppsFolder\" + id, 0, in iid, out var factory) < 0)
+        if (SHCreateItemFromParsingName(name, 0, in iid, out var factory) < 0)
             return null;
         try
         {
-            if (factory.GetImage(new ImageSize(48, 48), 0x5, out nint bitmap) < 0 || bitmap == 0)
+            if (factory.GetImage(new ImageSize(128, 128), 0x5, out nint bitmap) < 0 || bitmap == 0)
                 return null;
             try { return ShellIconBitmap.Encode(bitmap); }
             finally { DeleteObject(bitmap); }

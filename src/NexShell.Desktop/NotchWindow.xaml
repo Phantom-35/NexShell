@@ -4,7 +4,7 @@
     xmlns:local="clr-namespace:NexShell.Desktop"
     Title="NexShell Dynamic Notch" WindowStyle="None" ResizeMode="NoResize"
     ShowActivated="False" ShowInTaskbar="False" AllowsTransparency="True" Background="Transparent"
-    Topmost="True" FontFamily="{StaticResource InterfaceFont}" UseLayoutRounding="True">
+    Topmost="True" FontFamily="{StaticResource InterfaceFont}">
     <local:OverlayWindow.Resources>
         <SolidColorBrush x:Key="RecordingDot" Color="#E5484D"/>
         <LinearGradientBrush x:Key="CoverFade" StartPoint="0,0" EndPoint="1,1">
@@ -110,8 +110,8 @@
             </Setter>
         </Style>
     </local:OverlayWindow.Resources>
-    <Viewbox VerticalAlignment="Top" HorizontalAlignment="Center">
-        <Grid x:Name="Envelope" Width="444" Height="349">
+    <local:PixelHost x:Name="Stage">
+        <Grid x:Name="Envelope" UseLayoutRounding="True" Width="444" Height="349">
             <Border x:Name="Surface" Width="244" Height="48" HorizontalAlignment="Center" VerticalAlignment="Top"
                     CornerRadius="23" ClipToBounds="True" Background="{DynamicResource Overlay}"
                     BorderBrush="{DynamicResource Outline}" BorderThickness="1"
@@ -386,5 +386,5 @@
                 </Grid>
             </Border>
         </Grid>
-    </Viewbox>
+    </local:PixelHost>
 </local:OverlayWindow>
