@@ -4,6 +4,9 @@
 
 - Neues Live-Glas: Die Farben hinter Dock, Island und Panels bleiben sichtbar, der Rand trägt Licht. Text bleibt durch eine begrenzte Hintergrundhelligkeit lesbar.
 - NexShell Start mit runder Suche, App-Raster, gruppierten Empfehlungen und hervorgehobenem besten Treffer. Enter bei leerer Suche startet keine App mehr.
+- Schnellsteuerung mit runden Schaltern, sichtbarem Zustand, großem Lautstärkeregler und gruppierten Detailseiten.
+- Einstellungen mit durchscheinender Seitenleiste, einheitlichen Zeilen und neuer Desktop-Vorschau.
+- Die Helligkeitsabfrage bricht auf PCs ohne internen Bildschirm nicht mehr ab.
 - Island-Module mit gemeinsamem Aufbau, gruppierten Zeilen, Höhe nach Inhalt und einem einheitlichen Rückweg.
 - Schalter und Bildlaufleisten in allen Oberflächen angeglichen.
 

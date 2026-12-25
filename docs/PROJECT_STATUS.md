@@ -1,5 +1,7 @@
 # Projektstatus
 
+**25. Dezember 2026 · Liquid Glass, Branch `design/liquid-glass`, unveröffentlicht.** Neues Live-Glas, neu gestaltete Schnellsteuerung, Start, Einstellungen und Island-Module. Lokal auf Windows-Build 26300: Release-Build ohne Warnungen, 89 Kernprüfungen, drei WPF-Prüfgruppen sowie die Desktop-Prüfungen für Glas, Vereinfachung, Island-Rückweg, Fokus und Dock-Vorschau bestanden. Offen: Abnahme im installierten Build, Windows-Kontrast und Version für die nächste Beta. Installer und Update-Weg sind unverändert. [Vorgabe](LIQUID_GLASS_DESIGN.md)
+
 **25. Dezember 2026 · Einstellungen im Liquid-Glass-Design, unveröffentlicht.** Seitenleiste auf Acrylic, einheitliche Zeilengruppen auf allen neun Seiten und eine Übersicht mit Miniatur-Desktop. Funktionen und Navigationsziele bleiben erhalten. [Entwurf und Prüfung](SETTINGS_REDESIGN.md#visuelles-system)
 
 **6. Dezember 2026 · 0.16.0 Beta 1 veröffentlicht.** Build aus `becba51` mit neun Hauptbereichen, festen Untermenüs, Direktsuche, Desktop-Bühne und getrennten Pin-Editoren. Windows-CI, 89 Kernprüfungen und drei WPF-Prüfgruppen bestanden. Das getrennte Upgrade von 0.15.0 öffnete die native App mit bytegenau erhaltenem Testprofil. Der veröffentlichte 0.15.0-Updater fand die Beta, akzeptierte ihre Signatur und verifizierte den vollständigen Download. Stable bleibt 0.10.5. [Release](https://github.com/Phantom-35/NexShell/releases/tag/0.16.0-beta.1) · [Entwurf und Nachweise](SETTINGS_REDESIGN.md)
