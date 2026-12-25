@@ -96,7 +96,8 @@ internal sealed class DockWorkspace(string profile, OutputAudio outputAudio, Act
 
     private void UpdateTracking()
     {
-        bool apps = _settings.ShowDock && _display is not null || _library is not null;
+        bool apps = _settings.ShowDock && _display is not null || _library is not null ||
+            _settings.ShowNotch && _settings.Modes.Any(profile => profile.Configured);
         bool notch = _settings.ShowNotch && (_settings.NotchHideFullscreen || _settings.Gaming.Gaming || _settings.Gaming.Monitor) && _notchOnDisplay;
         bool required = !_disposed && (apps || notch);
         if (_tracker is not null && (!required || _tracksApps != apps))
@@ -407,6 +408,49 @@ internal sealed class DockWorkspace(string profile, OutputAudio outputAudio, Act
             window.Executable is { } path && StringComparer.OrdinalIgnoreCase.Equals(path, app?.Executable ?? key)))
             return (title, ModeActionResult.AlreadyOpen);
         return (title, await LaunchCore(key) ? ModeActionResult.Requested : ModeActionResult.Failed);
+    }
+
+    internal void EnsureCatalog()
+    {
+        if (!_loaded && !_loading && !_disposed) _ = LoadCatalog();
+    }
+
+    internal TrackedWindow? ActiveWindow => _windows.FirstOrDefault(window => window.Active);
+
+    internal string AppName(string key) =>
+        Catalog.FirstOrDefault(app => StringComparer.OrdinalIgnoreCase.Equals(app.Key, key))?.Name ?? DockModel.Label(key);
+
+    private bool Belongs(TrackedWindow window, string key) =>
+        window.AppId is { } id && StringComparer.OrdinalIgnoreCase.Equals(DockModel.CatalogKey(id), key) ||
+        window.Executable is { } path && StringComparer.OrdinalIgnoreCase.Equals(path,
+            Catalog.FirstOrDefault(app => StringComparer.OrdinalIgnoreCase.Equals(app.Key, key))?.Executable ?? key);
+
+    /// <summary>Minimizes other windows and returns exactly those, so ending the mode can bring them back.</summary>
+    internal TrackedWindow[] MinimizeExcept(IReadOnlyList<string> keep)
+    {
+        ReadWindows();
+        return _windows.Where(window => !window.Minimized && !keep.Any(key => Belongs(window, key)))
+            .Where(WindowTracker.Minimize).ToArray();
+    }
+
+    internal void RestoreMinimized(IReadOnlyList<TrackedWindow> windows)
+    {
+        // Back to front keeps the previous stacking order.
+        foreach (var window in windows.Reverse()) WindowTracker.RestoreMinimized(window);
+    }
+
+    internal void MinimizeProgram(string name)
+    {
+        ReadWindows();
+        foreach (var window in _windows.Where(window => name.Equals(window.Name, StringComparison.OrdinalIgnoreCase)))
+            WindowTracker.Minimize(window);
+    }
+
+    internal void CloseFromProfile(IReadOnlyList<string> keys)
+    {
+        if (keys.Count == 0) return;
+        ReadWindows();
+        foreach (var window in _windows.Where(window => keys.Any(key => Belongs(window, key)))) WindowTracker.RequestClose(window);
     }
 
     private async Task<bool> LaunchCore(string key)

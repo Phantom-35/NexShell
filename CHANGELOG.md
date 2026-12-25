@@ -2,6 +2,10 @@
 
 ## Unveröffentlicht · Liquid Glass
 
+- Dynamic Island neu aufgebaut: große Uhr, Datum, zwei Modus-Kacheln und ein Modulraster.
+- Modi mit echten Aktionen: Apps öffnen, Spotify-Playlist abspielen, Lautstärke, Fenster, Dock und Timer. Beim Beenden stellt NexShell den alten Zustand wieder her. [Modi](docs/MODES.md)
+- „Zocken“ kann auf Wunsch von selbst mit einem Spiel starten.
+- Neue Schrift Instrument Sans in allen Oberflächen.
 - Neues Live-Glas: Die Farben hinter Dock, Island und Panels bleiben sichtbar, der Rand trägt Licht. Text bleibt durch eine begrenzte Hintergrundhelligkeit lesbar.
 - NexShell Start mit runder Suche, App-Raster, gruppierten Empfehlungen und hervorgehobenem besten Treffer. Enter bei leerer Suche startet keine App mehr.
 - Schnellsteuerung mit runden Schaltern, sichtbarem Zustand, großem Lautstärkeregler und gruppierten Detailseiten.

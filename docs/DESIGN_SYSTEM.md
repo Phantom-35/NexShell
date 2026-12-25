@@ -80,7 +80,7 @@ WPF-Ressourcen teilen die Rollen zwischen Settings Center, Dynamic Notch und Sma
 | Rahmen | `#364542` | `#BCCBC3` |
 | Akzent Jade | `#80EDC6` | `#13604C` |
 
-- Segoe UI Variable mit Segoe UI als Fallback. Seitentitel nutzen standardmäßig 29 DIP, Abschnittstitel 16 DIP, Basistext 14 DIP und Sekundärtext 13 DIP. Die Einstellung zur Textgröße skaliert die Typografie des Settings Centers.
+- Instrument Sans, mit Segoe UI Variable und Segoe UI als Fallback (25. Dezember 2026). Gründe: eigener, ruhiger Charakter, gleich breite Ziffern für Uhr und Timer, freie Lizenz. Seitentitel nutzen standardmäßig 29 DIP, Abschnittstitel 16 DIP, Basistext 14 DIP und Sekundärtext 13 DIP. Die Einstellung zur Textgröße skaliert die Typografie des Settings Centers.
 - Symbolgröße, Innen- und Außenabstände bestimmen die Dock-Tastengröße und verfügbare Plätze. Einstellungen skalieren Notch und Dock getrennt zwischen 80 und 140 %. Bei engen Arbeitsbereichen skaliert WPF den Inhalt auf den verfügbaren Platz.
 - Windows, Hell, Dunkel und benutzerdefinierte Farben verwenden gemeinsame Farbrollen. Der Akzent folgt der Palette, der Windows-Akzentfarbe oder einem eigenen Hex-Wert. Pro Overlay sind Rahmen, Radius, Deckkraft und Schatten einstellbar. In Kontrastdesigns werden die Farbrollen aus Windows-Systemfarben abgeleitet und die Flächen sind deckend.
 

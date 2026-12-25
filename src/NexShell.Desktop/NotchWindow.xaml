@@ -12,12 +12,6 @@
             <GradientStop Color="#68000000" Offset=".44"/>
             <GradientStop Color="#00000000" Offset=".9"/>
         </LinearGradientBrush>
-        <Style x:Key="IslandMenuRow" TargetType="Button" BasedOn="{StaticResource TextAction}">
-            <Setter Property="Height" Value="36"/>
-            <Setter Property="MinHeight" Value="0"/>
-            <Setter Property="Padding" Value="8,0"/>
-            <Setter Property="HorizontalContentAlignment" Value="Left"/>
-        </Style>
         <Style x:Key="MediaTimeline" TargetType="Slider" BasedOn="{StaticResource {x:Type Slider}}">
             <Setter Property="Height" Value="22"/>
             <Setter Property="Template">
@@ -189,6 +183,8 @@
                             <TextBlock x:Name="PhoneBadge" Grid.Column="5" Margin="7,0,0,0" FontSize="11" FontWeight="SemiBold"
                                        Foreground="{DynamicResource Accent}" VerticalAlignment="Center" Visibility="Collapsed" />
                             <TextBlock x:Name="PrivacyBadge" Grid.Column="6" Margin="7,0,0,0" FontSize="11" VerticalAlignment="Center" Visibility="Collapsed" />
+                            <TextBlock x:Name="CompactDate" Grid.Column="7" FontSize="13" FontWeight="Medium" VerticalAlignment="Center"
+                                       Foreground="{DynamicResource Muted}" Margin="12,0,2,0" Visibility="Collapsed" />
                             <Path Grid.Column="7" x:Name="Chevron" Margin="11,0,0,0" Width="10" Height="7" Stretch="Fill"
                                   Data="{StaticResource IconChevron}" Stroke="{DynamicResource Muted}" StrokeThickness="1.4"
                                   RenderTransformOrigin="0.5,0.5" StrokeLineJoin="Round">
@@ -209,65 +205,44 @@
                             <Button x:Name="QuickClipboard" Style="{StaticResource IslandQuickAction}" Click="ProductivityClicked" Tag="Clipboard" />
                             <Button x:Name="MoreLink" Style="{StaticResource IslandQuickAction}" Click="MoreClicked" />
                         </UniformGrid>
-                        <UniformGrid x:Name="DetailLinks" Rows="1" VerticalAlignment="Center" Visibility="Collapsed">
-                            <Button x:Name="BackLink" Style="{StaticResource IslandQuickAction}" Click="BackClicked" />
-                            <Button x:Name="DetailMoreLink" Style="{StaticResource IslandQuickAction}" Click="MoreClicked" />
-                        </UniformGrid>
+                        <DockPanel x:Name="DetailLinks" VerticalAlignment="Center" Visibility="Collapsed" LastChildFill="False">
+                            <Button x:Name="BackLink" Style="{StaticResource TextAction}" Height="36" Padding="8,0" Click="BackClicked" />
+                            <Button x:Name="DetailMoreLink" DockPanel.Dock="Right" Style="{StaticResource TextAction}" Height="36" Padding="8,0" Click="MoreClicked" />
+                        </DockPanel>
                         <StackPanel x:Name="ModuleDirectory" Visibility="Collapsed">
-                            <UniformGrid x:Name="ModuleLinks" Columns="3" Margin="-4,4,-4,0">
-                                <StackPanel Margin="4,0">
-                                    <TextBlock Text="{DynamicResource Ui.Productivity}" Style="{StaticResource SecondaryText}" FontSize="12" FontWeight="SemiBold" Margin="12,0,4,6" />
-                                    <Border Style="{StaticResource GlassGroup}">
-                                        <StackPanel>
-                                            <Button x:Name="ShelfLink" Style="{StaticResource IslandMenuRow}" Content="IconFolder" Click="ProductivityClicked"
-                                                    AutomationProperties.Name="{DynamicResource Ui.FileShelf}" Tag="Shelf" />
-                                            <Button x:Name="ClipboardLink" Style="{StaticResource IslandMenuRow}" Content="IconClipboard" Click="ProductivityClicked"
-                                                    AutomationProperties.Name="{DynamicResource Ui.Clipboard}" Tag="Clipboard" />
-                                            <Button x:Name="NotesLink" Style="{StaticResource IslandMenuRow}" Content="IconNote" Click="ProductivityClicked"
-                                                    AutomationProperties.Name="{DynamicResource Ui.Notes}" Tag="Notes" />
-                                            <Button x:Name="TasksLink" Style="{StaticResource IslandMenuRow}" Content="IconTasks" Click="ProductivityClicked"
-                                                    AutomationProperties.Name="{DynamicResource Ui.Tasks}" Tag="Tasks" />
-                                        </StackPanel>
-                                    </Border>
-                                </StackPanel>
-                                <StackPanel Margin="4,0">
-                                    <TextBlock Text="{DynamicResource Ui.AdaptiveActivities}" Style="{StaticResource SecondaryText}" FontSize="12" FontWeight="SemiBold" Margin="12,0,4,6" />
-                                    <Border Style="{StaticResource GlassGroup}">
-                                        <StackPanel>
-                                            <Button x:Name="WidgetsLink" Style="{StaticResource IslandMenuRow}" Content="IconOverview" Click="WidgetsClicked"
-                                                    AutomationProperties.Name="Widgets" Tag="Overview" />
-                                            <Button x:Name="WeatherLink" Style="{StaticResource IslandMenuRow}" Content="IconAppearance" Click="WidgetsClicked"
-                                                    AutomationProperties.Name="Weather" Tag="Weather" />
-                                            <Button x:Name="CalendarLink" Style="{StaticResource IslandMenuRow}" Content="IconCalendar" Click="WidgetsClicked"
-                                                    AutomationProperties.Name="Calendar" Tag="Calendar" />
-                                            <Button x:Name="WorldClockLink" Style="{StaticResource IslandMenuRow}" Content="IconWorld" Click="WidgetsClicked"
-                                                    AutomationProperties.Name="World Clock" Tag="WorldClock" />
-                                            <Button x:Name="FocusLink" Style="{StaticResource IslandMenuRow}" Content="IconFocus" Click="WidgetsClicked"
-                                                    AutomationProperties.Name="Focus Timer" Tag="Focus" />
-                                            <Button x:Name="GamingLink" Style="{StaticResource IslandMenuRow}" Content="IconGame" Click="GamingClicked"
-                                                    AutomationProperties.Name="Performance" />
-                                        </StackPanel>
-                                    </Border>
-                                </StackPanel>
-                                <StackPanel Margin="4,0">
-                                    <TextBlock Text="{DynamicResource Ui.WidgetText89}" Style="{StaticResource SecondaryText}" FontSize="12" FontWeight="SemiBold" Margin="12,0,4,6" />
-                                    <Border Style="{StaticResource GlassGroup}">
-                                        <StackPanel>
-                                            <Button x:Name="PhoneLink" Style="{StaticResource IslandMenuRow}" Content="IconPhone" Click="PhoneClicked"
-                                                    AutomationProperties.Name="Phone Connect" />
-                                            <Button x:Name="PrivacyLink" Style="{StaticResource IslandMenuRow}" Content="IconShield" Click="PrivacyClicked"
-                                                    AutomationProperties.Name="Privacy" />
-                                            <Button x:Name="IslandSettingsLink" Style="{StaticResource IslandMenuRow}" Content="IconSettings" Click="SettingsClicked"
-                                                    AutomationProperties.Name="{DynamicResource Ui.Settings}" />
-                                        </StackPanel>
-                                    </Border>
-                                </StackPanel>
+                            <UniformGrid x:Name="ModuleLinks" Columns="4" Margin="-4,4,-4,0">
+                                <Button x:Name="NotesLink" Style="{StaticResource IslandTile}" Height="72" Margin="4" Padding="0" Content="IconNote" Click="ProductivityClicked"
+                                        AutomationProperties.Name="{DynamicResource Ui.Notes}" Tag="Notes" />
+                                <Button x:Name="TasksLink" Style="{StaticResource IslandTile}" Height="72" Margin="4" Padding="0" Content="IconTasks" Click="ProductivityClicked"
+                                        AutomationProperties.Name="{DynamicResource Ui.Tasks}" Tag="Tasks" />
+                                <Button x:Name="ClipboardLink" Style="{StaticResource IslandTile}" Height="72" Margin="4" Padding="0" Content="IconClipboard" Click="ProductivityClicked"
+                                        AutomationProperties.Name="{DynamicResource Ui.Clipboard}" Tag="Clipboard" />
+                                <Button x:Name="ShelfLink" Style="{StaticResource IslandTile}" Height="72" Margin="4" Padding="0" Content="IconFolder" Click="ProductivityClicked"
+                                        AutomationProperties.Name="{DynamicResource Ui.FileShelf}" Tag="Shelf" />
+                                <Button x:Name="CalendarLink" Style="{StaticResource IslandTile}" Height="72" Margin="4" Padding="0" Content="IconCalendar" Click="WidgetsClicked"
+                                        AutomationProperties.Name="Calendar" Tag="Calendar" />
+                                <Button x:Name="WeatherLink" Style="{StaticResource IslandTile}" Height="72" Margin="4" Padding="0" Content="IconAppearance" Click="WidgetsClicked"
+                                        AutomationProperties.Name="Weather" Tag="Weather" />
+                                <Button x:Name="WorldClockLink" Style="{StaticResource IslandTile}" Height="72" Margin="4" Padding="0" Content="IconWorld" Click="WidgetsClicked"
+                                        AutomationProperties.Name="World Clock" Tag="WorldClock" />
+                                <Button x:Name="FocusLink" Style="{StaticResource IslandTile}" Height="72" Margin="4" Padding="0" Content="IconFocus" Click="WidgetsClicked"
+                                        AutomationProperties.Name="Focus Timer" Tag="Focus" />
+                                <Button x:Name="WidgetsLink" Style="{StaticResource IslandTile}" Height="72" Margin="4" Padding="0" Content="IconOverview" Click="WidgetsClicked"
+                                        AutomationProperties.Name="Widgets" Tag="Overview" />
+                                <Button x:Name="GamingLink" Style="{StaticResource IslandTile}" Height="72" Margin="4" Padding="0" Content="IconPulse" Click="GamingClicked"
+                                        AutomationProperties.Name="Performance" />
+                                <Button x:Name="PhoneLink" Style="{StaticResource IslandTile}" Height="72" Margin="4" Padding="0" Content="IconPhone" Click="PhoneClicked"
+                                        AutomationProperties.Name="Phone Connect" />
+                                <Button x:Name="PrivacyLink" Style="{StaticResource IslandTile}" Height="72" Margin="4" Padding="0" Content="IconShield" Click="PrivacyClicked"
+                                        AutomationProperties.Name="Privacy" />
+                                <Button x:Name="IslandSettingsLink" Style="{StaticResource IslandTile}" Height="72" Margin="4" Padding="0" Content="IconSettings" Click="SettingsClicked"
+                                        AutomationProperties.Name="{DynamicResource Ui.Settings}" />
                             </UniformGrid>
                             <WrapPanel x:Name="ProfileLinks" Margin="0,6,0,0" />
-                            <UniformGrid Rows="1" Columns="2" Height="48">
-                                <Button x:Name="HomeLink" Style="{StaticResource IslandQuickAction}" Content="IconBack" Click="HomeClicked" />
-                                <Button x:Name="MenuClose" Style="{StaticResource IslandQuickAction}" Click="MoreClicked" />
-                            </UniformGrid>
+                            <DockPanel Height="48" LastChildFill="False">
+                                <Button x:Name="HomeLink" Style="{StaticResource TextAction}" Height="36" Padding="8,0" Click="HomeClicked" />
+                                <Button x:Name="MenuClose" DockPanel.Dock="Right" Style="{StaticResource TextAction}" Height="36" Padding="8,0" Click="MoreClicked" />
+                            </DockPanel>
                         </StackPanel>
                         </Grid>
                     </Border>
@@ -288,19 +263,18 @@
                         </Border>
                         <StackPanel x:Name="SourcesPanel" Visibility="Collapsed" />
                         <StackPanel x:Name="NotchContent">
-                        <Grid x:Name="ClockPanel" Height="86">
-                            <StackPanel VerticalAlignment="Center">
-                                <TextBlock x:Name="ExpandedTime" FontSize="36" FontWeight="SemiBold" Typography.NumeralAlignment="Tabular" />
-                                <TextBlock x:Name="DateText" Style="{StaticResource SecondaryText}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
-                            </StackPanel>
+                        <Grid x:Name="ClockPanel" Height="72">
+                            <TextBlock x:Name="ExpandedTime" FontSize="60" FontWeight="SemiBold" VerticalAlignment="Center" Margin="-3,-10,0,0"
+                                       Typography.NumeralAlignment="Tabular" />
                             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
-                                <Button x:Name="HomeWeather" Style="{StaticResource TextAction}" Click="WidgetsClicked" Tag="Weather" />
+                                <Button x:Name="HomeWeather" Style="{StaticResource TextAction}" Click="WidgetsClicked" Tag="Weather" FontSize="17" />
                                 <Button x:Name="HomeMedia" Style="{StaticResource DockIconButton}" Width="36" Height="36"
                                         Click="ActivityMediaClicked" AutomationProperties.Name="{DynamicResource Ui.Media}">
                                     <Path Style="{StaticResource InterfaceGlyph}" Data="{StaticResource IconMusic}" />
                                 </Button>
                             </StackPanel>
                         </Grid>
+                        <UniformGrid x:Name="ModeTiles" Columns="2" Margin="-4,4,-4,0" Visibility="Collapsed" />
                         <Border x:Name="HomeNext" Margin="0,8,0,0" Style="{StaticResource GlassGroup}">
                             <Button x:Name="HomeNextLink" Style="{StaticResource TextAction}" Padding="10,6" Click="HomeNextClicked" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
                                 <StackPanel>
