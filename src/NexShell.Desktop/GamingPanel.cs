@@ -10,7 +10,7 @@ namespace NexShell.Desktop;
 internal sealed class GamingPanel : UserControl, IDisposable
 {
     private readonly GamingWorkspace _work;
-    private readonly StackPanel _root = new() { Margin = new Thickness(18, 0, 18, 9) };
+    private readonly StackPanel _root = new() { Margin = IslandParts.Insets };
     private readonly TextBlock _title;
     private readonly TextBlock _capture;
     private readonly TextBlock _details;
@@ -28,67 +28,69 @@ internal sealed class GamingPanel : UserControl, IDisposable
     private string? _gpuSet;
     private bool _hardwareDetails;
     private int _textPercent = 100;
+    private int _width = 535;
+    private readonly Dictionary<Button, GamingMetric?> _metricButtons = [];
     public int PreferredHeight { get; private set; } = 323;
     public event Action? LayoutChanged;
 
     public GamingPanel(GamingWorkspace work, Action back)
     {
         _work = work;
-        var scroll = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Content = _root };
-        Content = scroll;
-        Loaded += (_, _) => { if (TryFindResource("IslandWidgetScrollBar") is Style style) scroll.Resources[typeof(System.Windows.Controls.Primitives.ScrollBar)] = style; };
-        var nav = Row();
-        Button(nav, "Zurück zu Medien", back);
-        _gaming = Button(nav, "Gaming umschalten", work.ToggleGaming);
-        _session = Button(nav, "Messung starten", work.ToggleSession);
-        _title = Text("Performance", 19, true);
-        _capture = Text("", 11, false);
-        _details = Text("", 16, true);
-        _graphTitle = Text("", 11, false);
+        Content = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Content = _root };
+        _title = IslandParts.Title("Performance");
+        _capture = Text(null, "", 12, false);
+        _capture.TextWrapping = TextWrapping.NoWrap;
+        _capture.TextTrimming = TextTrimming.CharacterEllipsis;
+        _capture.MaxWidth = 260;
+        _capture.Margin = new Thickness(0);
+        _title.Tag = 15;
+        _root.Children.Add(IslandParts.Header(_title, _capture));
+
+        var live = IslandParts.Group(_root);
+        var readings = new StackPanel { Margin = new Thickness(8, 4, 8, 2) };
+        live.Children.Add(readings);
+        _details = Text(readings, "", 16, true);
+        _graphTitle = Text(readings, "", 11, false);
         AutomationProperties.SetName(_plot, Ui.Text("Performance-Verlauf"));
-        _root.Children.Add(_plot);
-        var metrics = Row();
+        readings.Children.Add(_plot);
+        var metrics = new WrapPanel();
+        live.Children.Add(metrics);
         foreach (var (metric, label) in new (GamingMetric?, string)[]
         {
             (null,"Frametime"), (GamingMetric.Fps,"FPS"), (GamingMetric.Cpu,"CPU"), (GamingMetric.Gpu,"GPU"),
             (GamingMetric.Ram,"RAM"), (GamingMetric.Vram,"VRAM"), (GamingMetric.Temperature,"Temperatur")
         })
-            Button(metrics, label, () => { _metric = metric; Refresh(); });
-        _memory = Text("", 12, true);
-        _sensor = Text("", 11, false);
-        var actions = Row();
+            _metricButtons.Add(Button(metrics, label, () => { _metric = metric; Refresh(); }), metric);
+
+        var system = IslandParts.Group(_root, 10);
+        var values = new StackPanel { Margin = new Thickness(8, 4, 8, 2) };
+        system.Children.Add(values);
+        _memory = Text(values, "", 13, true);
+        _sensor = Text(values, "", 11, false);
+        _cpuDetails = Text(values, "", 11, false);
+        _adapterButtons = new WrapPanel();
+        system.Children.Add(_adapterButtons);
+
+        _summary = Text(_root, "", 11, false);
+        _summary.Margin = new Thickness(0, 8, 0, 0);
+        var actions = IslandParts.Actions(_root);
+        _gaming = Button(actions, "Gaming umschalten", work.ToggleGaming);
+        _session = Button(actions, "Messung starten", work.ToggleSession);
         _preferred = Button(actions, "Anwendung merken", work.TogglePreferred);
         Button(actions, "Hardware-Details", () => { _hardwareDetails = !_hardwareDetails; Refresh(); });
-        _cpuDetails = Text("", 11, false);
-        _adapterButtons = Row();
-        _summary = Text("", 11, false);
         PreviewKeyDown += (_, e) => { if (e.Key == Key.Escape) { e.Handled = true; back(); } };
         _work.Changed += Refresh;
         Refresh();
     }
 
-    private WrapPanel Row()
-    {
-        var row = new WrapPanel { Margin = new Thickness(0, 3, 0, 3) };
-        _root.Children.Add(row);
-        return row;
-    }
+    private static Button Button(Panel parent, string key, Action action) => IslandParts.Button(parent, Ui.Text(key), action);
 
-    private static Button Button(Panel parent, string key, Action action)
-    {
-        var button = new Button { Content = Ui.Text(key), MinHeight = 27, Padding = new Thickness(7, 2, 7, 2), Margin = new Thickness(0, 0, 4, 3) };
-        button.SetResourceReference(StyleProperty, "TextAction");
-        button.Click += (_, _) => action();
-        parent.Children.Add(button);
-        return button;
-    }
-
-    private TextBlock Text(string text, int size, bool strong)
+    private static TextBlock Text(Panel? parent, string text, int size, bool strong)
     {
         var value = new TextBlock { Text = text, FontSize = size, Tag = size,
             FontWeight = strong ? FontWeights.SemiBold : FontWeights.Normal, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 1, 0, 3) };
         if (!strong) value.SetResourceReference(TextBlock.ForegroundProperty, "Muted");
-        _root.Children.Add(value);
+        parent?.Children.Add(value);
         return value;
     }
 
@@ -100,8 +102,12 @@ internal sealed class GamingPanel : UserControl, IDisposable
         _gaming.IsEnabled = _work.Options.Gaming;
         _gaming.Content = Ui.Text(_work.Active ? "Gaming aus" : "Gaming ein");
         _session.Content = Ui.Text(_work.Measuring ? "Messung beenden" : "Messung starten");
-        _title.Text = _work.Target?.Name is { } name ? Ui.Format("Performance · {0}", name) : "Performance";
+        _title.Text = _work.Target?.Name ?? Ui.Text(_work.CaptureLabel);
+        _capture.Visibility = _work.Target?.Name is null ? Visibility.Collapsed : Visibility.Visible;
         _capture.Text = Ui.Text(_work.CaptureLabel);
+        _capture.ToolTip = _capture.Text;
+        foreach (var (button, metric) in _metricButtons)
+            IslandParts.Select(button, metric == _metric);
         _details.Text = $"{Numeric(_work.Fps, " FPS")}     ·     {Numeric(_work.FrameMilliseconds, " ms")}     ·     1% Low {Numeric(frames?.LowOnePercent)}";
         var history = _work.History;
         var values = _metric switch
@@ -170,18 +176,28 @@ internal sealed class GamingPanel : UserControl, IDisposable
     {
         if (_textPercent == percent) return;
         _textPercent = percent;
-        foreach (var child in _root.Children.OfType<TextBlock>())
-            if (child.Tag is int baseline) child.FontSize = baseline * percent / 100d;
-        foreach (var button in _root.Children.OfType<Panel>().SelectMany(row => row.Children.OfType<Button>()))
-            button.FontSize = 12 * percent / 100d;
+        foreach (var label in Labels(_root))
+            if (label.Tag is int baseline) label.FontSize = baseline * percent / 100d;
+        FontSize = 12 * percent / 100d;
         UpdateHeight(notify: false);
+
+        static IEnumerable<TextBlock> Labels(DependencyObject root)
+        {
+            foreach (var child in LogicalTreeHelper.GetChildren(root).OfType<DependencyObject>())
+                if (child is TextBlock label) yield return label;
+                else foreach (var nested in Labels(child)) yield return nested;
+        }
+    }
+
+    internal int MeasuredHeight(int width)
+    {
+        _width = width;
+        return PreferredHeight = IslandParts.Height(_root, width, 150, 425);
     }
 
     private void UpdateHeight(bool notify = true)
     {
-        int details = _hardwareDetails ? 100 : 0;
-        int session = _work.Measuring ? 21 : _work.Summary is { } summary ? summary.Frames is null ? 40 : 53 : 0;
-        int height = (323 + details + session) * _textPercent / 100;
+        var height = IslandParts.Height(_root, _width, 150, 425);
         if (height == PreferredHeight) return;
         PreferredHeight = height;
         if (notify) LayoutChanged?.Invoke();
@@ -197,7 +213,7 @@ internal sealed class GamingPanel : UserControl, IDisposable
     {
         private double?[] _values = [];
         private double _max;
-        public Plot() { Height = 62; Margin = new Thickness(0, 0, 0, 4); }
+        public Plot() { Height = 56; Margin = new Thickness(0, 0, 0, 4); }
         public void Set(double?[] values, double max) { _values = values; _max = max; InvalidateVisual(); }
         protected override void OnRender(DrawingContext dc)
         {

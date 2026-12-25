@@ -11,7 +11,7 @@ internal sealed class OverlayChrome : IDisposable
 {
     private (SurfaceStyle Style, bool HighContrast, Color Base, Color Accent, Color Border, GlassDensity? Density, bool Blur)? _previous;
 
-    private RadialGradientBrush? _reflection;
+    private LinearGradientBrush? _reflection;
     private LiveBackdrop? _backdrop;
     private bool _blur;
     public double TransitionMs { get; set; }
@@ -31,15 +31,20 @@ internal sealed class OverlayChrome : IDisposable
     {
         if (_reflection is not { } reflection || surface.ActualWidth <= 0 || surface.ActualHeight <= 0)
             return;
-        var center = new Point(Math.Clamp(pointer.X / surface.ActualWidth, 0, 1),
-            Math.Clamp(pointer.Y / surface.ActualHeight, 0, 1));
-        reflection.GradientOrigin = reflection.Center = center;
+        // The highlight leans toward the pointer and always lights two opposite edges.
+        Aim(reflection, Math.Clamp(pointer.X / surface.ActualWidth, 0, 1));
     }
 
     public void ResetLight()
     {
         if (_reflection is { } reflection)
-            reflection.GradientOrigin = reflection.Center = new Point(.28, 0);
+            Aim(reflection, .22);
+    }
+
+    private static void Aim(LinearGradientBrush reflection, double x)
+    {
+        reflection.StartPoint = new Point(x, 0);
+        reflection.EndPoint = new Point(1 - x, 1);
     }
 
     public void Dispose()
@@ -63,14 +68,14 @@ internal sealed class OverlayChrome : IDisposable
         var previousGlass = glass.HasValue && _previous?.Density is not null ? surface.Background as LinearGradientBrush : null;
         bool update = _previous != state;
         _previous = state;
-        _backdrop?.Request(glass.HasValue, style.Radius);
+        bool lightGlass = Theme.Readable(!highContrast && style.Background is { } own ? Theme.Parse(own) : global) == Colors.Black;
+        _backdrop?.Request(glass.HasValue, style.Radius, lightGlass);
         if (!update || _previous != state)
             return;
         bool renderGlass = glass.HasValue;
         _reflection = null;
         var baseColor = !highContrast && style.Background is { } background ? Theme.Parse(background) : global;
 
-        bool lightGlass = Theme.Readable(baseColor) == Colors.Black;
         if (renderGlass)
         {
             Color neutral = lightGlass ? Color.FromRgb(248, 250, 254) : Color.FromRgb(8, 11, 17);
@@ -86,15 +91,16 @@ internal sealed class OverlayChrome : IDisposable
         surface.BorderBrush = Theme.Brush(!highContrast && style.Border is { } border ? Theme.Parse(border) : defaultBorder);
         if (renderGlass && style.Border is null)
         {
-            _reflection = new RadialGradientBrush
+            byte strong = lightGlass ? (byte)235 : (byte)150;
+            byte quiet = lightGlass ? (byte)90 : (byte)30;
+            _reflection = new LinearGradientBrush
             {
-                RadiusX = .68,
-                RadiusY = .92,
                 GradientStops =
                 [
-                    new(Color.FromArgb(219, 255, 255, 255), 0),
-                    new(Color.FromArgb(126, 234, 244, 255), .35),
-                    new(Color.FromArgb(60, 222, 235, 255), 1)
+                    new(Color.FromArgb(strong, 255, 255, 255), 0),
+                    new(Color.FromArgb(quiet, 255, 255, 255), .38),
+                    new(Color.FromArgb(quiet, 255, 255, 255), .66),
+                    new(Color.FromArgb((byte)(strong * .7), 255, 255, 255), 1)
                 ]
             };
             ResetLight();
@@ -141,38 +147,39 @@ internal sealed class OverlayChrome : IDisposable
         }
 
         Color foreground = Theme.Readable(baseColor);
-        Color worst = Theme.Mix(baseColor, foreground, 1 - alpha / 255d);
+        double brightest = AdaptiveGlass.WorstBackdrop(lightGlass);
+        byte shade = (byte)Math.Round(brightest * 255);
+        Color worst = Theme.Mix(baseColor, state.Blur ? Color.FromRgb(shade, shade, shade) : foreground, 1 - alpha / 255d);
         Color raised = Theme.Mix(baseColor, foreground, .11);
         Apply("Text", foreground);
         Apply("Muted", Theme.WithContrast(Theme.Mix(foreground, baseColor, .18), worst, 4.5, foreground));
         Apply("DisabledText", Theme.WithContrast(Theme.Mix(foreground, baseColor, .34), worst, 3, foreground));
         Apply("Accent", Theme.WithContrast(accent, worst, 4.5, foreground));
         Apply("AccentFill", renderGlass ? Alpha(accent, 57) : Theme.Mix(baseColor, foreground, .12));
-        Apply("Raised", renderGlass ? Alpha(foreground, 27) : raised);
-        Apply("Hover", renderGlass ? Alpha(foreground, 48) : Theme.Mix(raised, foreground, .10));
-        Apply("Outline", renderGlass ? Alpha(foreground, 51) : Theme.Mix(baseColor, foreground, .27));
-        Apply("ListHover", renderGlass ? Alpha(foreground, 24) : Theme.Mix(baseColor, foreground, .075));
-        Apply("ListSelected", renderGlass ? Alpha(foreground, 37) : Theme.Mix(baseColor, foreground, .14));
-        Apply("ControlTile", renderGlass ? Alpha(foreground, 18) : raised);
+        // Light glass gains depth from brighter layers; black veils would turn it gray.
+        Color Layer(byte onDark, byte onLight) => lightGlass ? Alpha(Colors.White, onLight) : Alpha(Colors.White, onDark);
+        Apply("Raised", renderGlass ? Layer(30, 140) : raised);
+        Apply("Hover", renderGlass ? Layer(52, 190) : Theme.Mix(raised, foreground, .10));
+        Apply("Outline", renderGlass ? Alpha(foreground, lightGlass ? (byte)34 : (byte)46) : Theme.Mix(baseColor, foreground, .27));
+        Apply("ListHover", renderGlass ? Layer(26, 105) : Theme.Mix(baseColor, foreground, .075));
+        Apply("ListSelected", renderGlass ? Layer(42, 170) : Theme.Mix(baseColor, foreground, .14));
+        Apply("ControlTile", renderGlass ? Layer(22, 92) : raised);
         Apply("Warning", Theme.WithContrast(Theme.Parse("#FFD190"), worst, 4.5, foreground));
 
         void Apply(string key, Color color) => surface.Resources[key] = Theme.Brush(color);
     }
 
-    // Narrow edge highlights and a quiet center preserve the background through
-    // large surfaces without a dark opaque rectangle. All layers are analytic.
+    // A soft sheen from above. The rim light comes from the border and the lens below.
     internal static LinearGradientBrush GlassBrush(Color tint, byte alpha) => new()
     {
         StartPoint = new Point(0, 0),
         EndPoint = new Point(0, 1),
         GradientStops =
         [
-            new(Alpha(Theme.Mix(tint, Colors.White, .38), alpha), 0),
-            new(Alpha(Theme.Mix(tint, Colors.White, .14), alpha), .018),
-            new(Alpha(Theme.Mix(tint, Colors.White, .025), alpha), .094),
-            new(Alpha(tint, alpha), .42),
-            new(Alpha(Theme.Mix(tint, Colors.Black, .16), alpha), .947),
-            new(Alpha(Theme.Mix(tint, Colors.White, .14), alpha), 1)
+            new(Alpha(Theme.Mix(tint, Colors.White, .16), alpha), 0),
+            new(Alpha(Theme.Mix(tint, Colors.White, .05), alpha), .22),
+            new(Alpha(tint, alpha), .6),
+            new(Alpha(Theme.Mix(tint, Colors.White, .04), alpha), 1)
         ]
     };
 

@@ -1,0 +1,32 @@
+# Liquid Glass · Gestaltungsvorgabe
+
+**25. Dezember 2026 · in Arbeit auf `design/liquid-glass`.** Auslöser ist Bens Rückmeldung: Das Dock ist gut, das Glas und die Unterseiten von Start, Schnellsteuerung und Einstellungen wirken hingeklatscht.
+
+## Material
+
+Der Windows-Compositor bearbeitet den weichgezeichneten Live-Hintergrund mit einer Farbmatrix: kräftigere Farben, begrenzte Helligkeit. Dadurch bleibt Text ohne fast deckende Tönung lesbar. Fünf ineinanderliegende Formen heben Licht und Sättigung zum Rand hin an. NexShell erhält weiterhin keine Hintergrundpixel. [GlassEffect](../src/NexShell.Desktop/GlassEffect.cs) · [LiveBackdrop](../src/NexShell.Desktop/LiveBackdrop.cs)
+
+Geometrische Brechung ist auf diesem Weg gesperrt. Windows lehnt einen Transform-Effekt auf dem Hintergrundpinsel ab: „Backdrop brushes cannot be transformed.“ (lokal geprüft am 25. Dezember 2026, Build 26300). Neu bewerten, wenn Windows eine solche Funktion dokumentiert.
+
+## Regeln
+
+1. **Eine Glasfläche je Panel.** Darauf liegen Gruppen (`GlassGroup`, Radius 16) mit Zeilen. Keine Gruppe in einer Gruppe, kein Rahmen um jedes Element.
+2. **Konzentrische Rundungen.** Panel 26, Gruppe 16, Zeile oder Knopf darin 10 bis 12, runde Symbolknöpfe voll rund.
+3. **Größe nach Wichtigkeit.** Was oft benutzt wird, ist groß und trägt Name und Zustand in derselben Fläche. Seltenes steht kleiner darunter.
+4. **Höhe nach Inhalt.** Keine leeren Restflächen.
+5. **Raster 4 px.** Panel-Innenabstand 16, zwischen Gruppen 10 bis 12, Zeilenhöhe 44, Klickziel mindestens 32.
+6. **Schrift.** Paneltitel 20 halbfett in `DisplayFont`, Gruppentitel 12 halbfett in `Muted`, Zeilen 13 bis 14, Nebentext 12. Nichts unter 11.
+7. **Farbe hat Bedeutung.** `ControlTileOn` heißt eingeschaltet oder ausgewählt. Sonst neutral.
+8. **Trennung durch Abstand.** Eine feine Linie nur zwischen Zeilen derselben Gruppe, eingerückt bis zum Text.
+9. **Bewegung.** Seitenwechsel gleiten 12 px in Laufrichtung und blenden in 160 bis 220 ms ein. Reduzierte Bewegung schaltet sie ab.
+10. **Zustände.** Hover, gedrückt, ausgewählt, Tastaturfokus, gesperrt, leer und Fehler sind sichtbar verschieden. Kein Fokusrahmen nach Mausklick.
+
+**Ausnahme Island.** Die Island bleibt kompakt: Titel 15 halbfett, Zeilen ungefähr 40, Innenabstand 16. Der Island-Kopf nennt das Modul, der Inhalt wiederholt den Namen nicht. Gemeinsame Bausteine: [IslandParts](../src/NexShell.Desktop/IslandParts.cs)
+
+**Heller Modus.** Ebenen werden durch durchscheinendes Weiß heller. Schwarze Schleier wirken auf hellem Glas grau.
+
+Hell, Dunkel und Windows-Kontrast gelten überall. Farben kommen aus dynamischen Rollen.
+
+## Prüfen
+
+`NexShell.Desktop.Tests.exe --desktop-capture <Ordner> [start|control|island|dock|all]` fotografiert die echten Oberflächen über einem neutralen Testmotiv. `--desktop-settings <Ordner>` rendert die Einstellungen. Alle Bildschirmprüfungen teilen eine Sperre und laufen nacheinander. Die Bilder können Gerätenamen enthalten und gehören nicht ins Repo.

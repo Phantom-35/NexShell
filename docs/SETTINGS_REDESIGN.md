@@ -21,18 +21,18 @@ Der Zeilenabgleich berücksichtigt XAML, programmgenerierte Untergruppen, direkt
 
 ## Visuelles System
 
-Die Übersicht nutzt eine asymmetrische Bühne aus tiefem Blau, Titan und einer schmalen Lichtkante. Links stehen ein großer Titel und die Bildschirmaktion. Rechts zeigen die reale Uhr und schematische NexShell-Overlays sichtbar die Einstellungen. Die Kacheln darunter haben separate Hit-Tests für Navigation und Schalter. In langen Detailansichten bleiben Bereich, Untermenüs und Suche sichtbar. Auswahlen, Schieberegler und Eingaben stehen in beschrifteten Zeilen. Die Suche markiert das gefundene Control.
+**25. Dezember 2026 · Status: umgesetzt, noch nicht veröffentlicht.** Diese Gestaltung ersetzt die Titanbühne, Bahnschrift und die umrandeten Kästen aus 0.16.0. Grundlage sind die [Gestaltungsregeln für Liquid Glass](LIQUID_GLASS_DESIGN.md).
 
-Das eingebettete Titanmotiv entstand mit dem eingebauten ImageGen. Es zeigt gefaltete Titanflächen mit polierter Nickelkante und einer kobaltblauen Lichtfuge. Im Hellmodus wird es dezent eingeblendet. Windows-Kontrastdesigns unterdrücken es zugunsten der Systemfarben. [Titanmotiv](../src/NexShell.Desktop/Assets/SettingsTitanium.jpg)
+- **Fenster.** Titelleiste und Seitenleiste liegen auf dem dokumentierten DWM-Systemmaterial Acrylic (`DWMWA_SYSTEMBACKDROP_TYPE`). Der native Rahmen bleibt, damit Snap, Größenänderung und Titelschaltflächen von Windows kommen. Ein halbdeckender Schleier hält die Beschriftungen lesbar. Bei Kontrastdesigns, ausgeschalteten Transparenzeffekten oder fehlender Unterstützung gilt eine deckende Fläche.
+- **Inhalt.** Die Seite ist ruhig und deckend. Jede Seite hat einen Titel, darunter die Unterbereiche als Kapselauswahl. Einstellungen stehen in Gruppen aus Zeilen: Beschriftung links, Control rechts, eingerückte Haarlinie dazwischen, Hinweise unter der Gruppe.
+- **Eine Zeile für alles.** `SettingsSection`, `SettingsRows`, `SettingsRow` und `SettingsNote` in `SettingsWindow.Rows.cs` tragen alle neun Seiten. Die Haarlinien zeichnet `SettingsRows` selbst, ausgeblendete Zeilen hinterlassen deshalb keine doppelten Linien. Die Suche liest Gruppentitel aus derselben Struktur.
+- **Aktionen.** Zusammengehörige Aktionen stehen rechts in einer Zeile, die wichtigste zuletzt. Löschen und Zurücksetzen sind rot beschriftet.
+- **Übersicht.** Blickpunkt ist ein Miniatur-Desktop mit Island und Dock in der aktuellen Einstellung. Der Hintergrund ist in `Atmosphere.xaml` gezeichnet und dient auch den Vorschauen für Vorlagen, Bildschirme und Taskleisten-Test.
+- **Farben.** Schalter, Primäraktionen und die gewählte Seite nutzen den Windows-Akzent, so weit abgedunkelt, dass Weiß darauf mindestens 4,5:1 erreicht.
 
-<details>
-<summary>ImageGen-Prompt</summary>
+**Alternativen.** Mica zeigt nur das Hintergrundbild und wirkt weniger wie Glas. Ein eigener Fensterrahmen mit `WindowChrome` müsste Snap-Layouts und Titelschaltflächen nachbauen. **Neubewertung,** wenn Windows das Systemmaterial ändert oder Lesbarkeitsprobleme über echten Hintergründen auftreten.
 
-> Create ONLY the background artwork, no text, no UI, no lettering, landscape 3:2, for the premium Windows desktop utility NEXSHELL. Art direction: a bespoke industrial design studio's macro product photograph of two broad precision-machined obsidian titanium planes folding diagonally into an architectural ribbon, one glossy nickel bevel following a flowing diagonal, one narrow luminous icy ultramarine blue seam. Single strong form. Object enters from bottom right, rises toward upper right with a sloping outline; all visually dense detail concentrated in the RIGHT 62 percent; left 38 percent fades completely into an almost black midnight navy (#0b0e19) blank negative space. Dramatic grazing metallic edge light, precision brushed metal texture, a small soft cobalt shine, low exposure with enough sharp silver accents to create depth. Object should extend off edges right/bottom. High-end automotive launch campaign photography x future industrial computing, theatrical controlled light, editorial premium, tasteful. Color: black, dark navy, steel, cold blue. Absolutely no text, letters, logos, stars, humans, cars, cockpit gauges, gameplay, frame, cables or excessive lens flare. Composed to be cropped 3:1 as a cinematic banner. The artwork should look elegant and visually arresting even when cropped.
-
-</details>
-
-RSI lieferte die Referenz für eine dunkle Anwendungsbühne mit räumlicher Tiefe. F1 lieferte die Referenz für entschiedene Typografie, eine klare aktive Auswahl und aufgabenbezogene Detailmenüs. NexShell verwendet das eigene Symbol, seine Funktionsicons und die Schrift Bahnschrift mit Segoe UI als Rückfall. [RSI Launcher](https://support.robertsspaceindustries.com/hc/en-us/articles/115013373508-Install-the-RSI-Star-Citizen-Launcher) · [EA SPORTS F1 25](https://www.ea.com/games/f1/f1-25/accessibility)
+**Prüfung.** `NexShell.Desktop.Tests.exe --desktop-settings <Ordner>` nimmt alle Seiten und Unterbereiche in Dunkel, Hell und bei 730 × 510 mit 130 % Text auf Englisch auf, dazu das Material und den deckenden Rückfall vom Bildschirm. Die Liste der Suchziele liegt daneben. Windows-Kontrastdesigns wurden nicht am Bildschirm geprüft.
 
 ## Verzeichnis der Einstellungen
 

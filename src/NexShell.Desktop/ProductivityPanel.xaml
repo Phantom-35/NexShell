@@ -7,38 +7,38 @@
     <UserControl.Resources>
         <ItemsPanelTemplate x:Key="ShelfItems"><WrapPanel /></ItemsPanelTemplate>
     </UserControl.Resources>
-    <Grid Margin="{StaticResource PanelInsets}">
+    <Grid Margin="16,4,16,8">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" /><RowDefinition Height="*" /><RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
-        <DockPanel Grid.Row="0" Margin="0,0,0,8">
+        <DockPanel x:Name="Header" Grid.Row="0" MinHeight="34" Margin="0,0,0,8">
             <StackPanel x:Name="ListTools" DockPanel.Dock="Right" Orientation="Horizontal" />
-            <TextBlock x:Name="Heading" Style="{StaticResource SectionTitle}" VerticalAlignment="Center" />
+            <Grid x:Name="SearchRow">
+                <TextBox x:Name="Search" MinHeight="34" Padding="10,5,10,5" TextChanged="SearchChanged" />
+                <TextBlock Text="{DynamicResource Ui.SearchEntries}" IsHitTestVisible="False"
+                           VerticalAlignment="Center" Margin="11,0" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis">
+                    <TextBlock.Style>
+                        <Style TargetType="TextBlock" BasedOn="{StaticResource SecondaryText}">
+                            <Setter Property="Visibility" Value="Collapsed" />
+                            <Style.Triggers>
+                                <MultiDataTrigger>
+                                    <MultiDataTrigger.Conditions>
+                                        <Condition Binding="{Binding Text, ElementName=Search}" Value="" />
+                                        <Condition Binding="{Binding IsKeyboardFocused, ElementName=Search}" Value="False" />
+                                    </MultiDataTrigger.Conditions>
+                                    <Setter Property="Visibility" Value="Visible" />
+                                </MultiDataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </TextBlock.Style>
+                </TextBlock>
+            </Grid>
         </DockPanel>
         <Grid Grid.Row="1" x:Name="Main">
             <Grid.ColumnDefinitions><ColumnDefinition x:Name="ListWidth" Width="3*" /><ColumnDefinition Width="4*" /></Grid.ColumnDefinitions>
             <Grid.RowDefinitions><RowDefinition x:Name="PickerRow" Height="Auto"/><RowDefinition x:Name="DetailRow" Height="*"/></Grid.RowDefinitions>
-            <DockPanel x:Name="Picker" Grid.RowSpan="2" Margin="0,0,13,0">
-                <Grid x:Name="SearchRow" DockPanel.Dock="Top" Margin="0,0,0,8">
-                    <TextBox x:Name="Search" MinHeight="33" Padding="8,5,8,5" TextChanged="SearchChanged" />
-                    <TextBlock Text="{DynamicResource Ui.SearchEntries}" IsHitTestVisible="False"
-                               VerticalAlignment="Center" Margin="9,0" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis">
-                        <TextBlock.Style>
-                            <Style TargetType="TextBlock" BasedOn="{StaticResource SecondaryText}">
-                                <Setter Property="Visibility" Value="Collapsed" />
-                                <Style.Triggers>
-                                    <MultiDataTrigger>
-                                        <MultiDataTrigger.Conditions>
-                                            <Condition Binding="{Binding Text, ElementName=Search}" Value="" />
-                                            <Condition Binding="{Binding IsKeyboardFocused, ElementName=Search}" Value="False" />
-                                        </MultiDataTrigger.Conditions>
-                                        <Setter Property="Visibility" Value="Visible" />
-                                    </MultiDataTrigger>
-                                </Style.Triggers>
-                            </Style>
-                        </TextBlock.Style>
-                    </TextBlock>
-                </Grid>
+            <DockPanel x:Name="Picker" Grid.RowSpan="2" Margin="0,0,12,0">
+                <Border x:Name="ItemsGroup" Style="{StaticResource GlassGroup}">
                 <ListBox x:Name="Items" SelectionChanged="SelectionChanged"
                          Background="Transparent" BorderThickness="0"
                          ItemContainerStyle="{StaticResource LauncherRow}" VirtualizingPanel.IsVirtualizing="True"
@@ -46,7 +46,7 @@
                          VirtualizingPanel.VirtualizationMode="Recycling" ScrollViewer.CanContentScroll="True">
                     <ListBox.ItemTemplate>
                         <DataTemplate>
-                            <Grid MinHeight="38">
+                            <Grid MinHeight="32">
                                 <Grid.Style>
                                     <Style TargetType="Grid">
                                         <Style.Triggers>
@@ -56,53 +56,77 @@
                                         </Style.Triggers>
                                     </Style>
                                 </Grid.Style>
-                                <Grid.ColumnDefinitions><ColumnDefinition Width="36" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                                <Border Width="28" Height="28" Margin="0,0,5,0">
-                                    <Grid>
-                                        <TextBlock Text="{Binding Glyph}" Foreground="{DynamicResource Accent}"
-                                                   FontFamily="Segoe MDL2 Assets" HorizontalAlignment="Center" VerticalAlignment="Center" />
-                                        <Image Source="{Binding Preview}" Width="28" Height="28" Stretch="UniformToFill" />
-                                    </Grid>
-                                </Border>
-                                <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                                    <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
-                                    <TextBlock Text="{Binding Detail}" Style="{StaticResource SecondaryText}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="32" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                <Grid Width="28" Height="28" HorizontalAlignment="Left">
+                                    <Path Data="{Binding Icon}" Width="15" Height="15" Stretch="Uniform" StrokeThickness="1.65"
+                                          Stroke="{DynamicResource Accent}" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                                          HorizontalAlignment="Center" VerticalAlignment="Center">
+                                        <Path.Style>
+                                            <Style TargetType="Path">
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding IsTask}" Value="True"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Path.Style>
+                                    </Path>
+                                    <Image Source="{Binding Preview}" Width="28" Height="28" Stretch="UniformToFill" />
+                                    <Button Click="TaskMarkClicked" MinHeight="0" Width="28" Height="28" AutomationProperties.Name="{Binding TaskAction}">
+                                        <Button.Style>
+                                            <Style TargetType="Button" BasedOn="{StaticResource DockIconButton}">
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding IsTask}" Value="False"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Button.Style>
+                                        <Path Data="{Binding Icon}" Width="16" Height="16" Style="{StaticResource InterfaceGlyph}" />
+                                    </Button>
+                                </Grid>
+                                <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="6,0,0,0">
+                                    <TextBlock Text="{Binding Title}" FontSize="13" FontWeight="SemiBold" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
+                                    <TextBlock Text="{Binding Detail}" Style="{StaticResource SecondaryText}" FontSize="{DynamicResource DetailSize}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
                                 </StackPanel>
-                                <Button Grid.Column="2" Content="{Binding TaskMark}" Click="TaskMarkClicked" FontSize="13" MinHeight="27"
-                                        Padding="6,1" AutomationProperties.Name="{Binding TaskAction}">
-                                    <Button.Style>
-                                        <Style TargetType="Button" BasedOn="{StaticResource DockIconButton}">
+                                <Path Grid.Column="2" Data="{StaticResource IconStar}" Width="12" Height="12" Stretch="Uniform" StrokeThickness="1.4"
+                                      Stroke="{DynamicResource Accent}" StrokeLineJoin="Round" VerticalAlignment="Center" Margin="6,0,0,0">
+                                    <Path.Style>
+                                        <Style TargetType="Path">
                                             <Style.Triggers>
-                                                <DataTrigger Binding="{Binding TaskMark}" Value="{x:Null}"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger>
+                                                <DataTrigger Binding="{Binding Favorite}" Value="False"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger>
                                             </Style.Triggers>
                                         </Style>
-                                    </Button.Style>
-                                </Button>
+                                    </Path.Style>
+                                </Path>
                             </Grid>
                         </DataTemplate>
                     </ListBox.ItemTemplate>
                 </ListBox>
+                </Border>
             </DockPanel>
-            <Border x:Name="DetailFrame" Grid.Column="1" Grid.RowSpan="2" Padding="8,0,1,0">
+            <Border x:Name="DetailFrame" Grid.Column="1" Grid.RowSpan="2" Style="{StaticResource GlassGroup}">
                 <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-                    <StackPanel x:Name="Details" />
+                    <StackPanel x:Name="Details" Margin="8,4" />
                 </ScrollViewer>
             </Border>
         </Grid>
         <StackPanel Grid.Row="2" Margin="0,4,0,0">
-            <Border x:Name="Confirmation" Visibility="Collapsed" CornerRadius="9" Padding="9,4"
+            <Border x:Name="Confirmation" Visibility="Collapsed" CornerRadius="10" Padding="10,4"
                     Background="{DynamicResource AccentFill}">
                 <DockPanel>
                     <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
-                        <Button x:Name="CancelConfirm" MinHeight="30" Padding="8,3,8,3" Click="FinishConfirmation"
-                                Content="{DynamicResource Ui.CancelAction}" />
-                        <Button x:Name="ApplyConfirm" MinHeight="30" Padding="8,3,8,3" Margin="5,0,0,0" Click="FinishConfirmation"
+                        <Button x:Name="CancelConfirm" MinHeight="32" Padding="8,3,8,3" Click="FinishConfirmation"
+                                Content="{DynamicResource Ui.CancelAction}" Style="{StaticResource TextAction}" />
+                        <Button x:Name="ApplyConfirm" MinHeight="32" Padding="8,3,8,3" Margin="5,0,0,0" Click="FinishConfirmation"
                                 Content="{DynamicResource Ui.ConfirmAction}" Style="{StaticResource AccentButton}" />
                     </StackPanel>
                     <TextBlock x:Name="ConfirmationText" VerticalAlignment="Center" Margin="0,0,8,0" />
                 </DockPanel>
             </Border>
-            <TextBlock x:Name="Feedback" Style="{StaticResource SecondaryText}" AutomationProperties.LiveSetting="Polite" />
+            <TextBlock x:Name="Feedback" AutomationProperties.LiveSetting="Polite">
+                <TextBlock.Style>
+                    <Style TargetType="TextBlock" BasedOn="{StaticResource SecondaryText}">
+                        <Style.Triggers><Trigger Property="Text" Value=""><Setter Property="Visibility" Value="Collapsed"/></Trigger></Style.Triggers>
+                    </Style>
+                </TextBlock.Style>
+            </TextBlock>
         </StackPanel>
     </Grid>
 </UserControl>

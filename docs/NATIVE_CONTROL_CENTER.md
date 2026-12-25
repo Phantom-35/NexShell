@@ -1,5 +1,7 @@
 # NexShell Control Center
 
+**25. Dezember 2026 · Branch `design/liquid-glass`.** Die Startseite ist 420 breit und folgt in der Höhe dem Inhalt. WLAN und Bluetooth haben runde Schalter mit Zustand und eigenem Detailweg, Lautstärke und Helligkeit eine große Reglerkapsel. Detailseiten verwenden gruppierte Zeilen. Das Lesen der Helligkeit bricht ohne WMI-Ergebnis nicht mehr ab. Nicht auf Hardware gesehen: WLAN-Netzliste, aktiver Helligkeitsregler, Akkuanzeige, Windows-Kontrast. [Gestaltungsvorgabe](LIQUID_GLASS_DESIGN.md)
+
 0.13.0 verwendet gemeinsame Panel-Innenabstände, größere Detailzeilen und eine Bluetooth-Geräteliste mit bestätigten Statusangaben. Hauptkacheln und Windows-Übergaben behalten ihre bisherige Bedienung. [Produktabnahme](PRODUCT_ACCEPTANCE_0.13.0.md)
 
 0.12.1 hält die gewählte Kontrastpolarität für Überschriften, sekundäre Texte, Icons und Regler. Bestätigte eingeschaltete Funkkacheln nutzen den vom System gemeldeten Akzent. [Theme-Prüfungen](PRODUCT_ACCEPTANCE_0.12.1.md#lesbarkeit-und-material)

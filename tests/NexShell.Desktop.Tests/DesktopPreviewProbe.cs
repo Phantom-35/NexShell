@@ -22,6 +22,23 @@ internal static partial class DesktopPreviewProbe
 
     private static int Run(Application app, Func<Task> check)
     {
+        // Parallel worktrees share one screen; overlapping probes would cover each other.
+        using var screen = new Mutex(false, "NexShell.QA.Screen");
+        try
+        {
+            if (!screen.WaitOne(TimeSpan.FromSeconds(100)))
+            {
+                Console.Error.WriteLine("Another probe still owns the screen.");
+                return 3;
+            }
+        }
+        catch (AbandonedMutexException) { }
+        try { return RunAlone(app, check); }
+        finally { screen.ReleaseMutex(); }
+    }
+
+    private static int RunAlone(Application app, Func<Task> check)
+    {
         int result = 1;
         app.Dispatcher.InvokeAsync(async () =>
         {

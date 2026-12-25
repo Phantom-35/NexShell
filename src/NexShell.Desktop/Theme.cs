@@ -51,8 +51,8 @@ internal sealed class Theme(ResourceDictionary resources)
         Set("ControlTile", raised, SystemColors.ControlColor);
         var windowsAccent = Parse(systemAccent);
         Set("ControlTileOn", windowsAccent, SystemColors.HighlightColor);
-        Set("ControlTileText", Readable(windowsAccent), SystemColors.HighlightTextColor);
-        Set("MenuSurface", Mix(surface, text, .10), SystemColors.WindowColor);
+        Set("ControlTileText", Contrast(Colors.White, windowsAccent) >= 4.5 ? Colors.White : Readable(windowsAccent), SystemColors.HighlightTextColor);
+        Set("MenuSurface", dark ? Mix(surface, text, .10) : Mix(surface, canvas, .35), SystemColors.WindowColor);
         Set("Outline", customCanvas is not null ? Mix(surface, text, .24) : Parse(dark ? "#3B3E49" : "#C5CAD6"), SystemColors.WindowTextColor);
         Set("Text", text, SystemColors.WindowTextColor);
         Set("Muted", customCanvas is not null ? WithContrast(Mix(text, surface, .24), surface, 4.5)
@@ -71,26 +71,32 @@ internal sealed class Theme(ResourceDictionary resources)
         Set("StageRail", Mix(surface, dark ? Parse("#283B56") : Parse("#CEDDF0"), .18), SystemColors.WindowColor);
         Set("StagePreview", Mix(canvas, dark ? Colors.Black : Parse("#D7E3F3"), .19), SystemColors.WindowColor);
         Set("StageGlow", Parse(dark ? "#243653" : "#D0DFF2"), SystemColors.WindowColor);
-        Set("SettingsHero", dark ? Parse("#202E44") : Parse("#DAE6F5"), SystemColors.WindowColor);
-        var settingsCanvas = customCanvas is not null ? canvas : Parse(dark ? "#0C101A" : "#EFF3F9");
-        var settingsPanel = customCanvas is not null ? surface : Parse(dark ? "#141D2C" : "#FFFFFF");
-        var settingsSignal = WithContrast(Parse(dark ? "#9CBCFF" : "#204EA7"), settingsPanel, 4.5);
+        // The settings window: a calm neutral page on the window material, one tone lighter for each group.
+        var settingsCanvas = customCanvas is not null ? canvas : Parse(dark ? "#1A1B1F" : "#F3F4F6");
+        var settingsPanel = customCanvas is not null ? surface : Parse(dark ? "#25272C" : "#FFFFFF");
+        var settingsField = Mix(settingsPanel, text, dark ? .10 : .07);
         Set("SettingsCanvas", settingsCanvas, SystemColors.WindowColor);
-        Set("SettingsRail", Mix(settingsCanvas, settingsPanel, .36), SystemColors.WindowColor);
+        Set("SettingsRail", Mix(settingsCanvas, dark ? Colors.White : Colors.Black, dark ? .045 : .05), SystemColors.WindowColor);
         Set("SettingsPanel", settingsPanel, SystemColors.WindowColor);
-        Set("SettingsLine", customCanvas is not null ? Mix(settingsPanel, text, .24) : Parse(dark ? "#2D3C54" : "#B9C9DE"), SystemColors.WindowTextColor);
-        Set("SettingsSignal", settingsSignal, SystemColors.HighlightColor);
-        Set("SettingsSignalText", Readable(settingsSignal), SystemColors.HighlightTextColor);
-        Set("SettingsSelection", Mix(settingsPanel, settingsSignal, .12), SystemColors.ControlColor);
-        Set("SettingsStageText", dark ? Parse("#EDF3FF") : text, SystemColors.WindowTextColor);
-        Set("SettingsStageSignal", dark ? Parse("#A7C6FF") : settingsSignal, SystemColors.WindowTextColor);
-        Set("SettingsScreenFrame", dark ? Parse("#0C1729") : Parse("#C5D3EA"), SystemColors.WindowColor);
-        resources["SettingsArtworkOpacity"] = dark ? 1d : .19d;
-        resources["SettingsScreenArtworkOpacity"] = dark ? .51d : .18d;
-        var screen = new LinearGradientBrush(dark ? Parse("#253F62") : Parse("#E6EFFD"),
-            dark ? Parse("#0C1729") : Parse("#ADBFDD"), new Point(0, 0), new Point(1, 1));
-        screen.Freeze();
-        resources["SettingsScreenBrush"] = highContrast ? Brush(SystemColors.WindowColor) : screen;
+        Set("SettingsLine", Mix(settingsPanel, text, dark ? .10 : .09), SystemColors.WindowTextColor);
+        // Groups and fields separate by tone. Only Windows contrast themes need an outline.
+        Set("SettingsEdge", Colors.Transparent, SystemColors.WindowTextColor);
+        Set("SettingsField", settingsField, SystemColors.WindowColor);
+        Set("SettingsTrack", Mix(settingsPanel, text, dark ? .22 : .18), SystemColors.WindowColor);
+        Set("SettingsKnob", Colors.White, SystemColors.WindowTextColor);
+        Set("SettingsKnobEdge", Color.FromArgb(48, 0, 0, 0), SystemColors.WindowTextColor);
+        Set("SettingsTile", Color.FromArgb(dark ? (byte)30 : (byte)20, text.R, text.G, text.B), SystemColors.WindowColor);
+        Set("SettingsRowHover", Color.FromArgb(dark ? (byte)14 : (byte)11, text.R, text.G, text.B), Colors.Transparent);
+        Set("SettingsSelection", Color.FromArgb(dark ? (byte)30 : (byte)22, text.R, text.G, text.B), Colors.Transparent);
+        Set("SettingsSegment", dark ? Mix(settingsField, text, .20) : settingsPanel, SystemColors.HighlightColor);
+        Set("SettingsSegmentText", text, SystemColors.HighlightTextColor);
+        // Switches, primary buttons and the selected page: the Windows accent, deep enough to carry white.
+        Set("SettingsFill", WithContrast(windowsAccent, Colors.White, 4.5), SystemColors.HighlightColor);
+        Set("SettingsOnFill", Colors.White, SystemColors.HighlightTextColor);
+        Set("SettingsSignal", WithContrast(windowsAccent, settingsPanel, 4.5), SystemColors.HighlightColor);
+        Set("SettingsDanger", WithContrast(Parse(dark ? "#FF8A80" : "#B3261E"), settingsField, 4.5), SystemColors.WindowTextColor);
+        // The miniature desktops share one drawn scene; it rests a little darker beside dark pages.
+        Set("SettingsStageShade", Color.FromArgb(dark ? (byte)72 : (byte)0, 6, 12, 20), SystemColors.WindowColor);
         Set("SwitchThumb", Readable(raised), SystemColors.WindowTextColor);
         resources["AtmosphereVisibility"] = highContrast ? Visibility.Collapsed : Visibility.Visible;
 

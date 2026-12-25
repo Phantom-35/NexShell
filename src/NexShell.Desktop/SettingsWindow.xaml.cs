@@ -1,5 +1,6 @@
 using System.IO;
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Interop;
@@ -47,6 +48,9 @@ public partial class SettingsWindow : Window
         _preview = preview;
         InitializeComponent();
         Icon = Brand.WindowIcon();
+        InterfaceIcon.Set(NotchPrevious, "IconPrevious", 12);
+        InterfaceIcon.Set(NotchPlayPause, "IconPlay", 12);
+        InterfaceIcon.Set(NotchNext, "IconNext", 12);
         PrepareSettingsPages();
         VersionLabel.Text = $"NexShell {typeof(App).Assembly.GetName().Version?.ToString(3)}";
         Closed += (_, _) =>
@@ -139,7 +143,7 @@ public partial class SettingsWindow : Window
             }
             bool missingTarget = new[] { settings.NotchMonitorId ?? settings.MonitorId, settings.DockMonitorId ?? settings.MonitorId }
                 .Any(id => id is not (null or OverlayPlacement.PrimaryMonitor) && !displays.Any(display => display.Id == id));
-            DisplayInfo.Text = Ui.Format(missingTarget
+            DisplayRow.Hint = Ui.Format(missingTarget
                 ? "Der gewählte Bildschirm ist getrennt. Aktuell: {0}." : "Aktuell: {0}.",
                 string.Join(" / ", new[] { active?.Name, dock?.Name }.OfType<string>().Distinct()));
 
@@ -155,11 +159,8 @@ public partial class SettingsWindow : Window
             _value = settings;
             UpdateCustomization(settings, displays);
             RefreshOverview(settings, active, dock);
-            if (_darkCaption != dark)
-            {
-                _darkCaption = dark;
-                ApplyCaption();
-            }
+            _darkCaption = dark;
+            ApplyMaterial();
             UpdatePinButtons();
         }
         finally { _refreshing = false; }
@@ -169,19 +170,6 @@ public partial class SettingsWindow : Window
     {
         StatusText.Text = message;
         Status.Visibility = string.IsNullOrEmpty(message) ? Visibility.Collapsed : Visibility.Visible;
-    }
-
-    private void ApplyCaption()
-    {
-        nint handle = new WindowInteropHelper(this).Handle;
-        if (handle != 0)
-            NativeWindows.SetCaptionTheme(handle, _darkCaption);
-    }
-
-    protected override void OnSourceInitialized(EventArgs e)
-    {
-        base.OnSourceInitialized(e);
-        ApplyCaption();
     }
 
     private void Navigation_Changed(object sender, SelectionChangedEventArgs e)
@@ -196,16 +184,25 @@ public partial class SettingsWindow : Window
             _clearingSearch = false;
         }
         var pages = SettingsPages();
+        int previous = Array.FindIndex(pages, page => page.Visibility == Visibility.Visible);
         SearchPage.Visibility = Visibility.Collapsed;
         for (int i = 0; i < pages.Length; i++)
-        {
-            pages[i].BeginAnimation(OpacityProperty, null);
             pages[i].Visibility = i == Navigation.SelectedIndex ? Visibility.Visible : Visibility.Collapsed;
-        }
         ShowSettingsHeader(pages.ElementAtOrDefault(Navigation.SelectedIndex));
         PageScroll.ScrollToTop();
-        if (IsLoaded && Navigation.SelectedIndex is >= 0 && Navigation.SelectedIndex < pages.Length && Theme.Animate(_value))
-            pages[Navigation.SelectedIndex].BeginAnimation(OpacityProperty, Motion.Curve(.78, 1, Theme.Motion(_value, 145)));
+        if (Navigation.SelectedIndex >= 0) Slide(Navigation.SelectedIndex - previous, vertical: true);
+    }
+
+    // New content arrives from the side the selection moved to.
+    private void Slide(int direction, bool vertical)
+    {
+        if (!IsLoaded || direction == 0 || !Theme.Animate(_value)) return;
+        var shift = new TranslateTransform();
+        SettingsPageBody.RenderTransform = shift;
+        double duration = Theme.Motion(_value, 190);
+        shift.BeginAnimation(vertical ? TranslateTransform.YProperty : TranslateTransform.XProperty,
+            Motion.Curve(Math.Sign(direction) * 12, 0, duration));
+        SettingsPageBody.BeginAnimation(OpacityProperty, Motion.Curve(0, 1, duration));
     }
 
     private void Submit(AppSettings settings)
@@ -238,11 +235,15 @@ public partial class SettingsWindow : Window
 
     internal void UpdateMediaControls(MediaItem? media, int sources)
     {
-        MediaControlTitle.Text = media?.Title ?? Ui.Text(media is null ? "Keine Mediensitzung" : "Unbekannter Titel");
+        MediaControlRow.Label = media?.Title ?? Ui.Text(media is null ? "Keine Mediensitzung" : "Unbekannter Titel");
         NotchPrevious.IsEnabled = media?.Controls.HasFlag(MediaControls.Previous) == true;
         NotchNext.IsEnabled = media?.Controls.HasFlag(MediaControls.Next) == true;
         NotchPlayPause.IsEnabled = media?.CanToggle == true;
-        NotchPlayPause.Content = Ui.Text(media?.Status == Playback.Playing ? "Wiedergabe pausieren" : "Wiedergabe starten");
+        bool playing = media?.Status == Playback.Playing;
+        string toggle = Ui.Text(playing ? "Wiedergabe pausieren" : "Wiedergabe starten");
+        InterfaceIcon.Set(NotchPlayPause, playing ? "IconPause" : "IconPlay", 12);
+        AutomationProperties.SetName(NotchPlayPause, toggle);
+        NotchPlayPause.ToolTip = toggle;
         NotchCycle.IsEnabled = sources > 1;
     }
 
@@ -303,9 +304,10 @@ public partial class SettingsWindow : Window
 
         static void SetPreset(Button button, bool selected)
         {
-            button.SetResourceReference(Control.ForegroundProperty, selected ? "Accent" : "Muted");
-            button.FontWeight = selected ? FontWeights.SemiBold : FontWeights.Normal;
-            System.Windows.Automation.AutomationProperties.SetItemStatus(button, selected ? Ui.Text("aktiv") : "");
+            button.SetResourceReference(Control.ForegroundProperty, selected ? "SettingsSegmentText" : "Muted");
+            if (selected) button.SetResourceReference(BackgroundProperty, "SettingsSegment");
+            else button.Background = System.Windows.Media.Brushes.Transparent;
+            AutomationProperties.SetItemStatus(button, selected ? Ui.Text("aktiv") : "");
         }
     }
 
