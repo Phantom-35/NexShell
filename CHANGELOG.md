@@ -1,6 +1,6 @@
 # Changelog
 
-## Unveröffentlicht · Liquid Glass
+## 0.17.0 · Liquid Glass, neue Island und Modi · Beta
 
 - Dynamic Island neu aufgebaut: große Uhr, Datum, zwei Modus-Kacheln und ein Modulraster.
 - Modi mit echten Aktionen: Apps öffnen, Spotify-Playlist abspielen, Lautstärke, Fenster, Dock und Timer. Beim Beenden stellt NexShell den alten Zustand wieder her. [Modi](docs/MODES.md)
