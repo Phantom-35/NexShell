@@ -13,7 +13,7 @@ namespace NexShell.Desktop;
 
 // The compositor owns the blurred scene. The layer below the WPF HWND does
 // not present a texture to NexShell and never participates in input/focus.
-internal sealed class LiveBackdrop(Border surface, Window owner, Action<bool> changed) : IDisposable
+internal sealed class LiveBackdrop(Border surface, Window owner, Action<bool> changed, GlassBody? body = null) : IDisposable
 {
     private HwndSource? _host;
     private DesktopWindowTarget? _target;
@@ -23,6 +23,9 @@ internal sealed class LiveBackdrop(Border surface, Window owner, Action<bool> ch
     private bool _light;
     private bool _toned;
     private (int X, int Y, int Width, int Height, float Radius)? _bounds;
+    private (int X, int Y, int Width, int Height) _hostBounds;
+    private readonly Queue<(int Due, Vector3 Offset, Vector2 Size, float Radius)> _following = [];
+    private int _frame;
     private bool _visible;
     private bool _active;
     private bool _tracking;
@@ -137,6 +140,7 @@ internal sealed class LiveBackdrop(Border surface, Window owner, Action<bool> ch
             if (width < 2 || height < 2) { HideLayer(); return; }
             float radius = Math.Clamp((float)(_radius * width / surface.ActualWidth - 1), 0, Math.Min(width, height) / 2f);
             var bounds = ((int)Math.Round(start.X) + 1, (int)Math.Round(start.Y) + 1, width, height, radius);
+            if (body is not null) { Contain(foreground, bounds); return; }
             if (_bounds == bounds && _visible) return;
             if (_host is null) CreateLayer();
 
@@ -149,6 +153,63 @@ internal sealed class LiveBackdrop(Border surface, Window owner, Action<bool> ch
             SetActive(true);
         }
         catch (Exception ex) when (CanFallback(ex)) { HandleFailure(ex); }
+    }
+
+    // A surface with its own body changes its shape in motion. The compositor follows a resized window
+    // many frames late, so the native window covers the owner and only the shape inside it moves.
+    private void Contain(nint foreground, (int X, int Y, int Width, int Height, float Radius) bounds)
+    {
+        if (!GetWindowRect(foreground, out var window)) throw new System.ComponentModel.Win32Exception();
+        var host = (window.Left, window.Top, window.Right - window.Left, window.Bottom - window.Top);
+        if (_bounds == bounds && _hostBounds == host && _visible) return;
+        if (_host is null) CreateLayer();
+        var offset = new Vector3(bounds.X - window.Left, bounds.Y - window.Top, 0);
+        var size = new Vector2(bounds.Width, bounds.Height);
+        if (!_visible || _hostBounds != host || _bounds is null)
+        {
+            StopFollowing();
+            Shape(size, bounds.Radius);
+            _root!.Offset = offset;
+            if (!SetWindowPos(_host!.Handle, foreground, window.Left, window.Top, host.Item3, host.Item4, NoActivateShow))
+                throw new System.ComponentModel.Win32Exception();
+        }
+        else
+        {
+            if (_following.Count == 0) System.Windows.Media.CompositionTarget.Rendering += Follow;
+            int lag = _bounds is { } last && last.Height > bounds.Height ? ShrinkingLag : GrowingLag;
+            _following.Enqueue((_frame + lag, offset, size, bounds.Radius));
+        }
+        _hostBounds = host;
+        _bounds = bounds;
+        _visible = true;
+        SetActive(true);
+    }
+
+    // WPF shows a layout pass about two or three frames later than the compositor shows its shape, and it varies.
+    // The glass therefore always takes the smaller side: a narrow edge without blur goes unnoticed, glass
+    // outside the body looks like a second window.
+    private const int GrowingLag = 4, ShrinkingLag = 2;
+
+    private void Follow(object? sender, EventArgs e)
+    {
+        _frame++;
+        try
+        {
+            while (_following.TryPeek(out var next) && next.Due <= _frame)
+            {
+                _following.Dequeue();
+                Shape(next.Size, next.Radius);
+                _root!.Offset = next.Offset;
+            }
+            if (_following.Count == 0) StopFollowing();
+        }
+        catch (Exception ex) when (CanFallback(ex)) { HandleFailure(ex); }
+    }
+
+    private void StopFollowing()
+    {
+        System.Windows.Media.CompositionTarget.Rendering -= Follow;
+        _following.Clear();
     }
 
     private void Shape(Vector2 size, float radius)
@@ -167,7 +228,7 @@ internal sealed class LiveBackdrop(Border surface, Window owner, Action<bool> ch
             lens.Geometry.CornerRadius = new Vector2(Math.Max(0, radius - inset));
             if (_toned) continue;
             var previous = lens.Brush;
-            lens.Visual.Brush = lens.Brush = GlassEffect.Create(compositor, _brush!, _light, lens.Step.Glow, lens.Step.Saturation);
+            lens.Visual.Brush = lens.Brush = GlassEffect.Create(compositor, _brush!, _light, lens.Step.Glow, lens.Step.Saturation, body?.Range(_light));
             previous?.Dispose();
         }
         _toned = true;
@@ -202,7 +263,7 @@ internal sealed class LiveBackdrop(Border surface, Window owner, Action<bool> ch
         finally { if (target != 0) _ = Marshal.Release(target); }
         _brush = compositor.CreateHostBackdropBrush();
         _root = compositor.CreateContainerVisual();
-        foreach (var step in Profile)
+        foreach (var step in body?.Rim ?? Profile)
         {
             var geometry = compositor.CreateRoundedRectangleGeometry();
             var clip = compositor.CreateGeometricClip(geometry);
@@ -231,6 +292,7 @@ internal sealed class LiveBackdrop(Border surface, Window owner, Action<bool> ch
 
     private void HideLayer()
     {
+        StopFollowing();
         if (_visible && _host is { IsDisposed: false }) _ = ShowWindow(_host.Handle, 0);
         _bounds = null;
         _visible = false;
@@ -278,6 +340,9 @@ internal sealed class LiveBackdrop(Border surface, Window owner, Action<bool> ch
     [DllImport("dwmapi.dll")] private static extern int DwmSetWindowAttribute(nint hwnd, int attr, ref int value, int size);
     [DllImport("user32.dll", SetLastError = true)] [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool SetWindowPos(nint hwnd, nint behind, int x, int y, int width, int height, uint flags);
+    [StructLayout(LayoutKind.Sequential)] private readonly record struct WindowRect(int Left, int Top, int Right, int Bottom);
+    [DllImport("user32.dll", SetLastError = true)] [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool GetWindowRect(nint hwnd, out WindowRect rect);
     [DllImport("user32.dll")] [return: MarshalAs(UnmanagedType.Bool)] private static extern bool ShowWindow(nint hwnd, int command);
 
     [ComImport, Guid("29E691FA-4567-4DCA-B319-D0F207EB6807"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]

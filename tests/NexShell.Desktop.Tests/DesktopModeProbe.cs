@@ -44,7 +44,7 @@ internal static partial class DesktopPreviewProbe
         using var phone = new PhoneWorkspace(app.Dispatcher, profile, productivity, () => null);
         using var island = new NotchWorkspace(app.Dispatcher, () => { }, (text, ex) => Console.WriteLine($"{text} {ex?.Message}"),
             productivity, widgets, phone, gaming, privacy, output);
-        using var dock = new DockWorkspace(profile, output, () => { }, () => { }, _ => { }, (text, ex) => Console.WriteLine($"{text} {ex?.Message}"));
+        using var dock = new DockWorkspace(profile, output, () => { }, () => { }, () => { }, _ => { }, (text, ex) => Console.WriteLine($"{text} {ex?.Message}"));
         using var modes = new ModeWorkspace(widgets, gaming, dock, island, output, _ => { });
         using var audio = output.Attach(() => { }, () => { });
         int before = audio.Rebind()?.Percent ?? throw new InvalidOperationException("No output device.");

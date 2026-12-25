@@ -21,7 +21,8 @@ public partial class DockWindow : OverlayWindow
         public int IconRevision { get; set; }
         public string? IconKey { get; set; }
     }
-    private readonly record struct Metrics(int Icon, int Gap, int Padding, bool System, bool Clock, bool Overflow)
+    private readonly record struct Metrics(int Icon, int Gap, int Padding, bool System, bool Clock, bool Overflow,
+        bool TaskView, bool Tray, bool Devices, bool Desktop, bool Seconds)
     {
         public int Width => Math.Max(36, Icon + 18);
         public int Height => Math.Max(40, Icon + 22);
@@ -52,6 +53,16 @@ public partial class DockWindow : OverlayWindow
     private Button? _overflowButton;
     private Button? _quickButton;
     private Button? _clockButton;
+    private Button? _taskViewButton;
+    private Button? _trayButton;
+    private Button? _deviceButton;
+    private Button? _desktopButton;
+    private readonly StackPanel _statusIcons = new() { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center };
+    private SystemStatus? _status;
+    private RemovableDevice[] _devices = [];
+    private DockDevices? _devicePanel;
+    private IReadOnlySet<nint> _attention = new HashSet<nint>();
+    private readonly HashSet<string> _alerted = new(StringComparer.OrdinalIgnoreCase);
     private Border? _startDivider;
     private Border? _endDivider;
     private Button? _panelAnchor;
@@ -96,8 +107,9 @@ public partial class DockWindow : OverlayWindow
     internal event Action<SystemPage>? OpenSystemPage;
     internal event Action<string>? Report;
     internal event Action? RestoreTaskbar;
+    internal event Action? OpenDockSettings;
+    internal event Action<TrackedWindow>? CloseWindow;
     internal bool ReplacesTaskbar { get; set; }
-    internal PixelRect? TaskbarTarget { get; set; }
     internal nint OverlayHandle => new System.Windows.Interop.WindowInteropHelper(this).Handle;
     internal int TaskbarHeight
     {
@@ -118,12 +130,8 @@ public partial class DockWindow : OverlayWindow
         _hintChrome.TrackBackdrop(HoverLabel, this);
         Surface.MouseRightButtonUp += (_, e) =>
         {
-            if (!ReplacesTaskbar || e.Handled || _searchButton is not { } anchor) return;
-            OpenInline(anchor, InlineButton("Windows-Taskleiste wiederherstellen", () =>
-            {
-                CloseInline();
-                RestoreTaskbar?.Invoke();
-            }));
+            if (e.Handled || _searchButton is not { } anchor) return;
+            ShowDockMenu(anchor);
             e.Handled = true;
         };
         _reveal.Tick += (_, _) =>
@@ -185,6 +193,20 @@ public partial class DockWindow : OverlayWindow
         return true;
     }
 
+    internal void SetSystem(SystemStatus? status, RemovableDevice[] devices, IReadOnlySet<nint> attention)
+    {
+        if (!ReferenceEquals(_status, status))
+        {
+            if (_status is not null) _status.Changed -= PaintStatus;
+            _status = status;
+            if (status is not null) status.Changed += PaintStatus;
+        }
+        _attention = attention;
+        if (ReferenceEquals(_devices, devices)) return;
+        _devices = devices;
+        _devicePanel?.Update(devices);
+    }
+
     internal void Update(Display display, AppSettings settings, DockEntry[] entries, bool animate,
         bool fullscreen, DockIcons icons, bool reloadIcons)
     {
@@ -217,10 +239,13 @@ public partial class DockWindow : OverlayWindow
         if (_collapse.Interval.TotalMilliseconds != dock.CollapseDelay)
             _collapse.Interval = TimeSpan.FromMilliseconds(dock.CollapseDelay);
         var candidates = entries.Where(entry => dock.ShowRunning || entry.Pin is not null || entry.Key == LocalProgram.Explorer).ToArray();
-        var metrics = new Metrics(dock.IconSize, dock.ItemSpacing, dock.Padding, dock.ShowSystem, dock.ShowClock, false);
+        var metrics = new Metrics(dock.IconSize, dock.ItemSpacing, dock.Padding, dock.ShowSystem, dock.ShowClock, false,
+            dock.ShowTaskView, dock.ShowTray && ReplacesTaskbar, dock.ShowDevices && _devices.Length > 0, dock.ShowDesktop, dock.ShowSeconds);
+        int extras = (metrics.TaskView ? 1 : 0) + (metrics.Tray ? 1 : 0) + (metrics.Devices ? 1 : 0);
         double width = display.WorkArea.Width / VisualTreeHelper.GetDpi(this).DpiScaleX / (settings.DockScale / 100d);
         int visible = DockCapacity.Fit(width, candidates.Length, metrics.Width + metrics.Gap,
-            (dock.ShowClock ? 80 : 0) + (dock.ShowSystem ? metrics.Width + metrics.Gap : 0)
+            (dock.ShowClock ? ClockWidth(dock) : 0) + (dock.ShowSystem ? 92 + metrics.Gap : 0)
+            + extras * (metrics.Width + metrics.Gap) + (dock.ShowDesktop ? 18 : 0)
             + metrics.Padding * 2 + metrics.Width + metrics.Gap + (dock.ShowSystem || dock.ShowClock ? 22 : 11)
             + OverlayChrome.Margin(dock.Surface) * 2 + dock.Surface.BorderWidth * 2 + MotionReserve(dock) * 2 + 20);
         metrics = metrics with { Overflow = visible < candidates.Length };
@@ -251,6 +276,7 @@ public partial class DockWindow : OverlayWindow
             tile.Count.Text = entry.Windows.Length > 1 ? entry.Windows.Length.ToString(CultureInfo.CurrentCulture) : "";
             string description = entry.Windows.Length == 0 ? entry.Name
                 : entry.Name + " · " + Ui.Format("{0} Fenster", entry.Windows.Length) + (entry.Active ? " · " + Ui.Text("aktiv") : "");
+            PaintAttention(entry, tile);
             if (entry.Active || ReferenceEquals(_panelAnchor, tile.Button)) tile.Button.SetResourceReference(Control.BackgroundProperty, "AccentFill");
             else tile.Button.ClearValue(Control.BackgroundProperty);
             AutomationProperties.SetName(tile.Button, description);
@@ -315,7 +341,7 @@ public partial class DockWindow : OverlayWindow
         bool utilities = _utilities is not null;
         InlinePanel.MaxWidth = Math.Min(library ? 652 : 420, Math.Max(100, available - 16));
         InlinePanel.MaxHeight = Math.Max(100, Math.Min(library ? 680 : utilities ? 560 : 320, _display.WorkArea.Height / (dpiScale * scale) - 115));
-        int width = library ? 636 : utilities ? 420 : _windowGroup is not null ? 340 : 0;
+        int width = library ? 636 : utilities ? 420 : _windowGroup is not null || _devicePanel is not null ? 340 : 0;
         int height = library ? 656 : utilities ? 0 : _windowGroupData is { } group
             ? 60 + 40 * Math.Max(1, group.Windows.Length) + (_windowActions ? 8 + 36 * WindowActionCount(group) : 0) : 0;
         InlinePanel.Width = width > 0 ? Math.Min(width, InlinePanel.MaxWidth) : double.NaN;
@@ -330,13 +356,16 @@ public partial class DockWindow : OverlayWindow
         DockFrame.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
         var size = DockFrame.DesiredSize;
         var placement = _display;
-        if (ReplacesTaskbar && TaskbarTarget is { Height: > 0 } bounds)
+        if (ReplacesTaskbar && _display.Bounds is { Height: > 0 } bounds)
         {
             var work = placement.WorkArea;
             placement = placement with { WorkArea = work with { Height = bounds.Y + bounds.Height - work.Y } };
         }
         Present(placement, size.Width * scale, (size.Height + (_utilities?.Reserve ?? 0)) * scale, OverlayEdge.Bottom,
             TaskbarIntegration.DockGap(_settings.TaskbarIntegration, layout.EdgeGap, small && layout.RevealOnHover, ReplacesTaskbar), layout.Alignment);
+        // The guard process reserves this height for maximized windows. Zero means that the Dock floats.
+        DockSpace.Set(OverlayHandle, _settings.ReplaceTaskbar
+            ? _settings.DockAutoHide || !_settings.ReserveReplacementDockSpace ? 0 : TaskbarHeight : null);
         if (_wasSmall is bool previous && previous != small && _animate)
             shown.BeginAnimation(OpacityProperty, new DoubleAnimation(0.55, 1, TimeSpan.FromMilliseconds(Theme.Motion(_settings, 115)))
                 { FillBehavior = FillBehavior.Stop });
@@ -388,12 +417,13 @@ public partial class DockWindow : OverlayWindow
         if (!IsVisible || Surface.Visibility != Visibility.Visible || !_settings.Customization.Dock.ShowClock)
             return;
         var now = DateTime.Now;
-        _time.Text = now.ToString("t", CultureInfo.CurrentCulture);
+        bool seconds = _settings.Customization.Dock.ShowSeconds;
+        _time.Text = now.ToString(seconds ? "T" : "t", CultureInfo.CurrentCulture);
         var dateFormat = CultureInfo.CurrentCulture.DateTimeFormat.MonthDayPattern.Replace("MMMM", "MMM", StringComparison.Ordinal);
         _date.Text = now.ToString(dateFormat, CultureInfo.CurrentCulture);
         ClockHelp = now.ToString("f", CultureInfo.CurrentCulture);
         _clock.Stop();
-        _clock.Interval = TimeSpan.FromMilliseconds(60000 - now.Second * 1000 - now.Millisecond);
+        _clock.Interval = TimeSpan.FromMilliseconds(seconds ? 1000 - now.Millisecond : 60000 - now.Second * 1000 - now.Millisecond);
         _clock.Start();
     }
 
@@ -403,7 +433,7 @@ public partial class DockWindow : OverlayWindow
         {
             if (_time.Parent is StackPanel { Parent: Button clock })
             {
-                AutomationProperties.SetName(clock, value + " · " + Ui.Text("Datum und Uhrzeit öffnen"));
+                AutomationProperties.SetName(clock, value + " · " + Ui.Text("Benachrichtigungen und Kalender"));
             }
         }
     }
@@ -423,7 +453,9 @@ public partial class DockWindow : OverlayWindow
         _shown = shown;
         _languageRevision = Ui.Revision;
         EnsureFixedControls();
-        var children = new List<UIElement> { _searchButton!, _startDivider! };
+        var children = new List<UIElement> { _searchButton! };
+        if (_layout.TaskView) children.Add(_taskViewButton!);
+        children.Add(_startDivider!);
         foreach (var entry in shown)
         {
             if (!_tiles.TryGetValue(entry.Key, out var tile))
@@ -441,9 +473,12 @@ public partial class DockWindow : OverlayWindow
         }
 
         if (_layout.Overflow) children.Add(_overflowButton!);
-        if (_layout.System || _layout.Clock) children.Add(_endDivider!);
+        if (_layout.System || _layout.Clock || _layout.Tray || _layout.Devices || _layout.Desktop) children.Add(_endDivider!);
+        if (_layout.Tray) children.Add(_trayButton!);
+        if (_layout.Devices) children.Add(_deviceButton!);
         if (_layout.System) children.Add(_quickButton!);
         if (_layout.Clock) children.Add(_clockButton!);
+        if (_layout.Desktop) children.Add(_desktopButton!);
         var desired = children.ToHashSet();
         for (int i = Items.Children.Count - 1; i >= 0; i--)
             if (!desired.Contains(Items.Children[i])) Items.Children.RemoveAt(i);
@@ -496,6 +531,15 @@ public partial class DockWindow : OverlayWindow
             e.Handled = true;
             ShowWindows(entry.Key, tile, actions: true);
         };
+        tile.PreviewMouseDown += (_, e) =>
+        {
+            // As on the Windows taskbar, the middle button opens another window.
+            if (e.ChangedButton != MouseButton.Middle || FindEntry(entry.Key) is not { CanLaunch: true }) return;
+            e.Handled = true;
+            StopPreview();
+            CloseInline();
+            LaunchProgram?.Invoke(entry.Key);
+        };
         tile.PreviewKeyDown += (_, e) =>
         {
             if (e.Key != Key.Apps && (e.Key != Key.F10 || Keyboard.Modifiers != ModifierKeys.Shift)) return;
@@ -522,25 +566,53 @@ public partial class DockWindow : OverlayWindow
             _searchButton = CreateButton("", "IconLauncher", (sender, _) => ToggleLibrary((Button)sender, false));
             _overflowButton = CreateButton("", "IconOverview", (sender, _) => ToggleLibrary((Button)sender, true));
             _quickButton = CreateButton("", "IconSettings", (sender, _) => ShowUtilities((Button)sender));
+            _quickButton.Content = _statusIcons;
+            _quickButton.PreviewMouseWheel += (_, e) =>
+            {
+                e.Handled = true;
+                _status?.Step(Math.Sign(e.Delta));
+            };
+            _taskViewButton = CreateButton("", "PartTaskView", (_, _) => Shell(ShellActions.OpenTaskView()));
+            _trayButton = CreateButton("", "PartTray", (_, _) => _ = OpenTray());
+            _deviceButton = CreateButton("", "PartUsb", (sender, _) => ShowDevices((Button)sender));
+            _desktopButton = CreateButton("", "IconApp", (_, _) => Shell(ShellActions.ShowDesktop()));
+            var edge = new Border { Width = 2, Height = 18, CornerRadius = new CornerRadius(1) };
+            edge.SetResourceReference(Border.BackgroundProperty, "Muted");
+            _desktopButton.Content = edge;
+            _searchButton.PreviewMouseRightButtonUp += (sender, e) => { e.Handled = true; ShowDockMenu((Button)sender); };
+            foreach (var glyph in new[] { _taskViewButton, _trayButton, _deviceButton }.Select(button => (WpfPath)button.Content))
+                glyph.SetResourceReference(WpfPath.StrokeProperty, "Text");
             _startDivider = Divider();
             _endDivider = Divider();
             _clockButton = new Button { Width = 80, Padding = new Thickness(0), Style = (Style)FindResource("DockIconButton") };
+            _clockButton.PreviewMouseRightButtonUp += (sender, e) => { e.Handled = true; ShowClockMenu((Button)sender); };
             var clockText = new StackPanel();
             clockText.Children.Add(_time);
             clockText.Children.Add(_date);
             _clockButton.Content = clockText;
-            _clockButton.Click += (_, _) => OpenSystemPage?.Invoke(SystemPage.DateTime);
-            foreach (var control in new[] { _searchButton, _overflowButton, _quickButton, _clockButton }) WatchLabel(control);
+            _clockButton.Click += (_, _) => Shell(ShellActions.OpenNotifications());
+            foreach (var control in new[] { _searchButton, _overflowButton, _quickButton, _clockButton, _taskViewButton, _trayButton, _deviceButton, _desktopButton }) WatchLabel(control);
         }
         AutomationProperties.SetName(_searchButton, Ui.Text("NexShell Start"));
         AutomationProperties.SetName(_overflowButton!, Ui.Text("Weitere Apps"));
         AutomationProperties.SetName(_quickButton!, Ui.Text("System-Schnellzugriffe"));
-        foreach (var button in new[] { _searchButton, _overflowButton!, _quickButton! })
+        AutomationProperties.SetName(_taskViewButton!, Ui.Text("Aufgabenansicht"));
+        AutomationProperties.SetName(_trayButton!, Ui.Text("Ausgeblendete Symbole"));
+        AutomationProperties.SetName(_deviceButton!, Ui.Text("Geräte auswerfen"));
+        AutomationProperties.SetName(_desktopButton!, Ui.Text("Desktop anzeigen"));
+        PaintStatus();
+        foreach (var button in new[] { _searchButton, _overflowButton!, _quickButton!, _taskViewButton!, _trayButton!, _deviceButton!, _desktopButton! })
         {
             SizeButton(button);
             if (button.Content is WpfPath glyph) glyph.Width = glyph.Height = Math.Max(15, _layout.Icon * .75);
         }
+        ((WpfPath)_trayButton!.Content).Width = 14;
+        _quickButton!.Width = double.NaN;
+        _quickButton.MinWidth = _layout.Width;
+        _desktopButton!.Width = 16;
+        _desktopButton.Margin = new Thickness(2, 0, 0, 0);
         _clockButton!.Height = _layout.Height;
+        _clockButton.Width = ClockWidth(_settings.Customization.Dock);
     }
 
     private void SizeButton(Button button)
@@ -585,12 +657,13 @@ public partial class DockWindow : OverlayWindow
     {
         var path = new WpfPath
         {
-            Data = (Geometry)FindResource(geometry), Stretch = Stretch.Uniform,
+            Stretch = Stretch.Uniform,
             Width = Math.Max(15, _layout.Icon * .75), Height = Math.Max(15, _layout.Icon * .75),
             StrokeThickness = 1.65, StrokeLineJoin = PenLineJoin.Round,
             StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round,
             HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center
         };
+        GlassParts.SetIcon(path, geometry);
         path.SetResourceReference(WpfPath.StrokeProperty, "Accent");
         return path;
     }
@@ -787,10 +860,17 @@ public partial class DockWindow : OverlayWindow
         {
             var actions = new StackPanel { Margin = new Thickness(0, 8, 0, 0) };
             if (entry.CanLaunch)
-                actions.Children.Add(MenuRow(Ui.Text("App starten"), "IconPlus", () => { CloseInline(); LaunchProgram?.Invoke(entry.Key); }));
+                actions.Children.Add(MenuRow(Ui.Text(entry.Windows.Length == 0 ? "App starten" : "Neues Fenster"), "IconPlus", () => { CloseInline(); LaunchProgram?.Invoke(entry.Key); }));
             if (CanPin(entry))
                 actions.Children.Add(MenuRow(Ui.Text(entry.Pin is null ? "Anpinnen" : "Vom Dock lösen"), entry.Pin is null ? "IconPin" : "IconUnpin",
                     () => { CloseInline(); TogglePin?.Invoke(entry.Pin ?? entry.Key); }));
+            if (entry.Windows.Length > 0)
+                actions.Children.Add(MenuRow(Ui.Text(entry.Windows.Length == 1 ? "Fenster schließen" : "Alle Fenster schließen"), "IconClose", () =>
+                {
+                    var open = FindEntry(entry.Key)?.Windows ?? [];
+                    CloseInline();
+                    foreach (var window in open) CloseWindow?.Invoke(window);
+                }));
             body.Children.Add(actions);
         }
         return new ScrollViewer { Content = body, VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
@@ -805,7 +885,7 @@ public partial class DockWindow : OverlayWindow
     }
 
     private static bool CanPin(DockEntry entry) => entry.Key != LocalProgram.Explorer && (entry.Pin is not null || entry.CanLaunch);
-    private static int WindowActionCount(DockEntry entry) => (entry.CanLaunch ? 1 : 0) + (CanPin(entry) ? 1 : 0);
+    private static int WindowActionCount(DockEntry entry) => (entry.CanLaunch ? 1 : 0) + (CanPin(entry) ? 1 : 0) + (entry.Windows.Length > 0 ? 1 : 0);
 
     private static Button MenuRow(string title, string glyph, Action click, double height = 36, string? state = null)
     {
@@ -887,6 +967,111 @@ public partial class DockWindow : OverlayWindow
         SetKeyboardMode(true);
     }
 
+    private static int ClockWidth(DockLayout dock) => dock.ShowSeconds ? 92 : 80;
+
+    private void Shell(bool accepted)
+    {
+        CloseInline();
+        if (!accepted) Report?.Invoke("Windows hat die Aktion gerade nicht angenommen.");
+    }
+
+    private async Task OpenTray()
+    {
+        CloseInline();
+        if (!await ShellActions.OpenTray()) Report?.Invoke("Windows hat die ausgeblendeten Symbole gerade nicht geöffnet.");
+    }
+
+    private void ShowDevices(Button anchor)
+    {
+        if (_devicePanel is not null) { CloseInline(); return; }
+        CloseInline(reposition: false);
+        _devicePanel = new DockDevices(_devices, _animate ? Theme.Motion(_settings, 145) : 0, _ => CloseInline());
+        _devicePanel.SizeChanged += (_, _) => { if (_devicePanel is not null) Position(); };
+        OpenInline(anchor, _devicePanel);
+    }
+
+    private void ShowDockMenu(Button anchor)
+    {
+        var rows = new List<(string, string, Action)>
+        {
+            ("Task-Manager", "IconPulse", () => Shell(ShellActions.OpenTaskManager())),
+            ("Windows-Einstellungen", "IconSettings", () => OpenSystemPage?.Invoke(SystemPage.Home)),
+            ("Aufgabenansicht", "IconOverview", () => Shell(ShellActions.OpenTaskView())),
+            ("Desktop anzeigen", "IconDisplay", () => Shell(ShellActions.ShowDesktop())),
+            ("Dock-Einstellungen", "IconDock", () => OpenDockSettings?.Invoke())
+        };
+        if (_settings.ReplaceTaskbar) rows.Add(("Windows-Taskleiste wiederherstellen", "IconRefresh", () => RestoreTaskbar?.Invoke()));
+        ShowMenu(anchor, rows);
+    }
+
+    private void ShowClockMenu(Button anchor) => ShowMenu(anchor,
+    [
+        ("Datum und Uhrzeit einstellen", "IconClock", () => OpenSystemPage?.Invoke(SystemPage.DateTime)),
+        ("Benachrichtigungen einstellen", "IconBell", () => OpenSystemPage?.Invoke(SystemPage.Notifications))
+    ]);
+
+    private void ShowMenu(Button anchor, IEnumerable<(string Label, string Icon, Action Run)> rows)
+    {
+        CloseInline(reposition: false);
+        var body = new StackPanel { Width = 280 };
+        foreach (var row in rows)
+            body.Children.Add(MenuRow(Ui.Text(row.Label), row.Icon, () => { CloseInline(); row.Run(); }));
+        OpenInline(anchor, body);
+    }
+
+    // Shows only what Windows reported. An unknown value has no icon.
+    private void PaintStatus()
+    {
+        if (_quickButton is null) return;
+        var icons = new List<string>();
+        var words = new List<string> { Ui.Text("Schnellsteuerung") };
+        switch (_status?.Network)
+        {
+            case NetworkKind.Wireless: icons.Add("IconWifi"); words.Add(Ui.Text("WLAN")); break;
+            case NetworkKind.Wired: icons.Add("PartEthernet"); words.Add(Ui.Text("Netzwerkkabel")); break;
+            case NetworkKind.Offline: icons.Add("PartOffline"); words.Add(Ui.Text("Kein Internet")); break;
+        }
+        if (_status?.Volume is { } volume)
+        {
+            icons.Add(volume.Muted || volume.Percent == 0 ? "IconVolumeOff" : "IconVolume");
+            words.Add(volume.Muted ? Ui.Text("Stumm") : Ui.Format("Lautstärke {0} %", volume.Percent));
+        }
+        if (_status?.Battery is { } battery)
+        {
+            icons.Add(battery.Charging ? "PartBolt" : "IconBattery");
+            if (battery.Percent is int level) words.Add(Ui.Format("Akku {0} %", level));
+        }
+        if (icons.Count == 0) icons.Add("IconSettings");
+        while (_statusIcons.Children.Count > icons.Count) _statusIcons.Children.RemoveAt(icons.Count);
+        for (int index = 0; index < icons.Count; index++)
+        {
+            if (index == _statusIcons.Children.Count)
+                _statusIcons.Children.Add(GlassParts.Icon(icons[index], 17));
+            else GlassParts.SetIcon((WpfPath)_statusIcons.Children[index], icons[index]);
+            ((WpfPath)_statusIcons.Children[index]).Margin = new Thickness(5, 0, 5, 0);
+        }
+        AutomationProperties.SetHelpText(_quickButton, string.Join(" · ", words));
+        if (ReferenceEquals(_hoverButton, _quickButton)) RefreshLabel();
+    }
+
+    // A program that waits for the user gets a warm indicator and one bounce, no endless blinking.
+    private void PaintAttention(DockEntry entry, Tile tile)
+    {
+        bool waiting = entry.Windows.Any(window => _attention.Contains(window.Handle));
+        tile.Indicator.SetResourceReference(Border.BackgroundProperty, waiting ? "Warning" : "Accent");
+        AutomationProperties.SetItemStatus(tile.Button, waiting ? Ui.Text("Braucht deine Aufmerksamkeit") : "");
+        if (!waiting) { _alerted.Remove(entry.Key); return; }
+        tile.Indicator.Width = 18;
+        tile.Indicator.Opacity = 1;
+        if (!_alerted.Add(entry.Key) || !_animate || _launches.ContainsKey(entry.Key) ||
+            _lens.FirstOrDefault(item => item.Key.Equals(entry.Key, StringComparison.OrdinalIgnoreCase)) is not { } pose) return;
+        var bounce = new DoubleAnimationUsingKeyFrames { FillBehavior = FillBehavior.Stop };
+        foreach (var (time, value) in new[] { (0, 0d), (190, -14), (380, 0), (520, -6), (660, 0) })
+            bounce.KeyFrames.Add(new EasingDoubleKeyFrame(value, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(Theme.Motion(_settings, time))),
+                new QuadraticEase { EasingMode = value < 0 ? EasingMode.EaseOut : EasingMode.EaseIn }));
+        pose.Offset.BeginAnimation(TranslateTransform.YProperty, bounce);
+    }
+
     private void OpenInline(Button anchor, FrameworkElement content)
     {
         OpeningPanel?.Invoke();
@@ -925,6 +1110,7 @@ public partial class DockWindow : OverlayWindow
             SetKeyboardMode(false);
         }
         _utilities = null;
+        _devicePanel = null;
         _windowGroup = null;
         _windowGroupData = null;
         InlineContent.Content = null;
@@ -976,7 +1162,7 @@ public partial class DockWindow : OverlayWindow
             HoverLabel.Visibility = Visibility.Hidden;
             return;
         }
-        HoverText.Text = entry?.Name ?? AutomationProperties.GetName(_hoverButton);
+        HoverText.Text = entry?.Name ?? (AutomationProperties.GetHelpText(_hoverButton) is { Length: > 0 } status ? status : AutomationProperties.GetName(_hoverButton));
         HoverLabel.Visibility = Visibility.Visible;
     }
 
@@ -1138,6 +1324,8 @@ public partial class DockWindow : OverlayWindow
     protected override void OnClosed(EventArgs e)
     {
         _suspended = true;
+        if (_status is not null) _status.Changed -= PaintStatus;
+        _status = null;
         StopLaunches();
         StopLens(reset: true);
         _chrome.Dispose();

@@ -121,6 +121,8 @@ public sealed class ShellApps : IDisposable
             SystemPage.Projection => "ms-settings:project",
             SystemPage.Account => "ms-settings:yourinfo",
             SystemPage.Taskbar => "ms-settings:taskbar",
+            SystemPage.Notifications => "ms-settings:notifications",
+            SystemPage.Home => "ms-settings:",
             _ => throw new ArgumentOutOfRangeException(nameof(page))
         };
         using var launch = Process.Start(new ProcessStartInfo(uri) { UseShellExecute = true });
@@ -194,4 +196,4 @@ public sealed class ShellApps : IDisposable
 }
 
 public enum SystemPage { Network, Sound, Bluetooth, DateTime, Display, Wifi, Airplane, Hotspot, Vpn, Energy, Account, Taskbar,
-    NightLight, Accessibility, Captions, Projection }
+    NightLight, Accessibility, Captions, Projection, Notifications, Home }

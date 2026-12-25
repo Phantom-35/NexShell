@@ -38,12 +38,16 @@ internal static class ModeText
     }
 }
 
-/// <summary>One mode on the home view: a click runs it, the small gear changes it.</summary>
+/// <summary>
+/// One mode on the home view: a click runs it, the small gear changes it. A mode that still needs its setup
+/// is an empty outline, a ready one a solid tile, the running one carries the Windows accent.
+/// </summary>
 internal sealed class ModeTile : Grid
 {
     private readonly TextBlock _title = ModeText.Label(17, strong: true);
     private readonly TextBlock _detail = ModeText.Label(12, muted: true);
-    private readonly Path _icon = InterfaceIcon.Create("IconGame", 20);
+    private readonly Path _icon = InterfaceIcon.Create("IconGame", 21);
+    private readonly Border _plate;
     private readonly Button _start = new();
     private readonly Button _edit;
     private readonly Action<ModeProfile> _run, _setup;
@@ -53,14 +57,15 @@ internal sealed class ModeTile : Grid
     {
         (_run, _setup) = (run, setup);
         Margin = new Thickness(4);
-        Height = 96;
-        _icon.HorizontalAlignment = HorizontalAlignment.Left;
-        _icon.VerticalAlignment = VerticalAlignment.Top;
-        var text = new StackPanel { VerticalAlignment = VerticalAlignment.Bottom };
+        Height = 108;
+        _icon.StrokeThickness = 1.9;
+        _plate = new Border { Width = 38, Height = 38, CornerRadius = new CornerRadius(19), Child = _icon,
+            HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top };
+        var text = new StackPanel { VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(2, 0, 0, 0) };
         text.Children.Add(_title);
         text.Children.Add(_detail);
         var content = new Grid();
-        content.Children.Add(_icon);
+        content.Children.Add(_plate);
         content.Children.Add(text);
         _start.Content = content;
         _start.SetResourceReference(StyleProperty, "IslandTile");
@@ -69,21 +74,31 @@ internal sealed class ModeTile : Grid
         _edit = IslandParts.IconButton(null, Ui.Text("Bearbeiten"), IslandParts.Icon("IconSettings"), () => { if (_profile is { } profile) _setup(profile); });
         _edit.HorizontalAlignment = HorizontalAlignment.Right;
         _edit.VerticalAlignment = VerticalAlignment.Top;
-        _edit.Margin = new Thickness(0, 4, 4, 0);
+        _edit.Margin = new Thickness(0, 8, 8, 0);
         Children.Add(_edit);
     }
 
-    public void Paint(ModeProfile profile, string detail)
+    public void Paint(ModeProfile profile, string detail, bool active)
     {
         _profile = profile;
         string name = ModeWorkspace.Name(profile);
         InterfaceIcon.Set(_icon, ModeText.Icon(profile.Kind));
         _title.Text = name;
-        _detail.Text = profile.Configured ? detail.Length > 0 ? detail : Ui.Text("Noch leer") : Ui.Text("Einmal einrichten");
-        _edit.Visibility = profile.Configured ? Visibility.Visible : Visibility.Collapsed;
+        _detail.Text = active ? Ui.Text("Läuft") : profile.Configured ? detail.Length > 0 ? detail : Ui.Text("Noch leer") : Ui.Text("Einmal einrichten");
+        _edit.Visibility = profile.Configured && !active ? Visibility.Visible : Visibility.Collapsed;
+        if (active) _start.SetResourceReference(Control.BackgroundProperty, "ControlTileOn");
+        else if (profile.Configured) _start.ClearValue(Control.BackgroundProperty);
+        else _start.Background = Brushes.Transparent;
+        if (active || profile.Configured) _start.ClearValue(Control.BorderBrushProperty);
+        else _start.SetResourceReference(Control.BorderBrushProperty, "IslandTrack");
+        _plate.SetResourceReference(Border.BackgroundProperty, active || !profile.Configured ? "IslandDisc" : "AccentFill");
+        _icon.SetResourceReference(Shape.StrokeProperty, active ? "ControlTileText" : profile.Configured ? "Accent" : "Muted");
+        _title.SetResourceReference(TextBlock.ForegroundProperty, active ? "ControlTileText" : "Text");
+        _detail.SetResourceReference(TextBlock.ForegroundProperty, active ? "ControlTileText" : "Muted");
         _start.ToolTip = profile.Configured && detail.Length > 0 ? detail : null;
         AutomationProperties.SetName(_start, name);
         AutomationProperties.SetHelpText(_start, _detail.Text);
+        AutomationProperties.SetItemStatus(_start, active ? Ui.Text("aktiv") : "");
         AutomationProperties.SetName(_edit, Ui.Format("{0} bearbeiten", name));
     }
 }
@@ -91,52 +106,70 @@ internal sealed class ModeTile : Grid
 /// <summary>The running mode: one large clock, the steps with their confirmed result, the music and the way out.</summary>
 internal sealed class ModeRunView : StackPanel
 {
-    private readonly TextBlock _clock = ModeText.Label(60, strong: true);
+    private readonly TextBlock _clock = ModeText.Label(76, strong: true);
     private readonly TextBlock _caption = ModeText.Label(13, muted: true);
-    private readonly TextBlock _numbers = ModeText.Label(13, muted: true);
+    private readonly TextBlock _numbers = ModeText.Label(15, strong: true);
+    private readonly Grid _dial = new() { Width = 68, Height = 68, HorizontalAlignment = HorizontalAlignment.Right };
+    private readonly IslandRing _ring = new() { Stroke = 6 };
+    private readonly Border _cover = new() { Width = 44, Height = 44, CornerRadius = new CornerRadius(11), Margin = new Thickness(0, 0, 12, 0) };
+    private readonly Path _note = InterfaceIcon.Create("IconMusic", 19);
     private readonly UniformGrid _steps = new() { Columns = 2 };
-    private readonly Border _stepFrame;
-    private readonly Border _music;
+    private readonly DockPanel _music = new() { Height = 56, Margin = new Thickness(0, 8, 0, 0) };
     private readonly TextBlock _song = ModeText.Label(14, strong: true), _artist = ModeText.Label(12, muted: true);
     private readonly Button _play, _timer;
-    private readonly DockPanel _footer = new() { Margin = new Thickness(0, 8, 0, 0) };
+    private readonly DockPanel _footer = new() { Margin = new Thickness(-10, 12, 0, 0) };
     private readonly Button _edit;
     private ModeStep[] _shown = [];
 
     public ModeRunView(Action stop, Action timer, Action edit, Action<MediaAction> media)
     {
         Margin = new Thickness(0, 0, 0, 4);
-        var head = new Grid { Height = 72 };
+        var head = new Grid { Height = 86 };
         _clock.Typography.NumeralAlignment = FontNumeralAlignment.Tabular;
-        _clock.Margin = new Thickness(-3, -10, 0, 0);
+        _clock.Margin = new Thickness(-4, -12, 0, 0);
+        _clock.HorizontalAlignment = HorizontalAlignment.Left;
         head.Children.Add(_clock);
         var side = new StackPanel { HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center };
         _caption.HorizontalAlignment = _numbers.HorizontalAlignment = HorizontalAlignment.Right;
         _numbers.Typography.NumeralAlignment = FontNumeralAlignment.Tabular;
         side.Children.Add(_caption);
         side.Children.Add(_numbers);
+        _ring.SetResourceReference(IslandRing.BrushProperty, "Accent");
+        _ring.SetResourceReference(IslandRing.TrackProperty, "IslandTrack");
+        _dial.Children.Add(_ring);
+        var moon = InterfaceIcon.Create("IconFocus", 24);
+        moon.StrokeThickness = 1.9;
+        moon.SetResourceReference(Shape.StrokeProperty, "Accent");
+        _dial.Children.Add(moon);
+        side.Children.Add(_dial);
         head.Children.Add(side);
         Children.Add(head);
 
-        _stepFrame = Frame(_steps);
-        Children.Add(_stepFrame);
+        Children.Add(_steps);
 
         var controls = new StackPanel { Orientation = Orientation.Horizontal };
         controls.Children.Add(MediaButton("Vorheriger Titel", "IconPrevious", () => media(MediaAction.Previous)));
         controls.Children.Add(_play = MediaButton("Wiedergabe pausieren", "IconPause", () => media(MediaAction.Toggle)));
         controls.Children.Add(MediaButton("Nächster Titel", "IconNext", () => media(MediaAction.Next)));
-        var player = new DockPanel { Height = 48, Margin = new Thickness(8, 0, 0, 0) };
+        controls.VerticalAlignment = VerticalAlignment.Center;
         DockPanel.SetDock(controls, Dock.Right);
-        player.Children.Add(controls);
+        _music.Children.Add(controls);
+        _note.SetResourceReference(Shape.StrokeProperty, "Muted");
+        _cover.Child = _note;
+        _music.Children.Add(_cover);
         var track = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
         track.Children.Add(_song);
         track.Children.Add(_artist);
-        player.Children.Add(track);
-        _music = Frame(player);
+        _music.Children.Add(track);
         Children.Add(_music);
 
-        var end = IslandParts.Primary(Ui.Text("Beenden"), stop);
-        end.MinWidth = 120;
+        var word = ModeText.Label(14, strong: true);
+        word.Text = Ui.Text("Beenden");
+        word.SetResourceReference(TextBlock.ForegroundProperty, "IslandInk");
+        var end = new Button { Content = word };
+        end.SetResourceReference(StyleProperty, "IslandPill");
+        AutomationProperties.SetName(end, Ui.Text("Beenden"));
+        end.Click += (_, _) => stop();
         DockPanel.SetDock(end, Dock.Right);
         _footer.LastChildFill = false;
         _footer.Children.Add(end);
@@ -145,7 +178,7 @@ internal sealed class ModeRunView : StackPanel
         Children.Add(_footer);
     }
 
-    public void Paint(IslandActivity activity, ModeRun? run, GamingWorkspace gaming, WidgetWorkspace widgets, MediaItem? media, string? task)
+    public void Paint(IslandActivity activity, ModeRun? run, GamingWorkspace gaming, WidgetWorkspace widgets, MediaItem? media, ImageBrush? cover, string? task)
     {
         bool game = activity == IslandActivity.Gaming;
         bool countdown = widgets.TimerActive && !game;
@@ -160,6 +193,10 @@ internal sealed class ModeRunView : StackPanel
         }.OfType<string>());
         _numbers.Visibility = _numbers.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
 
+        _dial.Visibility = countdown ? Visibility.Visible : Visibility.Collapsed;
+        if (countdown) _ring.Set(widgets.Progress, !widgets.TimerRunning);
+        _caption.Visibility = _caption.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+
         var steps = run?.Steps.Where(step => step.Kind != ModeStepKind.Timer).ToArray() ?? [];
         if (!_shown.SequenceEqual(steps))
         {
@@ -167,11 +204,13 @@ internal sealed class ModeRunView : StackPanel
             _steps.Children.Clear();
             foreach (var step in steps) _steps.Children.Add(Row(step));
         }
-        _stepFrame.Visibility = steps.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+        _steps.Visibility = steps.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
 
         _music.Visibility = media is null ? Visibility.Collapsed : Visibility.Visible;
         if (media is not null)
         {
+            if (cover is not null) _cover.Background = cover; else _cover.SetResourceReference(Border.BackgroundProperty, "IslandDisc");
+            _note.Visibility = cover is null ? Visibility.Visible : Visibility.Hidden;
             _song.Text = media.Title ?? Ui.Text("Unbekannter Titel");
             _artist.Text = media.Artist ?? "";
             _artist.Visibility = _artist.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
@@ -192,13 +231,6 @@ internal sealed class ModeRunView : StackPanel
 
     private static string Elapsed(int seconds) => seconds >= 3600 ? $"{seconds / 3600}:{seconds / 60 % 60:00}:{seconds % 60:00}" : $"{seconds / 60:00}:{seconds % 60:00}";
 
-    private static Border Frame(UIElement content)
-    {
-        var frame = new Border { Child = content, Margin = new Thickness(0, 8, 0, 0) };
-        frame.SetResourceReference(StyleProperty, "GlassGroup");
-        return frame;
-    }
-
     private static Button MediaButton(string name, string icon, Action run)
     {
         var button = new Button { Width = 40, Height = 40 };
@@ -215,12 +247,13 @@ internal sealed class ModeRunView : StackPanel
     {
         bool good = step.Result is ModeActionResult.Done or ModeActionResult.AlreadyOpen ||
             step.Result == ModeActionResult.Requested && step.Kind != ModeStepKind.Music;
-        var row = new DockPanel { Height = 32, Margin = new Thickness(8, 0, 8, 0) };
-        var mark = InterfaceIcon.Create(good ? "IconCheck" : step.Result == ModeActionResult.Running ? "IconMore" : "IconClose", 14);
+        var row = new DockPanel { Height = 30, Margin = new Thickness(0, 0, 8, 0) };
+        var mark = InterfaceIcon.Create(good ? "IconCheck" : step.Result == ModeActionResult.Running ? "IconMore" : "IconClose", 15);
+        mark.StrokeThickness = 2;
         mark.SetResourceReference(Shape.StrokeProperty, good ? "Accent" : step.Result == ModeActionResult.Running ? "Muted" : "Warning");
         DockPanel.SetDock(mark, Dock.Left);
         row.Children.Add(mark);
-        var label = ModeText.Label(13);
+        var label = ModeText.Label(14);
         string state = step.Result switch
         {
             ModeActionResult.Running => Ui.Text("startet"),

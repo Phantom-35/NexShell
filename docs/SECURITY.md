@@ -4,6 +4,8 @@ Ein Modus mit Playlist liest nach dem Start Titel und Knopfbeschriftungen des Sp
 
 Arbeitsprofile akzeptieren begrenzt echte Katalogschlüssel und bereits gespeicherte lokale EXE-Pins. Die konfigurierbare Spotify-Aktion validiert Playlist-IDs beziehungsweise wählt ausschließlich eine bekannte lokale Spotify-Sitzung. Profile verlassen lokale Einstellungen nicht. Automatische Vollbilderkennung führt keine Start- oder Medienaktionen aus. Auto-Hide-Änderungen sind ausdrücklich ausgelöste Versuche mit Recovery-Journal. [Details](PRODUCT_ACCEPTANCE_0.13.0.md)
 
+Der dauerhafte Taskleisten-Ersatz ist ab Werk aus und ändert nur Windows-Auto-Hide, die Sichtbarkeit der Taskleistenfenster und eigene AppBars. Das Journal steht vor der ersten Änderung auf der Platte. Tastenkürzel an Windows sendet NexShell nur nach einem Klick im Dock. Auswerfen folgt nur auf einen Klick, Windows darf ablehnen. [Dock als Windows-Taskleiste](TASKBAR.md)
+
 0.12.2 schreibt Taskleisten-Recovery nur vor einem ausdrücklich gestarteten, standardmäßig inaktiven Test. Der Guard prüft Explorer-Identität, Sitzung, Monitor und Arbeitsfläche. Eingabemethoden für Fokusrahmen werden ausschließlich innerhalb von WPF ausgewertet. [Grenzen und Rückwege](PRODUCT_ACCEPTANCE_0.12.2.md)
 
 0.12.1 leitet einen ausdrücklichen Klick auf eine Energieaktion über die bestehende, von Windows geprüfte Schnittstelle weiter. Der separat kompilierte Taskleistenversuch führt sein temporäres Journal innerhalb des lokalen Testprofils und überprüft Explorer-HWND, Prozess-ID und Prozessstartzeit vor einer Rückkehr. [Taskleisten-Labor](TASKBAR_RECOVERY_LAB.md)
@@ -30,7 +32,7 @@ Der Glaseffekt der Vorschau 0.5.1 verwendet das lokale Hintergrundbild. Er liest
 
 | Bereich | Vorgabe |
 | --- | --- |
-| Windows-Shell | Windows-Taskleiste, Systemdateien und `explorer.exe` bleiben im regulären Betrieb unverändert. Kein Code-Injection-Pfad und keine Umgehung von Windows-Sicherheitsgrenzen. Optionale AppBar zuerst isoliert prüfen. |
+| Windows-Shell | Systemdateien und `explorer.exe` bleiben unverändert. Die Taskleiste blendet NexShell nur bei eingeschaltetem Ersatz aus. [Rückwege](TASKBAR.md) Kein Code-Injection-Pfad und keine Umgehung von Windows-Sicherheitsgrenzen. |
 | App-Start und Fensteraktionen | Manuelle EXE-Ziele werden auf Format, lokales Laufwerk und Vorhandensein geprüft. Registrierte Apps starten nur über eine dem aktuellen Windows-Katalog bekannte Identität. Keine freie Argumentübergabe. Fensteraktionen erfolgen auf ausdrückliche Nutzerinteraktion. HWND, Prozess-ID und Sichtbarkeit werden vor der Aktion geprüft. |
 | Fensterinhalte | Optionale Fenstertitel erscheinen ausschließlich lokal im Dock. Fenstertitel werden weder auf Datenträger geschrieben noch protokolliert. Die Dock-Schnellsteuerung sendet keine Netzwerkdaten und zeigt Bluetooth-Geräte als Anzahl. |
 | Notch-Daten | Medienmetadaten, Cover und Bluetooth-Gerätedaten stehen nur im Arbeitsspeicher. NexShell verändert ausschließlich ausdrücklich vom Nutzer gewählte Mediensitzungen oder Systemsteuerungen und verwendet dokumentierte Windows-Schnittstellen. Bluetooth-Watcher beobachten vorhandene Verbindungen. |

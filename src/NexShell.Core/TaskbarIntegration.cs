@@ -1,7 +1,6 @@
 namespace NexShell.Core;
 
 public enum TaskbarMode { Coexist, WindowsAutoHide }
-public enum TaskbarResponse { Observe, RehideOnce, Restore }
 
 public static class TaskbarIntegration
 {
@@ -13,13 +12,11 @@ public static class TaskbarIntegration
         new(shellOffer.X, shellOffer.Y + shellOffer.Height - Math.Clamp(requestedHeight, 0, shellOffer.Height),
             shellOffer.Width, Math.Clamp(requestedHeight, 0, shellOffer.Height));
 
-    public static TaskbarResponse ReviewMismatch(long milliseconds, bool reservationGood, bool canRehide) =>
-        milliseconds < 550 ? TaskbarResponse.Observe :
-        reservationGood && canRehide ? TaskbarResponse.RehideOnce :
-        milliseconds < 1250 ? TaskbarResponse.Observe : TaskbarResponse.Restore;
+    /// <summary>Three failures within five minutes end the attempts, so a broken shell never flickers forever.</summary>
+    public static bool MayRetry(IEnumerable<long> failures, long now) => failures.Count(time => now - time < 300_000) < 3;
 
     // Keep an explicit Windows reveal strip even when the Dock itself can reveal
     // from the edge and its normal spacing is configured to zero.
     public static int DockGap(TaskbarMode mode, int preferredGap, bool dockUsesEdge, bool replacing = false) =>
-        replacing ? 4 : mode == TaskbarMode.WindowsAutoHide ? Math.Max(12, preferredGap) : dockUsesEdge ? 0 : preferredGap;
+        replacing ? dockUsesEdge ? 0 : 4 : mode == TaskbarMode.WindowsAutoHide ? Math.Max(12, preferredGap) : dockUsesEdge ? 0 : preferredGap;
 }

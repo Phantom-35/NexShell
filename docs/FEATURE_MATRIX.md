@@ -142,8 +142,8 @@ Die Phase gibt den geplanten Lieferzeitpunkt an. **Dokumentiert** bedeutet, dass
 | Uhrzeit, Datum und Windows-Schnellzugriffe | 2 | Umgesetzt für Audio, Netzwerk, Bluetooth, Anzeige und Zeit. Hardware-Status und direkte Lautstärkesteuerung bleiben spätere Funktionen. |
 | Auto-Hide und Vollbild-Erkennung | 2–4 | Umgesetzt je Zielmonitor. Verzögerungen und Hover am Griff sind anpassbar. Parallele Instanzen auf mehreren Displays bleiben eine spätere Option. |
 | Koexistenz mit der Taskleiste | 1 | Umgesetzt. Beide Oberflächen bleiben im Windows-Arbeitsbereich. |
-| Bildschirmfläche reservieren | Prüfoption | Taskleistenposition isoliert gelesen. AppBar-Registrierung und Rückbau bei Shell-Neustart und Prozessabbruch bleiben offen. |
-| Windows-Taskleiste ersetzen | Prüfoption | Offen. Eine dokumentierte, sichere und reversible Strategie fehlt als Nachweis. |
+| Bildschirmfläche reservieren | 1 | Umgesetzt beim Taskleisten-Ersatz, je Dock eine AppBar. [Taskleiste](TASKBAR.md) |
+| Windows-Taskleiste ersetzen | 1 | Umgesetzt als dauerhafte Einstellung mit unabhängigem Rückweg. [Taskleiste](TASKBAR.md) |
 
 ## Gemeinsame Funktionen
 

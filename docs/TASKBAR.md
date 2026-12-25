@@ -1,0 +1,54 @@
+# Das Dock als Windows-Taskleiste
+
+**Entscheidung, 25. Dezember 2026, Ben.** Das Dock ersetzt die Windows-Taskleiste dauerhaft, wenn der Schalter dafür an ist. Die Übernahme beginnt mit jedem Start von NexShell. Der zeitbegrenzte Test aus 0.12.2 mit 25 Sekunden und Bestätigung je Sitzung entfällt.
+
+**Gründe.** Eine Taskleiste, die man jedes Mal neu bestätigen muss, ist kein Ersatz. **Alternativen:** Shell Launcher ersetzt die ganze Explorer-Shell und fehlt in Windows Home. Ein Eingriff in den Explorer-Prozess scheidet nach [Sicherheit](SECURITY.md) aus. **Neu bewerten,** wenn Windows die Fensterklassen `Shell_TrayWnd` oder `Shell_SecondaryTrayWnd` ändert oder eine offizielle Schnittstelle anbietet.
+
+## Einschalten und zurück
+
+Einstellungen → Smart Dock → Windows-Taskleiste → „Windows-Taskleiste durch das Dock ersetzen“. Der Schalter ist ab Werk aus und schaltet beim Einschalten auch die Uhr im Dock an, weil sie zur Mitteilungszentrale führt.
+
+| Rückweg | Wirkung |
+| --- | --- |
+| Schalter aus, Tray-Menü oder Rechtsklick auf das Dock | Taskleiste zurück, bleibt auch beim nächsten Start |
+| Strg + Alt + Umschalt + F12 | wie oben, unabhängig von der App |
+| `NexShell.exe --restore-taskbar` | wie oben, auch ohne laufendes NexShell |
+| NexShell beenden | Taskleiste zurück, der nächste Start übernimmt wieder |
+| Absturz von NexShell | Der getrennte Guard-Prozess stellt alles zurück |
+
+## Ablauf
+
+1. Das Dock erscheint. Erst danach startet die App den Guard (`--taskbar-guard <pid> <token>`).
+2. Der Guard schreibt Fenster und Auto-Hide-Zustand in `%LOCALAPPDATA%\NexShell\Recovery` und ändert danach etwas.
+3. Er schaltet Windows-Auto-Hide ein, blendet die Taskleisten aller Bildschirme aus und reserviert je Dock eine AppBar. Die Höhe liest er aus der Fenstereigenschaft `NexShell.DockSpace`. Größe, Bildschirm und automatisches Ausblenden wechseln dadurch ohne neue Übernahme.
+4. Alle 150 ms prüft er, ob Windows die Taskleiste wieder zeigt. Nach einem Neustart des Explorers beginnt er mit den neuen Fenstern von vorn.
+5. Fällt der Guard aus, stellt die App die Taskleiste zurück und startet ihn neu. Nach drei Ausfällen in fünf Minuten hört sie auf und lässt die Windows-Taskleiste stehen.
+
+## Funktionen
+
+| Windows-Taskleiste | Im Dock |
+| --- | --- |
+| Hardware sicher entfernen | Geräte-Knopf mit Laufwerk, freiem Platz, Öffnen und Auswerfen. Er erscheint nur bei angeschlossenem Gerät. |
+| Ausgeblendete Symbole | Pfeil im Dock. Er nutzt Win + B und Enter und öffnet die Windows-Fläche. |
+| Netzwerk, Lautstärke, Akku | Statussymbole mit Schnellsteuerung. Das Mausrad ändert die Lautstärke. |
+| Uhr und Mitteilungen | Uhr öffnet die Mitteilungszentrale (Win + N). Sekunden sind wählbar. |
+| Aufgabenansicht, Desktop anzeigen | Wählbare Elemente und Rechtsklick-Menü |
+| Task-Manager per Rechtsklick | Rechtsklick auf Start oder freie Dock-Fläche |
+| Mittelklick öffnet ein neues Fenster | Gleich |
+| Fenster schließen | Rechtsklick auf die App |
+| Blinkende App | Warnfarbener Balken und ein einmaliges Hüpfen |
+| Mehrere Bildschirme | Dock je Bildschirm, wahlweise nur mit den Fenstern dieses Bildschirms |
+
+**Nicht möglich oder nicht enthalten:** Sprunglisten und Zähler anderer Apps haben keine öffentliche Schnittstelle. Die Windows-Taste öffnet weiter das Windows-Startmenü. Fenstertitel neben den Symbolen fehlen.
+
+## Auswerfen
+
+`RemovableDevices` ordnet Laufwerke über die Datenträgernummer ihrem Gerät zu und sucht das übergeordnete Gerät, das Windows als entfernbar meldet. Das Systemlaufwerk ist ausgenommen. `CM_Request_Device_Eject` überlässt Windows die Entscheidung: Offene Dateien führen zu „wird noch benutzt“. Es gibt kein erzwungenes Auswerfen.
+
+## Prüfung
+
+`NexShell.Desktop.Tests.exe --desktop-taskbar [Bildordner]` blendet die echte Taskleiste kurz aus und stellt sie immer zurück. Nur von Hand starten. Es wirft nichts aus.
+
+**25. Dezember 2026, Windows-Build 26300, zwei Bildschirme mit 96 DPI, bestanden:** Übernahme beider Taskleisten in etwa 2,5 Sekunden, 84 px reservierter Platz, Dock am Rand, erneutes Ausblenden nach simulierter Einblendung, Größe und Auto-Hide im Betrieb, Infobereich und Mitteilungszentrale bei ausgeblendeter Taskleiste, Ersatz eines beendeten Guards, Notfallweg und Rückkehr nach Absturz der App.
+
+**Offen:** echtes Auswerfen eines Sticks, Neustart des Explorers, Abstecken eines Bildschirms, Standby, Abmelden, gemischte DPI und die Abnahme im installierten Build.

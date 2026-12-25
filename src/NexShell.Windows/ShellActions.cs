@@ -1,0 +1,64 @@
+using System.ComponentModel;
+using System.Diagnostics;
+using System.Runtime.InteropServices;
+using System.Text;
+
+namespace NexShell.Windows;
+
+/// <summary>Opens Windows surfaces that normally belong to the taskbar, through the public Windows shortcuts.</summary>
+public static class ShellActions
+{
+    private const ushort Win = 0x5B, Enter = 0x0D;
+
+    public static bool OpenNotifications() => Press(Win, 'N');
+    public static bool OpenTaskView() => Press(Win, 0x09);
+    public static bool ShowDesktop() => Press(Win, 'D');
+
+    /// <summary>Win+B focuses the overflow button even while the taskbar is hidden. Enter opens the icons.</summary>
+    public static async Task<bool> OpenTray()
+    {
+        if (!Press(Win, 'B')) return false;
+        for (int attempt = 0; attempt < 30; attempt++)
+        {
+            await Task.Delay(25);
+            var type = new StringBuilder(64);
+            if (GetClassNameW(GetForegroundWindow(), type, type.Capacity) == 0 || type.ToString() is not "Shell_TrayWnd") continue;
+            await Task.Delay(60);
+            return Press(Enter);
+        }
+        return false;
+    }
+
+    public static bool OpenTaskManager()
+    {
+        try
+        {
+            using var launch = Process.Start(new ProcessStartInfo("taskmgr.exe") { UseShellExecute = true });
+            return true;
+        }
+        catch (Win32Exception) { return false; }
+    }
+
+    private static bool Press(params ushort[] keys)
+    {
+        // A held modifier would turn the shortcut into another one.
+        if (new[] { 0x10, 0x11, 0x12 }.Any(key => (GetAsyncKeyState(key) & 0x8000) != 0)) return false;
+        var events = keys.Select(key => Stroke(key, 0)).Concat(keys.Reverse().Select(key => Stroke(key, 2))).ToArray();
+        return SendInput((uint)events.Length, events, Marshal.SizeOf<Input>()) == events.Length;
+    }
+
+    private static Input Stroke(ushort key, uint flags) =>
+        new() { Type = 1, Key = key, Flags = flags | (key == Win ? 1u : 0) };
+
+    [StructLayout(LayoutKind.Explicit, Size = 40)]
+    private struct Input
+    {
+        [FieldOffset(0)] public uint Type;
+        [FieldOffset(8)] public ushort Key;
+        [FieldOffset(12)] public uint Flags;
+    }
+    [DllImport("user32.dll")] private static extern uint SendInput(uint count, Input[] events, int size);
+    [DllImport("user32.dll")] private static extern short GetAsyncKeyState(int key);
+    [DllImport("user32.dll")] private static extern nint GetForegroundWindow();
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern int GetClassNameW(nint window, StringBuilder name, int size);
+}

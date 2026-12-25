@@ -34,7 +34,7 @@ internal static partial class DesktopPreviewProbe
         try
         {
             var audio = new OutputAudio();
-            using var dock = new DockWorkspace(fixtureProfile.FullName, audio, () => { }, () => { }, updated =>
+            using var dock = new DockWorkspace(fixtureProfile.FullName, audio, () => { }, () => { }, () => { }, updated =>
             {
                 settings = updated;
             }, (message, error) => { if (error is not null) throw new InvalidOperationException(message, error); });

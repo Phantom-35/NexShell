@@ -4,7 +4,7 @@ Die adaptive Island priorisiert aktuelle Aktivitäten, Schnellaktionen und eine 
 
 Liquid Glass liefert live weichgezeichneten sichtbaren Fensterhintergrund. Analytische Reflexe ergänzen die Optik. Für geometrische Brechung und einen vollständigen Taskleisten-Ersatz gelten eigenständige Nachweise. [Produktabnahme 0.12.0](PRODUCT_ACCEPTANCE_0.12.0.md)
 
-NexShell Start, App-Kontextaktionen und Schnellsteuerung bleiben in der Dock-Hülle. Island First und Dock Second gelten. Die Windows-Taskleiste bleibt der unabhängige Rückweg. Der experimentelle Ersatz bleibt bis zur isolierten Recovery-Abnahme gesperrt. [Produktabnahme](PRODUCT_ACCEPTANCE_0.11.0.md)
+NexShell Start, App-Kontextaktionen und Schnellsteuerung bleiben in der Dock-Hülle. Island First und Dock Second gelten. Die Windows-Taskleiste bleibt der unabhängige Rückweg. [Produktabnahme](PRODUCT_ACCEPTANCE_0.11.0.md)
 
 **NexShell Start** erweitert das Smart Dock um lokale Suche, Vorschläge und eine vollständige A–Z-Übersicht des Windows-App-Katalogs. Personalisierung beginnt mit Zustimmung und lässt sich im Smart-Dock-Bereich des Settings Centers löschen. [Launcher](INTELLIGENT_LAUNCHER.md)
 
@@ -55,7 +55,7 @@ Die Notch sitzt zentriert am oberen Rand des gewählten Monitors. Sie kann schwe
 
 Das Dock ist schwebend, abgerundet und in Größe sowie Position einstellbar. Nutzer können Apps anheften, per Drag-and-drop sortieren und starten. Laufende Apps erhalten Aktivitätsindikatoren. Fenster sollen gruppiert und je nach Verfügbarkeit aktiviert, minimiert, wiederhergestellt, geschlossen und in einer Vorschau gezeigt werden können. App-Suche, Überlauf, Fenstergruppen und Kontextaktionen liegen in derselben Dock-Oberfläche. Die Schnellsteuerung bündelt Lautstärke, Adapter- und Bluetooth-Status sowie verfügbare Anzeige-, Akku- und Helligkeitsinformationen. [UX Polish](UX_POLISH.md)
 
-Das Dock koexistiert mit der Windows-Taskleiste. Mehrere Monitore, automatisches Ausblenden und Vollbild-Erkennung sind geplant. Bildschirmflächenreservierung und ein möglicher Taskleisten-Ersatz bleiben von einem sicheren, reproduzierbaren Rückweg abhängig. Die verfügbare Fläche und die tatsächlich unterstützten Fensteraktionen bestimmen den Umfang.
+Das Dock koexistiert mit der Windows-Taskleiste. Mehrere Monitore, automatisches Ausblenden und Vollbild-Erkennung sind geplant. Auf Wunsch ersetzt es die Taskleiste dauerhaft und reserviert die Fläche. [Dock als Windows-Taskleiste](TASKBAR.md) Die verfügbare Fläche und die tatsächlich unterstützten Fensteraktionen bestimmen den Umfang.
 
 ## Settings Center
 

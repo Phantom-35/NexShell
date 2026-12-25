@@ -70,6 +70,12 @@ public static class DockModel
         }
     }
 
+    /// <summary>Windows on displays without their own Dock stay reachable through the main one.</summary>
+    public static TrackedWindow[] OnDisplay(IEnumerable<TrackedWindow> windows, IReadOnlyDictionary<nint, PixelRect> places,
+        PixelRect display, IReadOnlyCollection<PixelRect> docks, bool main) =>
+        windows.Where(window => !places.TryGetValue(window.Handle, out var place) ? main
+            : place == display || main && !docks.Contains(place)).ToArray();
+
     public static string Label(string key)
     {
         if (IsCatalogKey(key))

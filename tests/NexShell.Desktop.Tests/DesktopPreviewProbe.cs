@@ -282,7 +282,8 @@ internal static partial class DesktopPreviewProbe
                     w.Title is FirstTitle or SecondTitle).ToArray();
                 return windows.Length == 2;
             }, "Windows did not report both neutral fixture windows.");
-            var display = NativeWindows.GetDisplays().First(d => d.Primary);
+            // An installed NexShell usually keeps its own Dock on the primary display.
+            var display = NativeWindows.GetDisplays().OrderBy(d => d.Primary).First();
             string path = fixture.MainModule!.FileName;
             const string key = "NexShell QA";
             var entry = new DockEntry(path, key, path, true, path, windows);
@@ -345,6 +346,9 @@ internal static partial class DesktopPreviewProbe
             var returned = tile.PointToScreen(new Point(tile.ActualWidth / 2, tile.ActualHeight / 2));
             await Task.Delay(150);
             SetCursorPos((int)returned.X, (int)returned.Y);
+            GetWindowThreadProcessId(WindowFromPoint(new NativePoint((int)returned.X, (int)returned.Y)), out uint covering);
+            if (covering != Environment.ProcessId)
+                throw new InvalidOperationException($"Another program covers the test Dock: {Process.GetProcessById((int)covering).ProcessName}.");
             await Until(() => app.Windows.Cast<Window>().Any(w => w.Title == Ui.Text("Dock-Fenstervorschau") && w.IsVisible),
                 "Returning to the dock did not reopen the preview.");
 
