@@ -6,7 +6,7 @@ aliases:
 
 # Modi: Fokus und Zocken
 
-Stand 25. Dezember 2026, Branch `feature/island-modes`, unveröffentlicht.
+Stand 25. Dezember 2026, ab 0.17.0.
 
 Ein Modus erledigt mehrere Handgriffe auf einmal und nimmt seine Änderungen am Ende zurück. Vorher änderte der Gaming-Modus im Wesentlichen nur Farbe und Anzeige der Island.
 
