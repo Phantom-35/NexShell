@@ -207,6 +207,10 @@ public sealed class WindowTracker : IDisposable
         return IsCurrent(window) && (IsIconic(window.Handle) || ShowWindowAsync(window.Handle, 6));
     }
 
+    /// <summary>Restores a minimized window without taking the focus.</summary>
+    public static bool RestoreMinimized(TrackedWindow window) =>
+        IsCurrent(window) && IsIconic(window.Handle) && ShowWindowAsync(window.Handle, 4);
+
     public static bool RequestClose(TrackedWindow window) =>
         IsCurrent(window) && PostMessageW(window.Handle, 0x0010, 0, 0);
 

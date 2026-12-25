@@ -54,6 +54,8 @@ using NexShell.Core;
     ("Island hover immediately reverses and explicit views stay open", IslandInteraction),
     ("Island return retains deliberate navigation across shape changes", IslandReturnNavigation),
     ("Mode profiles have bounded local actions and do not enter design exports", ModeProfiles),
+    ("Modes ask for setup, keep their choices bounded and return the volume they borrowed", ModeSetup),
+    ("Games are recognised by their store folder, not by fullscreen", GameFolders),
     ("An active profile takes precedence while media stays explicitly reachable", IslandPriority),
     ("Automatic gaming tolerates short focus switches and honors dismissal", GamingAutoTransitions),
     ("Dock distance magnification is smooth and packs without overlap", DockLens),
@@ -162,6 +164,52 @@ static void ModeProfiles()
     Equal(true, ModeProfile.IsSpotifySource("Spotify.exe") && !ModeProfile.IsSpotifySource("Other.Spotify.exe"));
     var design = AppearanceProfile.Capture("Public test", normalized);
     Equal(true, !JsonSerializer.Serialize(design).Contains(id, StringComparison.Ordinal));
+}
+
+static void ModeSetup()
+{
+    const string id = "0123456789ABCDEFGHIJKL";
+    Equal(true, new AppSettings().Normalize().Modes.All(p => !p.Configured));
+    Equal(id, ModeProfile.ParsePlaylist($"https://open.spotify.com/intl-de/playlist/{id}?si=x"));
+    Equal(id, ModeProfile.ParsePlaylist("spotify:playlist:" + id));
+    Equal<string?>(null, ModeProfile.ParsePlaylist($"https://open.spotify.com.example/playlist/{id}"));
+    Equal<string?>(null, ModeProfile.ParsePlaylist($"https://open.spotify.com/album/{id}"));
+    var gaming = ModeProfile.Defaults()[1] with { SpotifyPlaylist = id, PlaylistName = " Rock\n", Volume = 140, StartWithGame = true };
+    var focus = ModeProfile.Defaults()[0] with { PlaylistName = "ohne Link", StartWithGame = true };
+    var modes = new AppSettings { Modes = [gaming, focus] }.Normalize().Modes;
+    var play = modes.Single(p => p.Id == ModeProfile.GamingId);
+    var work = modes.Single(p => p.Id == ModeProfile.FocusId);
+    Equal(true, play is { Configured: true, PlaylistName: "Rock", Volume: 100, StartWithGame: true });
+    Equal(true, work is { Configured: false, PlaylistName: null, StartWithGame: false });
+
+    Equal(true, PlaylistPage.Accept("Rock", null, null, TimeSpan.Zero));
+    Equal(true, PlaylistPage.Accept("Rock", "Pop", "Rock", TimeSpan.Zero));
+    Equal(false, PlaylistPage.Accept("Pop", "Pop", "Rock", TimeSpan.FromSeconds(20)));
+    Equal(false, PlaylistPage.Accept("Pop", "Pop", null, TimeSpan.FromSeconds(1)));
+    Equal(true, PlaylistPage.Accept("Pop", "Pop", null, TimeSpan.FromSeconds(5)));
+
+    var run = new ModeRun(play, 0);
+    run.Set(ModeStepKind.App, "Discord", ModeActionResult.Running, "app:a");
+    run.Set(ModeStepKind.App, "Steam", ModeActionResult.Running, "app:b");
+    run.Set(ModeStepKind.App, "Discord", ModeActionResult.AlreadyOpen, "app:a");
+    Equal(true, run.Steps.Count == 2 && run.Steps[0].Result == ModeActionResult.AlreadyOpen);
+
+    var borrowed = new BorrowedVolume("speaker", 70, 40);
+    Equal<int?>(70, borrowed.Restore(new("speaker", 40, false)));
+    Equal<int?>(null, borrowed.Restore(new("speaker", 55, false)));
+    Equal<int?>(null, borrowed.Restore(new("headset", 40, false)));
+    Equal<int?>(null, borrowed.Restore(null));
+}
+
+static void GameFolders()
+{
+    Equal(true, GameLibrary.IsGame(@"D:\SteamLibrary\steamapps\common\Portal 2\portal2.exe"));
+    Equal(true, GameLibrary.IsGame(@"C:\Riot Games\VALORANT\live\VALORANT.exe"));
+    Equal(false, GameLibrary.IsGame(@"C:\Riot Games\Riot Client\RiotClientServices.exe"));
+    Equal(false, GameLibrary.IsGame(@"C:\Program Files (x86)\Steam\steamapps\common\wallpaper_engine\wallpaper64.exe"));
+    Equal(false, GameLibrary.IsGame(@"C:\Program Files\Google\Chrome\Application\chrome.exe"));
+    Equal(true, GameLibrary.IsGame(@"C:\Spiele\mein.exe", ["MEIN.exe"]));
+    Equal(false, GameLibrary.IsGame(null));
 }
 
 static void IslandPriority()

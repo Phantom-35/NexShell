@@ -1,5 +1,7 @@
 # Dynamic Notch · Entwicklungsbericht Phase 3
 
+Seit 25. Dezember 2026 zeigt die Startansicht Datum, große Uhr, Modus-Kacheln und den nächsten Eintrag. Kompakt stehen dort Uhr und Datum oder das Symbol des laufenden Modus. [Modi](MODES.md)
+
 0.15.0 erhält eine vorhandene pausierte Mediensitzung in der kompakten und erweiterten Standardansicht. Die Uhr und der reale Titel teilen die kompakte Ansicht. Ein laufender Arbeitsmodus behält seinen Vorrang und Medien bleiben über die Navigation erreichbar. [Abnahme](PRODUCT_ACCEPTANCE_0.15.0.md#medien)
 
 0.14.0 zeigt eine tabellarische Uhr links in der kompakten Ansicht. Die Navigation hält die Island auch bei einem außerhalb der verkleinerten Form ruhenden Zeiger offen. Der Schutz behandelt Layout, Fokus und Zeigerposition separat. [Abnahme](PRODUCT_ACCEPTANCE_0.14.0.md)

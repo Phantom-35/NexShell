@@ -106,7 +106,11 @@ public partial class App : Application
             _notch.ControlsChanged += (media, count) => _settingsWindow?.UpdateMediaControls(media, count);
             _dock = new DockWorkspace(_profile, _outputAudio, OpenSettings,
                 () => { OpenSettings(); _settingsWindow?.ShowLauncherPreferences(); }, Change, ReportAction);
-            _modes = new ModeWorkspace(_widgets, _gaming, _dock, _notch.ResumeSpotify);
+            _modes = new ModeWorkspace(_widgets, _gaming, _dock, _notch, _outputAudio, profile =>
+                Change(_settings with { Modes = _settings.Modes.Select(item => item.Id == profile.Id ? profile : item).ToArray() }));
+            _modes.SetupRequested += _notch.OpenMode;
+            _modes.SettingsRequested += id => { OpenSettings(); _settingsWindow?.ShowMode(id); };
+            _modes.Changed += RefreshFocusDock;
             _notch.Modes = _modes;
             _modes.Changed += _notch.PresentMode;
             _modes.Changed += () => _settingsWindow?.UpdateActiveProfile(_modes.Current);
@@ -201,7 +205,7 @@ public partial class App : Application
         ReportStatus();
     }
 
-    private void RefreshFocusDock() => _dock?.SetFocusHidden(_widgets?.HideDockInFocus == true);
+    private void RefreshFocusDock() => _dock?.SetFocusHidden(_widgets?.HideDockInFocus == true || _modes?.HidesDock == true);
 
     private void OpenSettings()
     {
@@ -463,7 +467,7 @@ public partial class App : Application
         _saveTimer.Tick -= SaveTick;
         Persist();
         _taskbar?.Shutdown();
-        _modes?.Stop();
+        _modes?.Dispose();
         _dock?.Dispose();
         _notch?.Dispose();
         _widgets?.Dispose();

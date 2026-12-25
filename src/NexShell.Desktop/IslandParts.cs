@@ -90,6 +90,18 @@ internal static class IslandParts
         return button;
     }
 
+    /// <summary>The one main action of a view, in the confirmed Windows accent.</summary>
+    public static Button Primary(string label, Action run)
+    {
+        var text = new TextBlock { Text = label, FontSize = 14, FontWeight = FontWeights.SemiBold };
+        text.SetResourceReference(TextBlock.ForegroundProperty, "ControlTileText");
+        var button = new Button { Content = text };
+        button.SetResourceReference(FrameworkElement.StyleProperty, "IslandPrimary");
+        AutomationProperties.SetName(button, label);
+        button.Click += (_, _) => run();
+        return button;
+    }
+
     public static Button IconButton(Panel? parent, string label, Geometry icon, Action run)
     {
         var button = new Button { Width = 32, Height = 32, MinHeight = 0, ToolTip = label, Content = Glyph(icon, 14) };

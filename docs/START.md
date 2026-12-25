@@ -10,6 +10,7 @@ Das ist der Einstieg in den Obsidian-Vault. [Projektstatus](PROJECT_STATUS.md) z
 | Notiz | Inhalt |
 | --- | --- |
 | [Liquid Glass · Gestaltungsvorgabe](LIQUID_GLASS_DESIGN.md) | Material, Gestaltungsregeln und Bildprüfung ab 0.17.0 |
+| [Modi: Fokus und Zocken](MODES.md) | Aktionen, Rücknahme, Spotify-Weg, Grenzen und Prüfung |
 | [Windows-Einstellungen · Neuentwurf](SETTINGS_REDESIGN.md) | Bestandsanalyse, Prioritäten, Oberfläche, vollständige Zuordnung und lokale Nachweise |
 | [Produktabnahme 0.15.0](PRODUCT_ACCEPTANCE_0.15.0.md) | Settings, Dock-Stabilität, mehrere Docks, Launcher-Scrollfläche und pausierte Medien |
 | [Produktabnahme 0.14.0](PRODUCT_ACCEPTANCE_0.14.0.md) | Settings-Architektur, eigene Windows-Icons und Island-Navigation |

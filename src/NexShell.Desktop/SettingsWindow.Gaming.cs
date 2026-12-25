@@ -11,9 +11,9 @@ public partial class SettingsWindow
     internal event Action? OpenGaming;
     private void BuildGaming(Panel root)
     {
-        var card = Card(root, null, "Passive Windows-Messwerte und ein kompakter Gaming-Modus in der Dynamic Island.");
+        var card = Card(root, null, "Passive Windows-Messwerte in der Dynamic Island. Was der Modus „Zocken“ startet, stellst du bei den Modi ein.");
         Switch("Performance-Monitoring aktivieren", p => p.Monitor, (p, value) => p with { Monitor = value });
-        Switch("Gaming-Modus erlauben", p => p.Gaming, (p, value) => p with { Gaming = value });
+        Switch("Messwerte beim Zocken anzeigen", p => p.Gaming, (p, value) => p with { Gaming = value });
         Pick(card, "Automatische Spielerkennung", Choices((GamingAuto.Off, "Aus"), (GamingAuto.Preferred, "Bevorzugte Anwendungen"), (GamingAuto.Fullscreen, "Vollbildanwendungen")),
             s => s.Gaming.Auto, (s, v) => s with { Gaming = s.Gaming with { Auto = v } });
         Pick(card, "Gaming bei Vollbild", Choices((GamingPlacement.FollowSettings, "Island-Vollbildregel verwenden"), (GamingPlacement.VisibleOnTarget, "Gaming-Island einblenden"),

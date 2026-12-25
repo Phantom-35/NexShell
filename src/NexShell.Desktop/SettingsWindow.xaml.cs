@@ -41,6 +41,12 @@ public partial class SettingsWindow : Window
     {
         Reveal(SettingsArea.Dock, LauncherPreferencesHost);
     }
+    private ComboBox? _modeChooser;
+    internal void ShowMode(Guid id)
+    {
+        Reveal(SettingsArea.Activities, ModesProfiles);
+        if (_modeChooser is { ItemsSource: IEnumerable<Choice<Guid>> choices } chooser) chooser.SelectedItem = choices.FirstOrDefault(item => item.Value == id);
+    }
     internal event Action? ExitRequested;
 
     public SettingsWindow(bool preview = false)

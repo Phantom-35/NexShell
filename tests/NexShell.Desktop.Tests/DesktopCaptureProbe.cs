@@ -85,6 +85,7 @@ internal static partial class DesktopPreviewProbe
                 Productivity = new() { Clipboard = true, ClipboardPaused = true, Reminders = false }
             };
             var settings = baseSettings;
+            CaptureModes? modes = null;
             NotchPresentation presentation = new(false, false, null, null);
             try
             {
@@ -207,6 +208,32 @@ internal static partial class DesktopPreviewProbe
                 presentation = presentation with { Expanded = true };
                 PresentIsland();
                 await IslandShot($"island-home-{theme}");
+                modes = new CaptureModes(key => icons.Get(key, key));
+                PresentIsland();
+                await IslandShot($"island-modes-{theme}");
+                island.ShowMode(modes.Profiles[0]);
+                PresentIsland();
+                await IslandShot($"island-setup-focus-{theme}");
+                island.DismissModule(restoreFocus: false);
+                island.ShowMode(modes.Profiles[1]);
+                PresentIsland();
+                await IslandShot($"island-setup-gaming-{theme}");
+                island.DismissModule(restoreFocus: false);
+                modes.Run(1);
+                presentation = presentation with { Expanded = false };
+                PresentIsland();
+                await IslandShot($"island-compact-gaming-{theme}");
+                presentation = presentation with { Expanded = true, Media = new MediaItem(2, "qa", "Abendlicht über dem Fjord", "NexShell QA", null, null,
+                    Playback.Playing, MediaControls.Play | MediaControls.Pause | MediaControls.Previous | MediaControls.Next, null) };
+                PresentIsland();
+                await IslandShot($"island-run-gaming-{theme}");
+                presentation = presentation with { Media = null };
+                modes.Run(0);
+                widgets.Start(FocusPhase.Focus, 1500);
+                PresentIsland();
+                await IslandShot($"island-run-focus-{theme}");
+                widgets.Stop();
+                modes = null;
 
                 var timeline = new NexShell.Core.MediaTimeline(TimeSpan.Zero, TimeSpan.FromSeconds(214), TimeSpan.FromSeconds(83),
                     TimeSpan.Zero, TimeSpan.FromSeconds(214), DateTimeOffset.UtcNow, 1);
@@ -264,7 +291,7 @@ internal static partial class DesktopPreviewProbe
             }
 
             void PresentIsland() => island.Update(display, settings, false, presentation, [], _ => "NexShell QA",
-                null, null, null, null, gaming, privacy, widgets, productivity, null);
+                null, null, null, null, gaming, privacy, widgets, productivity, modes);
 
             void Seed()
             {
@@ -468,4 +495,39 @@ internal static partial class DesktopPreviewProbe
         nint source, int sourceX, int sourceY, uint operation);
     [DllImport("gdi32.dll")] private static extern bool DeleteDC(nint context);
     [DllImport("gdi32.dll")] private static extern bool DeleteObject(nint item);
+}
+
+/// <summary>Neutral mode data for layout checks. It starts nothing.</summary>
+internal sealed class CaptureModes(Func<string, Task<ImageSource?>> icon) : IModes
+{
+    private static readonly string Notepad = Path.Combine(Environment.SystemDirectory, "notepad.exe");
+    private static readonly string Paint = Path.Combine(Environment.SystemDirectory, "charmap.exe");
+    public ModeRun? Current { get; private set; }
+    public InstalledApp[] Catalog { get; } = [new(Notepad, "Discord", Notepad), new(Paint, "Steam", Paint)];
+    public IReadOnlyList<string> PinnedApps => [Notepad, Paint];
+    public IReadOnlyList<ModeProfile> Profiles { get; } =
+    [
+        ModeProfile.Defaults()[0],
+        ModeProfile.Defaults()[1] with { Ready = true, Apps = [Notepad], SpotifyPlaylist = "0123456789ABCDEFGHIJKL", PlaylistName = "Rock",
+            Volume = 40, HideDock = true }
+    ];
+    public string Describe(ModeProfile profile) => profile.Kind == ModeKind.Gaming ? "Discord · „Rock“ · Ton 40 %" : "25 Min.";
+    public Task Activate(Guid id) => Task.CompletedTask;
+    public void Stop() => Current = null;
+    public void Save(ModeProfile profile) { }
+    public void OpenSettings(Guid id) { }
+    public Task<ImageSource?> Icon(string key) => icon(key);
+
+    public void Run(int index)
+    {
+        Current = new(Profiles[index], NativeWindows.ElapsedMilliseconds - 754_000);
+        if (index == 1)
+        {
+            Current.Set(ModeStepKind.App, "Discord", ModeActionResult.Requested, "d");
+            Current.Set(ModeStepKind.Music, "Rock", ModeActionResult.Done);
+        }
+        else Current.Set(ModeStepKind.Windows, Ui.Format("{0} Fenster weggeräumt", 5), ModeActionResult.Done);
+        Current.Set(ModeStepKind.Dock, Ui.Text("Dock ausgeblendet"), ModeActionResult.Done);
+        Current.Set(ModeStepKind.Volume, Ui.Format("Lautstärke {0} %", 40), index == 1 ? ModeActionResult.Done : ModeActionResult.Failed);
+    }
 }

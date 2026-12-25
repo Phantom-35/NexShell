@@ -6,6 +6,8 @@ aliases:
 
 # Gaming und Performance · Phase 8
 
+Seit 25. Dezember 2026 startet die Kachel **Zocken** Apps, Playlist und PC-Einstellungen. Diese Notiz beschreibt die Messwerte. [Modi](MODES.md)
+
 0.13.0 fügt Arbeitsprofile mit expliziten Startaktionen hinzu. Vollbilderkennung bleibt passiv und reagiert stabiler auf kurze Fokuswechsel. Die erweiterte Gaming-Aktivität nutzt echte Messwerte und vorhandene Performance-Quellen. [Profile und Prüfgrenzen](PRODUCT_ACCEPTANCE_0.13.0.md)
 
 Stand 2026-12-02. Die lokale Vorschau 0.8.0 ergänzt passives Monitoring innerhalb der vorhandenen Dynamic Island. Kompaktmodus, Detailansicht, Verlauf, Anwendungsauswahl und Messsitzung verwenden denselben WPF-Host. Das Dock und seine Magnification behalten die bisherige Darstellung und Fensterverwaltung.
@@ -14,8 +16,8 @@ Stand 2026-12-02. Die lokale Vorschau 0.8.0 ergänzt passives Monitoring innerha
 
 1. Im **Settings Center → Produktivität → Gaming und Performance** das Performance-Monitoring oder den Gaming-Modus aktivieren.
 2. **Performance** in der erweiterten Island öffnet die Hardwareansicht. Sie zeigt CPU, GPU, RAM, dedizierten und gemeinsam genutzten GPU-Speicher und tatsächlich verfügbare NVIDIA-Sensoren. Unter **Hardware-Details** stehen Prozessauslastung und -speicher, logische CPU-Einheiten, GPU-Takt und weitere verfügbare Messwerte. Auf Systemen mit mehreren Adaptern kann dort die Anzeige fest zugeordnet werden.
-3. **Gaming ein** aktiviert den schmalen Modus. Er zeigt bis zu drei ausgewählte Werte. Standard sind FPS, GPU und VRAM. Die erweiterte Gaming-Ansicht erscheint beim Betreten. **Zurück zu Medien** öffnet die bisherige Medienoberfläche. Beim Verlassen beginnt der Kollaps sofort. Unbekannte Werte erscheinen als Strich.
-4. Über **Anwendung merken** lässt sich das Vordergrundprogramm in die Liste für die Automatik aufnehmen. In den Einstellungen können einzelne Einträge entfernt werden. Alternativ reagiert die Automatik auf Fenster, die den Zielmonitor bedecken. Maximierte Fenster mit Titelleiste zählen nicht als Vollbild. Die Erkennung klassifiziert Fenstergeometrie und bestätigte Prozessnamen, keine Spielebibliotheken oder Herstellerkonten.
+3. Der Modus **Zocken** zeigt, sofern **Messwerte beim Zocken anzeigen** eingeschaltet ist, bis zu drei ausgewählte Werte. Standard sind FPS, GPU und VRAM. Die erweiterte Gaming-Ansicht erscheint beim Betreten. **Zurück zu Medien** öffnet die bisherige Medienoberfläche. Beim Verlassen beginnt der Kollaps sofort. Unbekannte Werte erscheinen als Strich.
+4. Über **Als Spiel merken** lässt sich das Vordergrundprogramm in die Liste für die Automatik aufnehmen. In den Einstellungen können einzelne Einträge entfernt werden. Alternativ reagiert die Automatik auf Fenster, die den Zielmonitor bedecken. Maximierte Fenster mit Titelleiste zählen nicht als Vollbild. Die Erkennung klassifiziert Fenstergeometrie und bestätigte Prozessnamen, keine Spielebibliotheken oder Herstellerkonten.
 5. **Messung starten** sammelt lokal eine begrenzte Hardware- und Frametime-Zusammenfassung im Arbeitsspeicher. **Messung beenden** zeigt Dauer, Ziel, durchschnittliche CPU-/GPU-Last, RAM-/VRAM-Maxima und bestätigte Framewerte. Ein Wechsel des Zielprozesses beendet die laufende Sitzung. Es bleibt höchstens eine abgeschlossene Zusammenfassung erhalten. Drei konfigurierbare globale Aktionen gibt es in der bestehenden Konflikterkennung. Sie haben keine voreingestellte Tastenkombination.
 
 **Gaming bei Vollbild** übernimmt standardmäßig die allgemeine Island-Regel. Bei **Gaming-Island einblenden** darf die vorhandene passive Island sichtbar bleiben. **Zweiten Monitor bevorzugen** verwendet einen anderen angeschlossenen Bildschirm, wenn das Spiel den gewählten Bildschirm einnimmt. Bei fehlendem Zweitmonitor gilt die normale Vollbildregel. Die Anwendung erzwingt keine Darstellung über exklusivem Vollbild oder geschützten Oberflächen.

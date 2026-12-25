@@ -18,7 +18,7 @@ internal sealed class GamingPanel : UserControl, IDisposable
     private readonly TextBlock _sensor;
     private readonly TextBlock _summary;
     private readonly TextBlock _graphTitle;
-    private readonly Button _gaming;
+
     private readonly Button _session;
     private readonly Button _preferred;
     private readonly WrapPanel _adapterButtons;
@@ -74,9 +74,8 @@ internal sealed class GamingPanel : UserControl, IDisposable
         _summary = Text(_root, "", 11, false);
         _summary.Margin = new Thickness(0, 8, 0, 0);
         var actions = IslandParts.Actions(_root);
-        _gaming = Button(actions, "Gaming umschalten", work.ToggleGaming);
         _session = Button(actions, "Messung starten", work.ToggleSession);
-        _preferred = Button(actions, "Anwendung merken", work.TogglePreferred);
+        _preferred = Button(actions, "Als Spiel merken", work.TogglePreferred);
         Button(actions, "Hardware-Details", () => { _hardwareDetails = !_hardwareDetails; Refresh(); });
         PreviewKeyDown += (_, e) => { if (e.Key == Key.Escape) { e.Handled = true; back(); } };
         _work.Changed += Refresh;
@@ -99,8 +98,6 @@ internal sealed class GamingPanel : UserControl, IDisposable
         var latest = _work.Latest;
         var gpu = _work.Gpu;
         var frames = _work.Frames.Statistics;
-        _gaming.IsEnabled = _work.Options.Gaming;
-        _gaming.Content = Ui.Text(_work.Active ? "Gaming aus" : "Gaming ein");
         _session.Content = Ui.Text(_work.Measuring ? "Messung beenden" : "Messung starten");
         _title.Text = _work.Target?.Name ?? Ui.Text(_work.CaptureLabel);
         _capture.Visibility = _work.Target?.Name is null ? Visibility.Collapsed : Visibility.Visible;
@@ -140,7 +137,7 @@ internal sealed class GamingPanel : UserControl, IDisposable
             $"{gpu.Name}    ·    3D {Percent(gpu.ThreeD)}    ·    {Ui.Text("Gemeinsam")} {Bytes(gpu.SharedUsage)}";
         _preferred.IsEnabled = _work.Target is not null;
         _preferred.Content = Ui.Text(_work.Target is { } target && _work.Options.Preferred.Contains(target.Name, StringComparer.OrdinalIgnoreCase)
-            ? "Anwendung nicht mehr merken" : "Anwendung merken");
+            ? "Nicht mehr als Spiel merken" : "Als Spiel merken");
         _cpuDetails.Visibility = _adapterButtons.Visibility = _hardwareDetails ? Visibility.Visible : Visibility.Collapsed;
         _cpuDetails.Text = $"{latest?.Cpu.Model ?? "CPU"}    ·    {Ui.Text("Logische Kerne")} {(latest?.Cpu.Cores.Length is > 0 ? latest.Cpu.Cores.Length.ToString() : "—")}\n"
             + (latest?.Cpu.Cores is { Length: > 0 } cores ? string.Join("  ", cores.Select(n => $"{n:0}%")) + "\n" : "")

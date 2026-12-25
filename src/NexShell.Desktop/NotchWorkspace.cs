@@ -144,7 +144,7 @@ internal sealed class NotchWorkspace : IDisposable
     }
 
     private bool Enabled => !_disposed && _settings.ShowNotch && _display is not null;
-    private bool DockHasSystemControls => !_widgets.HideDockInFocus && _settings.ShowDock && _settings.Customization.Dock.ShowSystem && _dockDisplay is { } display
+    private bool DockHasSystemControls => !_widgets.HideDockInFocus && Modes?.HidesDock != true && _settings.ShowDock && _settings.Customization.Dock.ShowSystem && _dockDisplay is { } display
         && !(_settings.DockHideInFullscreen && _fullscreen is { } area && OverlayPlacement.ContainsCenter(area, display.WorkArea));
 
     private NotchWindow CreateWindow()
@@ -247,6 +247,13 @@ internal sealed class NotchWorkspace : IDisposable
     {
         if (Enabled && !_state.Hidden && !_state.FileDrag && _gaming.Enabled && !(_window?.PhoneOpen == true && _phone.Pairing))
             _window?.ShowGaming(_gaming);
+    }
+
+    internal void OpenMode(ModeProfile profile)
+    {
+        if (!Enabled || _state.Hidden || _state.FileDrag || _window?.PhoneOpen == true && _phone.Pairing) return;
+        Render();
+        _window?.ShowMode(profile);
     }
 
     private void GamingValues() => _window?.PaintGaming(_gaming);
@@ -707,6 +714,16 @@ internal sealed class NotchWorkspace : IDisposable
             await Task.Delay(350, token);
         }
         return ModeActionResult.Unavailable;
+    }
+
+    /// <summary>The state Windows confirms for the one Spotify session, or nothing if it is unknown.</summary>
+    internal Playback? SpotifyState() =>
+        _state.Sessions.Where(item => ModeProfile.IsSpotifySource(item.SourceId)).Select(item => (Playback?)item.Status).FirstOrDefault();
+
+    internal void PauseSpotify()
+    {
+        if (_media is { } service && _state.Sessions.FirstOrDefault(item => ModeProfile.IsSpotifySource(item.SourceId)) is { Status: Playback.Playing } item)
+            _ = service.SendAsync(item.Id, MediaAction.Pause, 0);
     }
 
     private async Task SendMedia(long? id, MediaAction action, double elapsed)

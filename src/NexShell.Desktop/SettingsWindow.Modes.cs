@@ -12,8 +12,9 @@ public partial class SettingsWindow
 
     private void BuildModes(Panel root)
     {
-        var card = Card(root, null, "Fokus und Gaming nutzen ausgewählte Apps, Aufgaben und Medienaktionen.");
+        var card = Card(root, null, "Ein Modus öffnet deine Apps, startet deine Playlist und stellt den PC passend ein. Beim Beenden macht er das wieder rückgängig.");
         var chooser = ChoiceBox("Arbeitsprofile");
+        _modeChooser = chooser;
         ModeProfile? displayed = null;
         var summary = SettingRow(card, "Arbeitsprofil", chooser);
         var profileApps = new SettingsRows();
@@ -38,10 +39,14 @@ public partial class SettingsWindow
         SettingRow(details, "Profilname", name);
         var kind = ChoiceBox("Profiltyp");
         kind.SelectedValuePath = "Value";
-        kind.ItemsSource = Choices((ModeKind.Focus, "Fokus"), (ModeKind.Gaming, "Gaming"));
+        kind.ItemsSource = Choices((ModeKind.Focus, "Fokus"), (ModeKind.Gaming, "Zocken"));
         SettingRow(details, "Profiltyp", kind);
         var quiet = Option("NexShell-Routinehinweise reduzieren");
         var timer = Option("Beim Start einen Fokus-Timer starten");
+        var tidy = Option("Andere Fenster wegräumen");
+        var hideDock = Option("Dock ausblenden");
+        var closeApps = Option("Geöffnete Apps am Ende schließen");
+        var withGame = Option("Von selbst starten, wenn ein Spiel läuft");
         var task = ChoiceBox("Aktuelle Aufgabe");
         task.SelectedValuePath = "Value";
         SettingRow(details, "Aktuelle Aufgabe", task);
@@ -126,11 +131,14 @@ public partial class SettingsWindow
                 ReferenceEquals(displayed, profile)) return;
             displayed = profile;
             summary.Hint = string.Join(" · ", new[] {
-                Ui.Text(profile.Kind == ModeKind.Gaming ? "Gaming" : "Fokus"),
+                Ui.Text(profile.Kind == ModeKind.Gaming ? "Zocken" : "Fokus"),
                 profile.Quiet ? Ui.Text("NexShell-Routinehinweise reduziert") : null,
                 profile.Timer ? Ui.Text("Fokus-Timer") : null,
                 profile.TaskId is not null ? Ui.Text("Aktuelle Aufgabe") : null,
-                profile.ResumeSpotify || profile.SpotifyPlaylist is not null ? "Spotify" : null
+                profile.SpotifyPlaylist is not null ? profile.PlaylistName ?? "Spotify" : profile.ResumeSpotify ? "Spotify" : null,
+                profile.Volume is int level ? Ui.Format("Lautstärke {0} %", level) : null,
+                profile.TidyWindows ? Ui.Text("Fenster weg") : null,
+                profile.HideDock ? Ui.Text("Dock weg") : null
             }.OfType<string>());
             profileApps.Children.Clear();
             foreach (var key in profile.Apps)
@@ -140,6 +148,11 @@ public partial class SettingsWindow
             kind.IsEnabled = remove.IsEnabled = Custom(profile.Id);
             quiet.IsChecked = profile.Quiet;
             timer.IsChecked = profile.Timer;
+            tidy.IsChecked = profile.TidyWindows;
+            hideDock.IsChecked = profile.HideDock;
+            closeApps.IsChecked = profile.CloseApps;
+            withGame.IsChecked = profile.StartWithGame;
+            withGame.IsEnabled = profile.Kind == ModeKind.Gaming;
             task.SelectedValue = profile.TaskId;
             playlist.Text = profile.SpotifyPlaylist ?? "";
             resume.IsChecked = profile.ResumeSpotify;
@@ -175,7 +188,9 @@ public partial class SettingsWindow
             var edited = profile with
             {
                 Name = name.Text.Trim(), Kind = kind.SelectedValue is ModeKind mode ? mode : profile.Kind,
-                Quiet = quiet.IsChecked == true, Timer = timer.IsChecked == true, TaskId = (task.SelectedItem as Choice<Guid?>)?.Value,
+                Quiet = quiet.IsChecked == true, TidyWindows = tidy.IsChecked == true, HideDock = hideDock.IsChecked == true,
+                CloseApps = closeApps.IsChecked == true, StartWithGame = withGame.IsChecked == true, Ready = true,
+                PlaylistName = ModeProfile.ParsePlaylist(playlist.Text) == profile.SpotifyPlaylist ? profile.PlaylistName : null, Timer = timer.IsChecked == true, TaskId = (task.SelectedItem as Choice<Guid?>)?.Value,
                 SpotifyPlaylist = ModeProfile.ParsePlaylist(playlist.Text), ResumeSpotify = resume.IsChecked == true, Apps = chosen.ToArray()
             };
             Submit(_value with { Modes = _value.Modes.Select(value => value.Id == edited.Id ? edited : value).ToArray() });

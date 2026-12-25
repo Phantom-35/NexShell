@@ -67,6 +67,7 @@ public partial class NotchWindow : OverlayWindow
     }
     private GamingWorkspace? _gamingWork;
     private bool _gamingCompact;
+    private GamingWorkspace? _gamingValues;
     private bool _showSources;
     private IReadOnlyList<MediaItem>? _listedSources;
     private bool _animate = true;
@@ -95,7 +96,7 @@ public partial class NotchWindow : OverlayWindow
     internal bool PrivacyOpen => _privacyPanel is not null;
     internal event Action? PrivacyRequested;
     internal bool GamingOpen => _gamingPanel is not null;
-    internal bool HasModule => _panel is not null || _widgetPanel is not null || PhoneOpen || GamingOpen || PrivacyOpen;
+    internal bool HasModule => _panel is not null || _widgetPanel is not null || PhoneOpen || GamingOpen || PrivacyOpen || ModeOpen;
     internal event Action? GamingRequested;
     internal event Action? PhoneRequested;
     internal event Action<WidgetView>? WidgetRequested;
@@ -117,7 +118,7 @@ public partial class NotchWindow : OverlayWindow
         SourcesPanel.Resources[typeof(System.Windows.Controls.Primitives.ScrollBar)] = FindResource("IslandWidgetScrollBar");
         _chrome.TrackBackdrop(Surface, this);
         _clock.Tick += (_, _) => RefreshClock();
-        _progress.Tick += (_, _) => PaintTimeline();
+        _progress.Tick += (_, _) => { if (ModeActivityHost.IsVisible && _gamingValues is { } values) PaintRun(values); else PaintTimeline(); };
         _dragLeave.Tick += (_, _) =>
         {
             _dragLeave.Stop();
@@ -213,7 +214,7 @@ public partial class NotchWindow : OverlayWindow
     internal void Update(Display display, AppSettings settings, bool animate, NotchPresentation view,
         IReadOnlyList<MediaItem> sources, Func<MediaItem, string> sourceName, OutputVolume? volume,
         BatteryStatus? battery, BrightnessStatus? brightness, BluetoothSnapshot? bluetooth, GamingWorkspace gaming,
-        PrivacyWorkspace privacy, WidgetWorkspace widgets, ProductivityWorkspace productivity, ModeWorkspace? modes)
+        PrivacyWorkspace privacy, WidgetWorkspace widgets, ProductivityWorkspace productivity, IModes? modes)
     {
         if (view.Hidden)
         {
@@ -304,6 +305,7 @@ public partial class NotchWindow : OverlayWindow
         _chrome.PresentBackdrop();
         WatchDismiss(view.Expanded && !view.FileDrag);
         bool liveProgress = _activity == IslandActivity.Media && view.Expanded && !view.FileDrag && !moduleVisible && !_showSources && view.Media is { Status: Playback.Playing, Timeline: not null };
+        liveProgress |= view.Expanded && ModeActivityHost.Visibility == Visibility.Visible;
         if (liveProgress && !_progress.IsEnabled) _progress.Start();
         else if (!liveProgress) _progress.Stop();
 
@@ -329,11 +331,12 @@ public partial class NotchWindow : OverlayWindow
             NotchNoticeKind.Shelf => "IconFolder",
             _ => media is null ? "IconClock" : "IconMusic"
         });
+        bool homeHeader = _view.Expanded && notice is null && !_view.FileDrag && _activity == IslandActivity.Home && !HasModule && !_showModuleLinks && !_showSources;
         HeaderTitle.Text = _view.FileDrag ? Ui.Text("Dateiablage") : notice is not null ? Ui.Text(notice.Label) : media is null ? "NexShell"
             : titleInHeader ? media.Title ?? _sourceName(media) : _view.Expanded && _activity == IslandActivity.Media ? Ui.Text("Medien") : "NexShell";
         if (_view.Expanded && notice is null && !_view.FileDrag && _activity is IslandActivity.Gaming or IslandActivity.Focus)
         {
-            HeaderTitle.Text = _activity == IslandActivity.Gaming ? "Gaming" : Ui.Text("Fokus");
+            HeaderTitle.Text = _modes?.Current is { } run ? ModeWorkspace.Name(run.Profile) : Ui.Text(_activity == IslandActivity.Gaming ? "Zocken" : "Fokus");
             InterfaceIcon.Set(HeaderGlyph, _activity == IslandActivity.Gaming ? "IconGame" : "IconFocus");
         }
         if (_panel is not null && !_view.FileDrag && notice is null)
@@ -369,13 +372,30 @@ public partial class NotchWindow : OverlayWindow
             HeaderTitle.Text = Ui.Text("Datenschutz");
             InterfaceIcon.Set(HeaderGlyph, "IconShield");
         }
+        if (_modePanel is not null && !_view.FileDrag && notice is null)
+        {
+            HeaderTitle.Text = _modePanel.Heading;
+            InterfaceIcon.Set(HeaderGlyph, _modePanel.Icon);
+        }
+        if (_showModuleLinks && !HasModule && notice is null)
+        {
+            HeaderTitle.Text = Ui.Text("Module");
+            InterfaceIcon.Set(HeaderGlyph, "IconOverview");
+        }
+        if (homeHeader) HeaderTitle.Text = LongDate();
+        bool modeCompact = !_view.Expanded && notice is null && !_view.FileDrag && !_gamingCompact && _modes?.Current is not null;
         if (_gamingCompact) InterfaceIcon.Set(HeaderGlyph, "IconGame");
+        else if (modeCompact) InterfaceIcon.Set(HeaderGlyph, _modes!.Current!.Profile.Kind == ModeKind.Gaming ? "IconGame" : "IconFocus");
         bool clockFirst = !_view.Expanded && notice is null && !_view.FileDrag;
         CompactTime.Visibility = LinkVisibility(clockFirst);
         CompactTime.FontSize = Math.Clamp(_settings.Customization.Notch.CompactHeight * .56, 20, 32);
         HeaderTitle.Visibility = LinkVisibility(!clockFirst || titleInHeader && !_gamingCompact && !string.IsNullOrWhiteSpace(media?.Title));
         HeaderValue.Visibility = LinkVisibility(!clockFirst);
-        HeaderCover.Visibility = LinkVisibility(!clockFirst || titleInHeader && !_gamingCompact);
+        HeaderCover.Visibility = LinkVisibility(!homeHeader && (!clockFirst || titleInHeader && !_gamingCompact || modeCompact));
+        HeaderTitle.Margin = new Thickness(homeHeader ? 0 : 9, 0, 8, 0);
+        bool idle = clockFirst && !titleInHeader && !_gamingCompact && !modeCompact && !_privacyStatus && _view.ShelfCount == 0 && _activityWidgets?.TimerActive != true;
+        CompactDate.Visibility = LinkVisibility(idle);
+        Chevron.Visibility = LinkVisibility(_view.Expanded);
         Grid.SetColumn(HeaderCover, clockFirst ? 2 : 0);
         GamingValues.HorizontalAlignment = HorizontalAlignment.Right;
         HeaderCover.ToolTip = clockFirst && titleInHeader ? (media?.Title ?? "") : null;
@@ -414,7 +434,7 @@ public partial class NotchWindow : OverlayWindow
         MediaArtist.Text = string.Join(" · ", new[] { media.Artist, media.Album }.OfType<string>());
         MediaArtist.Visibility = MediaArtist.Text.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
         MediaArtist.ToolTip = MediaArtist.Text;
-        MediaSource.Text = _sourceName(media) + " · " + PlaybackLabel(media.Status);
+        MediaSource.Text = _sourceName(media);
         PlaybackGlyph.Data = (Geometry)FindResource(media.Status == Playback.Playing ? "IconPause" : "IconPlay");
         PlayPause.ToolTip = Ui.Text(media.Status == Playback.Playing ? "Wiedergabe pausieren" : "Wiedergabe starten");
         AutomationProperties.SetName(PlayPause, (string)PlayPause.ToolTip);
@@ -505,8 +525,8 @@ public partial class NotchWindow : OverlayWindow
         DetailLinks.Visibility = LinkVisibility(!_showModuleLinks && (HasModule || _showSources));
         ModuleDirectory.Visibility = LinkVisibility(_showModuleLinks);
         QuickMic.Visibility = LinkVisibility(_settings.IslandQuickMic && _settings.Privacy.Microphone);
-        QuickGaming.Visibility = LinkVisibility(_settings.IslandQuickGaming && gaming.Enabled && gaming.Options.Gaming && _activity != IslandActivity.Gaming);
-        QuickFocus.Visibility = LinkVisibility(_settings.IslandQuickFocus && _activity != IslandActivity.Focus);
+        QuickGaming.Visibility = LinkVisibility(_settings.IslandQuickGaming && _modes is not null && _activity is not (IslandActivity.Gaming or IslandActivity.Home));
+        QuickFocus.Visibility = LinkVisibility(_settings.IslandQuickFocus && _activity != IslandActivity.Focus && (_modes is null || _activity != IslandActivity.Home));
         QuickNote.Visibility = LinkVisibility(_settings.IslandQuickNote && _settings.Productivity.Notes);
         QuickClipboard.Visibility = LinkVisibility(_settings.IslandQuickClipboard && _settings.Productivity.Clipboard);
         bool pairing = PhoneOpen && _phonePanel?.Pairing == true;
@@ -514,15 +534,15 @@ public partial class NotchWindow : OverlayWindow
         SetQuick(QuickMic, privacy.Mic == MicrophoneState.Muted ? "IconMicOff" : "IconMic", "Mikrofon",
             privacy.Mic == MicrophoneState.Muted, PrivacyPanel.MicLabel(privacy.Mic));
         QuickMic.IsEnabled = privacy.Mic is MicrophoneState.Muted or MicrophoneState.Unmuted;
-        SetQuick(QuickGaming, "IconGame", "Gaming", gaming.Active);
+        SetQuick(QuickGaming, "IconGame", "Zocken", gaming.Active);
         SetQuick(QuickNote, "IconNote", "Notiz");
         SetQuick(QuickClipboard, "IconClipboard", "Zwischenablage");
-        SetQuick(BackLink, "IconBack", "Zurück");
-        SetQuick(DetailMoreLink, "IconMore", "Module");
+        SetQuick(BackLink, "IconBack", "Zurück", inline: true);
+        SetQuick(DetailMoreLink, "IconMore", "Module", inline: true);
         SetQuick(MoreLink, "IconMore", "Module");
     }
 
-    private static void SetQuick(Button button, string glyph, string label, bool active = false, string? description = null)
+    private static void SetQuick(Button button, string glyph, string label, bool active = false, string? description = null, bool inline = false)
     {
         string title = Ui.Text(label);
         string help = description is null ? title : Ui.Text(description);
@@ -532,10 +552,10 @@ public partial class NotchWindow : OverlayWindow
         if (button.Tag is not string) button.Tag = state;
         if (button.Content is not StackPanel panel)
         {
-            panel = new StackPanel();
-            panel.Children.Add(InterfaceIcon.Create(glyph, 16));
-            panel.Children.Add(new TextBlock { FontSize = 11, TextAlignment = TextAlignment.Center,
-                TextWrapping = TextWrapping.NoWrap, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 3, 0, 0) });
+            panel = new StackPanel { Orientation = inline ? Orientation.Horizontal : Orientation.Vertical };
+            panel.Children.Add(InterfaceIcon.Create(glyph, inline ? 15 : 17));
+            panel.Children.Add(new TextBlock { FontSize = inline ? 13 : 11, TextAlignment = TextAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
+                TextWrapping = TextWrapping.NoWrap, TextTrimming = TextTrimming.CharacterEllipsis, Margin = inline ? new Thickness(8, 0, 0, 0) : new Thickness(0, 4, 0, 0) });
             button.Content = panel;
         }
         InterfaceIcon.Set((System.Windows.Shapes.Path)panel.Children[0], glyph);
@@ -639,6 +659,7 @@ public partial class NotchWindow : OverlayWindow
 
     private (int Width, int BodyHeight) Viewport(int width)
     {
+        if (_modePanel is { } mode) return (Math.Max(width, 478), mode.MeasuredHeight(Math.Max(width, 478)));
         if (_privacyPanel is { } privacy) return (Math.Max(width, 535), privacy.MeasuredHeight(Math.Max(width, 535)));
         if (_gamingPanel is { } gaming) return (Math.Max(width, 535), gaming.MeasuredHeight(Math.Max(width, 535)));
         if (_phonePanel is { } phone) return (Math.Max(width, 535), phone.MeasuredHeight(Math.Max(width, 535)));
@@ -660,9 +681,7 @@ public partial class NotchWindow : OverlayWindow
 
     internal void PaintGaming(GamingWorkspace work)
     {
-        if (_activity == IslandActivity.Gaming && _activitySummary is not null && ModeActivityHost.Visibility == Visibility.Visible &&
-            _activityWidgets is { } widgets && _activityProductivity is { } productivity)
-            _activitySummary.Paint(_activity, _modes?.Current, work, widgets, productivity, _view.Media, _sourceName);
+        if (_activity == IslandActivity.Gaming && ModeActivityHost.Visibility == Visibility.Visible) PaintRun(work);
         if (!_gamingCompact || !work.Active) return;
         var metrics = Enum.GetValues<GamingMetric>().Where(bit => work.Options.Compact.HasFlag(bit)).ToArray();
         if (GamingValues.Tag is not GamingMetric shown || shown != work.Options.Compact)
@@ -715,6 +734,7 @@ public partial class NotchWindow : OverlayWindow
             !HasModule && !_showModuleLinks && !_showSources && _activity != IslandActivity.Gaming);
         if (FocusMoment.Visibility == Visibility.Visible)
             FocusMomentLabel.Text = $"{Ui.Text(WidgetPanel.PhaseName(widgets.TimerPhase))}  ·  {remaining}";
+        if (_activity == IslandActivity.Focus && _view.Expanded && ModeActivityHost.Visibility == Visibility.Visible && _gamingValues is { } values) PaintRun(values);
         if (!visible) return;
         FocusBadge.Text = (widgets.TimerRunning ? "◷ " : "Ⅱ ") + remaining;
         FocusBadge.ToolTip = Ui.Text("Fokus-Timer");
@@ -805,7 +825,7 @@ public partial class NotchWindow : OverlayWindow
     private void PaintAtmosphere(bool focus)
     {
         _focusAtmosphere = focus;
-        bool show = _view.Expanded && (_activity == IslandActivity.Media || focus && _activity == IslandActivity.Focus && !_settings.Customization.Notch.BlackMaterial) && !_showSources && !_showModuleLinks &&
+        bool show = _view.Expanded && _activity == IslandActivity.Media && !_showSources && !_showModuleLinks &&
             !HasModule && !_view.FileDrag && !SystemParameters.HighContrast;
         AlbumAtmosphere.Visibility = LinkVisibility(show);
         bool showCover = show && _activity == IslandActivity.Media && _view.Media is not null;
@@ -814,7 +834,7 @@ public partial class NotchWindow : OverlayWindow
             SwapAlbumImage(showCover ? _cover : null);
         if (!show) return;
         var baseColor = _settings.Customization.Notch.BlackMaterial ? Colors.Black : ((SolidColorBrush)FindResource("Overlay")).Color;
-        var color = focus ? Color.FromRgb(123, 108, 166) : _albumTint ?? Color.FromRgb(92, 113, 143);
+        var color = _albumTint ?? Color.FromRgb(92, 113, 143);
         if (_paintedAlbum == (color, baseColor)) return;
         _paintedAlbum = (color, baseColor);
         var mixed = Theme.Mix(baseColor, color, .17);
@@ -909,6 +929,8 @@ public partial class NotchWindow : OverlayWindow
     private static string FormatTime(TimeSpan time) => time.TotalHours >= 1
         ? $"{(int)time.TotalHours}:{time.Minutes:00}:{time.Seconds:00}" : $"{time.Minutes}:{time.Seconds:00}";
 
+    private static string LongDate() => DateTime.Now.ToString(CultureInfo.CurrentCulture.TwoLetterISOLanguageName == "de" ? "dddd, d. MMMM" : "dddd, MMMM d", CultureInfo.CurrentCulture);
+
     private static string LocalTime() => DateTime.Now.ToString("t", CultureInfo.CurrentCulture);
 
     internal void RefreshClock()
@@ -922,7 +944,9 @@ public partial class NotchWindow : OverlayWindow
         if (_view.Expanded && (_activity != IslandActivity.Home || HasModule) && _view.Media is null && _view.Notice is null)
             HeaderValue.Text = time;
         ExpandedTime.Text = time;
-        DateText.Text = now.ToString("D", CultureInfo.CurrentCulture);
+        CompactDate.Text = now.ToString(CultureInfo.CurrentCulture.TwoLetterISOLanguageName == "de" ? "ddd, d. MMM" : "ddd, MMM d", CultureInfo.CurrentCulture);
+        if (_view.Expanded && _activity == IslandActivity.Home && !HasModule && !_showModuleLinks && !_showSources && _view.Notice is null)
+            HeaderTitle.Text = LongDate();
         _clock.Interval = TimeSpan.FromMilliseconds(60000 - now.Second * 1000 - now.Millisecond);
         _clock.Start();
     }
@@ -1054,20 +1078,18 @@ public partial class NotchWindow : OverlayWindow
             NavigationStrip.Height = 48;
             return;
         }
-        SetQuick(HomeLink, "IconBack", "Zurück", description: "Zur Aktivität");
-        SetQuick(MenuClose, "IconMore", "Module", active: true);
+        SetQuick(HomeLink, "IconBack", "Zurück", description: "Zur Aktivität", inline: true);
+        MenuClose.Visibility = Visibility.Collapsed;
         foreach (Button button in DirectoryButtons())
         {
             if (button.Visibility != Visibility.Visible) continue;
             string label = AutomationProperties.GetName(button);
             if (button.Content is string glyph)
             {
-                var row = new StackPanel { Orientation = Orientation.Horizontal };
-                var icon = InterfaceIcon.Create(glyph, 15);
-                icon.Margin = new Thickness(0, 0, 8, 0);
-                row.Children.Add(icon);
-                row.Children.Add(new TextBlock { FontSize = 12, VerticalAlignment = VerticalAlignment.Center,
-                    TextWrapping = TextWrapping.NoWrap, TextTrimming = TextTrimming.CharacterEllipsis, MaxWidth = 100 });
+                var row = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+                row.Children.Add(InterfaceIcon.Create(glyph, 20));
+                row.Children.Add(new TextBlock { FontSize = 12, FontWeight = FontWeights.Medium, HorizontalAlignment = HorizontalAlignment.Center,
+                    TextWrapping = TextWrapping.NoWrap, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 8, 0, 0) });
                 button.Content = row;
             }
             if (button.Content is StackPanel content && content.Children[1] is TextBlock heading)
@@ -1081,13 +1103,11 @@ public partial class NotchWindow : OverlayWindow
     }
 
     private IEnumerable<Button> DirectoryButtons() =>
-        ModuleLinks.Children.OfType<Panel>()
-            .SelectMany(column => column.Children.OfType<Border>().SelectMany(frame => ((Panel)frame.Child).Children.OfType<Button>()));
+        ModuleLinks.Children.OfType<Button>();
 
     private void PaintProfileLinks()
     {
-        var profiles = _settings.Modes.Where(profile => profile.Id != ModeProfile.FocusId && profile.Id != ModeProfile.GamingId &&
-            _modes?.Available(profile.Kind) == true).Take(10).ToArray();
+        var profiles = _settings.Modes.Where(profile => profile.Id != ModeProfile.FocusId && profile.Id != ModeProfile.GamingId).Skip(2).ToArray();
         var existing = ProfileLinks.Children.OfType<Button>().ToArray();
         if (existing.Select(button => (button.Tag, button.Content)).SequenceEqual(
             profiles.Select(profile => ((object)profile.Id, (object)ModeWorkspace.Name(profile))))) return;
@@ -1193,6 +1213,8 @@ public partial class NotchWindow : OverlayWindow
         var gaming = _gamingPanel;
         var privacy = _privacyPanel;
         _privacyPanel = null;
+        if (_modePanel is { } mode) mode.LayoutChanged -= WidgetLayoutChanged;
+        _modePanel = null;
         var gamingWork = _gamingWork;
         _gamingPanel = null;
         _gamingWork = null;
