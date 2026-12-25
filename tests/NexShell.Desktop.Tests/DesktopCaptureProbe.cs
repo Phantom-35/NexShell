@@ -244,6 +244,36 @@ internal static partial class DesktopPreviewProbe
                 };
                 PresentIsland();
                 await IslandShot($"island-media-{theme}");
+                var plain = presentation.Media!;
+                foreach (int motif in new[] { 0, 1 })
+                {
+                    presentation = presentation with { Expanded = true, Media = plain with { Cover = DrawCover(motif) } };
+                    PresentIsland();
+                    await Task.Delay(250);
+                    await IslandShot($"island-media-cover{motif}-{theme}");
+                    presentation = presentation with { Expanded = false };
+                    PresentIsland();
+                    await IslandShot($"island-compact-media{motif}-{theme}");
+                }
+                presentation = presentation with { Media = presentation.Media with { Status = Playback.Paused } };
+                PresentIsland();
+                await IslandShot($"island-compact-paused-{theme}");
+                presentation = presentation with { Media = null, Notice = new(NotchNoticeKind.Volume, "Lautstärke", "40 %", 0, long.MaxValue) };
+                PresentIsland();
+                await IslandShot($"island-compact-volume-{theme}");
+                presentation = presentation with { Notice = null };
+                widgets.Start(FocusPhase.Focus, 1500);
+                PresentIsland();
+                await IslandShot($"island-compact-timer-{theme}");
+                widgets.Stop();
+                modes = new CaptureModes(key => icons.Get(key, key));
+                await Morph($"island-morph-home-{theme}", open: true);
+                await Morph($"island-morph-back-{theme}", open: false);
+                presentation = presentation with { Media = plain with { Cover = DrawCover(0) } };
+                PresentIsland();
+                await Task.Delay(300);
+                await Morph($"island-morph-media-{theme}", open: true);
+                modes = null;
                 presentation = presentation with { Media = null };
                 PresentIsland();
 
@@ -287,10 +317,43 @@ internal static partial class DesktopPreviewProbe
                     }
                 }
 
+                // Moments of the running transition, stacked in one picture.
+                async Task Morph(string name, bool open)
+                {
+                    var middle = surface.PointToScreen(new Point(surface.ActualWidth / 2, 0));
+                    var frames = new List<BitmapSource>();
+                    presentation = presentation with { Expanded = open };
+                    PresentIsland(animate: true);
+                    var clock = Stopwatch.StartNew();
+                    // Copied on another thread: a blocked interface thread would distort the motion it records.
+                    await Task.Run(async () =>
+                    {
+                        foreach (int moment in new[] { 20, 70, 120, 180, 250, 420 })
+                        {
+                            await Task.Delay(Math.Max(1, moment - (int)clock.ElapsedMilliseconds));
+                            if (CopyScreen((int)middle.X - 262, 0, 524, 420) is not { } frame) continue;
+                            frame.Freeze();
+                            frames.Add(frame);
+                        }
+                    });
+                    await Task.Delay(200);
+                    var strip = new DrawingVisual();
+                    using (var draw = strip.RenderOpen())
+                        for (int i = 0; i < frames.Count; i++) draw.DrawImage(frames[i], new Rect(i % 3 * 530, i / 3 * 426, 524, 420));
+                    var sheet = new RenderTargetBitmap(1584, 846, 96, 96, PixelFormats.Pbgra32);
+                    sheet.Render(strip);
+                    var encoder = new PngBitmapEncoder();
+                    encoder.Frames.Add(BitmapFrame.Create(sheet));
+                    using var output = File.Create(Path.Combine(destination, name + ".png"));
+                    encoder.Save(output);
+                    saved++;
+                    Console.WriteLine($"PASS {name}");
+                }
+
                 Task IslandShot(string name) => Shot(name, island, surface);
             }
 
-            void PresentIsland() => island.Update(display, settings, false, presentation, [], _ => "NexShell QA",
+            void PresentIsland(bool animate = false) => island.Update(display, settings, animate, presentation, [], _ => "NexShell QA",
                 null, null, null, null, gaming, privacy, widgets, productivity, modes);
 
             void Seed()
@@ -416,6 +479,29 @@ internal static partial class DesktopPreviewProbe
             DeleteDC(memory);
             ReleaseDC(0, screen);
         }
+    }
+
+    // Two covers drawn in code: a warm one with a clear hue and a cool one with several.
+    private static byte[] DrawCover(int motif)
+    {
+        var visual = new DrawingVisual();
+        using (var draw = visual.RenderOpen())
+        {
+            string[] tones = motif == 0 ? ["#F6A03A", "#D6353F", "#5B1740", "#FFE3A8"] : ["#0B8C9E", "#134B8E", "#0A1E3C", "#F4C95D"];
+            draw.DrawRectangle(new LinearGradientBrush(Tone(tones[0]), Tone(tones[1]), 60), null, new Rect(0, 0, 300, 300));
+            draw.DrawEllipse(new SolidColorBrush(Tone(tones[3])), null, new Point(196, 112), 52, 52);
+            for (int i = 0; i < 4; i++)
+                draw.DrawEllipse(new SolidColorBrush(Tone(tones[2])) { Opacity = .45 + .18 * i }, null, new Point(60 + i * 70, 330 + i * 8), 150, 118);
+        }
+        var bitmap = new RenderTargetBitmap(300, 300, 96, 96, PixelFormats.Pbgra32);
+        bitmap.Render(visual);
+        var encoder = new PngBitmapEncoder();
+        encoder.Frames.Add(BitmapFrame.Create(bitmap));
+        using var output = new MemoryStream();
+        encoder.Save(output);
+        return output.ToArray();
+
+        static Color Tone(string value) => (Color)ColorConverter.ConvertFromString(value);
     }
 
     private static bool IsBlack(BitmapSource image)
