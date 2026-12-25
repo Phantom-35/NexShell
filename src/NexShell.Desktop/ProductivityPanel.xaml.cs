@@ -144,23 +144,30 @@ public partial class ProductivityPanel : UserControl, IDisposable
     private void RefreshChrome()
     {
         _language = Ui.Revision;
-        Heading.Text = Ui.Text(NameOf(_module));
         AutomationProperties.SetName(Search, Ui.Text("Einträge suchen"));
         AutomationProperties.SetName(Items, Ui.Text(NameOf(_module)));
         ListTools.Children.Clear();
-        StyleModuleLayout();
         if (_module == ProductivityModule.Notes)
-            ListTools.Children.Add(IconButton("Neue Notiz", "IconPlus", () => { _newNotePending = true; ShowModule(); }));
+            ListTools.Children.Add(Tool("Neue Notiz", () => { _newNotePending = true; ShowModule(); }));
         else if (_module == ProductivityModule.Tasks)
-            ListTools.Children.Add(IconButton("Neue Aufgabe", "IconPlus", () => AfterDiscard(NewTask)));
+            ListTools.Children.Add(Tool("Neue Aufgabe", () => AfterDiscard(NewTask)));
         else if (_module != ProductivityModule.Shelf)
             ListTools.Children.Add(Button("Liste leeren", Clear));
         else
         {
-            ListTools.Children.Add(IconButton("Dateien auswählen", "IconPlus", PickFiles));
+            ListTools.Children.Add(Tool("Dateien auswählen", PickFiles));
             ListTools.Children.Add(Button("Liste leeren", Clear));
         }
+        StyleModuleLayout();
     }
+
+    // The Island header already names the module; this row only carries search and actions.
+    private bool Searchable => _module != ProductivityModule.Shelf && Count > 0;
+
+    private Button Tool(string label, Action action) => Searchable ? IconButton(label, "IconPlus", action)
+        : IslandParts.Button(null, Ui.Text(label), action, "IconPlus");
+
+    private bool _searchable;
 
     private void StyleModuleLayout()
     {
@@ -175,7 +182,16 @@ public partial class ProductivityPanel : UserControl, IDisposable
         Picker.Visibility = noteEditor || empty || shelf && _work.Shelf.Length == 0 || checklist && _work.Tasks.Length == 0
             ? Visibility.Collapsed : Visibility.Visible;
         Picker.Margin = stacked ? new Thickness(0, 0, 0, 8) : new Thickness(0, 0, 12, 0);
-        SearchRow.Visibility = shelf ? Visibility.Collapsed : Visibility.Visible;
+        if (_searchable != Searchable)
+        {
+            _searchable = Searchable;
+            RefreshChrome();
+            return;
+        }
+        SearchRow.Visibility = Searchable ? Visibility.Visible : Visibility.Collapsed;
+        DockPanel.SetDock(ListTools, Searchable ? Dock.Right : Dock.Left);
+        ListTools.Margin = new Thickness(Searchable ? 8 : 0, 0, 0, 0);
+        Header.Visibility = noteEditor || empty && _module == ProductivityModule.Clipboard ? Visibility.Collapsed : Visibility.Visible;
         Grid.SetColumnSpan(Picker, stacked ? 2 : 1);
         Grid.SetRowSpan(Picker, stacked ? 1 : 2);
         Grid.SetRow(DetailFrame, stacked ? 1 : 0);
@@ -824,6 +840,7 @@ public partial class ProductivityPanel : UserControl, IDisposable
         button.Width = 32;
         button.Height = 32;
         button.MinHeight = 0;
+        button.Padding = new Thickness(0);
         button.ToolTip = Ui.Text(label);
         AutomationProperties.SetName(button, Ui.Text(label));
         button.SetResourceReference(StyleProperty, "DockIconButton");

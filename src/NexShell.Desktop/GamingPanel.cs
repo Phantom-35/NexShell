@@ -102,7 +102,8 @@ internal sealed class GamingPanel : UserControl, IDisposable
         _gaming.IsEnabled = _work.Options.Gaming;
         _gaming.Content = Ui.Text(_work.Active ? "Gaming aus" : "Gaming ein");
         _session.Content = Ui.Text(_work.Measuring ? "Messung beenden" : "Messung starten");
-        _title.Text = _work.Target?.Name is { } name ? Ui.Format("Performance · {0}", name) : "Performance";
+        _title.Text = _work.Target?.Name ?? Ui.Text(_work.CaptureLabel);
+        _capture.Visibility = _work.Target?.Name is null ? Visibility.Collapsed : Visibility.Visible;
         _capture.Text = Ui.Text(_work.CaptureLabel);
         _capture.ToolTip = _capture.Text;
         foreach (var (button, metric) in _metricButtons)

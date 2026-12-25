@@ -9,13 +9,13 @@ public static class IslandLayout
     public static (int Width, int BodyHeight) For(ProductivityModule? module, int mediaWidth, bool editing = false, int entries = -1) => module switch
     {
         ProductivityModule.Shelf => (Math.Max(460, mediaWidth), 224),
-        ProductivityModule.Clipboard => (Math.Max(462, mediaWidth), List(entries, 232, 128, 4, 120)),
-        ProductivityModule.Notes => (Math.Max(editing ? 536 : 468, mediaWidth), editing ? 314 : List(entries, 249, 128, 4, 120)),
-        ProductivityModule.Tasks => (Math.Max(editing ? 548 : 468, mediaWidth), editing ? 372 : List(entries, 336, 148, 3, 212)),
+        ProductivityModule.Clipboard => (Math.Max(462, mediaWidth), List(entries, 232, 90, 4, 82)),
+        ProductivityModule.Notes => (Math.Max(editing ? 536 : 468, mediaWidth), editing ? 314 : List(entries, 249, 128, 4, 82)),
+        ProductivityModule.Tasks => (Math.Max(editing ? 548 : 468, mediaWidth), editing ? 372 : List(entries, 336, 148, 3, 174)),
         _ => (mediaWidth, 0)
     };
 
-    // Header, search and padding take about 120 px, each two-line row 44 to 46 px; two rows keep the detail column usable.
+    // Search, actions and padding take about 82 px, each two-line row 44 to 46 px; two rows keep the detail column usable.
     private static int List(int entries, int unknown, int empty, int rows, int chrome) => entries switch
     {
         < 0 => unknown, 0 => empty, _ => chrome + 44 * Math.Clamp(entries, 2, rows)

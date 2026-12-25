@@ -240,7 +240,7 @@ internal static partial class DesktopPreviewProbe
                 }
                 else Skip($"island-menu-{theme}", "menu button not found");
 
-                foreach (var view in Enum.GetValues<WidgetView>())
+                foreach (var view in Enum.GetValues<WidgetView>().Where(widgets.Options.Shows))
                     await Module($"island-{view.ToString().ToLowerInvariant()}-{theme}",
                         () => island.ShowWidget(widgets, productivity, view, keyboard: false));
                 foreach (var module in Enum.GetValues<ProductivityModule>())

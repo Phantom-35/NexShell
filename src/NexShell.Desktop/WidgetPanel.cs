@@ -113,7 +113,8 @@ internal sealed class WidgetPanel : UserControl, IDisposable
         _status.MaxWidth = 220;
         _status.TextWrapping = TextWrapping.NoWrap;
         _status.TextTrimming = TextTrimming.CharacterEllipsis;
-        _root.Children.Add(IslandParts.Header(_title, _status));
+        // The Island header already shows this name and the local time.
+        if (View != WidgetView.WorldClock) _root.Children.Add(IslandParts.Header(_title, _status));
         switch (View)
         {
             case WidgetView.Weather: WeatherTools(); break;

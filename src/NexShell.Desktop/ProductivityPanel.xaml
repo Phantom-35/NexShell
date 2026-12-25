@@ -11,34 +11,33 @@
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" /><RowDefinition Height="*" /><RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
-        <DockPanel Grid.Row="0" MinHeight="32" Margin="0,0,0,6">
+        <DockPanel x:Name="Header" Grid.Row="0" MinHeight="34" Margin="0,0,0,8">
             <StackPanel x:Name="ListTools" DockPanel.Dock="Right" Orientation="Horizontal" />
-            <TextBlock x:Name="Heading" FontSize="{DynamicResource HeadingSize}" FontWeight="SemiBold" VerticalAlignment="Center" />
+            <Grid x:Name="SearchRow">
+                <TextBox x:Name="Search" MinHeight="34" Padding="10,5,10,5" TextChanged="SearchChanged" />
+                <TextBlock Text="{DynamicResource Ui.SearchEntries}" IsHitTestVisible="False"
+                           VerticalAlignment="Center" Margin="11,0" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis">
+                    <TextBlock.Style>
+                        <Style TargetType="TextBlock" BasedOn="{StaticResource SecondaryText}">
+                            <Setter Property="Visibility" Value="Collapsed" />
+                            <Style.Triggers>
+                                <MultiDataTrigger>
+                                    <MultiDataTrigger.Conditions>
+                                        <Condition Binding="{Binding Text, ElementName=Search}" Value="" />
+                                        <Condition Binding="{Binding IsKeyboardFocused, ElementName=Search}" Value="False" />
+                                    </MultiDataTrigger.Conditions>
+                                    <Setter Property="Visibility" Value="Visible" />
+                                </MultiDataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </TextBlock.Style>
+                </TextBlock>
+            </Grid>
         </DockPanel>
         <Grid Grid.Row="1" x:Name="Main">
             <Grid.ColumnDefinitions><ColumnDefinition x:Name="ListWidth" Width="3*" /><ColumnDefinition Width="4*" /></Grid.ColumnDefinitions>
             <Grid.RowDefinitions><RowDefinition x:Name="PickerRow" Height="Auto"/><RowDefinition x:Name="DetailRow" Height="*"/></Grid.RowDefinitions>
             <DockPanel x:Name="Picker" Grid.RowSpan="2" Margin="0,0,12,0">
-                <Grid x:Name="SearchRow" DockPanel.Dock="Top" Margin="0,0,0,8">
-                    <TextBox x:Name="Search" MinHeight="34" Padding="10,5,10,5" TextChanged="SearchChanged" />
-                    <TextBlock Text="{DynamicResource Ui.SearchEntries}" IsHitTestVisible="False"
-                               VerticalAlignment="Center" Margin="11,0" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis">
-                        <TextBlock.Style>
-                            <Style TargetType="TextBlock" BasedOn="{StaticResource SecondaryText}">
-                                <Setter Property="Visibility" Value="Collapsed" />
-                                <Style.Triggers>
-                                    <MultiDataTrigger>
-                                        <MultiDataTrigger.Conditions>
-                                            <Condition Binding="{Binding Text, ElementName=Search}" Value="" />
-                                            <Condition Binding="{Binding IsKeyboardFocused, ElementName=Search}" Value="False" />
-                                        </MultiDataTrigger.Conditions>
-                                        <Setter Property="Visibility" Value="Visible" />
-                                    </MultiDataTrigger>
-                                </Style.Triggers>
-                            </Style>
-                        </TextBlock.Style>
-                    </TextBlock>
-                </Grid>
                 <Border x:Name="ItemsGroup" Style="{StaticResource GlassGroup}">
                 <ListBox x:Name="Items" SelectionChanged="SelectionChanged"
                          Background="Transparent" BorderThickness="0"

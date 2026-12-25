@@ -17,7 +17,6 @@ internal sealed class PrivacyPanel : UserControl, IDisposable
     private readonly TextBlock _mic = Label(), _obs = Label(), _cameraMessage = Label(), _confirmation = Label();
     private readonly TextBlock _chatState = Label();
     private readonly StackPanel _chatMessages = new();
-    private readonly TextBlock _title = IslandParts.Title("");
     private readonly List<Button> _tabs = [];
     private int _width = 535;
     private readonly ScrollViewer _chatScroll;
@@ -57,7 +56,11 @@ internal sealed class PrivacyPanel : UserControl, IDisposable
         if (work.Options.Obs) Tab(2, "Streaming");
         if (work.Options.Twitch || work.Options.YouTube) Tab(3, "Livechat");
         // With a single page there is nothing to switch.
-        _body.Children.Add(IslandParts.Header(_title, _tabs.Count > 1 ? tabs : null));
+        if (_tabs.Count > 1)
+        {
+            tabs.Margin = new Thickness(-2, 0, 0, 6);
+            _body.Children.Add(tabs);
+        }
         void Tab(int page, string name)
         {
             var button = Button(tabs, name, () => Open(page));
@@ -211,7 +214,6 @@ internal sealed class PrivacyPanel : UserControl, IDisposable
         }
         if (page != 3 && _page == 3) StopChat();
         _page = page;
-        _title.Text = Ui.Text(page switch { 1 => "Kamera", 2 => "Streaming", 3 => "Livechat", _ => "Datenschutz" });
         foreach (var tab in _tabs)
             IslandParts.Select(tab, Equals(tab.Tag, page));
         _privacy.Visibility = page == 0 ? Visibility.Visible : Visibility.Collapsed;
