@@ -103,7 +103,11 @@ public partial class App : Application
             _gaming.ActivityChanged += () => Queue(Render);
             _privacy = new PrivacyWorkspace(Dispatcher, _profile);
             _notch = new NotchWorkspace(Dispatcher, OpenSettings, ReportAction, _productivity, _widgets, _phone, _gaming, _privacy, _outputAudio);
-            _notch.ControlsChanged += (media, count) => _settingsWindow?.UpdateMediaControls(media, count);
+            _notch.ControlsChanged += (media, count) =>
+            {
+                _settingsWindow?.UpdateMediaControls(media, count);
+                if (_dock?.SetMedia(media) == true) Queue(Render);
+            };
             _dock = new DockWorkspace(_profile, _outputAudio, OpenSettings,
                 () => { OpenSettings(); _settingsWindow?.ShowTaskbar(); },
                 () => { OpenSettings(); _settingsWindow?.ShowLauncherPreferences(); }, Change, ReportAction);
@@ -118,6 +122,7 @@ public partial class App : Application
             _widgets.TimerChanged += RefreshFocusDock;
             _taskbar = new TaskbarSession(RefreshTaskbarSession, KeepWindowsTaskbar);
             _dock.TaskbarRestoreRequested += KeepWindowsTaskbar;
+            _dock.MediaRequested += _notch.Use;
             _dock.CatalogChanged += Render;
             _dock.FullscreenChanged += _notch.FullscreenChanged;
             _dock.FullscreenChanged += _ =>

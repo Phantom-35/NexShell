@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.19.0 · Dock aufgeräumt · Beta
+
+- Rechte Seite des Docks neu gestaltet: ruhigere Statussymbole in einheitlicher Größe, Netzwerk und Lautstärke in einer gemeinsamen Fläche, größere Uhr.
+- Schärfere App-Symbole und Schrift im Dock.
+- Play/Pause im Dock, sobald etwas läuft. Mausrad oder Rechtsklick wechselt den Titel.
+
 ## 0.18.0 · Dock als Taskleiste und neue Island · Beta
 
 - Dynamic Island hochwertiger gestaltet: eigenes, ruhigeres Glas mit feiner Lichtkante, größere Uhr, großes Cover mit passendem Farbschein und klarere Modus-Kacheln.

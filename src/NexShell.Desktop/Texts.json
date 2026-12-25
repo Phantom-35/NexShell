@@ -268,6 +268,7 @@
   {"German":"Windows-Mediensitzungen verwenden","English":"Use Windows media sessions","Key":"Ui.UseWindowsMediaSessions"},
   {"German":"Medien automatisch in der geschlossenen Notch anzeigen","English":"Show playback automatically when the Notch is collapsed","Key":"Ui.ShowPlaybackAutomaticallyWhenThe"},
   {"German":"Titel und Cover im kompakten Zustand zeigen","English":"Show title and cover in compact mode","Key":"Ui.ShowTitleAndCoverIn"},
+  {"German":"Wiedergabe","English":"Play","Key":""},
   {"German":"Vorheriger Titel","English":"Previous track","Key":"Ui.PreviousTrack"},
   {"German":"Wiedergabe starten","English":"Start playback","Key":"Ui.StartPlayback"},
   {"German":"Wiedergabe pausieren","English":"Pause playback","Key":"Ui.PausePlayback"},

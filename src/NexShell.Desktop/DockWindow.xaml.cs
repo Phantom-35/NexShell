@@ -32,8 +32,8 @@ public partial class DockWindow : OverlayWindow
     private readonly DispatcherTimer _collapse = new() { Interval = TimeSpan.FromMilliseconds(650) };
     private readonly DispatcherTimer _reveal = new();
     private readonly DispatcherTimer _clock = new(DispatcherPriority.Background);
-    private readonly TextBlock _time = new() { FontSize = 14, FontWeight = FontWeights.SemiBold, TextAlignment = TextAlignment.Center };
-    private readonly TextBlock _date = new() { FontSize = 10, TextAlignment = TextAlignment.Center, TextWrapping = TextWrapping.NoWrap };
+    private readonly TextBlock _time = new() { FontSize = 15, FontWeight = FontWeights.SemiBold, TextAlignment = TextAlignment.Center };
+    private readonly TextBlock _date = new() { FontSize = 11, TextAlignment = TextAlignment.Center, TextWrapping = TextWrapping.NoWrap };
     private DockEntry[] _shown = [];
     private int _languageRevision;
     private DockEntry[] _entries = [];
@@ -241,7 +241,8 @@ public partial class DockWindow : OverlayWindow
         var candidates = entries.Where(entry => dock.ShowRunning || entry.Pin is not null || entry.Key == LocalProgram.Explorer).ToArray();
         var metrics = new Metrics(dock.IconSize, dock.ItemSpacing, dock.Padding, dock.ShowSystem, dock.ShowClock, false,
             dock.ShowTaskView, dock.ShowTray && ReplacesTaskbar, dock.ShowDevices && _devices.Length > 0, dock.ShowDesktop, dock.ShowSeconds);
-        int extras = (metrics.TaskView ? 1 : 0) + (metrics.Tray ? 1 : 0) + (metrics.Devices ? 1 : 0);
+        int extras = (metrics.TaskView ? 1 : 0) + (metrics.Tray ? 1 : 0) + (metrics.Devices ? 1 : 0)
+            + (_playing is not null ? 1 : 0);
         double width = display.WorkArea.Width / VisualTreeHelper.GetDpi(this).DpiScaleX / (settings.DockScale / 100d);
         int visible = DockCapacity.Fit(width, candidates.Length, metrics.Width + metrics.Gap,
             (dock.ShowClock ? ClockWidth(dock) : 0) + (dock.ShowSystem ? 92 + metrics.Gap : 0)
@@ -473,9 +474,10 @@ public partial class DockWindow : OverlayWindow
         }
 
         if (_layout.Overflow) children.Add(_overflowButton!);
-        if (_layout.System || _layout.Clock || _layout.Tray || _layout.Devices || _layout.Desktop) children.Add(_endDivider!);
+        if (_layout.System || _layout.Clock || _layout.Tray || _layout.Devices || _layout.Desktop || _playing is not null) children.Add(_endDivider!);
         if (_layout.Tray) children.Add(_trayButton!);
         if (_layout.Devices) children.Add(_deviceButton!);
+        if (_playing is not null) children.Add(_mediaButton!);
         if (_layout.System) children.Add(_quickButton!);
         if (_layout.Clock) children.Add(_clockButton!);
         if (_layout.Desktop) children.Add(_desktopButton!);
@@ -566,7 +568,9 @@ public partial class DockWindow : OverlayWindow
             _searchButton = CreateButton("", "IconLauncher", (sender, _) => ToggleLibrary((Button)sender, false));
             _overflowButton = CreateButton("", "IconOverview", (sender, _) => ToggleLibrary((Button)sender, true));
             _quickButton = CreateButton("", "IconSettings", (sender, _) => ShowUtilities((Button)sender));
-            _quickButton.Content = _statusIcons;
+            var pill = new Border { Child = _statusIcons, CornerRadius = new CornerRadius(12), Padding = new Thickness(8, 0, 8, 0), Height = 36 };
+            pill.SetResourceReference(Border.BackgroundProperty, "ListHover");
+            _quickButton.Content = pill;
             _quickButton.PreviewMouseWheel += (_, e) =>
             {
                 e.Handled = true;
@@ -575,12 +579,27 @@ public partial class DockWindow : OverlayWindow
             _taskViewButton = CreateButton("", "PartTaskView", (_, _) => Shell(ShellActions.OpenTaskView()));
             _trayButton = CreateButton("", "PartTray", (_, _) => _ = OpenTray());
             _deviceButton = CreateButton("", "PartUsb", (sender, _) => ShowDevices((Button)sender));
+            _mediaButton = CreateButton("", "IconPlay", (_, _) => MediaRequested?.Invoke(MediaAction.Toggle));
+            _mediaButton.PreviewMouseWheel += (_, e) =>
+            {
+                e.Handled = true;
+                MediaRequested?.Invoke(e.Delta > 0 ? MediaAction.Previous : MediaAction.Next);
+            };
+            _mediaButton.PreviewMouseRightButtonUp += (sender, e) =>
+            {
+                e.Handled = true;
+                ShowMenu((Button)sender,
+                [
+                    ("Vorheriger Titel", "IconPrevious", () => MediaRequested?.Invoke(MediaAction.Previous)),
+                    ("Nächster Titel", "IconNext", () => MediaRequested?.Invoke(MediaAction.Next))
+                ]);
+            };
             _desktopButton = CreateButton("", "IconApp", (_, _) => Shell(ShellActions.ShowDesktop()));
             var edge = new Border { Width = 2, Height = 18, CornerRadius = new CornerRadius(1) };
             edge.SetResourceReference(Border.BackgroundProperty, "Muted");
             _desktopButton.Content = edge;
             _searchButton.PreviewMouseRightButtonUp += (sender, e) => { e.Handled = true; ShowDockMenu((Button)sender); };
-            foreach (var glyph in new[] { _taskViewButton, _trayButton, _deviceButton }.Select(button => (WpfPath)button.Content))
+            foreach (var glyph in new[] { _taskViewButton, _trayButton, _deviceButton, _mediaButton }.Select(button => (WpfPath)button.Content))
                 glyph.SetResourceReference(WpfPath.StrokeProperty, "Text");
             _startDivider = Divider();
             _endDivider = Divider();
@@ -591,7 +610,7 @@ public partial class DockWindow : OverlayWindow
             clockText.Children.Add(_date);
             _clockButton.Content = clockText;
             _clockButton.Click += (_, _) => Shell(ShellActions.OpenNotifications());
-            foreach (var control in new[] { _searchButton, _overflowButton, _quickButton, _clockButton, _taskViewButton, _trayButton, _deviceButton, _desktopButton }) WatchLabel(control);
+            foreach (var control in new[] { _searchButton, _overflowButton, _quickButton, _clockButton, _taskViewButton, _trayButton, _deviceButton, _desktopButton, _mediaButton }) WatchLabel(control);
         }
         AutomationProperties.SetName(_searchButton, Ui.Text("NexShell Start"));
         AutomationProperties.SetName(_overflowButton!, Ui.Text("Weitere Apps"));
@@ -601,17 +620,26 @@ public partial class DockWindow : OverlayWindow
         AutomationProperties.SetName(_deviceButton!, Ui.Text("Geräte auswerfen"));
         AutomationProperties.SetName(_desktopButton!, Ui.Text("Desktop anzeigen"));
         PaintStatus();
-        foreach (var button in new[] { _searchButton, _overflowButton!, _quickButton!, _taskViewButton!, _trayButton!, _deviceButton!, _desktopButton! })
+        PaintMedia();
+        foreach (var button in new[] { _searchButton, _overflowButton!, _quickButton!, _taskViewButton!, _trayButton!, _deviceButton!, _desktopButton!, _mediaButton! })
         {
             SizeButton(button);
             if (button.Content is WpfPath glyph) glyph.Width = glyph.Height = Math.Max(15, _layout.Icon * .75);
         }
-        ((WpfPath)_trayButton!.Content).Width = 14;
+        // Status symbols are quieter than app icons and share one size, so their lines stay crisp.
+        foreach (var button in new[] { _deviceButton!, _mediaButton! })
+        {
+            button.Width = 36;
+            ((WpfPath)button.Content).Width = ((WpfPath)button.Content).Height = 18;
+        }
+        ((WpfPath)_trayButton!.Content).Width = ((WpfPath)_trayButton.Content).Height = 14;
+        _trayButton.Width = 28;
         _quickButton!.Width = double.NaN;
-        _quickButton.MinWidth = _layout.Width;
+        _quickButton.MinWidth = 0;
+        _quickButton.Margin = _clockButton!.Margin = new Thickness(4, 0, 0, 0);
         _desktopButton!.Width = 16;
         _desktopButton.Margin = new Thickness(2, 0, 0, 0);
-        _clockButton!.Height = _layout.Height;
+        _clockButton.Height = _layout.Height;
         _clockButton.Width = ClockWidth(_settings.Customization.Dock);
     }
 
@@ -967,7 +995,7 @@ public partial class DockWindow : OverlayWindow
         SetKeyboardMode(true);
     }
 
-    private static int ClockWidth(DockLayout dock) => dock.ShowSeconds ? 92 : 80;
+    private static int ClockWidth(DockLayout dock) => dock.ShowSeconds ? 96 : 76;
 
     private void Shell(bool accepted)
     {
@@ -1019,6 +1047,30 @@ public partial class DockWindow : OverlayWindow
         OpenInline(anchor, body);
     }
 
+    private Button? _mediaButton;
+    private MediaItem? _playing;
+    internal event Action<MediaAction>? MediaRequested;
+
+    // Present only while a program offers a session that can be paused or resumed.
+    internal bool SetMedia(MediaItem? media)
+    {
+        if (media is not { CanToggle: true }) media = null;
+        bool moved = media is null != _playing is null;
+        if (media?.Title == _playing?.Title && media?.Status == _playing?.Status && !moved) return false;
+        _playing = media;
+        PaintMedia();
+        return moved;
+    }
+
+    private void PaintMedia()
+    {
+        if (_mediaButton is null || _playing is not { } media) return;
+        GlassParts.SetIcon((WpfPath)_mediaButton.Content, media.Status == Playback.Playing ? "IconPause" : "IconPlay");
+        AutomationProperties.SetName(_mediaButton, Ui.Text(media.Status == Playback.Playing ? "Pause" : "Wiedergabe"));
+        AutomationProperties.SetHelpText(_mediaButton, string.Join(" · ", new[] { media.Title, media.Artist }.Where(part => !string.IsNullOrWhiteSpace(part))));
+        if (ReferenceEquals(_hoverButton, _mediaButton)) RefreshLabel();
+    }
+
     // Shows only what Windows reported. An unknown value has no icon.
     private void PaintStatus()
     {
@@ -1046,9 +1098,9 @@ public partial class DockWindow : OverlayWindow
         for (int index = 0; index < icons.Count; index++)
         {
             if (index == _statusIcons.Children.Count)
-                _statusIcons.Children.Add(GlassParts.Icon(icons[index], 17));
+                _statusIcons.Children.Add(GlassParts.Icon(icons[index], 18));
             else GlassParts.SetIcon((WpfPath)_statusIcons.Children[index], icons[index]);
-            ((WpfPath)_statusIcons.Children[index]).Margin = new Thickness(5, 0, 5, 0);
+            ((WpfPath)_statusIcons.Children[index]).Margin = new Thickness(4, 0, 4, 0);
         }
         AutomationProperties.SetHelpText(_quickButton, string.Join(" · ", words));
         if (ReferenceEquals(_hoverButton, _quickButton)) RefreshLabel();
