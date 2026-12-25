@@ -51,8 +51,8 @@ internal sealed class Theme(ResourceDictionary resources)
         Set("ControlTile", raised, SystemColors.ControlColor);
         var windowsAccent = Parse(systemAccent);
         Set("ControlTileOn", windowsAccent, SystemColors.HighlightColor);
-        Set("ControlTileText", Readable(windowsAccent), SystemColors.HighlightTextColor);
-        Set("MenuSurface", Mix(surface, text, .10), SystemColors.WindowColor);
+        Set("ControlTileText", Contrast(Colors.White, windowsAccent) >= 4.5 ? Colors.White : Readable(windowsAccent), SystemColors.HighlightTextColor);
+        Set("MenuSurface", dark ? Mix(surface, text, .10) : Mix(surface, canvas, .35), SystemColors.WindowColor);
         Set("Outline", customCanvas is not null ? Mix(surface, text, .24) : Parse(dark ? "#3B3E49" : "#C5CAD6"), SystemColors.WindowTextColor);
         Set("Text", text, SystemColors.WindowTextColor);
         Set("Muted", customCanvas is not null ? WithContrast(Mix(text, surface, .24), surface, 4.5)

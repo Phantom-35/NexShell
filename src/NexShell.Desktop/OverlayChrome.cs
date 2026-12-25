@@ -156,12 +156,14 @@ internal sealed class OverlayChrome : IDisposable
         Apply("DisabledText", Theme.WithContrast(Theme.Mix(foreground, baseColor, .34), worst, 3, foreground));
         Apply("Accent", Theme.WithContrast(accent, worst, 4.5, foreground));
         Apply("AccentFill", renderGlass ? Alpha(accent, 57) : Theme.Mix(baseColor, foreground, .12));
-        Apply("Raised", renderGlass ? Alpha(foreground, 27) : raised);
-        Apply("Hover", renderGlass ? Alpha(foreground, 48) : Theme.Mix(raised, foreground, .10));
-        Apply("Outline", renderGlass ? Alpha(foreground, 51) : Theme.Mix(baseColor, foreground, .27));
-        Apply("ListHover", renderGlass ? Alpha(foreground, 24) : Theme.Mix(baseColor, foreground, .075));
-        Apply("ListSelected", renderGlass ? Alpha(foreground, 37) : Theme.Mix(baseColor, foreground, .14));
-        Apply("ControlTile", renderGlass ? Alpha(foreground, 18) : raised);
+        // Light glass gains depth from brighter layers; black veils would turn it gray.
+        Color Layer(byte onDark, byte onLight) => lightGlass ? Alpha(Colors.White, onLight) : Alpha(Colors.White, onDark);
+        Apply("Raised", renderGlass ? Layer(30, 140) : raised);
+        Apply("Hover", renderGlass ? Layer(52, 190) : Theme.Mix(raised, foreground, .10));
+        Apply("Outline", renderGlass ? Alpha(foreground, lightGlass ? (byte)34 : (byte)46) : Theme.Mix(baseColor, foreground, .27));
+        Apply("ListHover", renderGlass ? Layer(26, 105) : Theme.Mix(baseColor, foreground, .075));
+        Apply("ListSelected", renderGlass ? Layer(42, 170) : Theme.Mix(baseColor, foreground, .14));
+        Apply("ControlTile", renderGlass ? Layer(22, 92) : raised);
         Apply("Warning", Theme.WithContrast(Theme.Parse("#FFD190"), worst, 4.5, foreground));
 
         void Apply(string key, Color color) => surface.Resources[key] = Theme.Brush(color);
