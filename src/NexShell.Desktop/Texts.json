@@ -1,5 +1,11 @@
 [
   {"German":"Medien in der Island anzeigen","English":"Show media in the Island","Key":"Ui.IslandMedia15"},
+  {"German":"Alle","English":"All","Key":"Ui.StartEvery17"},
+  {"German":"Laufend","English":"Running","Key":"Ui.StartRunning17"},
+  {"German":"Suche leeren","English":"Clear search","Key":"Ui.StartClear17"},
+  {"German":"Keine App passt zu „{0}“.","English":"No app matches “{0}”.","Key":""},
+  {"German":"Gerade läuft keine passende App.","English":"No matching app is running.","Key":""},
+  {"German":"Noch keine App angeheftet.","English":"No app is pinned yet.","Key":""},
   {"German":"Lautstärke-, Helligkeits- und Bluetooth-Hinweise","English":"Volume, brightness and Bluetooth notices","Key":"Ui.RoutineNotices15"},
   {"German":"Start unterstützt bis zu {0} Pins.","English":"Start supports up to {0} pins.","Key":""},
   {"German":"Im Dock anheften","English":"Pin to Dock","Key":""},

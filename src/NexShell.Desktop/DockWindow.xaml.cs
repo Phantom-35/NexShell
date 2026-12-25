@@ -317,7 +317,7 @@ public partial class DockWindow : OverlayWindow
         InlinePanel.MaxHeight = Math.Max(100, Math.Min(library ? 680 : utilities ? 486 : 320, _display.WorkArea.Height / (dpiScale * scale) - 115));
         int width = library ? 636 : utilities ? 502 : _windowGroup is not null ? 340 : 0;
         int height = library ? 656 : utilities ? 424 : _windowGroupData is { } group
-            ? 66 + 34 * Math.Max(1, group.Windows.Length) + (_windowActions ? 32 : 0) : 0;
+            ? 60 + 40 * Math.Max(1, group.Windows.Length) + (_windowActions ? 8 + 36 * WindowActionCount(group) : 0) : 0;
         InlinePanel.Width = width > 0 ? Math.Min(width, InlinePanel.MaxWidth) : double.NaN;
         InlinePanel.Height = height > 0 ? Math.Min(height, InlinePanel.MaxHeight) : double.NaN;
         _libraryPanel?.UpdateViewport(InlinePanel.Height);
@@ -748,35 +748,46 @@ public partial class DockWindow : OverlayWindow
     {
         _windowGroupData = entry;
         var body = new StackPanel();
-        var title = new TextBlock { Text = entry.Name, FontWeight = FontWeights.SemiBold, FontSize = 14,
-            Margin = new Thickness(0, 0, 0, 5), TextTrimming = TextTrimming.CharacterEllipsis };
-        body.Children.Add(title);
-        if (entry.Windows.Length == 0) body.Children.Add(new TextBlock { Text = Ui.Text("Keine geöffneten Fenster") });
+        // Fixed heights: Position() adds them up before the content is measured.
+        body.Children.Add(new TextBlock { Text = entry.Name, FontWeight = FontWeights.SemiBold, FontSize = 14, Height = 28,
+            Padding = new Thickness(0, 3, 0, 0), Margin = new Thickness(10, 0, 10, 6), TextWrapping = TextWrapping.NoWrap,
+            TextTrimming = TextTrimming.CharacterEllipsis });
+        if (entry.Windows.Length == 0)
+        {
+            var empty = new TextBlock { Text = Ui.Text("Keine geöffneten Fenster"), Height = 40, Padding = new Thickness(0, 10, 0, 0),
+                Margin = new Thickness(10, 0, 10, 0) };
+            empty.SetResourceReference(TextBlock.ForegroundProperty, "Muted");
+            body.Children.Add(empty);
+        }
         foreach (var window in entry.Windows.OrderByDescending(window => window.Active).ThenBy(window => window.Minimized))
         {
-            var row = new DockPanel { Margin = new Thickness(0, 1, 0, 2) };
+            var row = new DockPanel { Height = 40 };
             if (!window.Minimized)
             {
-                var minimize = InlineButton("Minimieren", () => Act(window, true), "−");
-                minimize.Margin = new Thickness(4, 0, 0, 0);
+                // The default button template turns into a circle at this size.
+                var minimize = new Button { Width = 32, Height = 32, MinHeight = 0, Padding = new Thickness(0), Margin = new Thickness(4, 0, 4, 0),
+                    Background = Brushes.Transparent, ToolTip = Ui.Text("Minimieren"),
+                    Content = new System.Windows.Shapes.Path { Data = Geometry.Parse("M 0,1 H 11"), Width = 11, Height = 2, StrokeThickness = 1.65,
+                        StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round } };
+                ((System.Windows.Shapes.Path)minimize.Content).SetResourceReference(System.Windows.Shapes.Shape.StrokeProperty, "Text");
+                AutomationProperties.SetName(minimize, Ui.Text("Minimieren"));
+                minimize.Click += (_, _) => Act(window, true);
                 DockPanel.SetDock(minimize, System.Windows.Controls.Dock.Right);
                 row.Children.Add(minimize);
             }
-            var state = window.Active ? " · " + Ui.Text("aktiv") : window.Minimized ? " · " + Ui.Text("minimiert") : "";
-            var caption = new TextBlock { Text = window.Title + state, TextTrimming = TextTrimming.CharacterEllipsis, TextWrapping = TextWrapping.NoWrap };
-            var restore = InlineButton(window.Title + state, () => Act(window, false), caption, localized: true);
-            restore.HorizontalContentAlignment = HorizontalAlignment.Left;
+            string? state = window.Active ? Ui.Text("aktiv") : window.Minimized ? Ui.Text("minimiert") : null;
+            var restore = MenuRow(window.Title, "IconApp", () => Act(window, false), 40, state);
             if (window.Active) restore.SetResourceReference(Control.ForegroundProperty, "Accent");
             row.Children.Add(restore);
             body.Children.Add(row);
         }
         if (_windowActions)
         {
-            var actions = new WrapPanel { Margin = new Thickness(0, 5, 0, 0) };
+            var actions = new StackPanel { Margin = new Thickness(0, 8, 0, 0) };
             if (entry.CanLaunch)
-                actions.Children.Add(InlineButton("App starten", () => { CloseInline(); LaunchProgram?.Invoke(entry.Key); }));
-            if (entry.Key != LocalProgram.Explorer && (entry.Pin is not null || entry.CanLaunch))
-                actions.Children.Add(InlineButton(entry.Pin is null ? "Anpinnen" : "Vom Dock lösen",
+                actions.Children.Add(MenuRow(Ui.Text("App starten"), "IconPlus", () => { CloseInline(); LaunchProgram?.Invoke(entry.Key); }));
+            if (CanPin(entry))
+                actions.Children.Add(MenuRow(Ui.Text(entry.Pin is null ? "Anpinnen" : "Vom Dock lösen"), entry.Pin is null ? "IconPin" : "IconUnpin",
                     () => { CloseInline(); TogglePin?.Invoke(entry.Pin ?? entry.Key); }));
             body.Children.Add(actions);
         }
@@ -789,6 +800,33 @@ public partial class DockWindow : OverlayWindow
             CloseInline();
             if (current is not null) WindowAction?.Invoke(current, minimize && !current.Minimized);
         }
+    }
+
+    private static bool CanPin(DockEntry entry) => entry.Key != LocalProgram.Explorer && (entry.Pin is not null || entry.CanLaunch);
+    private static int WindowActionCount(DockEntry entry) => (entry.CanLaunch ? 1 : 0) + (CanPin(entry) ? 1 : 0);
+
+    private static Button MenuRow(string title, string glyph, Action click, double height = 36, string? state = null)
+    {
+        var content = new DockPanel();
+        var icon = InterfaceIcon.Create(glyph, 16);
+        icon.Margin = new Thickness(0, 0, 12, 0);
+        DockPanel.SetDock(icon, System.Windows.Controls.Dock.Left);
+        content.Children.Add(icon);
+        if (state is not null)
+        {
+            var detail = new TextBlock { Text = state, FontSize = 12, Margin = new Thickness(12, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
+            detail.SetResourceReference(TextBlock.ForegroundProperty, "Muted");
+            DockPanel.SetDock(detail, System.Windows.Controls.Dock.Right);
+            content.Children.Add(detail);
+        }
+        content.Children.Add(new TextBlock { Text = title, VerticalAlignment = VerticalAlignment.Center,
+            TextWrapping = TextWrapping.NoWrap, TextTrimming = TextTrimming.CharacterEllipsis });
+        var button = InlineButton(state is null ? title : title + " · " + state, click, content, localized: true);
+        button.Height = height;
+        button.Padding = new Thickness(10, 0, 10, 0);
+        button.FontSize = 13;
+        button.HorizontalContentAlignment = HorizontalAlignment.Stretch;
+        return button;
     }
 
     private void RefreshInlineWindows()
@@ -1026,7 +1064,7 @@ public partial class DockWindow : OverlayWindow
     private static Button InlineButton(string label, Action click, object? content = null, bool localized = false)
     {
         string name = localized ? label : Ui.Text(label);
-        var button = new Button { Content = content ?? name, MinHeight = 29, Padding = new Thickness(8, 3, 8, 3), FontSize = 12 };
+        var button = new Button { Content = content ?? name, MinHeight = 36, Padding = new Thickness(10, 3, 10, 3), FontSize = 13 };
         button.SetResourceReference(StyleProperty, "TextAction");
         AutomationProperties.SetName(button, name);
         button.Click += (_, _) => click();

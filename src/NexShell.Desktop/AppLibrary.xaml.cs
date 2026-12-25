@@ -3,6 +3,7 @@ using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Media;
 using NexShell.Core;
 using NexShell.Windows;
 
@@ -11,10 +12,10 @@ namespace NexShell.Desktop;
 public partial class AppLibrary : UserControl
 {
     private sealed record Row(string Key, string Name, string? Executable, string? Pin, bool CanLaunch, int Windows,
-        bool Header = false, string? Reason = null, bool CatalogHeader = false)
+        bool Header = false, string? Reason = null, bool CatalogHeader = false, bool Best = false)
     {
         public bool LetterHeader => Header && !CatalogHeader;
-        public string Detail => string.Join(" · ", new[] { Pin is not null ? Ui.Text("Angepinnt") : null, Windows > 0 ? Ui.Format("{0} Fenster", Windows) : null }
+        public string Detail => string.Join(" · ", new[] { Pin is not null ? Ui.Text("Angeheftet") : null, Windows > 0 ? Ui.Format("{0} Fenster", Windows) : null }
             .OfType<string>());
         public override string ToString() => Name;
     }
@@ -227,15 +228,70 @@ public partial class AppLibrary : UserControl
             .Where(item => item.Score >= 0).OrderByDescending(item => item.Score)
             .ThenByDescending(item => search && item.Row.Pin is not null)
             .ThenBy(item => item.Row.Name, StringComparer.CurrentCultureIgnoreCase).Select(item => item.Row).ToArray();
+        if (search && matches.Length > 0) matches[0] = matches[0] with { Best = true };
         var rows = search ? matches : matches.GroupBy(row => LauncherModel.AlphabetGroup(row.Name, culture))
             .SelectMany(group => new[] { new Row("", group.Key, null, null, false, 0, Header: true) }.Concat(group)).ToArray();
-        ListTitle.Text = Ui.Text(search ? "Suchergebnisse" : "Alle Apps");
+        bool filtered = RunningOnly.IsChecked == true || PinnedOnly.IsChecked == true;
+        ListTitle.Text = Ui.Text(search ? "Suchergebnisse" : filtered ? "Apps" : "Alle Apps");
+        ShowTarget();
+        EveryApp.IsChecked = !filtered;
+        EmptyText.Text = search ? Ui.Format("Keine App passt zu „{0}“.", Query.Text.Trim())
+            : Ui.Text(RunningOnly.IsChecked == true ? "Gerade läuft keine passende App." : "Noch keine App angeheftet.");
+        EmptyState.Visibility = matches.Length == 0 && (search || filtered) ? Visibility.Visible : Visibility.Collapsed;
         if (resetScroll) FluidScroll.Reset(Results, toTop: true);
         Results.ItemsSource = new[] { CatalogHeader }.Concat(rows).ToArray();
         Results.SelectedItem = resetScroll ? matches.FirstOrDefault() :
             matches.FirstOrDefault(row => row.Key == current?.Key) ?? matches.FirstOrDefault();
-        Message(matches.Length == 0 && search ? "Keine passenden Apps" : _loadStatus ?? "");
+        Message(_loadStatus ?? "");
         PaintSuggestions();
+    }
+
+    // At rest the arrow keys have a target that is not shown, so Enter must not launch it.
+    private bool Searching => !string.IsNullOrWhiteSpace(Query.Text);
+    private void ShowTarget() => Results.Tag = Searching || _menuAnchor is ListBoxItem ? "active" : null;
+
+    private void EveryAppClicked(object sender, RoutedEventArgs e)
+    {
+        RunningOnly.IsChecked = PinnedOnly.IsChecked = false;
+        EveryApp.IsChecked = true;
+    }
+
+    private void ClearClicked(object sender, RoutedEventArgs e)
+    {
+        Query.Clear();
+        Query.Focus();
+    }
+
+    private void SearchFieldDown(object sender, MouseButtonEventArgs e)
+    {
+        Query.Focus();
+        e.Handled = true;
+    }
+
+    // Rows fade out where more content follows. The mask uses absolute units: a relative one would follow the content bounds.
+    private void ResultsScrolled(object sender, ScrollChangedEventArgs e)
+    {
+        if (e.OriginalSource is not ScrollViewer viewer ||
+            viewer.Template.FindName("PART_ScrollContentPresenter", viewer) is not ScrollContentPresenter content) return;
+        double height = viewer.ViewportHeight;
+        if (SystemParameters.HighContrast || height < 80)
+        {
+            content.OpacityMask = null;
+            return;
+        }
+        byte top = Edge(viewer.VerticalOffset), bottom = Edge(viewer.ScrollableHeight - viewer.VerticalOffset);
+        if (content.OpacityMask is LinearGradientBrush { GradientStops: { Count: 4 } stops } current &&
+            current.EndPoint.Y == height && stops[0].Color.A == top && stops[3].Color.A == bottom) return;
+        var mask = new LinearGradientBrush
+        {
+            MappingMode = BrushMappingMode.Absolute, StartPoint = new(0, 0), EndPoint = new(0, height),
+            GradientStops = [new(Color.FromArgb(top, 0, 0, 0), 0), new(Colors.Black, 24 / height),
+                new(Colors.Black, 1 - 36 / height), new(Color.FromArgb(bottom, 0, 0, 0), 1)]
+        };
+        mask.Freeze();
+        content.OpacityMask = mask;
+
+        static byte Edge(double hidden) => (byte)(255 * (1 - Math.Clamp(hidden / 24, 0, 1)));
     }
 
     private void RefreshClicked(object sender, RoutedEventArgs e) => RefreshRequested?.Invoke();
@@ -315,8 +371,9 @@ public partial class AppLibrary : UserControl
         foreach (var item in items.Where(_available))
             AddMenuRow(Label(item), item switch
             {
-                SessionAction.Sleep or SessionAction.Hibernate => "IconFocus",
-                SessionAction.Lock => "IconShield",
+                SessionAction.Sleep => "IconFocus",
+                SessionAction.Hibernate => "StartIconHibernate",
+                SessionAction.Lock => "StartIconLock",
                 SessionAction.SignOut => "IconSignOut",
                 SessionAction.Restart => "IconRefresh",
                 _ => "IconPower"
@@ -331,13 +388,14 @@ public partial class AppLibrary : UserControl
 
     private void AddMenuRow(string title, string glyph, Action run)
     {
-        var button = new Button { MinHeight = 34, HorizontalContentAlignment = HorizontalAlignment.Stretch, Padding = new(7, 3, 7, 3) };
+        var button = new Button { Height = 36, HorizontalContentAlignment = HorizontalAlignment.Stretch, Padding = new(10, 0, 10, 0) };
         var row = new DockPanel();
-        var icon = InterfaceIcon.Create(glyph, 15);
-        icon.Margin = new(0, 0, 10, 0);
+        var icon = new System.Windows.Shapes.Path { Style = (Style)FindResource("InterfaceGlyph"), Data = (Geometry)FindResource(glyph),
+            Width = 16, Height = 16, Margin = new(0, 0, 12, 0) };
         DockPanel.SetDock(icon, Dock.Left);
         row.Children.Add(icon);
-        row.Children.Add(new TextBlock { Text = Ui.Text(title), VerticalAlignment = VerticalAlignment.Center });
+        row.Children.Add(new TextBlock { Text = Ui.Text(title), VerticalAlignment = VerticalAlignment.Center,
+            TextWrapping = TextWrapping.NoWrap, TextTrimming = TextTrimming.CharacterEllipsis });
         button.Content = row;
         AutomationProperties.SetName(button, Ui.Text(title));
         button.SetResourceReference(StyleProperty, "TextAction");
@@ -350,16 +408,20 @@ public partial class AppLibrary : UserControl
         if (SessionContent.Children.Count == 0) return;
         _menuAnchor = anchor;
         SessionView.HorizontalAlignment = alignment;
-        double bottom = 47;
+        double left = 0, bottom = 44;
         if (nearRow && IsVisible && LauncherLayout.ActualHeight > 0)
         {
-            SessionContent.Measure(new Size(222, double.PositiveInfinity));
-            double y = anchor.TranslatePoint(new Point(), LauncherLayout).Y;
-            double room = SessionContent.DesiredSize.Height + 14;
-            double top = y >= room ? y - room : y + anchor.ActualHeight + 4;
-            bottom = Math.Max(0, LauncherLayout.ActualHeight - Math.Max(0, top) - room);
+            SessionContent.Measure(new Size(SessionView.Width - 10, double.PositiveInfinity));
+            var origin = anchor.TranslatePoint(new Point(), LauncherLayout);
+            double menu = SessionContent.DesiredSize.Height + 10;
+            double top = origin.Y >= menu + 4 ? origin.Y - menu - 4 : origin.Y + anchor.ActualHeight + 4;
+            bottom = Math.Max(0, LauncherLayout.ActualHeight - top - menu);
+            if (alignment == HorizontalAlignment.Left)
+                left = Math.Clamp(origin.X + (anchor.ActualWidth - SessionView.Width) / 2, 0,
+                    Math.Max(0, LauncherLayout.ActualWidth - SessionView.Width));
         }
-        SessionView.Margin = new Thickness(0, 0, 0, bottom);
+        SessionView.Margin = new Thickness(left, 0, 0, bottom);
+        ShowTarget();
         SessionView.Visibility = Visibility.Visible;
         if (FluidScroll.Animate && Equals(FindResource("InterfaceMotion"), "animate"))
             SessionView.BeginAnimation(OpacityProperty, Motion.Curve(.6, 1, 105));
@@ -388,6 +450,7 @@ public partial class AppLibrary : UserControl
         SessionContent.Children.Clear();
         _menuAnchor = null;
         _context = null;
+        ShowTarget();
     }
 
     internal bool DismissFlyout()
@@ -440,7 +503,8 @@ public partial class AppLibrary : UserControl
             PinAction(dockPinned, "Im Dock anheften", "Vom Dock lösen", key => ToggleDockPin?.Invoke(dockPin ?? key));
         if (_canExclude && row.Reason is not null)
             AddMenuRow((string)FindResource("Ui.HideLauncherSuggestion"), "IconHide", () => { DismissFlyout(); ExcludeRequested?.Invoke(row.Key); });
-        if (SessionContent.Children.Count > 0) OpenFlyout(anchor, HorizontalAlignment.Right, nearRow: true);
+        if (SessionContent.Children.Count > 0) OpenFlyout(anchor,
+            anchor is ListBoxItem ? HorizontalAlignment.Right : HorizontalAlignment.Left, nearRow: true);
     }
 
     private void ClearContext()
@@ -466,7 +530,7 @@ public partial class AppLibrary : UserControl
             (Results.ItemContainerGenerator.ContainerFromItem(selection) as ListBoxItem)?.Focus();
             e.Handled = true;
         }
-        else
+        else if (Searching || e.Key != Key.Enter)
             ResultsKey(sender, e);
     }
 
