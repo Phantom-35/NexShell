@@ -1062,5 +1062,17 @@
   {"Key":"","German":"NexShell Start und das Smart Dock speichern ihre Pins separat.","English":"NexShell Start and the Smart Dock store pins separately."},
   {"Key":"","German":"An Start angeheftete Apps","English":"Apps pinned to Start"},
   {"Key":"","German":"App für Start auswählen","English":"Choose an app for Start"},
-  {"Key":"","German":"Aktives Arbeitsprofil beenden","English":"Stop active profile"}
+  {"Key":"","German":"Aktives Arbeitsprofil beenden","English":"Stop active profile"},
+  {"Key":"","German":"Lautstärke","English":"Volume"},
+  {"Key":"","German":"Mehr","English":"More"},
+  {"Key":"","German":"1 Bildschirm","English":"1 display"},
+  {"Key":"","German":"{0} Bildschirme","English":"{0} displays"},
+  {"Key":"","German":"{0} verbunden","English":"{0} connected"},
+  {"Key":"","German":"Gesperrt","English":"Blocked"},
+  {"Key":"","German":"Nicht verfügbar","English":"Unavailable"},
+  {"Key":"","German":"Erneut versuchen","English":"Try again"},
+  {"Key":"","German":"{0}, Signal {1} %","English":"{0}, signal {1}%"},
+  {"Key":"","German":"Noch kein Gerät gekoppelt","English":"No paired devices yet"},
+  {"Key":"","German":"Stromversorgung","English":"Power source"},
+  {"Key":"","German":"Standardgerät und App-Mixer","English":"Default device and app mixer"}
 ]

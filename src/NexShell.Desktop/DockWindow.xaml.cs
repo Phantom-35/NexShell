@@ -313,14 +313,16 @@ public partial class DockWindow : OverlayWindow
         double available = _display.WorkArea.Width / (dpiScale * scale);
         bool library = _libraryPanel is not null;
         bool utilities = _utilities is not null;
-        InlinePanel.MaxWidth = Math.Min(library ? 652 : utilities ? 505 : 420, Math.Max(100, available - 16));
-        InlinePanel.MaxHeight = Math.Max(100, Math.Min(library ? 680 : utilities ? 486 : 320, _display.WorkArea.Height / (dpiScale * scale) - 115));
-        int width = library ? 636 : utilities ? 502 : _windowGroup is not null ? 340 : 0;
-        int height = library ? 656 : utilities ? 424 : _windowGroupData is { } group
+        InlinePanel.MaxWidth = Math.Min(library ? 652 : 420, Math.Max(100, available - 16));
+        InlinePanel.MaxHeight = Math.Max(100, Math.Min(library ? 680 : utilities ? 560 : 320, _display.WorkArea.Height / (dpiScale * scale) - 115));
+        int width = library ? 636 : utilities ? 420 : _windowGroup is not null ? 340 : 0;
+        int height = library ? 656 : utilities ? 0 : _windowGroupData is { } group
             ? 66 + 34 * Math.Max(1, group.Windows.Length) + (_windowActions ? 32 : 0) : 0;
         InlinePanel.Width = width > 0 ? Math.Min(width, InlinePanel.MaxWidth) : double.NaN;
         InlinePanel.Height = height > 0 ? Math.Min(height, InlinePanel.MaxHeight) : double.NaN;
         _libraryPanel?.UpdateViewport(InlinePanel.Height);
+        if (_utilities is not null)
+            _utilities.MaxHeight = InlinePanel.MaxHeight - InlinePanel.Padding.Top - InlinePanel.Padding.Bottom - 2 * InlinePanel.BorderThickness.Top;
         Surface.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
         HoverLabel.Visibility = small || InlinePanel.Visibility == Visibility.Visible ? Visibility.Collapsed
             : CanShowLabel ? Visibility.Visible : Visibility.Hidden;
@@ -333,7 +335,7 @@ public partial class DockWindow : OverlayWindow
             var work = placement.WorkArea;
             placement = placement with { WorkArea = work with { Height = bounds.Y + bounds.Height - work.Y } };
         }
-        Present(placement, size.Width * scale, size.Height * scale, OverlayEdge.Bottom,
+        Present(placement, size.Width * scale, (size.Height + (_utilities?.Reserve ?? 0)) * scale, OverlayEdge.Bottom,
             TaskbarIntegration.DockGap(_settings.TaskbarIntegration, layout.EdgeGap, small && layout.RevealOnHover, ReplacesTaskbar), layout.Alignment);
         if (_wasSmall is bool previous && previous != small && _animate)
             shown.BeginAnimation(OpacityProperty, new DoubleAnimation(0.55, 1, TimeSpan.FromMilliseconds(Theme.Motion(_settings, 115)))
