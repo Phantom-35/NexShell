@@ -1,6 +1,6 @@
 # Changelog
 
-## Unveröffentlicht
+## 0.18.0 · Dock als Taskleiste und neue Island · Beta
 
 - Dynamic Island hochwertiger gestaltet: eigenes, ruhigeres Glas mit feiner Lichtkante, größere Uhr, großes Cover mit passendem Farbschein und klarere Modus-Kacheln.
 - Kompakte Island mit Cover und Balken bei laufender Wiedergabe, Ring für den Fokus-Timer und Symbol des laufenden Modus.
