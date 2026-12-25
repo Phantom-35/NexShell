@@ -18,6 +18,8 @@ internal static class Program
         if (args is ["--taskbar-lab"]) return TaskbarLab.Start();
         if (args.Length > 0 && args[0].StartsWith("--taskbar-lab-", StringComparison.Ordinal)) return TaskbarLab.Run(args);
 #endif
+        // The real guard only trusts a parent with the same executable.
+        if (args is ["--restore-taskbar"] or ["--taskbar-guard", ..]) return TaskbarGuard.Run(args);
         if (args is ["--preview-fixture"]) return DesktopPreviewProbe.Fixture();
         if (args is ["--launch-fixture"]) return DesktopPreviewProbe.Fixture(delay: true);
         var application = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
@@ -37,6 +39,8 @@ internal static class Program
         if (args is ["--desktop-glass-soak"]) return DesktopPreviewProbe.RunGlassSoak(application);
         if (args is ["--desktop-displacement"]) return DesktopPreviewProbe.RunDisplacement(application);
         if (args is ["--desktop-mode", var playlistId]) return DesktopPreviewProbe.RunMode(application, playlistId);
+        if (args is ["--desktop-taskbar", ..]) return DesktopPreviewProbe.RunTaskbar(application, args.ElementAtOrDefault(1));
+        if (args is ["--desktop-taskbar-owner"]) return DesktopPreviewProbe.RunTaskbarOwner(application);
         if (args is ["--desktop-tidy"]) return DesktopPreviewProbe.RunTidy(application);
         if (args is ["--desktop-focus"]) return DesktopPreviewProbe.RunFocus(application);
         if (args is ["--desktop-island-return"]) return DesktopPreviewProbe.RunIslandReturn(application);

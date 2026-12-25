@@ -18,23 +18,19 @@ public partial class SettingsWindow
 {
     private enum IslandMaterial { Glass, Black, Solid, Tinted }
 
-    internal event Action? TaskbarTrial;
-    internal event Action? TaskbarKeep;
     internal event Action? TaskbarRestore;
-    private TextBlock? _trialStatus;
-    private Button? _trialStart, _trialKeep, _taskbarRecovery;
+    private TextBlock? _taskbarNote;
+    private Button? _taskbarRecovery;
     private ComboBox? _islandMonitorPicker, _dockMonitorPicker;
-    private FrameworkElement? _taskbarSpace;
-    private (string Status, bool Start, bool Keep) _trial = ("Windows-Taskleiste ist verfügbar.", true, false);
+    private string _taskbarStatus = "Aus. Windows zeigt seine eigene Taskleiste.";
 
-    internal void PaintTaskbarTrial(string status, bool start, bool keep)
+    internal void PaintTaskbar(string status)
     {
-        _trial = (status, start, keep);
-        if (_trialStatus is not null) _trialStatus.Text = Ui.Text(status);
-        if (_trialStart is not null) _trialStart.IsEnabled = start;
-        if (_taskbarSpace is not null) _taskbarSpace.IsEnabled = start;
-        if (_trialKeep is not null) _trialKeep.Visibility = keep ? Visibility.Visible : Visibility.Collapsed;
+        _taskbarStatus = status;
+        if (_taskbarNote is not null) _taskbarNote.Text = Ui.Text(status);
     }
+
+    internal void ShowTaskbar() => Reveal(SettingsArea.Dock, DockTaskbar);
 
     private readonly List<Action<AppSettings>> _readers = [];
     private readonly Dictionary<ShortcutAction, (SettingsRow Row, TextBox Field)> _shortcutFields = [];
@@ -295,10 +291,6 @@ public partial class SettingsWindow
         Check(Rows(DockRevealHost), "Automatisch am Rand einblenden", s => s.Customization.Dock.RevealOnHover,
             (s, v) => WithDock(s, s.Customization.Dock with { RevealOnHover = v }));
         var content = Card(Host(DockBehaviorHost), "Inhalte und Bewegung");
-        Check(content, "Uhr und Datum anzeigen", s => s.Customization.Dock.ShowClock,
-            (s, v) => WithDock(s, s.Customization.Dock with { ShowClock = v }));
-        Check(content, "System-Schnellzugriffe anzeigen", s => s.Customization.Dock.ShowSystem,
-            (s, v) => WithDock(s, s.Customization.Dock with { ShowSystem = v }));
         Check(content, "Laufende Apps zusätzlich zu Pins anzeigen", s => s.Customization.Dock.ShowRunning,
             (s, v) => WithDock(s, s.Customization.Dock with { ShowRunning = v }));
         Pick(content, "Aktivitätsindikator", Choices((DockIndicator.Bar, "Balken"), (DockIndicator.Dot, "Punkt")),
@@ -308,36 +300,57 @@ public partial class SettingsWindow
         Number(content, "Hover-Vergrößerung", 0, 60, 1, " %", s => s.Customization.Dock.HoverZoom,
             (s, v) => WithDock(s, s.Customization.Dock with { HoverZoom = v }));
 
-        var integration = Host(TaskbarIntegrationHost);
-        var taskbar = Card(integration, null,
-            "Windows steuert sein automatisches Ausblenden. Der abgestimmte Dock-Modus lässt am Rand Platz zum Einblenden der Taskleiste.");
-        Pick(taskbar, "Taskleistenintegration", Choices((TaskbarMode.Coexist, "Windows-Taskleiste beibehalten"),
-            (TaskbarMode.WindowsAutoHide, "Mit Windows-Auto-Hide abstimmen")),
-            s => s.TaskbarIntegration, (s, v) => s with { TaskbarIntegration = v });
-        var open = Pill("Windows-Taskleisteneinstellungen öffnen", () =>
+        BuildTaskbar(Host(TaskbarIntegrationHost));
+    }
+
+    private void BuildTaskbar(Panel host)
+    {
+        var main = Card(host, null);
+        Check(main, "Windows-Taskleiste durch das Dock ersetzen", s => s.ReplaceTaskbar && s.ShowDock,
+            // The clock is the way to the notification center, so it comes along. It can be turned off below.
+            (s, v) => (v ? WithDock(s, s.Customization.Dock with { ShowClock = true, ShowSystem = true }) : s)
+                with { ReplaceTaskbar = v, ShowDock = v || s.ShowDock });
+        _taskbarNote = Note(main, _taskbarStatus);
+        AutomationProperties.SetLiveSetting(_taskbarNote, AutomationLiveSetting.Polite);
+        LinkRow(main, "NexShell mit Windows starten", () => Reveal(SettingsArea.System, _startup ?? (FrameworkElement)GeneralPage));
+
+        var place = Card(host, "Platz und Bildschirme");
+        BuildTaskbarSpaceChoices(place);
+        Check(place, "Dock automatisch ausblenden", s => s.DockAutoHide, (s, v) => s with { DockAutoHide = v });
+        Check(place, "Dock auf jedem Bildschirm zeigen", s => s.DockOnAllDisplays, (s, v) => s with { DockOnAllDisplays = v });
+        Check(place, "Jedes Dock zeigt nur Fenster seines Bildschirms", s => s.Customization.Dock.OwnWindowsOnly,
+            (s, v) => WithDock(s, s.Customization.Dock with { OwnWindowsOnly = v }));
+
+        var items = Card(host, "Elemente im Dock");
+        Check(items, "Aufgabenansicht", s => s.Customization.Dock.ShowTaskView,
+            (s, v) => WithDock(s, s.Customization.Dock with { ShowTaskView = v }));
+        Check(items, "Ausgeblendete Symbole (Infobereich)", s => s.Customization.Dock.ShowTray,
+            (s, v) => WithDock(s, s.Customization.Dock with { ShowTray = v }));
+        Check(items, "USB-Geräte zum Auswerfen", s => s.Customization.Dock.ShowDevices,
+            (s, v) => WithDock(s, s.Customization.Dock with { ShowDevices = v }));
+        Check(items, "Netzwerk, Lautstärke und Akku", s => s.Customization.Dock.ShowSystem,
+            (s, v) => WithDock(s, s.Customization.Dock with { ShowSystem = v }));
+        Check(items, "Uhr und Datum anzeigen", s => s.Customization.Dock.ShowClock,
+            (s, v) => WithDock(s, s.Customization.Dock with { ShowClock = v }));
+        Check(items, "Sekunden in der Uhr", s => s.Customization.Dock.ShowSeconds,
+            (s, v) => WithDock(s, s.Customization.Dock with { ShowSeconds = v }));
+        Check(items, "Desktop anzeigen am Dock-Ende", s => s.Customization.Dock.ShowDesktop,
+            (s, v) => WithDock(s, s.Customization.Dock with { ShowDesktop = v }));
+        Check(items, "Hinweis, wenn eine App auf dich wartet", s => s.Customization.Dock.ShowAttention,
+            (s, v) => WithDock(s, s.Customization.Dock with { ShowAttention = v }));
+        Note(items, "Infobereich und USB-Geräte erscheinen nur, solange sie gebraucht werden.");
+
+        var windows = Card(host, "Windows-Taskleiste");
+        LinkRow(windows, "Windows-Taskleisteneinstellungen öffnen", () =>
         {
             try { ShellApps.OpenSetting(SystemPage.Taskbar); }
             catch (System.ComponentModel.Win32Exception) { Report(Ui.Text("Die Windows-Einstellungen konnten nicht geöffnet werden.")); }
         });
-        var status = SettingRow(taskbar, "Windows-Auto-Hide", open);
-        taskbar.IsVisibleChanged += (_, _) => { if (taskbar.IsVisible) PaintTaskbarStatus(); };
-        open.GotKeyboardFocus += (_, _) => PaintTaskbarStatus();
-        _taskbarRecovery = ActionButton(taskbar, "Windows-Taskleiste wiederherstellen", () => TaskbarRestore?.Invoke());
-
-        var trial = Card(integration, "Zeitlich begrenzter Test",
-            "Der Test kann Windows-Auto-Hide vorübergehend für alle Monitore einschalten. Das Dock ersetzt die Taskleiste nur auf seinem Bildschirm.");
-        BuildTaskbarSpaceChoices(trial);
-        _trialStatus = Note(trial, "");
-        AutomationProperties.SetLiveSetting(_trialStatus, AutomationLiveSetting.Polite);
-        _trialKeep = ActionButton(trial, "Für diese Sitzung beibehalten", () => TaskbarKeep?.Invoke());
-        _trialStart = ActionButton(trial, "NexShell als Taskleisten-Ersatz testen (experimentell)", () => TaskbarTrial?.Invoke());
-        PaintTaskbarTrial(_trial.Status, _trial.Start, _trial.Keep);
-        void PaintTaskbarStatus() => status.Hint = Ui.Text(WindowsTaskbar.AutoHide switch
-        {
-            true => "Windows-Auto-Hide ist aktiv.",
-            false => "Windows-Auto-Hide ist aus.",
-            null => "Windows-Taskleistenstatus nicht verfügbar."
-        });
+        Pick(windows, "Ohne Ersatz", Choices((TaskbarMode.Coexist, "Windows-Taskleiste beibehalten"),
+            (TaskbarMode.WindowsAutoHide, "Mit Windows-Auto-Hide abstimmen")),
+            s => s.TaskbarIntegration, (s, v) => s with { TaskbarIntegration = v });
+        _taskbarRecovery = ActionButton(windows, "Windows-Taskleiste wiederherstellen", () => TaskbarRestore?.Invoke());
+        Note(windows, "Zurück geht es auch per Rechtsklick auf das Dock oder jederzeit mit Strg + Alt + Umschalt + F12.");
     }
 
     private void SurfaceColors(Panel rows, Func<AppSettings, SurfaceStyle> read, Func<AppSettings, SurfaceStyle, AppSettings> write)
@@ -350,10 +363,9 @@ public partial class SettingsWindow
     private void BuildTaskbarSpaceChoices(Panel host)
     {
         var block = new StackPanel { Margin = new Thickness(14, 11, 14, 12) };
-        block.Children.Add(new TextBlock { Text = Ui.Text("Arbeitsfläche beim Taskleisten-Test"), TextWrapping = TextWrapping.Wrap });
+        block.Children.Add(new TextBlock { Text = Ui.Text("Maximierte Fenster"), TextWrapping = TextWrapping.Wrap });
         var choices = new UniformGrid { Columns = 2, Margin = new Thickness(-5, 7, -5, 0) };
         block.Children.Add(choices);
-        _taskbarSpace = choices;
         host.Children.Add(block);
         var group = Guid.NewGuid().ToString();
         foreach (bool reserve in new[] { true, false })
@@ -374,7 +386,7 @@ public partial class SettingsWindow
             _readers.Add(settings => option.IsChecked = settings.ReserveReplacementDockSpace == reserve);
             choices.Children.Add(option);
         }
-        Note(host, "Schwebend kann das Dock maximierte Fenster überdecken. Ohne Taskleisten-Test gilt die Windows-Arbeitsfläche.");
+        Note(host, "Gilt, solange das Dock die Taskleiste ersetzt.");
     }
 
     private void BuildDisplays()

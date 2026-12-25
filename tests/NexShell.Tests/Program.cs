@@ -63,7 +63,8 @@ using NexShell.Core;
     ("Dock preview migration preserves previous choices and new defaults", DockPreviewMigration),
     ("Taskbar integration keeps an independent Windows reveal edge", SafeTaskbarMode),
     ("Taskbar lab lease restores only owned windows and rolls back failures", TaskbarLeaseRecovery),
-    ("Taskbar tolerates temporary reveal but bounds its intervention", TaskbarMismatch),
+    ("Taskbar replacement stops retrying after repeated failures", TaskbarRetries),
+    ("Each Dock lists its own windows and loses none", DockPerDisplay),
     ("Dock thumbnails fit negative monitor coordinates and preserve source aspect", ThumbnailPlacement),
     ("Black Island material round-trips independently of the Dock and preserves advanced glass settings", IslandMaterial),
     ("Version 5 receives neutral defaults while custom data and profiles survive", RedesignMigration),
@@ -143,13 +144,26 @@ static void IslandReturnNavigation()
     Equal(true, transition.Observe((24, 20), 1201));
 }
 
-static void TaskbarMismatch()
+static void TaskbarRetries()
 {
-    Equal(TaskbarResponse.Observe, TaskbarIntegration.ReviewMismatch(100, false, false));
-    Equal(TaskbarResponse.RehideOnce, TaskbarIntegration.ReviewMismatch(750, true, true));
-    Equal(TaskbarResponse.Observe, TaskbarIntegration.ReviewMismatch(750, true, false));
-    Equal(TaskbarResponse.Restore, TaskbarIntegration.ReviewMismatch(1250, true, false));
-    Equal(TaskbarResponse.Restore, TaskbarIntegration.ReviewMismatch(1250, false, true));
+    Equal(true, TaskbarIntegration.MayRetry([1000], 1000));
+    Equal(true, TaskbarIntegration.MayRetry([1000, 2000], 2000));
+    Equal(false, TaskbarIntegration.MayRetry([1000, 2000, 3000], 3000));
+    Equal(true, TaskbarIntegration.MayRetry([1000, 2000, 400_000], 400_000));
+}
+
+static void DockPerDisplay()
+{
+    var left = new PixelRect(0, 0, 1920, 1080);
+    var right = new PixelRect(1920, 0, 1920, 1200);
+    var third = new PixelRect(3840, 0, 1280, 720);
+    TrackedWindow Window(nint handle) => new(handle, 1, "QA", null, "C:\\QA.exe", "QA", false, false);
+    var windows = new[] { Window(1), Window(2), Window(3), Window(4) };
+    var places = new Dictionary<nint, PixelRect> { [1] = left, [2] = right, [3] = third };
+    string Show(PixelRect display, bool main) =>
+        string.Join(",", DockModel.OnDisplay(windows, places, display, [left, right], main).Select(window => window.Handle));
+    Equal("1,3,4", Show(left, true)); // No window gets lost without its own Dock.
+    Equal("2", Show(right, false));
 }
 
 static void ModeProfiles()
@@ -338,12 +352,15 @@ static void TaskbarLeaseRecovery()
     Equal(true, TaskbarIntegration.CanReserveBottom(secondary, secondary, 74));
     Equal(false, TaskbarIntegration.CanReserveBottom(secondary, secondary with { Height = 1032 }, 74));
     Equal(false, TaskbarIntegration.CanReserveBottom(secondary, secondary, 500));
-    Equal(4, TaskbarIntegration.DockGap(TaskbarMode.WindowsAutoHide, 30, true, replacing: true));
+    Equal(4, TaskbarIntegration.DockGap(TaskbarMode.WindowsAutoHide, 30, false, replacing: true));
+    Equal(0, TaskbarIntegration.DockGap(TaskbarMode.WindowsAutoHide, 30, true, replacing: true));
 }
 
 static void SafeTaskbarMode()
 {
     Equal(TaskbarMode.Coexist, new AppSettings().TaskbarIntegration);
+    Equal(false, new AppSettings().ReplaceTaskbar);
+    Equal(true, new AppSettings { ReplaceTaskbar = true }.Normalize().ReplaceTaskbar);
     Equal(TaskbarMode.Coexist, (new AppSettings { TaskbarIntegration = (TaskbarMode)10 }).Normalize().TaskbarIntegration);
     Equal(0, TaskbarIntegration.DockGap(TaskbarMode.Coexist, 8, true));
     Equal(8, TaskbarIntegration.DockGap(TaskbarMode.Coexist, 8, false));

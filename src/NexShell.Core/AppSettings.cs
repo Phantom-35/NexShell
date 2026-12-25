@@ -20,6 +20,8 @@ public sealed record AppSettings
     public bool DockHideInFullscreen { get; init; } = true;
     public bool DockPreviews { get; init; } = true;
     public TaskbarMode TaskbarIntegration { get; init; }
+    /// <summary>The Dock takes over as soon as NexShell runs. The Windows taskbar returns when it ends.</summary>
+    public bool ReplaceTaskbar { get; init; }
     public bool LauncherLearning { get; init; }
     public bool NotchMedia { get; init; } = true;
     public bool NotchAutomaticMedia { get; init; } = true;

@@ -1,62 +1,57 @@
 using System.Diagnostics;
 using System.Windows.Threading;
+using NexShell.Core;
+using NexShell.Windows;
 
 namespace NexShell.Desktop;
 
-internal sealed class TaskbarSession(Action changed) : IDisposable
+/// <summary>Keeps the separate guard process running while the Dock replaces the Windows taskbar.</summary>
+internal sealed class TaskbarSession(Action changed, Action userRestored) : IDisposable
 {
-    private Process? _guard;
-    private EventWaitHandle? _ready, _keep, _stop;
-    private bool _restoring;
-    private (bool Ready, bool Confirmed)? _shown;
     private readonly DispatcherTimer _pulse = new(DispatcherPriority.Background) { Interval = TimeSpan.FromMilliseconds(200) };
-    private string? _notice;
+    private readonly List<long> _failures = [];
+    private Process? _guard;
+    private EventWaitHandle? _ready, _stop;
+    private bool _wanted, _recovering, _shownReady, _gaveUp;
 
-    public bool Running => _guard is { HasExited: false } && !_restoring && _stop?.WaitOne(0) != true;
-    public bool CanStart => _guard is null && !_restoring;
-    public bool Ready => Running && _ready?.WaitOne(0) == true;
-    public bool Confirmed => Ready && _keep?.WaitOne(0) == true;
-    public string Status => Confirmed ? "NexShell ersetzt die Taskleiste für diese Sitzung."
-        : Ready ? "Dock prüfen. Ohne Bestätigung kehrt die Taskleiste nach 25 Sekunden zurück."
-        : Running ? "Taskleisten-Test wird vorbereitet …" : _notice ?? "Windows-Taskleiste ist verfügbar.";
+    public bool Ready => _wanted && _guard is { HasExited: false } && _ready?.WaitOne(0) == true;
+    public string Status => _gaveUp ? "Windows gibt die Taskleiste gerade nicht frei. Schalte den Ersatz aus und wieder ein."
+        : Ready ? "Aktiv. Beim Beenden von NexShell kommt die Windows-Taskleiste zurück."
+        : _wanted ? "Dock übernimmt …" : "Aus. Windows zeigt seine eigene Taskleiste.";
 
-    public void Start(nint dock, int height)
+    public void Want(bool replace)
     {
-        if (!CanStart || dock == 0) return;
+        if (_wanted == replace) return;
+        _wanted = replace;
+        _gaveUp = false;
+        _failures.Clear();
+        if (replace) Start();
+        else _stop?.Set(); // The pulse notices the end of the guard.
+        changed();
+    }
+
+    private void Start()
+    {
+        if (_guard is not null || _recovering) return;
         try
         {
             string token = Guid.NewGuid().ToString("N");
             _ready = NewSignal("ready");
-            _keep = NewSignal("keep");
             _stop = NewSignal("stop");
             var start = new ProcessStartInfo(Environment.ProcessPath!) { UseShellExecute = false, CreateNoWindow = true };
-            foreach (var argument in new[] { "--taskbar-guard", Environment.ProcessId.ToString(), token, dock.ToString(), height.ToString() })
-                start.ArgumentList.Add(argument);
+            foreach (var argument in new[] { "--taskbar-guard", Environment.ProcessId.ToString(), token }) start.ArgumentList.Add(argument);
             _guard = Process.Start(start) ?? throw new InvalidOperationException();
+            _pulse.Tick -= Check;
             _pulse.Tick += Check;
             _pulse.Start();
-            changed();
 
             EventWaitHandle NewSignal(string purpose) => new(false, EventResetMode.ManualReset, TaskbarGuard.Signal(token, purpose));
         }
-        catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException or UnauthorizedAccessException)
+        catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception or System.IO.IOException or UnauthorizedAccessException)
         {
-            Dispose();
-            _notice = "Taskleisten-Test konnte nicht gestartet werden.";
-            changed();
+            Release();
+            _gaveUp = true;
         }
-    }
-
-    public void Keep()
-    {
-        if (Ready) _keep?.Set();
-        changed();
-    }
-
-    public void Restore()
-    {
-        _stop?.Set();
-        if (CanStart) { _notice = null; RecoverGuard(); }
     }
 
     private void Check(object? sender, EventArgs e)
@@ -64,50 +59,51 @@ internal sealed class TaskbarSession(Action changed) : IDisposable
         if (_guard is { HasExited: true } guard)
         {
             int result = guard.ExitCode;
-            Dispose();
-            _notice = result switch
+            Release();
+            if (result == TaskbarGuard.UserRestored)
             {
-                0 => null,
-                5 => "Windows hat den unteren Bildschirmrand für die Übernahme nicht freigegeben.",
-                _ => "Taskleisten-Test beendet. Windows muss die Dock-Fläche ohne zusätzlichen Abstand freigeben."
-            };
-            if (result != 0) RecoverGuard();
+                _wanted = false;
+                changed();
+                userRestored();
+                return;
+            }
+            if (result != 0) Recover();
+            else if (_wanted) Start();
         }
-        var state = (Ready, Confirmed);
-        if (_shown == state) return;
-        _shown = state;
+        if (_shownReady == Ready) return;
+        _shownReady = Ready;
         changed();
     }
 
-    private void RecoverGuard()
+    // The guard failed or was ended from outside. Give the taskbar back first, then try again a few times.
+    private void Recover()
     {
-        _restoring = true;
+        long now = NativeWindows.ElapsedMilliseconds;
+        _failures.Add(now);
+        _gaveUp = !TaskbarIntegration.MayRetry(_failures, now);
+        _recovering = true;
         var dispatcher = _pulse.Dispatcher;
-        _ = Task.Run(TaskbarGuard.RestoreManually).ContinueWith(result => dispatcher.InvokeAsync(() =>
+        _ = Task.Run(TaskbarGuard.RestoreManually).ContinueWith(_ => dispatcher.InvokeAsync(() =>
         {
-            _restoring = false;
-            if (!result.IsCompletedSuccessfully || !result.Result)
-                _notice = "Taskleisten-Rückbau konnte nicht bestätigt werden.";
+            _recovering = false;
+            if (_wanted && !_gaveUp) Start();
             changed();
         }));
     }
 
-    public void Dispose()
+    private void Release()
     {
         _pulse.Stop();
-        _pulse.Tick -= Check;
-        _stop?.Set();
         _guard?.Dispose(); _guard = null;
         _ready?.Dispose(); _ready = null;
         _stop?.Dispose(); _stop = null;
-        _keep?.Dispose(); _keep = null;
-        _shown = null;
     }
 
-    public void Shutdown()
+    public void Dispose()
     {
+        _wanted = false;
         _stop?.Set();
         _ = _guard?.WaitForExit(3500);
-        Dispose();
+        Release();
     }
 }

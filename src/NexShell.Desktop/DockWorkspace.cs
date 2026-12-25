@@ -5,7 +5,7 @@ using NexShell.Windows;
 
 namespace NexShell.Desktop;
 
-internal sealed class DockWorkspace(string profile, OutputAudio outputAudio, Action openSettings, Action openLauncherSettings,
+internal sealed class DockWorkspace(string profile, OutputAudio outputAudio, Action openSettings, Action openDockSettings, Action openLauncherSettings,
     Action<AppSettings> save, Action<string, Exception?> report) : IDisposable
 {
     private readonly LauncherLearning _learning = new(profile, () => report("Launcher-Nutzungsdaten sind nicht verfügbar.", null));
@@ -21,26 +21,19 @@ internal sealed class DockWorkspace(string profile, OutputAudio outputAudio, Act
     private AppLibrary? _library;
     private AppSettings _settings = new();
     private bool _focusHidden;
-    private bool _replacementPending;
     private bool _replacingTaskbar;
-    private PixelRect? _taskbarTarget;
+    private int _placementFailures;
+    private ShellSignals? _signals;
+    private SystemStatus? _systemStatus;
+    private RemovableDevice[] _devices = [];
+    private readonly HashSet<nint> _attention = [];
+    private Dictionary<nint, PixelRect> _places = [];
     public event Action? TaskbarRestoreRequested;
 
-    internal (nint Handle, int Height) PrepareTaskbarTrial()
+    internal void UpdateReplacement(bool active)
     {
-        if (!_settings.ShowDock || _display is null) return default;
-        _replacementPending = true;
-        Render();
-        _taskbarTarget = PrimaryDock is { OverlayHandle: not 0 } window ? NativeWindows.MonitorBounds(window.OverlayHandle) : null;
-        return (PrimaryDock?.OverlayHandle ?? 0, _settings.ReserveReplacementDockSpace ? PrimaryDock?.TaskbarHeight ?? 0 : 0);
-    }
-
-    internal void UpdateTaskbarSession(bool pending, bool active, Display? display)
-    {
-        if ((_replacementPending, _replacingTaskbar) == (pending, active)) return;
-        (_replacementPending, _replacingTaskbar) = (pending, active);
-        if (!pending) _taskbarTarget = null;
-        if (display is not null) _display = display;
+        if (_replacingTaskbar == active) return;
+        _replacingTaskbar = active;
         Render();
     }
 
@@ -89,9 +82,54 @@ internal sealed class DockWorkspace(string profile, OutputAudio outputAudio, Act
         WatchGamingTarget();
         if (displayChanged) ReadWindows();
         ReadGameTarget();
+        WatchSystem();
         Render();
         if (settings.ShowDock && display is not null && !_loaded && !_loading)
             _ = LoadCatalog();
+    }
+
+    // Devices, attention requests and system status only matter while a Dock is on screen.
+    private void WatchSystem()
+    {
+        bool shown = !_disposed && _settings.ShowDock && _display is not null;
+        if (shown == _signals is not null) return;
+        if (!shown)
+        {
+            _signals?.Dispose();
+            _systemStatus?.Dispose();
+            (_signals, _systemStatus) = (null, null);
+            _attention.Clear();
+            return;
+        }
+        _systemStatus = new SystemStatus(outputAudio);
+        _signals = new ShellSignals();
+        _signals.DevicesChanged += () => _ = ReadDevices();
+        _signals.AttentionRequested += window =>
+        {
+            if (!_settings.Customization.Dock.ShowAttention || NativeWindows.BelongsToWindow(NativeWindows.ForegroundWindow, window) ||
+                !_windows.Any(item => item.Handle == window) || !_attention.Add(window)) return;
+            Render();
+        };
+        _ = ReadDevices();
+    }
+
+    private async Task ReadDevices()
+    {
+        // A sleeping drive answers late.
+        var devices = await Task.Run(RemovableDevices.Read);
+        if (_disposed || _signals is null) return;
+        _devices = devices;
+        Render();
+    }
+
+    // Returns whether a window moved to another display.
+    private bool PlaceWindows()
+    {
+        var places = _settings.Customization.Dock.OwnWindowsOnly && _docks.Count > 1
+            ? _windows.DistinctBy(window => window.Handle).ToDictionary(window => window.Handle, window => NativeWindows.MonitorBounds(window.Handle)) : [];
+        bool same = places.Count == _places.Count && places.All(item => _places.TryGetValue(item.Key, out var before) && before == item.Value);
+        _places = places;
+        return !same;
     }
 
     private void UpdateTracking()
@@ -175,7 +213,7 @@ internal sealed class DockWorkspace(string profile, OutputAudio outputAudio, Act
         else
             ApplyFullscreen(_tracker?.CaptureFullscreen());
         ReadGameTarget();
-        if (fullscreen != _fullscreen || !previous.SequenceEqual(_windows))
+        if (PlaceWindows() || fullscreen != _fullscreen || !previous.SequenceEqual(_windows))
             Render();
     }
 
@@ -243,6 +281,11 @@ internal sealed class DockWorkspace(string profile, OutputAudio outputAudio, Act
             var handle = active?.Windows.FirstOrDefault(window => window.Active)?.Handle ?? 0;
             _learning.Observe(active?.Key, () => NativeWindows.BelongsToWindow(NativeWindows.ForegroundWindow, handle) ? active?.Key : null);
         }
+        _attention.RemoveWhere(handle => !_settings.Customization.Dock.ShowAttention ||
+            _windows.FirstOrDefault(window => window.Handle == handle) is not { Active: false });
+        var areas = targets.Select(display => display.Bounds ?? display.WorkArea).ToArray();
+        bool separate = _settings.Customization.Dock.OwnWindowsOnly && targets.Length > 1;
+        if (separate) PlaceWindows();
         foreach (var display in targets)
         {
             if (!_docks.TryGetValue(display.Id, out var dock))
@@ -252,26 +295,39 @@ internal sealed class DockWorkspace(string profile, OutputAudio outputAudio, Act
             }
             bool primaryDock = StringComparer.OrdinalIgnoreCase.Equals(_display?.Id, display.Id);
             if (primaryDock && _library is not null) _libraryOwner ??= dock;
-            bool recovering = primaryDock && _replacementPending;
-            bool replacing = primaryDock && _replacingTaskbar;
-            bool temporarilyVisible = recovering && !replacing;
-            bool hide = !ReferenceEquals(_libraryOwner, dock) && !temporarilyVisible &&
-                (!replacing && _focusHidden || _settings.DockHideInFullscreen && _fullscreen is { } area &&
+            bool hide = !ReferenceEquals(_libraryOwner, dock) &&
+                (!_replacingTaskbar && _focusHidden || _settings.DockHideInFullscreen && _fullscreen is { } area &&
                     OverlayPlacement.ContainsCenter(area, display.Bounds ?? display.WorkArea));
             var presentation = _settings with { ShowDock = true };
-            if (recovering || replacing) presentation = presentation with { DockAutoHide = false };
-            dock.ReplacesTaskbar = replacing;
-            dock.TaskbarTarget = primaryDock ? _taskbarTarget : null;
-            try { dock.Update(display, presentation, entries, _animate, hide, Icons, reloadIcons); }
+            // Without a taskbar a hidden Dock must still come back at the edge.
+            if (_replacingTaskbar && _focusHidden) presentation = presentation with { DockAutoHide = true };
+            dock.ReplacesTaskbar = _replacingTaskbar;
+            dock.SetSystem(_systemStatus, _devices, _attention);
+            var own = separate ? DockModel.Project(_settings.Pins, Catalog,
+                DockModel.OnDisplay(_windows, _places, display.Bounds ?? display.WorkArea, areas, primaryDock), LocalProgram.Explorer) : entries;
+            try
+            {
+                dock.Update(display, presentation, own, _animate, hide, Icons, reloadIcons);
+                if (primaryDock) _placementFailures = 0;
+            }
             catch (System.ComponentModel.Win32Exception ex)
             {
                 dock.Suspend();
-                if (recovering || replacing) TaskbarRestoreRequested?.Invoke();
                 report("Das Smart Dock konnte nicht auf dem Zielbildschirm positioniert werden.", ex);
+                if (!primaryDock || !_settings.ReplaceTaskbar) continue;
+                // A display that just changed answers a moment later. Without a Dock the taskbar has to come back.
+                if (++_placementFailures >= 3) TaskbarRestoreRequested?.Invoke();
+                else _ = RetryPlacement();
             }
         }
 
         _library?.Update(Catalog, entries, _settings.StartPins, Icons, _status);
+    }
+
+    private async Task RetryPlacement()
+    {
+        await Task.Delay(900);
+        Render();
     }
 
     private bool IsInstalled(string key) => StringComparer.OrdinalIgnoreCase.Equals(key, LocalProgram.Explorer) ||
@@ -308,6 +364,8 @@ internal sealed class DockWorkspace(string profile, OutputAudio outputAudio, Act
         window.WindowAction += UseWindow;
         window.OpenSystemPage += OpenPage;
         window.Report += message => ActionFailed(message, null);
+        window.OpenDockSettings += openDockSettings;
+        window.CloseWindow += CloseWindow;
         window.RestoreTaskbar += () => TaskbarRestoreRequested?.Invoke();
         return window;
     }
@@ -493,6 +551,11 @@ internal sealed class DockWorkspace(string profile, OutputAudio outputAudio, Act
         OnWindowEvent();
     }
 
+    private void CloseWindow(TrackedWindow window)
+    {
+        if (!WindowTracker.RequestClose(window)) ActionFailed("Das Fenster konnte nicht geschlossen werden.", null);
+    }
+
     private void OpenPage(SystemPage page)
     {
         try { ShellApps.OpenSetting(page); }
@@ -547,6 +610,7 @@ internal sealed class DockWorkspace(string profile, OutputAudio outputAudio, Act
             return;
         _disposed = true;
         _learning.Dispose();
+        WatchSystem();
         _gameWatch.Stop();
         _gameWatch.Tick -= CheckGameTarget;
         UpdateTracking();

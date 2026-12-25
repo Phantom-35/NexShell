@@ -65,6 +65,14 @@ public sealed record DockLayout
     public bool ShowClock { get; init; }
     public bool ShowSystem { get; init; } = true;
     public bool ShowRunning { get; init; } = true;
+    public bool ShowSeconds { get; init; }
+    public bool ShowTray { get; init; } = true;
+    public bool ShowDevices { get; init; } = true;
+    public bool ShowTaskView { get; init; }
+    public bool ShowDesktop { get; init; }
+    public bool ShowAttention { get; init; } = true;
+    /// <summary>Every Dock lists only the windows on its own display.</summary>
+    public bool OwnWindowsOnly { get; init; }
     public int HoverZoom { get; init; } = 46;
     public DockIndicator Indicator { get; init; }
     public int IndicatorSize { get; init; } = 2;

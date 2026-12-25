@@ -7,9 +7,10 @@ public sealed class TrayControl : IDisposable
     private readonly ContextMenuStrip _menu;
     private readonly ToolStripMenuItem _notch;
     private readonly ToolStripMenuItem _dock;
+    private readonly ToolStripMenuItem _taskbar;
     private bool _german = true;
 
-    public TrayControl(Icon icon, Action showSettings, Action toggleNotch, Action toggleDock, Action exit, Action openLibrary)
+    public TrayControl(Icon icon, Action showSettings, Action toggleNotch, Action toggleDock, Action exit, Action openLibrary, Action toggleTaskbar)
     {
         _icon = icon;
         _menu = new ContextMenuStrip();
@@ -18,7 +19,8 @@ public sealed class TrayControl : IDisposable
         _menu.Items.Add(new ToolStripSeparator());
         _notch = new ToolStripMenuItem("Dynamic Notch", null, (_, _) => toggleNotch()) { CheckOnClick = false };
         _dock = new ToolStripMenuItem("Smart Dock", null, (_, _) => toggleDock()) { CheckOnClick = false };
-        _menu.Items.AddRange([_notch, _dock]);
+        _taskbar = new ToolStripMenuItem("Windows-Taskleiste ersetzen", null, (_, _) => toggleTaskbar()) { CheckOnClick = false };
+        _menu.Items.AddRange([_notch, _dock, _taskbar]);
         _menu.Items.Add(new ToolStripSeparator());
         _menu.Items.Add("NexShell beenden", null, (_, _) => exit());
         _tray = new NotifyIcon { Text = "NexShell", Icon = _icon, ContextMenuStrip = _menu, Visible = true };
@@ -29,10 +31,12 @@ public sealed class TrayControl : IDisposable
         };
     }
 
-    public void Update(bool notch, bool dock)
+    public void Update(bool notch, bool dock, bool taskbar)
     {
         _notch.Checked = notch;
         _dock.Checked = dock;
+        _taskbar.Checked = taskbar;
+        _taskbar.Enabled = dock;
     }
 
     public void SetLanguage(bool german)
@@ -42,7 +46,8 @@ public sealed class TrayControl : IDisposable
         _german = german;
         _menu.Items[0].Text = german ? "Einstellungen öffnen" : "Open settings";
         _menu.Items[1].Text = german ? "App-Suche öffnen" : "Open app search";
-        _menu.Items[6].Text = german ? "NexShell beenden" : "Exit NexShell";
+        _taskbar.Text = german ? "Windows-Taskleiste ersetzen" : "Replace the Windows taskbar";
+        _menu.Items[7].Text = german ? "NexShell beenden" : "Exit NexShell";
     }
 
     public void Dispose()

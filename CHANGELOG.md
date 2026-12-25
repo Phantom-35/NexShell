@@ -1,5 +1,13 @@
 # Changelog
 
+## Unveröffentlicht
+
+- Das Dock kann die Windows-Taskleiste dauerhaft ersetzen. Ein Schalter genügt, danach übernimmt es bei jedem Start von NexShell. Der zeitbegrenzte Test entfällt. [Dock als Windows-Taskleiste](docs/TASKBAR.md)
+- USB-Geräte im Dock öffnen und sicher auswerfen.
+- Neu im Dock: Infobereich, Netzwerk- und Lautstärkesymbole mit Mausrad, Mitteilungszentrale über die Uhr, Sekunden, Aufgabenansicht, Desktop anzeigen und ein Hinweis bei wartenden Apps.
+- Rechtsklick auf Start oder das Dock öffnet Task-Manager, Einstellungen und mehr. Mittelklick öffnet ein neues Fenster, das App-Menü schließt Fenster.
+- Bei mehreren Bildschirmen zeigt jedes Dock auf Wunsch nur seine eigenen Fenster.
+
 ## 0.17.0 · Liquid Glass, neue Island und Modi · Beta
 
 - Dynamic Island neu aufgebaut: große Uhr, Datum, zwei Modus-Kacheln und ein Modulraster.

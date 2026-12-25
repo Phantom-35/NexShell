@@ -29,21 +29,19 @@ internal static class TaskbarGuard
     internal static int Run(string[] args)
     {
         if (args is ["--restore-taskbar"]) return RestoreManually() ? 0 : 1;
-        if (args is not ["--taskbar-guard", var pid, var token, var hwnd, var pixels] ||
-            !int.TryParse(pid, out int parentId) || !Guid.TryParseExact(token, "N", out _) ||
-            !long.TryParse(hwnd, out long dockHandle) || !int.TryParse(pixels, out int height) || height != 0 && (height is < 24 or > 240))
-            return 2;
+        if (args is not ["--taskbar-guard", var pid, var token] ||
+            !int.TryParse(pid, out int parentId) || !Guid.TryParseExact(token, "N", out _)) return Refused;
 
         try
         {
             using var parent = Process.GetProcessById(parentId);
             if (parent.SessionId != Process.GetCurrentProcess().SessionId ||
-                !string.Equals(parent.MainModule?.FileName, Environment.ProcessPath, StringComparison.OrdinalIgnoreCase) ||
-                GetWindowThreadProcessId((nint)dockHandle, out uint windowPid) == 0 || windowPid != parentId)
-                return 2;
-            using var mutex = new Mutex(true, GuardMutex, out bool created);
-            if (!created) return 2;
-            try { return Watch(parent, token, (nint)dockHandle, height); }
+                !string.Equals(parent.MainModule?.FileName, Environment.ProcessPath, StringComparison.OrdinalIgnoreCase)) return Refused;
+            using var mutex = new Mutex(false, GuardMutex);
+            // A previous guard may still be giving the taskbar back.
+            try { if (!mutex.WaitOne(TimeSpan.FromSeconds(5))) return Refused; }
+            catch (AbandonedMutexException) { }
+            try { return Watch(parent, token); }
             finally { mutex.ReleaseMutex(); }
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException or
@@ -53,151 +51,102 @@ internal static class TaskbarGuard
         }
     }
 
-    private static int Watch(Process parent, string token, nint dock, int height)
+    internal const int Refused = 2;
+    /// <summary>The user asked for the Windows taskbar through the emergency shortcut or --restore-taskbar.</summary>
+    internal const int UserRestored = 6;
+
+    // Holds the replacement until the app ends or asks for the taskbar. Explorer restarts, display changes,
+    // lock and standby only make it apply the same state again.
+    private static int Watch(Process parent, string token)
     {
         using var stop = EventWaitHandle.OpenExisting(Signal(token, "stop"));
         using var ready = EventWaitHandle.OpenExisting(Signal(token, "ready"));
-        using var keep = EventWaitHandle.OpenExisting(Signal(token, "keep"));
-        using var emergency = new EventWaitHandle(false, EventResetMode.ManualReset, EmergencyStop, out bool fresh);
-        if (!fresh || stop.WaitOne(0) || !RestoreJournal()) return 2;
+        using var emergency = new EventWaitHandle(false, EventResetMode.ManualReset, EmergencyStop);
+        emergency.Reset();
+        if (!RestoreJournal()) return 4;
         using var setupGuard = new Mutex(false, "NexShell.Taskbar.SetupGuard");
 
-        PixelRect monitor = NativeWindows.MonitorBounds(dock);
-        var screens = NativeWindows.GetDisplays();
-        var original = FindDisplay();
-        var targets = new ExplorerVisibility(monitor);
-        if (original is null || monitor.Height == 0 || !IsWindowVisible(dock)) return 2;
-        var snapshots = targets.Snapshot();
-        if (snapshots.Length == 0 || WindowsTaskbar.AutoHide is not bool originalAutoHide) return 5;
-        var trayWindows = snapshots.Select(item => item.Identity).ToHashSet();
-        bool needsAutoHide = !TaskbarIntegration.CanReserveBottom(monitor, original.WorkArea, height);
-        if (needsAutoHide && (originalAutoHide || !snapshots.Any(item => item.Visible &&
-            targets.OwnsBottomReservation(item.Identity, monitor, original.WorkArea)))) return 5;
-
-        var dispatcher = Dispatcher.CurrentDispatcher;
+        var windows = new ExplorerVisibility();
+        var hidden = new List<TaskbarIdentity>();
+        var bars = new Dictionary<PixelRect, BottomAppBar>();
+        bool restoreAutoHideOff = false;
+        uint shell = 0;
+        long nextReservation = 0;
+        int result = 0;
         var frame = new DispatcherFrame();
-        var pulse = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromMilliseconds(250) };
-        var lease = new TaskbarLease(targets);
-        BottomAppBar? bar = null;
-        long expires = NativeWindows.ElapsedMilliseconds + 25000;
-        long? mismatchSince = null;
-        bool rehideUsed = false;
-        using var signals = new DesktopSignals();
-        signals.SessionLocked += End;
-        signals.Suspending += End;
-        int result = 2;
-        pulse.Tick += (_, _) => Review();
-        void Review()
+        var pulse = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromMilliseconds(150) };
+        using var hotkey = new EmergencyHotkey(() => emergency.Set());
+        pulse.Tick += (_, _) =>
         {
-            var current = FindDisplay();
-            if (parent.HasExited || stop.WaitOne(0) || emergency.WaitOne(0) ||
-                !keep.WaitOne(0) && NativeWindows.ElapsedMilliseconds >= expires ||
-                NativeWindows.MonitorBounds(dock) != monitor || current is null || current.Id != original.Id ||
-                WindowsTaskbar.AutoHide != (originalAutoHide || needsAutoHide))
-            {
-                frame.Continue = false;
-                return;
-            }
-            var surfaces = targets.Snapshot();
-            if (!trayWindows.SetEquals(surfaces.Select(item => item.Identity)))
-            {
-                frame.Continue = false;
-                return;
-            }
-            var revealed = surfaces.Where(item => item.Visible && !targets.IsAtRevealEdge(item.Identity, monitor)).ToArray();
-            bool reservationGood = current.WorkArea.Y + current.WorkArea.Height == bar?.Top;
-            if (revealed.Length == 0 && reservationGood) { mismatchSince = null; return; }
-            long now = NativeWindows.ElapsedMilliseconds;
-            mismatchSince ??= now;
-            // Shell positioning and auto-hide animations can briefly disagree.
-            bool canRehide = !rehideUsed && revealed.Length > 0 &&
-                revealed.All(item => !NativeWindows.BelongsToWindow(NativeWindows.ForegroundWindow, item.Identity.Window));
-            var response = TaskbarIntegration.ReviewMismatch(now - mismatchSince.Value, reservationGood, canRehide);
-            if (response == TaskbarResponse.RehideOnce)
-            {
-                rehideUsed = true;
-                foreach (var item in revealed)
-                    if (!targets.SetVisibility(item.Identity, false)) { frame.Continue = false; return; }
-                mismatchSince = null;
-                return;
-            }
-            if (response == TaskbarResponse.Restore) frame.Continue = false;
-        }
-
+            try { Hold(); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { result = 3; frame.Continue = false; }
+        };
         try
         {
-            if (needsAutoHide)
-            {
-                Checkpoint(snapshots.Where(item => item.Visible).Select(item => item.Identity).ToArray(), restoreAutoHideOff: true);
-                if (!WindowsTaskbar.SetAutoHide(true)) return 5;
-                for (int attempt = 0; attempt < 30 && !Stopping(); attempt++)
-                {
-                    if (WindowsTaskbar.AutoHide == true && FindDisplay() is { } offered &&
-                        TaskbarIntegration.CanReserveBottom(monitor, offered.WorkArea, height)) break;
-                    Thread.Sleep(40);
-                }
-                if (Stopping() || WindowsTaskbar.AutoHide != true || FindDisplay() is not { } available ||
-                    !TaskbarIntegration.CanReserveBottom(monitor, available.WorkArea, height)) return 5;
-            }
-            if (!Stopping() && lease.TryAcquire(() => bar = BottomAppBar.TryRegister(monitor, height),
-                changed => Checkpoint(snapshots.Where(item => item.Visible).Select(item => item.Identity)
-                    .Concat(changed).Distinct().ToArray(), needsAutoHide), allowAlreadyHidden: true))
-            {
-                for (int attempt = 0; attempt < 12 && !stop.WaitOne(0); attempt++)
-                {
-                    if (FindDisplay() is { } placed && placed.WorkArea.Y + placed.WorkArea.Height == bar!.Top &&
-                        StillReplaced())
-                    {
-                        expires = NativeWindows.ElapsedMilliseconds + 25000;
-                        bar.PositionChanged += () => dispatcher.BeginInvoke(DispatcherPriority.Background, Review);
-                        ready.Set();
-                        pulse.Start();
-                        Dispatcher.PushFrame(frame);
-                        result = 0;
-                        break;
-                    }
-                    Thread.Sleep(40);
-                }
-            }
+            pulse.Start();
+            Hold();
+            Dispatcher.PushFrame(frame);
         }
         finally
         {
             pulse.Stop();
-            try
-            {
-                _ = lease.Restore();
-                if (!RestoreJournal()) result = 4;
-                else if (bar is not null)
-                {
-                    for (int attempt = 0; attempt < 12; attempt++)
-                    {
-                        if (FindDisplay()?.WorkArea == original.WorkArea) break;
-                        if (attempt == 11) result = 4;
-                        else Thread.Sleep(40);
-                    }
-                }
-            }
-            finally { dispatcher.InvokeShutdown(); }
+            foreach (var bar in bars.Values) bar.Dispose();
+            if (!RestoreJournal()) result = 4;
+            Dispatcher.CurrentDispatcher.InvokeShutdown();
         }
         return result;
 
-        Display? FindDisplay()
+        void Hold()
         {
-            var current = NativeWindows.GetDisplays();
-            if (!screens.Select(item => item.Id).SequenceEqual(current.Select(item => item.Id))) return null;
-            return current.FirstOrDefault(item =>
-                item.WorkArea.X >= monitor.X && item.WorkArea.Y >= monitor.Y &&
-                item.WorkArea.X + item.WorkArea.Width <= monitor.X + monitor.Width &&
-                item.WorkArea.Y + item.WorkArea.Height <= monitor.Y + monitor.Height);
-        }
-        void End() => dispatcher.BeginInvoke(() => frame.Continue = false);
-        bool Stopping() => parent.HasExited || stop.WaitOne(0) || emergency.WaitOne(0);
+            if (emergency.WaitOne(0)) { result = UserRestored; frame.Continue = false; return; }
+            if (parent.HasExited || stop.WaitOne(0)) { frame.Continue = false; return; }
+            if (!windows.AnyVisible() && ready.WaitOne(0) && NativeWindows.ElapsedMilliseconds < nextReservation) return;
 
-        bool StillReplaced()
+            // Explorer is still starting or restarting.
+            var surfaces = windows.Snapshot();
+            if (surfaces.Length == 0 || WindowsTaskbar.AutoHide is not bool autoHide) return;
+            if (shell != surfaces[0].Identity.ProcessId)
+            {
+                // A new Explorer knows neither the old bars nor the old windows.
+                foreach (var bar in bars.Values) bar.Dispose();
+                bars.Clear();
+                hidden.Clear();
+                shell = surfaces[0].Identity.ProcessId;
+            }
+
+            var visible = surfaces.Where(item => item.Visible).Select(item => item.Identity).ToArray();
+            if (!autoHide || visible.Except(hidden).Any())
+            {
+                hidden = hidden.Union(visible.Length > 0 ? visible : surfaces.Select(item => item.Identity)).TakeLast(16).ToList();
+                restoreAutoHideOff |= !autoHide;
+                // The way back is on disk before anything changes.
+                Checkpoint(hidden.ToArray(), restoreAutoHideOff);
+            }
+            // Auto-hide makes Windows release the space. Hiding the window alone would leave a gap.
+            if (!autoHide && !WindowsTaskbar.SetAutoHide(true)) return;
+            bool clear = true;
+            foreach (var item in visible) clear &= windows.SetVisibility(item, false);
+            Reserve();
+            if (clear) ready.Set();
+        }
+
+        void Reserve()
         {
-            var current = targets.Snapshot();
-            return trayWindows.SetEquals(current.Select(item => item.Identity)) &&
-                current.All(item => !item.Visible || (originalAutoHide || needsAutoHide) && targets.IsAtRevealEdge(item.Identity, monitor));
+            nextReservation = NativeWindows.ElapsedMilliseconds + 600;
+            var wanted = DockSpace.Read((uint)parent.Id).Where(item => item.Height is 0 or >= 24 and <= 260)
+                .GroupBy(item => item.Monitor).ToDictionary(group => group.Key, group => group.Max(item => item.Height));
+            foreach (var (monitor, bar) in bars.ToArray())
+            {
+                if (wanted.TryGetValue(monitor, out int height) && height == bar.Height) continue;
+                bar.Dispose();
+                bars.Remove(monitor);
+            }
+            foreach (var (monitor, height) in wanted)
+            {
+                if (height == 0) continue;
+                if (bars.TryGetValue(monitor, out var placed)) placed.Keep();
+                else if (BottomAppBar.TryRegister(monitor, height) is { } bar) bars.Add(monitor, bar);
+            }
         }
     }
 
@@ -272,14 +221,16 @@ internal static class TaskbarGuard
         !directory.Attributes.HasFlag(FileAttributes.ReparsePoint) &&
         directory.Parent is { } parent && !parent.Attributes.HasFlag(FileAttributes.ReparsePoint);
 
-    private sealed class ExplorerVisibility(PixelRect? monitor = null) : ITaskbarVisibility
+    private sealed class ExplorerVisibility : ITaskbarVisibility
     {
-        public bool OwnsBottomReservation(TaskbarIdentity target, PixelRect bounds, PixelRect work) =>
-            GetWindowRect(target.Window, out var rect) && rect.Top == work.Y + work.Height &&
-            rect.Bottom >= bounds.Y + bounds.Height && rect.Right - rect.Left >= bounds.Width / 2;
-        public bool IsAtRevealEdge(TaskbarIdentity target, PixelRect bounds) =>
-            GetWindowRect(target.Window, out var rect) && rect.Top >= bounds.Y + bounds.Height - 2 &&
-            rect.Bottom > bounds.Y + bounds.Height;
+        /// <summary>Cheap check for the pulse. It does not open any process.</summary>
+        public bool AnyVisible()
+        {
+            foreach (var type in new[] { "Shell_TrayWnd", "Shell_SecondaryTrayWnd" })
+                for (nint window = FindWindowExW(0, 0, type, null); window != 0; window = FindWindowExW(0, window, type, null))
+                    if (IsWindowVisible(window)) return true;
+            return false;
+        }
 
         private static bool IsTray(nint hwnd)
         {
@@ -295,7 +246,7 @@ internal static class TaskbarGuard
             var targets = new List<TaskbarSurface>();
             _ = EnumWindows((window, _) =>
             {
-                if (IsTray(window) && Identify(window) is { } identity && identity.ProcessId == shellProcess && (monitor is null || NativeWindows.MonitorBounds(window) == monitor))
+                if (IsTray(window) && Identify(window) is { } identity && identity.ProcessId == shellProcess)
                     targets.Add(new(identity, IsWindowVisible(window)));
                 return true;
             }, 0);
@@ -336,70 +287,95 @@ internal static class TaskbarGuard
         }
     }
 
+    private sealed class EmergencyHotkey : IDisposable
+    {
+        private readonly HwndSource _source;
+        private readonly bool _registered;
+
+        public EmergencyHotkey(Action pressed)
+        {
+            _source = new HwndSource(new HwndSourceParameters("NexShell taskbar recovery") { ParentWindow = -3 });
+            _source.AddHook((nint _, int message, nint id, nint _, ref bool handled) =>
+            {
+                if (message == 0x0312 && id == 1) { handled = true; pressed(); }
+                return 0;
+            });
+            _registered = RegisterHotKey(_source.Handle, 1, 0x4007, 0x7B); // Ctrl+Alt+Shift+F12
+        }
+
+        public void Dispose()
+        {
+            if (_registered) _ = UnregisterHotKey(_source.Handle, 1);
+            _source.Dispose();
+        }
+    }
+
+    // Reserves the work area below maximized windows. The visible Dock belongs to the app.
     private sealed class BottomAppBar : IDisposable
     {
         private readonly HwndSource _source;
-        private bool _registered;
-        private bool _emergencyHotkey;
+        private readonly PixelRect _monitor;
         private readonly uint _callback = RegisterWindowMessageW("NexShell.Taskbar.AppBar");
+        private bool _registered;
+        private bool _moved;
 
-        private BottomAppBar(PixelRect monitor)
+        private BottomAppBar(PixelRect monitor, int height)
         {
+            (_monitor, Height) = (monitor, height);
             _source = new HwndSource(new HwndSourceParameters("NexShell AppBar")
             {
                 PositionX = monitor.X + 1, PositionY = monitor.Y + 1, Width = 2, Height = 2, WindowStyle = unchecked((int)0x80000000), ExtendedWindowStyle = 0x08000080
             });
             _source.AddHook(Message);
-            _emergencyHotkey = RegisterHotKey(_source.Handle, 1, 0x4007, 0x7B); // Ctrl+Alt+Shift+F12
         }
+
+        public int Height { get; }
 
         public static BottomAppBar? TryRegister(PixelRect monitor, int height)
         {
-            var bar = new BottomAppBar(monitor);
-            if (height == 0)
-            {
-                bar.Top = monitor.Y + monitor.Height;
-                return bar;
-            }
+            var bar = new BottomAppBar(monitor, height);
             var data = bar.Info();
             data.Callback = bar._callback;
-            const uint register = 0;
-            if (data.Callback == 0 || SHAppBarMessage(register, ref data) == 0) { bar.Dispose(); return null; }
-            bar._registered = true;
-            data.Edge = 3;
-            data.Left = monitor.X;
-            data.Top = monitor.Y;
-            data.Right = monitor.X + monitor.Width;
-            data.Bottom = monitor.Y + monitor.Height;
-            _ = SHAppBarMessage(2, ref data);
-            if (data.Bottom != monitor.Y + monitor.Height) { bar.Dispose(); return null; }
-            if (data.Bottom - data.Top < height || data.Right <= data.Left) { bar.Dispose(); return null; }
-            var slot = TaskbarIntegration.ReserveBottom(new(data.Left, data.Top, data.Right - data.Left, data.Bottom - data.Top), height);
-            data.Top = slot.Y;
-            if (SHAppBarMessage(3, ref data) == 0 || data.Bottom != monitor.Y + monitor.Height || data.Bottom - data.Top != height) { bar.Dispose(); return null; }
-            try { NativeWindows.SetBounds(bar._source.Handle, new(data.Left, data.Top, data.Right - data.Left, data.Bottom - data.Top)); }
-            catch (System.ComponentModel.Win32Exception) { bar.Dispose(); return null; }
-            bar.Top = data.Top;
-            return bar;
+            bar._registered = data.Callback != 0 && SHAppBarMessage(0, ref data) != 0;
+            if (bar._registered && bar.Place()) return bar;
+            bar.Dispose();
+            return null;
         }
 
-        public int Top { get; private set; }
-        public event Action? PositionChanged;
+        /// <summary>Asks again after another bar or the display changed.</summary>
+        public void Keep()
+        {
+            if (!_moved) return;
+            _moved = false;
+            _ = Place();
+        }
+
+        private bool Place()
+        {
+            var data = Info();
+            data.Edge = 3;
+            data.Left = _monitor.X;
+            data.Top = _monitor.Y;
+            data.Right = _monitor.X + _monitor.Width;
+            data.Bottom = _monitor.Y + _monitor.Height;
+            _ = SHAppBarMessage(2, ref data);
+            // The Windows taskbar still holds the edge for a moment after auto-hide was set.
+            if (data.Bottom != _monitor.Y + _monitor.Height || data.Bottom - data.Top < Height || data.Right <= data.Left) return false;
+            data.Top = TaskbarIntegration.ReserveBottom(new(data.Left, data.Top, data.Right - data.Left, data.Bottom - data.Top), Height).Y;
+            if (SHAppBarMessage(3, ref data) == 0 || data.Bottom - data.Top != Height) return false;
+            try { NativeWindows.SetBounds(_source.Handle, new(data.Left, data.Top, data.Right - data.Left, Height)); }
+            catch (System.ComponentModel.Win32Exception) { return false; }
+            return true;
+        }
+
         private nint Message(nint hwnd, int message, nint wparam, nint lparam, ref bool handled)
         {
-            if (message == _callback && wparam == 1) PositionChanged?.Invoke(); // ABN_POSCHANGED
-            if (message == 0x0312 && wparam == 1 && EventWaitHandle.TryOpenExisting(EmergencyStop, out var stop))
-            {
-                using (stop) stop.Set();
-                handled = true;
-            }
+            if (message == _callback && wparam == 1) _moved = true; // ABN_POSCHANGED
             return 0;
         }
         private AppBarData Info() => new() { Size = (uint)Marshal.SizeOf<AppBarData>(), Window = _source.Handle };
         public void Dispose()
         {
-            PositionChanged = null;
-            if (_emergencyHotkey) { _ = UnregisterHotKey(_source.Handle, 1); _emergencyHotkey = false; }
             if (_registered)
             {
                 var data = Info();
@@ -419,12 +395,11 @@ internal static class TaskbarGuard
         public nint Parameter;
     }
     private delegate bool WindowVisitor(nint window, nint parameter);
-    [StructLayout(LayoutKind.Sequential)] private struct NativeRect { public int Left, Top, Right, Bottom; }
     [DllImport("user32.dll")] private static extern bool EnumWindows(WindowVisitor visitor, nint parameter);
     [DllImport("user32.dll")] private static extern nint GetShellWindow();
     [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(nint window, out uint pid);
     [DllImport("user32.dll")] private static extern bool IsWindowVisible(nint window);
-    [DllImport("user32.dll")] private static extern bool GetWindowRect(nint window, out NativeRect rect);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern nint FindWindowExW(nint parent, nint after, string className, string? title);
     [DllImport("user32.dll")] private static extern bool ShowWindowAsync(nint window, int command);
     [DllImport("user32.dll")] private static extern bool RegisterHotKey(nint window, int id, uint modifiers, uint key);
     [DllImport("user32.dll")] private static extern bool UnregisterHotKey(nint window, int id);

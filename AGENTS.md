@@ -15,7 +15,7 @@
 
 - **Island First und Dock Second.** Priorisiere die Information und gib ihr Platz. Normale Rücknavigation hält die Island über den Größenübergang offen. Ein Modus liefert nachvollziehbare Bedienfunktionen und nimmt temporäre Änderungen bei seinem Ende zurück. Taskleistenänderungen brauchen einen unabhängigen Rückweg. Build-Erfolg und visuelle Produktabnahme bleiben getrennte Nachweise. [Abnahme 0.13.0](docs/PRODUCT_ACCEPTANCE_0.13.0.md)
 
-- Gewöhnliche Mausklicks behalten funktionalen Fokus und erzeugen keine dauerhafte Fokuskontur. Zeige Tastaturfokus separat von Hover, Pressed und aktiver Auswahl. Experimenteller Taskleisten-Ersatz beginnt mit automatischem Rückbau und bleibt auf den Zielmonitor begrenzt. [Abnahme 0.12.2](docs/PRODUCT_ACCEPTANCE_0.12.2.md)
+- Gewöhnliche Mausklicks behalten funktionalen Fokus und erzeugen keine dauerhafte Fokuskontur. Zeige Tastaturfokus separat von Hover, Pressed und aktiver Auswahl. Der Taskleisten-Ersatz ist seit dem 25. Dezember 2026 eine dauerhafte Einstellung für alle Bildschirme. Jede Änderung daran erhält die Rückwege aus [Dock als Windows-Taskleiste](docs/TASKBAR.md). [Abnahme 0.12.2](docs/PRODUCT_ACCEPTANCE_0.12.2.md)
 
 - Halte den gewählten Hell-/Dunkel-Kontrast auch in der Glas-Hülle ein. Bestätigt aktive Controls im Control Center verwenden den Windows-Akzent mit lesbarer Kontrastfarbe. Kleine Start-Aktionen öffnen ein verankertes Flyout in derselben Hülle. App-Startanimationen folgen beobachteten Fenstern, Fehlern und einem endlichen Timeout. [Abnahme 0.12.1](docs/PRODUCT_ACCEPTANCE_0.12.1.md)
 
@@ -49,4 +49,4 @@
 
 - Datenschutz, Kamera, OBS und Livechat bleiben in derselben Island. Kamera und Ausgabeaktionen brauchen eine ausdrückliche Nutzeraktion. Bestätige fremde Aufnahmeaktivität nur mit belastbarer Quelle. [Datenschutz](docs/PRIVACY.md) · [Streaming](docs/STREAMING.md)
 
-- Produktivstart verwendet den vorhandenen Windows-Desktop. Keine künstliche Desktop-Fläche und keine Änderungen an Wallpaper, Explorer oder Taskleiste. Flüssige Interaktion und stabiles Laufzeitverhalten haben Vorrang. 150 MiB Working Set bleibt ein historischer Richtwert. [Beta-Audit](docs/BETA_AUDIT.md)
+- Produktivstart verwendet den vorhandenen Windows-Desktop. Keine künstliche Desktop-Fläche und keine Änderungen an Wallpaper oder Explorer. Die Taskleiste blendet nur der eingeschaltete [Ersatz](docs/TASKBAR.md) aus. Flüssige Interaktion und stabiles Laufzeitverhalten haben Vorrang. 150 MiB Working Set bleibt ein historischer Richtwert. [Beta-Audit](docs/BETA_AUDIT.md)

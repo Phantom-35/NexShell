@@ -68,8 +68,6 @@ public partial class App : Application
                 return;
             }
 
-            if (!_preview) _ = Task.Run(TaskbarGuard.RestoreManually);
-
             _log = new SessionLog(_profile);
             _log.Write("Start.");
             if (!_preview) _ = Task.Run(UpdateDownload.CollectStale);
@@ -81,6 +79,8 @@ public partial class App : Application
             _settings = loaded.Value;
             Ui.Apply(Resources, _settings.Customization.Language);
             _readOnly = loaded.Status == SettingsLoadStatus.TooNew;
+            // Left over from a session that could not clean up. A new guard does this itself before it takes over.
+            if (!_preview && !(_settings.ReplaceTaskbar && _settings.ShowDock)) _ = Task.Run(TaskbarGuard.RestoreManually);
             _storageMessage = loaded.Status switch
             {
                 SettingsLoadStatus.Recovered => "Einstellungen wurden aus der Sicherung geladen.",
@@ -105,6 +105,7 @@ public partial class App : Application
             _notch = new NotchWorkspace(Dispatcher, OpenSettings, ReportAction, _productivity, _widgets, _phone, _gaming, _privacy, _outputAudio);
             _notch.ControlsChanged += (media, count) => _settingsWindow?.UpdateMediaControls(media, count);
             _dock = new DockWorkspace(_profile, _outputAudio, OpenSettings,
+                () => { OpenSettings(); _settingsWindow?.ShowTaskbar(); },
                 () => { OpenSettings(); _settingsWindow?.ShowLauncherPreferences(); }, Change, ReportAction);
             _modes = new ModeWorkspace(_widgets, _gaming, _dock, _notch, _outputAudio, profile =>
                 Change(_settings with { Modes = _settings.Modes.Select(item => item.Id == profile.Id ? profile : item).ToArray() }));
@@ -115,8 +116,8 @@ public partial class App : Application
             _modes.Changed += _notch.PresentMode;
             _modes.Changed += () => _settingsWindow?.UpdateActiveProfile(_modes.Current);
             _widgets.TimerChanged += RefreshFocusDock;
-            _taskbar = new TaskbarSession(RefreshTaskbarSession);
-            _dock.TaskbarRestoreRequested += _taskbar.Restore;
+            _taskbar = new TaskbarSession(RefreshTaskbarSession, KeepWindowsTaskbar);
+            _dock.TaskbarRestoreRequested += KeepWindowsTaskbar;
             _dock.CatalogChanged += Render;
             _dock.FullscreenChanged += _notch.FullscreenChanged;
             _dock.FullscreenChanged += _ =>
@@ -147,7 +148,8 @@ public partial class App : Application
                 () => Queue(() => Change(_settings with { ShowNotch = !_settings.ShowNotch })),
                 () => Queue(() => Change(_settings with { ShowDock = !_settings.ShowDock })),
                 () => Queue(() => ExitApplication()),
-                () => Queue(() => _dock.ShowLibrary()));
+                () => Queue(() => _dock.ShowLibrary()),
+                () => Queue(() => Change(_settings with { ReplaceTaskbar = !_settings.ReplaceTaskbar })));
             _instance.Listen(() => Queue(OpenSettings));
             RefreshDisplays();
             if (!background && !_settings.StartInBackground)
@@ -190,13 +192,15 @@ public partial class App : Application
         var (notch, dock) = Targets();
         bool animate = Theme.Animate(_settings);
         FluidScroll.Animate = animate;
-        _tray?.Update(_settings.ShowNotch, _settings.ShowDock);
+        _tray?.Update(_settings.ShowNotch, _settings.ShowDock, _settings.ReplaceTaskbar);
         _tray?.SetLanguage(Ui.German);
 
         _productivity?.Update(_settings);
         _modes?.Update(_settings);
         RefreshFocusDock();
         _dock?.Update(_settings, dock, notch is not null, animate, _displays);
+        // The Dock is on screen before the taskbar leaves.
+        _taskbar?.Want(!_preview && _settings.ReplaceTaskbar && _settings.ShowDock && dock is not null);
         _notch?.Update(_settings, notch, dock, animate, _dock?.Fullscreen, _dock?.Catalog ?? []);
         UpdateShortcuts();
         _settingsWindow?.Update(_settings, _displays, notch, dock, _theme.IsDark, _dock?.Catalog ?? []);
@@ -223,9 +227,7 @@ public partial class App : Application
             window.OpenProgram += key => _ = _dock?.Launch(key);
             window.OpenLibrary += () => _dock?.ShowLibrary();
             window.ClearLauncherLearning += () => _dock?.ClearLearning();
-            window.TaskbarTrial += StartTaskbarTrial;
-            window.TaskbarKeep += () => _taskbar?.Keep();
-            window.TaskbarRestore += () => _taskbar?.Restore();
+            window.TaskbarRestore += RestoreTaskbar;
             window.EditShortcut += editing => { _editingShortcut = editing; UpdateShortcuts(); };
             window.RetryShortcuts += () => UpdateShortcuts(retry: true);
             window.StartupChanged += ConfigureStartup;
@@ -277,24 +279,23 @@ public partial class App : Application
     private void OpenProductivity(ProductivityModule module, bool create = false) =>
         _notch?.OpenProductivity(module, create);
 
-    private void StartTaskbarTrial()
+    private void KeepWindowsTaskbar()
     {
-        if (_taskbar is not { CanStart: true } session || !_settings.ShowDock || _dock is null) return;
-        var (handle, height) = _dock.PrepareTaskbarTrial();
-        session.Start(handle, height);
-        RefreshTaskbarSession();
+        if (!_ending && _settings.ReplaceTaskbar) Change(_settings with { ReplaceTaskbar = false });
+    }
+
+    private void RestoreTaskbar()
+    {
+        KeepWindowsTaskbar();
+        // Also clears what an earlier, interrupted session left behind.
+        if (_taskbar?.Ready != true) _ = Task.Run(TaskbarGuard.RestoreManually);
     }
 
     private void RefreshTaskbarSession()
     {
         if (_ending || _taskbar is not { } session) return;
-        if (!_settings.ShowDock && session.Running) session.Restore();
-        if (session.Ready && Targets().Dock is { } display)
-            _dock?.UpdateTaskbarSession(session.Running, session.Ready, display);
-        else
-            _dock?.UpdateTaskbarSession(session.Running, false, null);
-        _settingsWindow?.PaintTaskbarTrial(session.Status, _settings.ShowDock && session.CanStart,
-            session.Ready && !session.Confirmed);
+        _dock?.UpdateReplacement(session.Ready);
+        _settingsWindow?.PaintTaskbar(session.Status);
     }
 
     private (Display? Notch, Display? Dock) Targets()
@@ -389,15 +390,6 @@ public partial class App : Application
 
     private void Change(AppSettings settings)
     {
-        if (_taskbar is { Running: true } session &&
-            (!settings.ShowDock || settings.DockMonitorId != _settings.DockMonitorId || settings.MonitorId != _settings.MonitorId ||
-             settings.TaskbarIntegration != _settings.TaskbarIntegration || settings.DockScale != _settings.DockScale ||
-             settings.ReserveReplacementDockSpace != _settings.ReserveReplacementDockSpace ||
-             settings.Customization.Dock != _settings.Customization.Dock))
-        {
-            session.Restore();
-            _dock?.UpdateTaskbarSession(false, false, null);
-        }
         _settings = settings.Normalize();
         _actionMessage = null;
         _dirty = !_readOnly;
@@ -466,7 +458,7 @@ public partial class App : Application
         _saveTimer.Stop();
         _saveTimer.Tick -= SaveTick;
         Persist();
-        _taskbar?.Shutdown();
+        _taskbar?.Dispose();
         _modes?.Dispose();
         _dock?.Dispose();
         _notch?.Dispose();
