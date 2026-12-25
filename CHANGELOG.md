@@ -1,5 +1,12 @@
 # Changelog
 
+## Unveröffentlicht · Liquid Glass
+
+- Neues Live-Glas: Die Farben hinter Dock, Island und Panels bleiben sichtbar, der Rand trägt Licht. Text bleibt durch eine begrenzte Hintergrundhelligkeit lesbar.
+- NexShell Start mit runder Suche, App-Raster, gruppierten Empfehlungen und hervorgehobenem besten Treffer. Enter bei leerer Suche startet keine App mehr.
+- Island-Module mit gemeinsamem Aufbau, gruppierten Zeilen, Höhe nach Inhalt und einem einheitlichen Rückweg.
+- Schalter und Bildlaufleisten in allen Oberflächen angeglichen.
+
 ## 0.16.0 · Neue Windows-Einstellungen · Beta
 
 - Native WPF-Oberfläche mit Titanmotiv, Desktop-Vorschau, kompakter Seitenleiste und festen Untermenüs.

@@ -1,5 +1,7 @@
 # Liquid Glass und iPhone Black
 
+**25. Dezember 2026 · Branch `design/liquid-glass`.** Eine Farbmatrix im Windows-Compositor ersetzt die mindestens 61 % deckende Tönung. Sie verstärkt die Sättigung und begrenzt die Helligkeit des weichgezeichneten Hintergrunds. Verworfen: geometrische Brechung, weil Windows Transform-Effekte auf Hintergrundpinseln ablehnt, und Bildschirmaufnahme wegen der Datenschutzgrenze. Ohne Live-Blur gilt weiterhin die deckendere Tönung aus `AdaptiveGlass.Opacity`. [Material und Regeln](LIQUID_GLASS_DESIGN.md)
+
 **Aktuell ab 0.12.0.** Windows zeichnet die unmittelbar hinter dem gerundeten Overlay sichtbare Komposition live weich. WPF legt Materialtönung, analytische Reflexe und Inhalte darüber. Die folgenden älteren Versuche dienen als Architekturhistorie. [Renderer, Grenzen und gemessene Ausgabepixel](PRODUCT_ACCEPTANCE_0.12.0.md)
 
 0.11.0 nutzt für alle Overlay-Hüllen eine gemeinsame analytische Glaskonstruktion. Die großen Panels und ihre Unterflächen lassen den sichtbaren Hintergrund durch. Das frühere Wallpaper-Sampling ist aus dem Produkt entfernt. Die unten dokumentierte Abtastung ist eine historische Entscheidung. [Aktueller Materialpfad und Desktop-Prüfung](PRODUCT_ACCEPTANCE_0.11.0.md#adaptives-glas)

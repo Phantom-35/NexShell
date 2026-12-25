@@ -21,8 +21,12 @@ Geometrische Brechung ist auf diesem Weg gesperrt. Windows lehnt einen Transform
 9. **Bewegung.** Seitenwechsel gleiten 12 px in Laufrichtung und blenden in 160 bis 220 ms ein. Reduzierte Bewegung schaltet sie ab.
 10. **Zustände.** Hover, gedrückt, ausgewählt, Tastaturfokus, gesperrt, leer und Fehler sind sichtbar verschieden. Kein Fokusrahmen nach Mausklick.
 
+**Ausnahme Island.** Die Island bleibt kompakt: Titel 15 halbfett, Zeilen ungefähr 40, Innenabstand 16. Der Island-Kopf nennt das Modul, der Inhalt wiederholt den Namen nicht. Gemeinsame Bausteine: [IslandParts](../src/NexShell.Desktop/IslandParts.cs)
+
+**Heller Modus.** Ebenen werden durch durchscheinendes Weiß heller. Schwarze Schleier wirken auf hellem Glas grau.
+
 Hell, Dunkel und Windows-Kontrast gelten überall. Farben kommen aus dynamischen Rollen.
 
 ## Prüfen
 
-`NexShell.Desktop.Tests.exe --desktop-capture <Ordner> [start|control|island|dock|all]` fotografiert die echten Oberflächen über einem neutralen Testmotiv. `--desktop-settings <Ordner>` rendert die Einstellungen. Die Bilder können Gerätenamen enthalten und gehören nicht ins Repo.
+`NexShell.Desktop.Tests.exe --desktop-capture <Ordner> [start|control|island|dock|all]` fotografiert die echten Oberflächen über einem neutralen Testmotiv. `--desktop-settings <Ordner>` rendert die Einstellungen. Alle Bildschirmprüfungen teilen eine Sperre und laufen nacheinander. Die Bilder können Gerätenamen enthalten und gehören nicht ins Repo.
