@@ -65,7 +65,8 @@ internal sealed class ModePanel : UserControl
 
         var go = IslandParts.Primary(Ui.Text(modes.Current?.Profile.Id == profile.Id ? "Fertig" : "Speichern und starten"),
             () => { Save(_profile with { Ready = true }); start(_profile.Id); });
-        go.Margin = new Thickness(0, 12, 0, 0);
+        go.Height = 44;
+        go.Margin = new Thickness(0, 16, 0, 4);
         _body.Children.Add(go);
     }
 
@@ -87,10 +88,9 @@ internal sealed class ModePanel : UserControl
 
     private static DockPanel Section(string title, UIElement? trailing = null)
     {
-        var label = IslandParts.Muted(Ui.Text(title), 13);
-        label.FontWeight = FontWeights.Medium;
+        var label = IslandParts.Title(Ui.Text(title));
         var header = IslandParts.Header(label, trailing);
-        header.Margin = new Thickness(4, 4, 0, 0);
+        header.Margin = new Thickness(0, 6, 0, 2);
         return header;
     }
 
@@ -107,21 +107,24 @@ internal sealed class ModePanel : UserControl
     private Button AppTile(string key)
     {
         string name = AppName(key);
-        var image = new Image { Width = 28, Height = 28 };
+        var image = new Image { Width = 34, Height = 34 };
         var label = ModeText.Label(12);
         label.HorizontalAlignment = HorizontalAlignment.Center;
-        label.Margin = new Thickness(0, 4, 0, 0);
+        label.Margin = new Thickness(0, 6, 0, 0);
         label.Text = name;
         var stack = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
         stack.Children.Add(image);
         stack.Children.Add(label);
-        var check = InterfaceIcon.Create("IconCheck", 13);
-        check.HorizontalAlignment = HorizontalAlignment.Right;
-        check.VerticalAlignment = VerticalAlignment.Top;
+        var tick = InterfaceIcon.Create("IconCheck", 10);
+        tick.StrokeThickness = 2.2;
+        tick.SetResourceReference(System.Windows.Shapes.Shape.StrokeProperty, "ControlTileText");
+        var check = new Border { Width = 20, Height = 20, CornerRadius = new CornerRadius(10), Child = tick, Margin = new Thickness(0, -1, -1, 0),
+            HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top };
+        check.SetResourceReference(BackgroundProperty, "ControlTileOn");
         var content = new Grid();
         content.Children.Add(stack);
         content.Children.Add(check);
-        var tile = new Button { Height = 72, Margin = new Thickness(4), Padding = new Thickness(8), Content = content };
+        var tile = new Button { Height = 84, Margin = new Thickness(4), Padding = new Thickness(8), Content = content };
         tile.SetResourceReference(StyleProperty, "IslandTile");
         tile.Click += (_, _) =>
         {
@@ -139,10 +142,11 @@ internal sealed class ModePanel : UserControl
         void Paint()
         {
             bool on = Chosen();
-            tile.SetResourceReference(BackgroundProperty, on ? "ControlTileOn" : "ControlTile");
-            if (on) tile.SetResourceReference(ForegroundProperty, "ControlTileText"); else tile.ClearValue(ForegroundProperty);
-            label.SetResourceReference(TextBlock.ForegroundProperty, on ? "ControlTileText" : "Text");
-            check.SetResourceReference(System.Windows.Shapes.Shape.StrokeProperty, "ControlTileText");
+            // The chosen app keeps its own colours; ring and check mark carry the state.
+            tile.SetResourceReference(BorderBrushProperty, on ? "ControlTileOn" : "IslandTileEdge");
+            tile.BorderThickness = new Thickness(on ? 2 : 1);
+            label.FontWeight = on ? FontWeights.SemiBold : FontWeights.Normal;
+            label.SetResourceReference(TextBlock.ForegroundProperty, on ? "Text" : "Muted");
             check.Visibility = on ? Visibility.Visible : Visibility.Hidden;
             AutomationProperties.SetName(tile, name);
             AutomationProperties.SetItemStatus(tile, on ? Ui.Text("aktiv") : "");

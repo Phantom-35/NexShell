@@ -69,8 +69,11 @@ public partial class NotchWindow
         _nextIsCalendar = next is not null;
         HomeNext.Visibility = LinkVisibility(home && (next is not null || task is not null));
         if (HomeNext.Visibility != Visibility.Visible) return;
-        HomeNextHeading.Text = Ui.Text(next is not null ? "Nächster Termin" : "Nächste Aufgabe");
-        HomeNextValue.Text = next is not null ? $"{next.Title} · {next.Start.ToLocalTime():g}" : task!.Title;
+        string when = next is not null ? next.Start.ToLocalTime() is var start && start.Date == DateTime.Today ? $"{start:t}" : $"{start:g}"
+            : task!.Due is { } due ? due.ToString("d", System.Globalization.CultureInfo.CurrentCulture) : "";
+        string kind = Ui.Text(next is not null ? "Nächster Termin" : "Nächste Aufgabe");
+        HomeNextHeading.Text = when.Length > 0 ? $"{kind}, {when}" : kind;
+        HomeNextValue.Text = next?.Title ?? task!.Title;
         AutomationProperties.SetName(HomeNextLink, $"{HomeNextHeading.Text} · {HomeNextValue.Text}");
     }
 
@@ -99,7 +102,7 @@ public partial class NotchWindow
         ModeTiles.Visibility = LinkVisibility(profiles.Length > 0);
         while (ModeTiles.Children.Count > profiles.Length) ModeTiles.Children.RemoveAt(ModeTiles.Children.Count - 1);
         while (ModeTiles.Children.Count < profiles.Length) ModeTiles.Children.Add(new ModeTile(StartMode, ShowMode));
-        for (int i = 0; i < profiles.Length; i++) ((ModeTile)ModeTiles.Children[i]).Paint(profiles[i], _modes!.Describe(profiles[i]));
+        for (int i = 0; i < profiles.Length; i++) ((ModeTile)ModeTiles.Children[i]).Paint(profiles[i], _modes!.Describe(profiles[i]), _modes.Current?.Profile.Id == profiles[i].Id);
     }
 
     private void StartMode(ModeProfile profile)
@@ -137,6 +140,6 @@ public partial class NotchWindow
         if (_runView is null || _activityWidgets is not { } widgets) return;
         var chosen = _modes?.Current?.Profile.TaskId is Guid id
             ? _activityProductivity?.Tasks.FirstOrDefault(item => item.Id == id && !item.Done)?.Title : null;
-        _runView.Paint(_activity, _modes?.Current, gaming, widgets, _view.Media, chosen);
+        _runView.Paint(_activity, _modes?.Current, gaming, widgets, _view.Media, _cover?.Image, chosen);
     }
 }

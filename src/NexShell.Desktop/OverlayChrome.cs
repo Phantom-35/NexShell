@@ -16,13 +16,16 @@ internal sealed class OverlayChrome : IDisposable
     private bool _blur;
     public double TransitionMs { get; set; }
 
+    /// <summary>Own material recipe of one surface. Without it the shared glass applies unchanged. Set before tracking.</summary>
+    public GlassBody? Body { get; init; }
+
     public void TrackBackdrop(Border surface, Window owner) =>
         _backdrop = new LiveBackdrop(surface, owner, active =>
         {
             _blur = active;
             if (_previous is { Density: { } density } current && owner is not OverlayWindow { IsClosing: true })
                 Apply(surface, current.Style, density);
-        });
+        }, Body);
 
     public void PrepareBackdrop() => _backdrop?.Prepare();
     public void PresentBackdrop() => _backdrop?.Present();
@@ -32,13 +35,14 @@ internal sealed class OverlayChrome : IDisposable
         if (_reflection is not { } reflection || surface.ActualWidth <= 0 || surface.ActualHeight <= 0)
             return;
         // The highlight leans toward the pointer and always lights two opposite edges.
-        Aim(reflection, Math.Clamp(pointer.X / surface.ActualWidth, 0, 1));
+        double x = Math.Clamp(pointer.X / surface.ActualWidth, 0, 1);
+        Aim(reflection, Body is null ? x : .35 + .3 * x);
     }
 
     public void ResetLight()
     {
         if (_reflection is { } reflection)
-            Aim(reflection, .22);
+            Aim(reflection, Body is null ? .22 : .46);
     }
 
     private static void Aim(LinearGradientBrush reflection, double x)
@@ -79,14 +83,15 @@ internal sealed class OverlayChrome : IDisposable
         if (renderGlass)
         {
             Color neutral = lightGlass ? Color.FromRgb(248, 250, 254) : Color.FromRgb(8, 11, 17);
+            if (Body is { } body) neutral = lightGlass ? body.Light : body.Dark;
             baseColor = style.Background is null ? neutral : Theme.Mix(neutral, baseColor, .18);
         }
         byte alpha = highContrast ? (byte)255 : glass is { } variant
             ? (byte)Math.Round((state.Blur
-                ? AdaptiveGlass.BackdropTint(variant, style.Opacity, lightGlass)
+                ? Body?.Tint(style.Opacity, lightGlass) ?? AdaptiveGlass.BackdropTint(variant, style.Opacity, lightGlass)
                 : AdaptiveGlass.Opacity(variant, style.Opacity, lightGlass)) * 255)
             : (byte)Math.Round(style.Opacity * 2.55);
-        surface.CornerRadius = new CornerRadius(style.Radius);
+        surface.CornerRadius = new CornerRadius(Body is null ? style.Radius : GlassBody.Fit(surface, style.Radius));
         surface.BorderThickness = new Thickness(highContrast ? Math.Max(1, style.BorderWidth) : style.BorderWidth);
         surface.BorderBrush = Theme.Brush(!highContrast && style.Border is { } border ? Theme.Parse(border) : defaultBorder);
         if (renderGlass && style.Border is null)
@@ -103,12 +108,13 @@ internal sealed class OverlayChrome : IDisposable
                     new(Color.FromArgb((byte)(strong * .7), 255, 255, 255), 1)
                 ]
             };
+            if (Body is not null) _reflection = Body.Edge(lightGlass);
             ResetLight();
             surface.BorderBrush = _reflection;
         }
         if (renderGlass)
         {
-            var brush = GlassBrush(baseColor, alpha);
+            var brush = Body?.Fill(baseColor, alpha, lightGlass) ?? GlassBrush(baseColor, alpha);
             if (TransitionMs > 0 && previousGlass?.GradientStops.Count == brush.GradientStops.Count && previousGlass.GradientStops[0].Color.A == alpha)
             {
                 for (int i = 0; i < brush.GradientStops.Count; i++)
@@ -147,7 +153,7 @@ internal sealed class OverlayChrome : IDisposable
         }
 
         Color foreground = Theme.Readable(baseColor);
-        double brightest = AdaptiveGlass.WorstBackdrop(lightGlass);
+        double brightest = Body?.Worst(lightGlass) ?? AdaptiveGlass.WorstBackdrop(lightGlass);
         byte shade = (byte)Math.Round(brightest * 255);
         Color worst = Theme.Mix(baseColor, state.Blur ? Color.FromRgb(shade, shade, shade) : foreground, 1 - alpha / 255d);
         Color raised = Theme.Mix(baseColor, foreground, .11);

@@ -7,10 +7,10 @@
     Topmost="True" FontFamily="{StaticResource InterfaceFont}" UseLayoutRounding="True">
     <local:OverlayWindow.Resources>
         <SolidColorBrush x:Key="RecordingDot" Color="#E5484D"/>
-        <LinearGradientBrush x:Key="CoverFade" StartPoint="0,0" EndPoint="0,1">
-            <GradientStop Color="#B3000000" Offset="0"/>
-            <GradientStop Color="#68000000" Offset=".44"/>
-            <GradientStop Color="#00000000" Offset=".9"/>
+        <LinearGradientBrush x:Key="CoverFade" StartPoint="0,0" EndPoint="1,1">
+            <GradientStop Color="#F2000000" Offset="0"/>
+            <GradientStop Color="#A6000000" Offset=".45"/>
+            <GradientStop Color="#1A000000" Offset="1"/>
         </LinearGradientBrush>
         <Style x:Key="MediaTimeline" TargetType="Slider" BasedOn="{StaticResource {x:Type Slider}}">
             <Setter Property="Height" Value="22"/>
@@ -18,24 +18,24 @@
                 <Setter.Value>
                     <ControlTemplate TargetType="Slider">
                         <Grid Background="Transparent">
-                            <Border Height="5" CornerRadius="2.5" Background="{DynamicResource Outline}" />
+                            <Border Height="8" CornerRadius="4" Background="{DynamicResource IslandTrack}" />
                             <Track x:Name="PART_Track">
                                 <Track.DecreaseRepeatButton>
                                     <RepeatButton Command="Slider.DecreaseLarge" Focusable="False">
                                         <RepeatButton.Template><ControlTemplate TargetType="RepeatButton">
-                                            <Grid Background="Transparent"><Border Height="5" CornerRadius="2.5" Background="{DynamicResource Text}"/></Grid>
+                                            <Grid Background="Transparent"><Border Height="8" CornerRadius="4" Margin="0,0,-8,0" Background="{DynamicResource IslandTone}"/></Grid>
                                         </ControlTemplate></RepeatButton.Template>
                                     </RepeatButton>
                                 </Track.DecreaseRepeatButton>
                                 <Track.Thumb>
-                                    <Thumb Width="5">
+                                    <Thumb Width="8">
                                         <Thumb.Template><ControlTemplate TargetType="Thumb">
                                             <Grid Background="Transparent">
-                                                <Border x:Name="Head" Height="5" CornerRadius="2" Background="{DynamicResource Text}"/>
+                                                <Ellipse x:Name="Head" Width="16" Height="16" Margin="-4,0" Opacity="0" Fill="{DynamicResource Text}"/>
                                             </Grid>
                                             <ControlTemplate.Triggers>
-                                                <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Head" Property="Height" Value="8"/></Trigger>
-                                                <Trigger Property="IsDragging" Value="True"><Setter TargetName="Head" Property="Height" Value="11"/></Trigger>
+                                                <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Head" Property="Opacity" Value="1"/></Trigger>
+                                                <Trigger Property="IsDragging" Value="True"><Setter TargetName="Head" Property="Opacity" Value="1"/></Trigger>
                                             </ControlTemplate.Triggers>
                                         </ControlTemplate></Thumb.Template>
                                     </Thumb>
@@ -71,8 +71,8 @@
                 <Setter.Value>
                     <ControlTemplate TargetType="ProgressBar">
                         <Grid>
-                            <Border x:Name="PART_Track" CornerRadius="2" Background="{TemplateBinding Background}" />
-                            <Border x:Name="PART_Indicator" CornerRadius="2" HorizontalAlignment="Left"
+                            <Border x:Name="PART_Track" CornerRadius="4" Background="{TemplateBinding Background}" />
+                            <Border x:Name="PART_Indicator" CornerRadius="4" HorizontalAlignment="Left"
                                     Background="{TemplateBinding Foreground}" />
                         </Grid>
                     </ControlTemplate>
@@ -116,38 +116,30 @@
                     CornerRadius="23" ClipToBounds="True" Background="{DynamicResource Overlay}"
                     BorderBrush="{DynamicResource Outline}" BorderThickness="1"
                     PreviewDragOver="FileDragOver" PreviewDragLeave="FileDragLeave" PreviewDrop="FilesDrop">
-                <Grid ClipToBounds="True">
+                <Grid x:Name="Body" ClipToBounds="True">
                     <Grid.RowDefinitions>
                         <RowDefinition x:Name="HeaderRow" Height="46" />
                         <RowDefinition Height="*" /><RowDefinition Height="Auto" />
                     </Grid.RowDefinitions>
-                    <Border x:Name="AlbumAtmosphere" Grid.RowSpan="3" IsHitTestVisible="False"
-                            Visibility="Collapsed" CornerRadius="21"/>
                     <Grid x:Name="AlbumImages" Grid.RowSpan="3" IsHitTestVisible="False" Visibility="Collapsed"
                           ClipToBounds="True" OpacityMask="{StaticResource CoverFade}">
-                        <Border x:Name="OldCoverImage" CornerRadius="21">
-                            <Border.Effect><BlurEffect Radius="10" RenderingBias="Performance"/></Border.Effect>
-                        </Border>
-                        <Border x:Name="NewCoverImage" CornerRadius="21">
-                            <Border.Effect><BlurEffect Radius="10" RenderingBias="Performance"/></Border.Effect>
-                        </Border>
-                        <Border CornerRadius="21" x:Name="AlbumVeil" />
+                        <Border x:Name="OldCoverImage" RenderOptions.BitmapScalingMode="HighQuality" />
+                        <Border x:Name="NewCoverImage" RenderOptions.BitmapScalingMode="HighQuality" />
                     </Grid>
-                    <Button x:Name="Toggle" Click="ToggleClicked" Padding="14,0,15,0" Background="Transparent"
+                    <Button x:Name="Toggle" Click="ToggleClicked" Padding="15,0" Background="Transparent"
                             BorderThickness="0" HorizontalContentAlignment="Stretch"
                             AutomationProperties.Name="{DynamicResource Ui.ExpandNotch}">
                         <Button.Template>
                             <ControlTemplate TargetType="Button">
                                 <Border x:Name="HeaderFocus" Background="{TemplateBinding Background}" CornerRadius="22"
                                         BorderThickness="1" BorderBrush="Transparent" Padding="{TemplateBinding Padding}">
-                                    <ContentPresenter x:Name="HeaderContent" VerticalAlignment="Center" HorizontalAlignment="Stretch" />
+                                    <local:IslandPress Pressed="{TemplateBinding IsPressed}" MotionMode="{DynamicResource InterfaceMotion}" Depth=".975">
+                                        <ContentPresenter x:Name="HeaderContent" VerticalAlignment="Center" HorizontalAlignment="Stretch" />
+                                    </local:IslandPress>
                                 </Border>
                                 <ControlTemplate.Triggers>
-                                    <Trigger Property="IsMouseOver" Value="True">
-                                        <Setter Property="Foreground" Value="{DynamicResource Accent}" />
-                                    </Trigger>
                                     <Trigger Property="IsPressed" Value="True">
-                                        <Setter TargetName="HeaderContent" Property="Opacity" Value=".72" />
+                                        <Setter TargetName="HeaderContent" Property="Opacity" Value=".8" />
                                     </Trigger>
                                     <MultiDataTrigger>
                                         <MultiDataTrigger.Conditions>
@@ -161,93 +153,114 @@
                         </Button.Template>
                         <Grid>
                             <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" />
-                                <ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
-                            <TextBlock x:Name="CompactTime" FontSize="26" FontWeight="SemiBold" Visibility="Collapsed"
-                                       VerticalAlignment="Center" Typography.NumeralAlignment="Tabular" />
-                            <Border x:Name="HeaderCover" Width="23" Height="23" CornerRadius="7" Background="Transparent">
-                                <Path x:Name="HeaderGlyph" Style="{StaticResource InterfaceGlyph}" Width="15" Height="15" />
+                            <Border x:Name="HeaderCover" Width="24" Height="24" CornerRadius="10" Background="Transparent">
+                                <Path x:Name="HeaderGlyph" Style="{StaticResource InterfaceGlyph}" Width="17" Height="17" StrokeThickness="1.8" />
                             </Border>
-                            <TextBlock x:Name="HeaderTitle" Grid.Column="1" Margin="9,0,8,0" FontSize="13" FontWeight="SemiBold"
+                            <TextBlock x:Name="CompactTime" Grid.Column="1" FontSize="26" FontWeight="SemiBold" Visibility="Collapsed"
+                                       TextWrapping="NoWrap" VerticalAlignment="Center" Typography.NumeralAlignment="Tabular" />
+                            <TextBlock x:Name="HeaderTitle" Grid.Column="2" Margin="9,0,8,0" FontSize="14" FontWeight="SemiBold"
                                        TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
-                            <StackPanel x:Name="GamingValues" Grid.Column="1" Orientation="Horizontal" Visibility="Collapsed"
+                            <StackPanel x:Name="GamingValues" Grid.Column="2" Orientation="Horizontal" Visibility="Collapsed"
                                         VerticalAlignment="Center" Margin="8,0,0,0" />
-                            <TextBlock x:Name="HeaderValue" Grid.Column="2" FontSize="12" TextWrapping="NoWrap" VerticalAlignment="Center"
-                                       Foreground="{DynamicResource Accent}" Typography.NumeralAlignment="Tabular" />
-                            <TextBlock x:Name="ShelfBadge" Grid.Column="3" Margin="8,0,0,0" FontSize="11" FontWeight="SemiBold"
+                            <Border x:Name="NoticeLevel" Grid.Column="2" Visibility="Collapsed" Width="92" Height="6" CornerRadius="3"
+                                    HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,12,0" IsHitTestVisible="False"
+                                    Background="{DynamicResource IslandTrack}">
+                                <Border x:Name="NoticeMeter" HorizontalAlignment="Left" CornerRadius="3" Background="{DynamicResource Text}" />
+                            </Border>
+                            <TextBlock x:Name="HeaderValue" Grid.Column="3" FontSize="13" FontWeight="Medium" TextWrapping="NoWrap" VerticalAlignment="Center"
+                                       Foreground="{DynamicResource Muted}" Typography.NumeralAlignment="Tabular" />
+                            <TextBlock x:Name="ShelfBadge" Grid.Column="4" Margin="8,0,0,0" FontSize="12" FontWeight="SemiBold"
                                        Foreground="{DynamicResource Accent}" VerticalAlignment="Center" Visibility="Collapsed" />
-                            <TextBlock x:Name="FocusBadge" Grid.Column="4" Margin="8,0,0,0" FontSize="11" FontWeight="SemiBold"
-                                       Foreground="{DynamicResource Accent}" VerticalAlignment="Center" Visibility="Collapsed"
-                                       Typography.NumeralAlignment="Tabular" />
-                            <TextBlock x:Name="PhoneBadge" Grid.Column="5" Margin="7,0,0,0" FontSize="11" FontWeight="SemiBold"
+                            <TextBlock x:Name="PhoneBadge" Grid.Column="5" Margin="8,0,0,0" FontSize="12" FontWeight="SemiBold"
                                        Foreground="{DynamicResource Accent}" VerticalAlignment="Center" Visibility="Collapsed" />
-                            <TextBlock x:Name="PrivacyBadge" Grid.Column="6" Margin="7,0,0,0" FontSize="11" VerticalAlignment="Center" Visibility="Collapsed" />
-                            <TextBlock x:Name="CompactDate" Grid.Column="7" FontSize="13" FontWeight="Medium" VerticalAlignment="Center"
-                                       Foreground="{DynamicResource Muted}" Margin="12,0,2,0" Visibility="Collapsed" />
-                            <Path Grid.Column="7" x:Name="Chevron" Margin="11,0,0,0" Width="10" Height="7" Stretch="Fill"
-                                  Data="{StaticResource IconChevron}" Stroke="{DynamicResource Muted}" StrokeThickness="1.4"
+                            <TextBlock x:Name="PrivacyBadge" Grid.Column="6" Margin="8,0,0,0" FontSize="12" VerticalAlignment="Center" Visibility="Collapsed" />
+                            <StackPanel x:Name="FocusSlot" Grid.Column="7" Orientation="Horizontal" Margin="10,0,0,0" VerticalAlignment="Center">
+                                <TextBlock x:Name="FocusBadge" FontSize="14" FontWeight="SemiBold" VerticalAlignment="Center" Visibility="Collapsed"
+                                           Typography.NumeralAlignment="Tabular" />
+                                <local:IslandRing x:Name="FocusRing" Width="20" Height="20" Margin="8,0,0,0" Visibility="Collapsed" IsHitTestVisible="False"
+                                                  Brush="{DynamicResource Accent}" Track="{DynamicResource IslandTrack}" />
+                            </StackPanel>
+                            <Path x:Name="CompactMode" Grid.Column="8" Style="{StaticResource InterfaceGlyph}" Width="17" Height="17" StrokeThickness="1.8"
+                                  Stroke="{DynamicResource Accent}" Margin="10,0,0,0" Visibility="Collapsed" />
+                            <TextBlock x:Name="CompactDate" Grid.Column="9" FontSize="14" FontWeight="Medium" VerticalAlignment="Center"
+                                       Foreground="{DynamicResource Muted}" Margin="12,0,1,0" Visibility="Collapsed" />
+                            <local:IslandBars x:Name="PlayingBars" Grid.Column="10" Width="19" Height="17" Margin="12,0,2,0" Visibility="Collapsed"
+                                              VerticalAlignment="Center" Brush="{DynamicResource IslandTone}" />
+                            <Path Grid.Column="11" x:Name="Chevron" Margin="12,0,2,0" Width="11" Height="7" Stretch="Fill"
+                                  Data="{StaticResource IconChevron}" StrokeThickness="1.8" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
                                   RenderTransformOrigin="0.5,0.5" StrokeLineJoin="Round">
                                 <Path.RenderTransform><RotateTransform /></Path.RenderTransform>
+                                <Path.Style>
+                                    <Style TargetType="Path">
+                                        <Setter Property="Stroke" Value="{DynamicResource Muted}" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding IsMouseOver, ElementName=Toggle}" Value="True">
+                                                <Setter Property="Stroke" Value="{DynamicResource Text}" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Path.Style>
                             </Path>
                         </Grid>
                     </Button>
-                    <Border x:Name="NoticeMeter" Visibility="Collapsed" Grid.Row="0" Height="2" VerticalAlignment="Bottom"
-                            Margin="12,0,0,1" HorizontalAlignment="Left" CornerRadius="1" IsHitTestVisible="False"
-                            Background="{DynamicResource Accent}" />
-                    <Border Grid.Row="2" x:Name="NavigationStrip" Visibility="Collapsed" Height="48" Margin="16,0,16,6">
+                    <Border Grid.Row="2" x:Name="NavigationStrip" Visibility="Collapsed" Height="48" Margin="8,0,8,6">
                         <Grid>
-                        <UniformGrid x:Name="QuickLinks" Rows="1" VerticalAlignment="Center">
+                        <DockPanel x:Name="QuickLinks" VerticalAlignment="Center" LastChildFill="False">
+                            <Button x:Name="MoreLink" DockPanel.Dock="Right" Style="{StaticResource IslandQuickAction}" Click="MoreClicked" />
                             <Button x:Name="QuickMic" Style="{StaticResource IslandQuickAction}" Click="QuickMicClicked" />
                             <Button x:Name="QuickGaming" Style="{StaticResource IslandQuickAction}" Click="QuickGamingClicked" />
                             <Button x:Name="QuickFocus" Style="{StaticResource IslandQuickAction}" Click="QuickFocusClicked" />
                             <Button x:Name="QuickNote" Style="{StaticResource IslandQuickAction}" Click="QuickNoteClicked" />
                             <Button x:Name="QuickClipboard" Style="{StaticResource IslandQuickAction}" Click="ProductivityClicked" Tag="Clipboard" />
-                            <Button x:Name="MoreLink" Style="{StaticResource IslandQuickAction}" Click="MoreClicked" />
-                        </UniformGrid>
-                        <DockPanel x:Name="DetailLinks" VerticalAlignment="Center" Visibility="Collapsed" LastChildFill="False">
-                            <Button x:Name="BackLink" Style="{StaticResource TextAction}" Height="36" Padding="8,0" Click="BackClicked" />
-                            <Button x:Name="DetailMoreLink" DockPanel.Dock="Right" Style="{StaticResource TextAction}" Height="36" Padding="8,0" Click="MoreClicked" />
                         </DockPanel>
-                        <StackPanel x:Name="ModuleDirectory" Visibility="Collapsed">
-                            <UniformGrid x:Name="ModuleLinks" Columns="4" Margin="-4,4,-4,0">
-                                <Button x:Name="NotesLink" Style="{StaticResource IslandTile}" Height="72" Margin="4" Padding="0" Content="IconNote" Click="ProductivityClicked"
+                        <DockPanel x:Name="DetailLinks" VerticalAlignment="Center" Visibility="Collapsed" LastChildFill="False">
+                            <Button x:Name="BackLink" Style="{StaticResource IslandQuickAction}" Click="BackClicked" />
+                            <Button x:Name="DetailMoreLink" DockPanel.Dock="Right" Style="{StaticResource IslandQuickAction}" Click="MoreClicked" />
+                        </DockPanel>
+                        <StackPanel x:Name="ModuleDirectory" Visibility="Collapsed" Margin="4,0">
+                            <UniformGrid x:Name="ModuleLinks" Columns="4" Margin="0,4,0,0">
+                                <Button x:Name="NotesLink" Style="{StaticResource IslandModule}" Content="IconNote" Click="ProductivityClicked"
                                         AutomationProperties.Name="{DynamicResource Ui.Notes}" Tag="Notes" />
-                                <Button x:Name="TasksLink" Style="{StaticResource IslandTile}" Height="72" Margin="4" Padding="0" Content="IconTasks" Click="ProductivityClicked"
+                                <Button x:Name="TasksLink" Style="{StaticResource IslandModule}" Content="IconTasks" Click="ProductivityClicked"
                                         AutomationProperties.Name="{DynamicResource Ui.Tasks}" Tag="Tasks" />
-                                <Button x:Name="ClipboardLink" Style="{StaticResource IslandTile}" Height="72" Margin="4" Padding="0" Content="IconClipboard" Click="ProductivityClicked"
+                                <Button x:Name="ClipboardLink" Style="{StaticResource IslandModule}" Content="IconClipboard" Click="ProductivityClicked"
                                         AutomationProperties.Name="{DynamicResource Ui.Clipboard}" Tag="Clipboard" />
-                                <Button x:Name="ShelfLink" Style="{StaticResource IslandTile}" Height="72" Margin="4" Padding="0" Content="IconFolder" Click="ProductivityClicked"
+                                <Button x:Name="ShelfLink" Style="{StaticResource IslandModule}" Content="IconFolder" Click="ProductivityClicked"
                                         AutomationProperties.Name="{DynamicResource Ui.FileShelf}" Tag="Shelf" />
-                                <Button x:Name="CalendarLink" Style="{StaticResource IslandTile}" Height="72" Margin="4" Padding="0" Content="IconCalendar" Click="WidgetsClicked"
+                                <Button x:Name="CalendarLink" Style="{StaticResource IslandModule}" Content="IconCalendar" Click="WidgetsClicked"
                                         AutomationProperties.Name="Calendar" Tag="Calendar" />
-                                <Button x:Name="WeatherLink" Style="{StaticResource IslandTile}" Height="72" Margin="4" Padding="0" Content="IconAppearance" Click="WidgetsClicked"
+                                <Button x:Name="WeatherLink" Style="{StaticResource IslandModule}" Content="IconAppearance" Click="WidgetsClicked"
                                         AutomationProperties.Name="Weather" Tag="Weather" />
-                                <Button x:Name="WorldClockLink" Style="{StaticResource IslandTile}" Height="72" Margin="4" Padding="0" Content="IconWorld" Click="WidgetsClicked"
+                                <Button x:Name="WorldClockLink" Style="{StaticResource IslandModule}" Content="IconWorld" Click="WidgetsClicked"
                                         AutomationProperties.Name="World Clock" Tag="WorldClock" />
-                                <Button x:Name="FocusLink" Style="{StaticResource IslandTile}" Height="72" Margin="4" Padding="0" Content="IconFocus" Click="WidgetsClicked"
+                                <Button x:Name="FocusLink" Style="{StaticResource IslandModule}" Content="IconFocus" Click="WidgetsClicked"
                                         AutomationProperties.Name="Focus Timer" Tag="Focus" />
-                                <Button x:Name="WidgetsLink" Style="{StaticResource IslandTile}" Height="72" Margin="4" Padding="0" Content="IconOverview" Click="WidgetsClicked"
+                                <Button x:Name="WidgetsLink" Style="{StaticResource IslandModule}" Content="IconOverview" Click="WidgetsClicked"
                                         AutomationProperties.Name="Widgets" Tag="Overview" />
-                                <Button x:Name="GamingLink" Style="{StaticResource IslandTile}" Height="72" Margin="4" Padding="0" Content="IconPulse" Click="GamingClicked"
+                                <Button x:Name="GamingLink" Style="{StaticResource IslandModule}" Content="IconPulse" Click="GamingClicked"
                                         AutomationProperties.Name="Performance" />
-                                <Button x:Name="PhoneLink" Style="{StaticResource IslandTile}" Height="72" Margin="4" Padding="0" Content="IconPhone" Click="PhoneClicked"
+                                <Button x:Name="PhoneLink" Style="{StaticResource IslandModule}" Content="IconPhone" Click="PhoneClicked"
                                         AutomationProperties.Name="Phone Connect" />
-                                <Button x:Name="PrivacyLink" Style="{StaticResource IslandTile}" Height="72" Margin="4" Padding="0" Content="IconShield" Click="PrivacyClicked"
+                                <Button x:Name="PrivacyLink" Style="{StaticResource IslandModule}" Content="IconShield" Click="PrivacyClicked"
                                         AutomationProperties.Name="Privacy" />
-                                <Button x:Name="IslandSettingsLink" Style="{StaticResource IslandTile}" Height="72" Margin="4" Padding="0" Content="IconSettings" Click="SettingsClicked"
+                                <Button x:Name="IslandSettingsLink" Style="{StaticResource IslandModule}" Content="IconSettings" Click="SettingsClicked"
                                         AutomationProperties.Name="{DynamicResource Ui.Settings}" />
                             </UniformGrid>
                             <WrapPanel x:Name="ProfileLinks" Margin="0,6,0,0" />
                             <DockPanel Height="48" LastChildFill="False">
-                                <Button x:Name="HomeLink" Style="{StaticResource TextAction}" Height="36" Padding="8,0" Click="HomeClicked" />
-                                <Button x:Name="MenuClose" DockPanel.Dock="Right" Style="{StaticResource TextAction}" Height="36" Padding="8,0" Click="MoreClicked" />
+                                <Button x:Name="HomeLink" Style="{StaticResource IslandQuickAction}" Click="HomeClicked" />
+                                <Button x:Name="MenuClose" DockPanel.Dock="Right" Style="{StaticResource IslandQuickAction}" Click="MoreClicked" />
                             </DockPanel>
                         </StackPanel>
                         </Grid>
                     </Border>
-                    <StackPanel Grid.Row="1" x:Name="Details" Width="406" HorizontalAlignment="Center" VerticalAlignment="Top"
-                                Visibility="Collapsed" Opacity="0">
+                    <local:IslandStage Grid.Row="1">
+                    <StackPanel x:Name="Details" Width="406" Visibility="Collapsed" Opacity="0">
                         <DockPanel x:Name="FocusMoment" Height="48" Visibility="Collapsed">
                             <Button x:Name="FocusDetails" DockPanel.Dock="Right" Style="{StaticResource DockIconButton}" Width="36"
                                     Click="WidgetsClicked" Tag="Focus" AutomationProperties.Name="{DynamicResource Ui.WidgetText4}">
@@ -256,75 +269,78 @@
                             <TextBlock x:Name="FocusMomentLabel" FontSize="20" FontWeight="SemiBold" VerticalAlignment="Center"
                                        Typography.NumeralAlignment="Tabular"/>
                         </DockPanel>
-                        <Border x:Name="DropZone" Visibility="Collapsed" Height="69" Margin="0,8,0,0" CornerRadius="11"
+                        <Border x:Name="DropZone" Visibility="Collapsed" Height="69" Margin="0,8,0,0" CornerRadius="18"
                                 Background="{DynamicResource AccentFill}" BorderBrush="{DynamicResource Accent}" BorderThickness="1">
                             <TextBlock Text="{DynamicResource Ui.DropFilesHere}" Foreground="{DynamicResource Accent}"
                                        FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center" />
                         </Border>
                         <StackPanel x:Name="SourcesPanel" Visibility="Collapsed" />
                         <StackPanel x:Name="NotchContent">
-                        <Grid x:Name="ClockPanel" Height="72">
-                            <TextBlock x:Name="ExpandedTime" FontSize="60" FontWeight="SemiBold" VerticalAlignment="Center" Margin="-3,-10,0,0"
-                                       Typography.NumeralAlignment="Tabular" />
-                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
-                                <Button x:Name="HomeWeather" Style="{StaticResource TextAction}" Click="WidgetsClicked" Tag="Weather" FontSize="17" />
-                                <Button x:Name="HomeMedia" Style="{StaticResource DockIconButton}" Width="36" Height="36"
+                        <Grid x:Name="ClockPanel" Height="86">
+                            <TextBlock x:Name="ExpandedTime" FontSize="76" FontWeight="SemiBold" VerticalAlignment="Center" HorizontalAlignment="Left"
+                                       Margin="-4,-12,0,0" TextWrapping="NoWrap" Typography.NumeralAlignment="Tabular" />
+                            <StackPanel x:Name="HomeAside" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                                <Button x:Name="HomeWeather" Style="{StaticResource TextAction}" Click="WidgetsClicked" Tag="Weather" FontSize="22" FontWeight="Medium" />
+                                <Button x:Name="HomeMedia" Style="{StaticResource DockIconButton}" Width="40" Height="40"
                                         Click="ActivityMediaClicked" AutomationProperties.Name="{DynamicResource Ui.Media}">
-                                    <Path Style="{StaticResource InterfaceGlyph}" Data="{StaticResource IconMusic}" />
+                                    <Path Style="{StaticResource InterfaceGlyph}" Data="{StaticResource IconMusic}" Width="20" Height="20" />
                                 </Button>
                             </StackPanel>
                         </Grid>
-                        <UniformGrid x:Name="ModeTiles" Columns="2" Margin="-4,4,-4,0" Visibility="Collapsed" />
-                        <Border x:Name="HomeNext" Margin="0,8,0,0" Style="{StaticResource GlassGroup}">
-                            <Button x:Name="HomeNextLink" Style="{StaticResource TextAction}" Padding="10,6" Click="HomeNextClicked" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
-                                <StackPanel>
-                                    <TextBlock x:Name="HomeNextHeading" Style="{StaticResource SecondaryText}" FontSize="12" />
-                                    <TextBlock x:Name="HomeNextValue" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" FontWeight="SemiBold" />
-                                </StackPanel>
+                        <Border x:Name="HomeNext" Margin="-8,0,-8,4">
+                            <Button x:Name="HomeNextLink" Style="{StaticResource TextAction}" Padding="8,6" Click="HomeNextClicked" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
+                                <DockPanel>
+                                    <Border Width="4" CornerRadius="2" Background="{DynamicResource Accent}" Margin="0,2,12,2" />
+                                    <StackPanel>
+                                        <TextBlock x:Name="HomeNextValue" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" FontSize="15" FontWeight="SemiBold" />
+                                        <TextBlock x:Name="HomeNextHeading" Style="{StaticResource SecondaryText}" FontSize="12" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
+                                    </StackPanel>
+                                </DockPanel>
                             </Button>
                         </Border>
+                        <UniformGrid x:Name="ModeTiles" Columns="2" Margin="-4,4,-4,0" Visibility="Collapsed" />
                         <ContentControl x:Name="ModeActivityHost" Visibility="Collapsed" />
                         <StackPanel x:Name="MediaPanel" Visibility="Collapsed">
-                            <Grid Height="88">
-                                <Grid.ColumnDefinitions><ColumnDefinition Width="74" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
-                                <Border x:Name="LargeCover" Width="64" Height="64" HorizontalAlignment="Left" CornerRadius="{StaticResource PanelRadius}"
-                                        Background="{DynamicResource AccentFill}">
-                                    <Path x:Name="LargeGlyph" Style="{StaticResource InterfaceGlyph}" Data="{StaticResource IconMusic}" Width="24" Height="24" />
+                            <Grid Height="120" Margin="0,4,0,0">
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="138" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                                <Border x:Name="LargeCover" Width="120" Height="120" HorizontalAlignment="Left" CornerRadius="18"
+                                        Background="{DynamicResource IslandTileFill}">
+                                    <Grid>
+                                        <Path x:Name="LargeGlyph" Style="{StaticResource InterfaceGlyph}" Data="{StaticResource IconMusic}" Width="40" Height="40"
+                                              Stroke="{DynamicResource Muted}" />
+                                        <Border CornerRadius="18" BorderThickness="1" BorderBrush="{DynamicResource IslandTileEdge}" IsHitTestVisible="False" />
+                                    </Grid>
                                 </Border>
-                                <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                                    <TextBlock x:Name="MediaTitle" FontSize="22" FontWeight="SemiBold"
-                                               TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
-                                    <TextBlock x:Name="MediaArtist" Style="{StaticResource SecondaryText}" FontSize="12"
-                                               TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
-                                    <TextBlock x:Name="MediaSource" Foreground="{DynamicResource Accent}" FontSize="11" Margin="0,3,0,0"
+                                <StackPanel x:Name="MediaText" Grid.Column="1" VerticalAlignment="Center">
+                                    <TextBlock x:Name="MediaTitle" FontSize="24" FontWeight="SemiBold" LineHeight="28" MaxHeight="56"
+                                               LineStackingStrategy="BlockLineHeight" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" />
+                                    <TextBlock x:Name="MediaArtist" Style="{StaticResource SecondaryText}" FontSize="15" Margin="0,4,0,0"
                                                TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
                                 </StackPanel>
                             </Grid>
-                            <Grid Height="36">
+                            <Grid x:Name="MediaTime" Height="42" Margin="0,14,0,0">
                                 <Grid.RowDefinitions><RowDefinition Height="22"/><RowDefinition Height="*"/></Grid.RowDefinitions>
-                                <Grid Margin="2,0">
-                                    <Slider x:Name="Timeline" Minimum="0" Maximum="1" SmallChange="5" LargeChange="15" IsSnapToTickEnabled="False"
-                                            Style="{StaticResource MediaTimeline}" AutomationProperties.Name="{DynamicResource Ui.PlaybackPosition}" VerticalAlignment="Center" ValueChanged="SeekChanged" />
-                                    <ProgressBar x:Name="Progress" Height="5" Visibility="Collapsed" Minimum="0" Maximum="1"
-                                                 Style="{StaticResource IslandWidgetProgress}" Foreground="{DynamicResource Text}" Background="{DynamicResource Outline}"
-                                                 BorderThickness="0" VerticalAlignment="Center" />
-                                </Grid>
-                                <TextBlock Grid.Row="1" x:Name="Elapsed" FontSize="11" HorizontalAlignment="Left" Typography.NumeralAlignment="Tabular" />
-                                <TextBlock Grid.Row="1" x:Name="Duration" FontSize="11" HorizontalAlignment="Right" Typography.NumeralAlignment="Tabular" />
+                                <Slider x:Name="Timeline" Minimum="0" Maximum="1" SmallChange="5" LargeChange="15" IsSnapToTickEnabled="False"
+                                        Style="{StaticResource MediaTimeline}" AutomationProperties.Name="{DynamicResource Ui.PlaybackPosition}" VerticalAlignment="Center" ValueChanged="SeekChanged" />
+                                <ProgressBar x:Name="Progress" Height="8" Visibility="Collapsed" Minimum="0" Maximum="1"
+                                             Style="{StaticResource IslandWidgetProgress}" Foreground="{DynamicResource IslandTone}" Background="{DynamicResource IslandTrack}"
+                                             BorderThickness="0" VerticalAlignment="Center" />
+                                <TextBlock Grid.Row="1" x:Name="Elapsed" FontSize="12" FontWeight="Medium" Foreground="{DynamicResource Muted}" HorizontalAlignment="Left" Typography.NumeralAlignment="Tabular" />
+                                <TextBlock Grid.Row="1" x:Name="Duration" FontSize="12" FontWeight="Medium" Foreground="{DynamicResource Muted}" HorizontalAlignment="Right" Typography.NumeralAlignment="Tabular" />
                             </Grid>
-                            <Grid Height="44">
+                            <Grid x:Name="MediaKeys" Height="60" Margin="0,0,0,4">
                                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
-                                    <Button x:Name="Previous" Style="{StaticResource DockIconButton}" Width="43" Margin="0,0,8,0"
+                                    <Button x:Name="Previous" Style="{StaticResource DockIconButton}" Width="48" Height="48" Margin="0,0,14,0"
                                             Click="PreviousClicked" AutomationProperties.Name="{DynamicResource Ui.PreviousTrack}" ToolTip="{DynamicResource Ui.PreviousTrack}">
-                                        <Path Data="{StaticResource IconPrevious}" Width="19" Height="19" Stretch="Uniform" Fill="{Binding Foreground, ElementName=Previous}" />
+                                        <Path Data="{StaticResource IconPrevious}" Width="22" Height="22" Stretch="Uniform" Fill="{Binding Foreground, ElementName=Previous}" />
                                     </Button>
-                                    <Button x:Name="PlayPause" Width="55" Style="{StaticResource DockIconButton}"
+                                    <Button x:Name="PlayPause" Style="{StaticResource IslandPlay}"
                                             Click="PlayClicked" AutomationProperties.Name="{DynamicResource Ui.StartPlayback}">
-                                        <Path x:Name="PlaybackGlyph" Data="{StaticResource IconPlay}" Width="25" Height="25" Stretch="Uniform" Fill="{Binding Foreground, ElementName=PlayPause}" />
+                                        <Path x:Name="PlaybackGlyph" Data="{StaticResource IconPlay}" Width="22" Height="22" Stretch="Uniform" Fill="{DynamicResource IslandInk}" />
                                     </Button>
-                                    <Button x:Name="Next" Style="{StaticResource DockIconButton}" Width="43" Margin="8,0,0,0"
+                                    <Button x:Name="Next" Style="{StaticResource DockIconButton}" Width="48" Height="48" Margin="14,0,0,0"
                                             Click="NextClicked" AutomationProperties.Name="{DynamicResource Ui.NextTrack}" ToolTip="{DynamicResource Ui.NextTrack}">
-                                        <Path Data="{StaticResource IconNext}" Width="19" Height="19" Stretch="Uniform" Fill="{Binding Foreground, ElementName=Next}" />
+                                        <Path Data="{StaticResource IconNext}" Width="22" Height="22" Stretch="Uniform" Fill="{Binding Foreground, ElementName=Next}" />
                                     </Button>
                                 </StackPanel>
                                 <Button x:Name="SourcePicker" Style="{StaticResource TextAction}" Content="{DynamicResource Ui.Sources}" HorizontalAlignment="Left" VerticalAlignment="Center" Click="SourceClicked"
@@ -364,6 +380,7 @@
                         </Border>
                         </StackPanel>
                     </StackPanel>
+                    </local:IslandStage>
                     <ContentControl Grid.Row="1" x:Name="ModuleHost" Visibility="Collapsed" VerticalContentAlignment="Stretch" HorizontalContentAlignment="Stretch" />
                 </Grid>
             </Border>

@@ -386,31 +386,29 @@
         <Setter Property="Background" Value="{DynamicResource AccentFill}" />
         <Setter Property="Foreground" Value="{DynamicResource Accent}" />
     </Style>
+    <!-- Quiet actions along the lower edge of the Island: a pill that appears under the pointer. -->
     <Style x:Key="IslandQuickAction" TargetType="Button" BasedOn="{StaticResource DockIconButton}">
-        <Setter Property="Height" Value="38"/>
+        <Setter Property="Height" Value="36"/>
+        <Setter Property="MinWidth" Value="36"/>
         <Setter Property="MinHeight" Value="0"/>
-        <Setter Property="Margin" Value="2,0"/>
-    </Style>
-    <Style x:Key="IslandTile" TargetType="Button" BasedOn="{StaticResource DockIconButton}">
-        <Setter Property="Background" Value="{DynamicResource ControlTile}" />
-        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
-        <Setter Property="VerticalContentAlignment" Value="Stretch" />
-        <Setter Property="Padding" Value="12" />
-        <Setter Property="MinHeight" Value="0" />
+        <Setter Property="Padding" Value="9,0"/>
+        <Setter Property="Foreground" Value="{DynamicResource Muted}"/>
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="Button">
-                    <Grid x:Name="Hit">
-                        <Border Background="{TemplateBinding Background}" CornerRadius="{StaticResource GroupRadius}" />
-                        <Border x:Name="Shade" Background="{DynamicResource ListHover}" CornerRadius="{StaticResource GroupRadius}" Opacity="0" />
-                        <ContentPresenter x:Name="Label" Margin="{TemplateBinding Padding}"
-                                          HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
-                                          VerticalAlignment="{TemplateBinding VerticalContentAlignment}" />
-                        <Border x:Name="Focus" BorderBrush="Transparent" BorderThickness="1" CornerRadius="{StaticResource GroupRadius}" />
+                    <Grid x:Name="Hit" Background="Transparent">
+                        <Border x:Name="Shade" Background="{DynamicResource ListHover}" CornerRadius="18" Opacity="0" />
+                        <local:IslandPress Pressed="{TemplateBinding IsPressed}" MotionMode="{DynamicResource InterfaceMotion}" Depth=".93">
+                            <ContentPresenter Margin="{TemplateBinding Padding}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </local:IslandPress>
+                        <Border x:Name="Focus" BorderBrush="Transparent" BorderThickness="1" CornerRadius="18" />
                     </Grid>
                     <ControlTemplate.Triggers>
-                        <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Shade" Property="Opacity" Value="1" /></Trigger>
-                        <Trigger Property="IsPressed" Value="True"><Setter TargetName="Label" Property="Opacity" Value=".72" /></Trigger>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Shade" Property="Opacity" Value="1" />
+                            <Setter Property="Foreground" Value="{DynamicResource Text}" />
+                        </Trigger>
+                        <Trigger Property="IsPressed" Value="True"><Setter TargetName="Shade" Property="Background" Value="{DynamicResource ListSelected}" /></Trigger>
                         <Trigger Property="IsEnabled" Value="False"><Setter TargetName="Hit" Property="Opacity" Value=".48" /></Trigger>
                         <MultiDataTrigger>
                             <MultiDataTrigger.Conditions>
@@ -424,14 +422,124 @@
             </Setter.Value>
         </Setter>
     </Style>
-    <Style x:Key="IslandPrimary" TargetType="Button" BasedOn="{StaticResource IslandTile}">
+    <CornerRadius x:Key="IslandRadius">18</CornerRadius>
+    <Style x:Key="IslandTile" TargetType="Button" BasedOn="{StaticResource DockIconButton}">
+        <Setter Property="Background" Value="{DynamicResource IslandTileFill}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource IslandTileEdge}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+        <Setter Property="VerticalContentAlignment" Value="Stretch" />
+        <Setter Property="Padding" Value="12" />
+        <Setter Property="MinHeight" Value="0" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Grid x:Name="Hit" Background="Transparent">
+                        <local:IslandPress Pressed="{TemplateBinding IsPressed}" MotionMode="{DynamicResource InterfaceMotion}">
+                            <Grid>
+                                <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                                        BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="{StaticResource IslandRadius}" />
+                                <Border x:Name="Shade" Background="{DynamicResource ListHover}" CornerRadius="{StaticResource IslandRadius}" Opacity="0" />
+                                <ContentPresenter x:Name="Label" Margin="{TemplateBinding Padding}"
+                                                  HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                                  VerticalAlignment="{TemplateBinding VerticalContentAlignment}" />
+                                <Border x:Name="Focus" BorderBrush="Transparent" BorderThickness="2" CornerRadius="{StaticResource IslandRadius}" />
+                            </Grid>
+                        </local:IslandPress>
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Shade" Property="Opacity" Value="1" /></Trigger>
+                        <Trigger Property="IsPressed" Value="True"><Setter TargetName="Label" Property="Opacity" Value=".8" /></Trigger>
+                        <Trigger Property="IsEnabled" Value="False"><Setter TargetName="Hit" Property="Opacity" Value=".48" /></Trigger>
+                        <MultiDataTrigger>
+                            <MultiDataTrigger.Conditions>
+                                <Condition Binding="{Binding IsKeyboardFocused, RelativeSource={RelativeSource Self}}" Value="True"/>
+                                <Condition Binding="{Binding Keyboard, Source={x:Static local:FocusCue.Current}}" Value="True"/>
+                            </MultiDataTrigger.Conditions>
+                            <Setter TargetName="Focus" Property="BorderBrush" Value="{DynamicResource Accent}" />
+                        </MultiDataTrigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+    <!-- A module is an icon with a name, like an app. Only the icon sits on a surface. -->
+    <Style x:Key="IslandModule" TargetType="Button" BasedOn="{StaticResource IslandTile}">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderBrush" Value="Transparent" />
+        <Setter Property="Height" Value="88" />
+        <Setter Property="Padding" Value="0" />
+        <Setter Property="Margin" Value="2" />
+    </Style>
+    <!-- Solid pill or disc in the text colour: the one thing to press. -->
+    <Style x:Key="IslandPill" TargetType="Button" BasedOn="{StaticResource DockIconButton}">
+        <Setter Property="Background" Value="{DynamicResource Text}" />
+        <Setter Property="Foreground" Value="{DynamicResource IslandInk}" />
+        <Setter Property="FontSize" Value="14" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="MinHeight" Value="0" />
+        <Setter Property="Height" Value="40" />
+        <Setter Property="Padding" Value="20,0" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Grid x:Name="Hit" Background="Transparent">
+                        <local:IslandPress Pressed="{TemplateBinding IsPressed}" MotionMode="{DynamicResource InterfaceMotion}" Depth=".94">
+                            <Grid>
+                                <Border x:Name="Fill" Background="{TemplateBinding Background}" CornerRadius="20" />
+                                <ContentPresenter Margin="{TemplateBinding Padding}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                            </Grid>
+                        </local:IslandPress>
+                        <Border x:Name="Focus" Margin="-3" BorderBrush="Transparent" BorderThickness="2" CornerRadius="23" />
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Fill" Property="Opacity" Value=".88" /></Trigger>
+                        <Trigger Property="IsEnabled" Value="False"><Setter TargetName="Hit" Property="Opacity" Value=".48" /></Trigger>
+                        <MultiDataTrigger>
+                            <MultiDataTrigger.Conditions>
+                                <Condition Binding="{Binding IsKeyboardFocused, RelativeSource={RelativeSource Self}}" Value="True"/>
+                                <Condition Binding="{Binding Keyboard, Source={x:Static local:FocusCue.Current}}" Value="True"/>
+                            </MultiDataTrigger.Conditions>
+                            <Setter TargetName="Focus" Property="BorderBrush" Value="{DynamicResource Accent}" />
+                        </MultiDataTrigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+    <Style x:Key="IslandPlay" TargetType="Button" BasedOn="{StaticResource DockIconButton}">
+        <Setter Property="Width" Value="58" />
+        <Setter Property="Height" Value="58" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Grid x:Name="Hit">
+                        <local:IslandPress Pressed="{TemplateBinding IsPressed}" MotionMode="{DynamicResource InterfaceMotion}" Depth=".9">
+                            <Grid>
+                                <Ellipse x:Name="Fill" Fill="{DynamicResource Text}" />
+                                <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                            </Grid>
+                        </local:IslandPress>
+                        <Ellipse x:Name="Focus" Margin="-4" StrokeThickness="2" />
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Fill" Property="Opacity" Value=".88" /></Trigger>
+                        <Trigger Property="IsEnabled" Value="False"><Setter TargetName="Hit" Property="Opacity" Value=".48" /></Trigger>
+                        <MultiDataTrigger>
+                            <MultiDataTrigger.Conditions>
+                                <Condition Binding="{Binding IsKeyboardFocused, RelativeSource={RelativeSource Self}}" Value="True"/>
+                                <Condition Binding="{Binding Keyboard, Source={x:Static local:FocusCue.Current}}" Value="True"/>
+                            </MultiDataTrigger.Conditions>
+                            <Setter TargetName="Focus" Property="Stroke" Value="{DynamicResource Accent}" />
+                        </MultiDataTrigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+    <Style x:Key="IslandPrimary" TargetType="Button" BasedOn="{StaticResource IslandPill}">
         <Setter Property="Background" Value="{DynamicResource ControlTileOn}" />
         <Setter Property="Foreground" Value="{DynamicResource ControlTileText}" />
-        <Setter Property="HorizontalContentAlignment" Value="Center" />
-        <Setter Property="VerticalContentAlignment" Value="Center" />
-        <Setter Property="FontWeight" Value="SemiBold" />
-        <Setter Property="Padding" Value="16,0" />
-        <Setter Property="Height" Value="40" />
     </Style>
     <Style TargetType="CheckBox">
         <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
