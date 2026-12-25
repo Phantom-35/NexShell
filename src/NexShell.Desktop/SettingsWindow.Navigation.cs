@@ -14,10 +14,10 @@ public partial class SettingsWindow
 {
     private enum SettingsArea { Overview, Island, Dock, Displays, Design, Activities, Modules, Privacy, System }
 
-    private sealed record SettingsSection(ListBox Navigation, ListBoxItem Item);
+    private sealed record SubPage(ListBox Navigation, ListBoxItem Item);
     private sealed record SearchTarget(FrameworkElement Element, string Label, string Context);
 
-    private readonly Dictionary<StackPanel, SettingsSection> _sections = [];
+    private readonly Dictionary<StackPanel, SubPage> _sections = [];
     private readonly Dictionary<FrameworkElement, StackPanel> _pageHeaders = [];
     private FrameworkElement? _locatedSetting;
     private AdornerLayer? _locatedLayer;
@@ -29,7 +29,7 @@ public partial class SettingsWindow
     private void PrepareSettingsPages()
     {
         foreach (var page in SettingsPages().Skip(1).Cast<StackPanel>())
-            MoveHeader(page, 2);
+            MoveHeader(page, 1);
         MoveHeader(SearchPage, 1);
         Sections(NotchPage, (IslandLook, "SettingsView"), (IslandBehavior, "SettingsOperation"), (IslandContent, "SettingsMediaNotices"));
         Sections(DockPage, (DockLook, "SettingsView"), (DockApps, "SettingsAppsStart"), (DockBehavior, "SettingsWindowsHover"), (DockTaskbar, "SettingsTaskbar"));
@@ -90,7 +90,6 @@ public partial class SettingsWindow
         var header = page is null ? null : _pageHeaders.GetValueOrDefault(page);
         SettingsPageHeader.Content = header;
         SettingsPageHeader.Visibility = header is null ? Visibility.Collapsed : Visibility.Visible;
-        SettingsPageBody.Margin = new Thickness(25, header is null ? 22 : 9, 25, 26);
     }
 
     private bool IsShortcutFieldFocused() => ShortcutPage.IsVisible && ShortcutPage.IsKeyboardFocusWithin &&
@@ -99,20 +98,21 @@ public partial class SettingsWindow
     private void ResizeSettingsRail()
     {
         bool narrow = (ActualWidth > 0 ? ActualWidth : Width) < 910;
-        NavigationRail.Width = new GridLength(narrow ? 64 : 198);
+        NavigationRail.Width = new GridLength(narrow ? 64 : 232);
         Resources["SettingsNavText"] = narrow ? Visibility.Collapsed : Visibility.Visible;
-        Resources["SettingsNavPadding"] = new Thickness(narrow ? 8 : 12, 7, narrow ? 8 : 12, 7);
-        Resources["SettingsHeadlineSize"] = (narrow ? 33d : 54d) * Math.Max(_textPercent, 100) / 100d;
-        if (_quickGrid is not null) _quickGrid.Columns = narrow ? 2 : 3;
+        // The icon rail has no room for a field, so the search moves above the page.
+        var home = narrow ? ContentSearch : SidebarSearch;
+        if (ReferenceEquals(home.Child, SearchField)) return;
+        SidebarSearch.Child = ContentSearch.Child = null;
+        home.Child = SearchField;
+        ContentSearch.Visibility = narrow ? Visibility.Visible : Visibility.Collapsed;
+        SidebarSearch.Visibility = narrow ? Visibility.Collapsed : Visibility.Visible;
     }
 
     private void Sections(StackPanel page, params (StackPanel Panel, string Key)[] tabs)
     {
-        var navigation = new ListBox { BorderThickness = new Thickness(0, 0, 0, 1), Margin = new Thickness(0, 0, 0, 4),
-            Background = Brushes.Transparent,
-            ItemsPanel = new ItemsPanelTemplate(new FrameworkElementFactory(typeof(WrapPanel))) };
-        navigation.SetResourceReference(BorderBrushProperty, "SettingsLine");
-        ScrollViewer.SetHorizontalScrollBarVisibility(navigation, ScrollBarVisibility.Disabled);
+        var navigation = new ListBox();
+        navigation.SetResourceReference(StyleProperty, "SettingsTabs");
         navigation.SetResourceReference(AutomationProperties.NameProperty, "Ui.SettingsPages");
         navigation.SetResourceReference(ItemsControl.ItemContainerStyleProperty, "SettingsSubTab");
         _pageHeaders[page].Children.Add(navigation);
@@ -125,12 +125,17 @@ public partial class SettingsWindow
             navigation.Items.Add(item);
         }
 
+        int shown = 0;
         navigation.SelectionChanged += (_, e) =>
         {
             if (!ReferenceEquals(e.Source, navigation)) return;
+            int direction = navigation.SelectedIndex - shown;
+            shown = navigation.SelectedIndex;
             foreach (var (panel, _) in tabs)
                 panel.Visibility = _sections[panel].Item.IsSelected ? Visibility.Visible : Visibility.Collapsed;
-            if (page.IsVisible) PageScroll.ScrollToTop();
+            if (!page.IsVisible) return;
+            PageScroll.ScrollToTop();
+            Slide(direction, vertical: false);
         };
         navigation.SelectedIndex = 0;
     }
@@ -192,7 +197,9 @@ public partial class SettingsWindow
         protected override void OnRender(DrawingContext drawing)
         {
             if (element.TryFindResource("SettingsSignal") is not Brush brush) return;
-            drawing.DrawRectangle(null, new Pen(brush, 1), new Rect(element.RenderSize));
+            var bounds = new Rect(element.RenderSize);
+            double radius = Math.Min(element is ButtonBase and not CheckBox ? 16 : 12, bounds.Height / 2);
+            drawing.DrawRoundedRectangle(null, new Pen(brush, 2), bounds, radius, radius);
         }
     }
 
@@ -200,9 +207,11 @@ public partial class SettingsWindow
     {
         if (node is StackPanel panel && _sections.TryGetValue(panel, out var tab) && tab.Item.Content is string title)
             context = title;
-        if (node is Border { Child: StackPanel { Children.Count: > 0 } contents } border &&
-            ReferenceEquals(border.Style, border.TryFindResource("Card")) && contents.Children[0] is TextBlock heading)
-            context = PathLabel(context, heading.Text);
+        if (node is SettingsSection { Header: string heading } group)
+        {
+            yield return new(group, heading, context);
+            context = PathLabel(context, heading);
+        }
         if (node is Expander { Header: string section } disclosure)
         {
             yield return new(disclosure, section, context);
@@ -253,18 +262,15 @@ public partial class SettingsWindow
             }).Where(entry => entry.Rank < 3).OrderBy(entry => entry.Rank)
             .DistinctBy(entry => (entry.Area, entry.Target.Label, entry.Target.Context)).ToArray();
         if (matches.Length == 0)
-            SearchResults.Children.Add(new TextBlock { Text = Ui.Text("Keine passenden Einstellungen"), TextWrapping = TextWrapping.Wrap });
+            Note(SearchResults, "Keine passenden Einstellungen");
         foreach (var match in matches)
         {
             var label = new StackPanel();
-            label.Children.Add(new TextBlock { Text = match.Target.Label, TextWrapping = TextWrapping.Wrap, FontWeight = FontWeights.SemiBold });
-            var category = new TextBlock { Text = PathLabel(AreaName(match.Area), match.Target.Context), TextWrapping = TextWrapping.Wrap };
-            category.SetResourceReference(StyleProperty, "SecondaryText");
+            label.Children.Add(new TextBlock { Text = match.Target.Label, TextWrapping = TextWrapping.Wrap });
+            var category = new SettingsNote { Text = PathLabel(AreaName(match.Area), match.Target.Context), Margin = new Thickness(0, 1, 0, 0) };
             label.Children.Add(category);
-            var button = LinkButton(match.Target.Label, label, () => Reveal(match.Area, match.Target.Element));
+            var button = RowButton(match.Target.Label, label, () => Reveal(match.Area, match.Target.Element));
             AutomationProperties.SetHelpText(button, category.Text);
-            button.SetResourceReference(StyleProperty, "SettingsQuickButton");
-            button.Margin = new Thickness(0, 0, 0, 5);
             SearchResults.Children.Add(button);
         }
         PageScroll.ScrollToTop();
@@ -274,7 +280,8 @@ public partial class SettingsWindow
     }
 
     private string AreaName(SettingsArea area) => AutomationProperties.GetName((ListBoxItem)Navigation.Items[(int)area]);
-    private static string PathLabel(string parent, string child) => parent.Length == 0 ? child : child.Length == 0 ? parent : parent + " › " + child;
+    private static string PathLabel(string parent, string child) => parent.Length == 0 ? child
+        : child.Length == 0 || parent == child || parent.EndsWith(" › " + child, StringComparison.Ordinal) ? parent : parent + " › " + child;
 
     private static string SearchAliases(string label)
     {
@@ -284,6 +291,7 @@ public partial class SettingsWindow
         if (forms.Contains("fps")) return "frametime framerate presentmon rtss bildrate";
         if (forms.Contains("update")) return "upgrade aktualisierung beta vorabversion";
         if (forms.Contains("clipboard")) return "kopieren copy paste einfügen";
+        if (forms.Contains("island")) return "notch";
         return "";
     }
 }

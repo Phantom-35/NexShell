@@ -2,9 +2,7 @@ using System.Globalization;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
-using System.Windows.Controls.Primitives;
 using System.Windows.Media;
-using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using NexShell.Core;
 
@@ -37,182 +35,134 @@ public partial class SettingsWindow
         if (ReferenceEquals(image.DataContext, pin)) image.Source = icon;
     }
 
-    private FrameworkElement AppRow(string key, string label)
+    private DockPanel AppRow(string key, string label)
     {
-        var row = new DockPanel();
-        var icon = new Image { Width = 20, Height = 20, Margin = new Thickness(0, 0, 9, 0), DataContext = new Pin(key, label) };
-        icon.Loaded += SettingsAppIconLoaded;
+        var row = new DockPanel { MinHeight = 32, Margin = new Thickness(14, 6, 14, 6) };
+        var icon = AppPicture(key, label, 22);
+        icon.Margin = new Thickness(0, 0, 11, 0);
         row.Children.Add(icon);
         row.Children.Add(new TextBlock { Text = label, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis });
         return row;
     }
 
-    private TextBlock? _overviewStatus, _overviewDisplays, _overviewIslandSubtitle, _overviewDockSubtitle;
+    // The neutral glyph shows until Windows delivers the real icon, or when there is none.
+    private Grid AppPicture(string key, string label, double size)
+    {
+        var picture = new Grid { Width = size, Height = size };
+        var fallback = InterfaceIcon.Create("IconApp", size * .72);
+        var image = new Image { DataContext = new Pin(key, label) };
+        image.Loaded += async (_, _) =>
+        {
+            await PaintAppIcon(image);
+            fallback.Visibility = image.Source is null ? Visibility.Visible : Visibility.Hidden;
+        };
+        picture.Children.Add(fallback);
+        picture.Children.Add(image);
+        return picture;
+    }
+
+    private TextBlock? _overviewStatus, _overviewDisplays;
     private CheckBox? _overviewIslandToggle, _overviewDockToggle;
-    private UniformGrid? _quickGrid;
-    private static readonly Uri SettingsArtwork = new("pack://application:,,,/NexShell;component/Assets/SettingsTitanium.jpg");
+    private StackPanel? _overviewDockItems;
+    private string? _dockPreviewContent;
 
     private void BuildOverview()
     {
         var root = Host(OverviewHost);
-        var hero = new Grid { MinHeight = 312, ClipToBounds = true };
-        hero.SetResourceReference(Panel.BackgroundProperty, "SettingsPanel");
-        var artwork = new ImageBrush(new BitmapImage(SettingsArtwork)) { Stretch = Stretch.UniformToFill };
-        artwork.Freeze();
-        var atmosphere = new Grid { IsHitTestVisible = false, Background = artwork };
-        atmosphere.SetResourceReference(VisibilityProperty, "AtmosphereVisibility");
-        atmosphere.SetResourceReference(OpacityProperty, "SettingsArtworkOpacity");
-        atmosphere.Children.Add(new Border
-        {
-            Background = new LinearGradientBrush(Color.FromArgb(245, 8, 13, 25), Color.FromArgb(24, 8, 13, 25), new Point(0, .45), new Point(1, .55))
-        });
-        hero.Children.Add(atmosphere);
+        _dockPreviewContent = null;
+        // New borders need a fresh coat, even when the style itself did not change.
+        _overviewIslandChrome.Dispose();
+        _overviewDockChrome.Dispose();
 
-        var body = new Grid { Margin = new Thickness(24, 23, 24, 21) };
-        body.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(46, GridUnitType.Star) });
-        body.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(54, GridUnitType.Star) });
-        hero.Children.Add(body);
-        var intro = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 17, 0) };
-        body.Children.Add(intro);
-        var eyebrow = new TextBlock { Text = Ui.Text("Desktop-Vorschau"), FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 4, 0, 9) };
-        eyebrow.SetResourceReference(ForegroundProperty, "SettingsStageSignal");
-        intro.Children.Add(eyebrow);
-        var headline = new TextBlock
-        {
-            Text = Ui.Text("Dein Desktop."), FontFamily = new FontFamily("Bahnschrift, Segoe UI"),
-            FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap, LineStackingStrategy = LineStackingStrategy.BlockLineHeight
-        };
-        headline.SetResourceReference(FontSizeProperty, "SettingsHeadlineSize");
-        headline.SetResourceReference(ForegroundProperty, "SettingsStageText");
-        intro.Children.Add(headline);
-        var description = new TextBlock
-        {
-            Text = Ui.Text("Richte Island und Dock ein und weise ihnen einen Bildschirm zu."),
-            TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 12, 0, 16), MaxWidth = 272, HorizontalAlignment = HorizontalAlignment.Left
-        };
-        description.SetResourceReference(ForegroundProperty, "SettingsStageText");
-        intro.Children.Add(description);
-        var arrangeLabel = new TextBlock { Text = Ui.Text("Bildschirme anordnen"), TextWrapping = TextWrapping.Wrap };
-        arrangeLabel.SetResourceReference(ForegroundProperty, "SettingsSignalText");
-        var arrange = LinkButton(arrangeLabel.Text, arrangeLabel, () => NavigateTo(SettingsArea.Displays));
-        arrange.SetResourceReference(StyleProperty, "SettingsHeroAction");
-        arrange.ClearValue(PaddingProperty);
-        arrange.HorizontalAlignment = HorizontalAlignment.Left;
-        intro.Children.Add(arrange);
-
-        var stage = new StackPanel { VerticalAlignment = VerticalAlignment.Center, MaxWidth = 460 };
-        Grid.SetColumn(stage, 1);
-        body.Children.Add(stage);
-        var desktop = new Grid { Height = 178, ClipToBounds = true };
-        desktop.SetResourceReference(Panel.BackgroundProperty, "SettingsScreenBrush");
-        var screenArtwork = new Border { Background = artwork, IsHitTestVisible = false };
-        screenArtwork.SetResourceReference(VisibilityProperty, "AtmosphereVisibility");
-        screenArtwork.SetResourceReference(OpacityProperty, "SettingsScreenArtworkOpacity");
-        desktop.Children.Add(screenArtwork);
-        var screen = new Border { Child = desktop, CornerRadius = new CornerRadius(5), BorderThickness = new Thickness(1), Padding = new Thickness(4) };
-        screen.SetResourceReference(Border.BorderBrushProperty, "SettingsStageSignal");
-        screen.SetResourceReference(Border.BackgroundProperty, "SettingsScreenFrame");
-        stage.Children.Add(screen);
+        // The one thing to look at first: this desktop, with Island and Dock as they are configured now.
+        var desktop = new Grid { Height = 268 };
+        var stage = new Border { Child = desktop, Margin = new Thickness(0, 0, 0, 20), CornerRadius = new CornerRadius(20) };
+        stage.SetResourceReference(Border.BackgroundProperty, "SettingsWallpaper");
+        root.Children.Add(stage);
         _overviewStatus = new TextBlock
         {
-            TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 8, 0, 0), FontSize = 12,
-            HorizontalAlignment = HorizontalAlignment.Right
+            Text = Ui.Text("Desktop-Oberflächen ausgeblendet"), FontWeight = FontWeights.SemiBold, Foreground = Brushes.White,
+            HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center
         };
-        _overviewStatus.SetResourceReference(ForegroundProperty, "SettingsStageText");
-        stage.Children.Add(_overviewStatus);
+        desktop.Children.Add(_overviewStatus);
 
         _overviewClock = new TextBlock { FontSize = 18, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center };
         _overviewClock.Typography.NumeralAlignment = FontNumeralAlignment.Tabular;
-        var face = new DockPanel { MinWidth = 89 };
-        var chevron = InterfaceIcon.Create("IconChevron", 10);
-        DockPanel.SetDock(chevron, Dock.Right);
-        face.Children.Add(chevron);
+        var face = new DockPanel { MinWidth = 132 };
+        var pulse = InterfaceIcon.Create("IconPulse", 14);
+        pulse.SetResourceReference(System.Windows.Shapes.Shape.StrokeProperty, "Accent");
+        DockPanel.SetDock(pulse, Dock.Right);
+        face.Children.Add(pulse);
         face.Children.Add(_overviewClock);
-        var dock = new StackPanel { Orientation = Orientation.Horizontal };
-        foreach (var glyph in new[] { "IconLauncher", "IconFolder", "IconApp", "IconSettings" })
-        {
-            var icon = InterfaceIcon.Create(glyph, 16);
-            var tile = new Border { Child = icon, Padding = new Thickness(5), Margin = new Thickness(2, 0, 2, 0), CornerRadius = new CornerRadius(4) };
-            tile.SetResourceReference(Border.BackgroundProperty, "SettingsSelection");
-            dock.Children.Add(tile);
-        }
-        _overviewIsland = Preview("Dynamic Island", face, SettingsArea.Island, IslandLook);
-        _overviewDock = Preview("Smart Dock", dock, SettingsArea.Dock, DockLook);
+        _overviewDockItems = new StackPanel { Orientation = Orientation.Horizontal };
+        _overviewIsland = Preview("Dynamic Island", face, SettingsArea.Island, IslandLook, new Thickness(13, 6, 13, 6));
+        _overviewDock = Preview("Smart Dock", _overviewDockItems, SettingsArea.Dock, DockLook, new Thickness(8));
 
-        var frame = new Border { Child = hero, BorderThickness = new Thickness(1), Margin = new Thickness(0, 0, 0, 16) };
-        frame.SetResourceReference(Border.BorderBrushProperty, "SettingsLine");
-        root.Children.Add(frame);
-        Heading(root, "Schnellzugriff");
-        var quick = new UniformGrid();
-        _quickGrid = quick;
-        ResizeSettingsRail();
-        root.Children.Add(quick);
-        _overviewIslandSubtitle = Quick("Dynamic Island", "IconNotch", () => Reveal(SettingsArea.Island, IslandLook), "", "Island anzeigen", true);
-        _overviewDockSubtitle = Quick("Smart Dock", "IconDock", () => Reveal(SettingsArea.Dock, DockLook), "", "Dock anzeigen", false);
-        _overviewDisplays = Quick("Bildschirme", "IconDisplay", () => NavigateTo(SettingsArea.Displays), "Island und Dock positionieren");
-        _overviewTheme = Quick("Erscheinungsbild", "IconAppearance", () => Reveal(SettingsArea.Design, ThemeLook), "");
-        _overviewMode = Quick("Arbeitsprofile", "IconProfiles", () => Reveal(SettingsArea.Activities, ModesProfiles), "Gaming und Fokus");
-        Quick("Updates", "IconRefresh", OpenUpdates, "Version prüfen");
-        var recovery = LinkButton(Ui.Text("Windows-Taskleiste wiederherstellen"), Ui.Text("Windows-Taskleiste wiederherstellen"), OpenTaskbarRecovery);
-        recovery.HorizontalAlignment = HorizontalAlignment.Right;
-        root.Children.Add(recovery);
+        const double iconInset = 54;
+        var surfaces = Card(root, null);
+        surfaces.Inset = iconInset;
+        _overviewIslandToggle = Surface("Dynamic Island", "IconNotch", "Island anzeigen", () => Reveal(SettingsArea.Island, IslandLook),
+            visible => _value with { ShowNotch = visible });
+        _overviewDockToggle = Surface("Smart Dock", "IconDock", "Dock anzeigen", () => Reveal(SettingsArea.Dock, DockLook),
+            visible => _value with { ShowDock = visible });
+        var places = Card(root, null);
+        places.Inset = iconInset;
+        _overviewDisplays = LinkRow(places, "Bildschirme", () => NavigateTo(SettingsArea.Displays), "IconDisplay");
+        _overviewTheme = LinkRow(places, "Erscheinungsbild", () => Reveal(SettingsArea.Design, ThemeLook), "IconAppearance");
+        _overviewMode = LinkRow(places, "Arbeitsprofile", () => Reveal(SettingsArea.Activities, ModesProfiles), "IconProfiles");
+        LinkRow(places, "Windows-Taskleiste wiederherstellen", OpenTaskbarRecovery, "IconRefresh");
         SetPreviewClock();
 
-        Border Preview(string title, UIElement sample, SettingsArea area, FrameworkElement destination)
+        Border Preview(string title, UIElement sample, SettingsArea area, FrameworkElement destination, Thickness padding)
         {
-            var capsule = new Border { Child = sample, HorizontalAlignment = HorizontalAlignment.Center,
-                VerticalAlignment = VerticalAlignment.Center, Padding = new Thickness(9, 5, 9, 5) };
-            var preview = LinkButton(title, capsule, () => Reveal(area, destination));
-            preview.HorizontalAlignment = HorizontalAlignment.Center;
-            preview.VerticalAlignment = area == SettingsArea.Island ? VerticalAlignment.Top : VerticalAlignment.Bottom;
-            preview.Margin = area == SettingsArea.Island ? new Thickness(0, 9, 0, 0) : new Thickness(0, 0, 0, 8);
-            preview.Padding = new Thickness(3);
+            var capsule = new Border { Child = sample, Padding = padding };
+            var preview = new Button { Content = capsule, HorizontalAlignment = HorizontalAlignment.Center };
+            preview.SetResourceReference(StyleProperty, "SettingsStageButton");
+            AutomationProperties.SetName(preview, title);
+            preview.Click += (_, _) => Reveal(area, destination);
+            bool island = area == SettingsArea.Island;
+            preview.VerticalAlignment = island ? VerticalAlignment.Top : VerticalAlignment.Bottom;
+            preview.Margin = island ? new Thickness(8, 7, 8, 0) : new Thickness(8, 0, 8, 9);
             desktop.Children.Add(preview);
             return capsule;
         }
 
-        TextBlock Quick(string title, string glyph, Action action, string subtitle, string? switchName = null, bool island = false)
+        CheckBox Surface(string title, string glyph, string switchName, Action open, Func<bool, AppSettings> change)
         {
-            var row = new DockPanel { LastChildFill = true };
-            var icon = InterfaceIcon.Create(glyph, 17);
-            icon.SetResourceReference(MarginProperty, "InlineIconGap");
-            DockPanel.SetDock(icon, Dock.Left);
-            row.Children.Add(icon);
-            var labels = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
-            labels.Children.Add(new TextBlock { Text = Ui.Text(title), TextWrapping = TextWrapping.Wrap, FontWeight = FontWeights.SemiBold });
-            var detail = new TextBlock { Text = Ui.Text(subtitle), Margin = new Thickness(0, 2, 0, 0), TextWrapping = TextWrapping.Wrap };
-            detail.SetResourceReference(StyleProperty, "SecondaryText");
-            labels.Children.Add(detail);
-            row.Children.Add(labels);
-            var tile = new DockPanel();
-            if (switchName is not null)
+            var row = new DockPanel();
+            var toggle = new CheckBox { Padding = new Thickness(0, 6, 14, 6), VerticalAlignment = VerticalAlignment.Center,
+                ToolTip = Ui.Text(switchName) };
+            AutomationProperties.SetName(toggle, Ui.Text(switchName));
+            toggle.Checked += (_, _) => Submit(change(true));
+            toggle.Unchecked += (_, _) => Submit(change(false));
+            DockPanel.SetDock(toggle, Dock.Right);
+            row.Children.Add(toggle);
+            LinkRow(row, title, open, glyph);
+            surfaces.Children.Add(row);
+            return toggle;
+        }
+    }
+
+    // Launcher, the first pinned apps and the clock: what the real Dock would show, at a glance.
+    private void PaintDockPreview(StackPanel items, AppSettings settings, int limit)
+    {
+        items.Children.Clear();
+        items.Children.Add(Tile(InterfaceIcon.Create("IconLauncher", 17)));
+        foreach (var key in settings.Pins.Take(limit))
+            items.Children.Add(Tile(AppPicture(key, _catalog?.FirstOrDefault(app => app.Key == key)?.Name ?? DockModel.Label(key), 24)));
+        items.Children.Add(Tile(InterfaceIcon.Create("IconSettings", 17)));
+        if (settings.Customization.Dock.ShowClock)
+            items.Children.Add(new TextBlock
             {
-                var toggle = new CheckBox { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0) };
-                AutomationProperties.SetName(toggle, Ui.Text(switchName));
-                ToolTipService.SetToolTip(toggle, Ui.Text(switchName));
-                toggle.Checked += Toggle;
-                toggle.Unchecked += Toggle;
-                DockPanel.SetDock(toggle, Dock.Right);
-                tile.Children.Add(toggle);
-                if (island) _overviewIslandToggle = toggle;
-                else _overviewDockToggle = toggle;
+                Text = DateTime.Now.ToString("t", CultureInfo.CurrentCulture), FontSize = 13, FontWeight = FontWeights.SemiBold,
+                VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 6, 0)
+            });
 
-                void Toggle(object sender, RoutedEventArgs e)
-                {
-                    bool visible = toggle.IsChecked == true;
-                    Submit(island ? _value with { ShowNotch = visible } : _value with { ShowDock = visible });
-                }
-            }
-
-            var button = LinkButton(Ui.Text(title), row, action);
-            button.SetResourceReference(StyleProperty, "SettingsTileButton");
-            button.ClearValue(PaddingProperty);
-            tile.Children.Add(button);
-            var frame = new Border { Child = tile, Margin = new Thickness(0, 0, 8, 8), BorderThickness = new Thickness(1) };
-            frame.SetResourceReference(Border.BorderBrushProperty, "SettingsLine");
-            frame.SetResourceReference(Border.BackgroundProperty, "SettingsPanel");
-            quick.Children.Add(frame);
-            return detail;
+        static Border Tile(UIElement content)
+        {
+            var tile = new Border { Child = content, Width = 34, Height = 34, CornerRadius = new CornerRadius(10), Margin = new Thickness(2, 0, 2, 0) };
+            tile.SetResourceReference(Border.BackgroundProperty, "ControlTile");
+            return tile;
         }
     }
 
@@ -222,19 +172,24 @@ public partial class SettingsWindow
         _runningModeName = run is null ? null : ModeWorkspace.Name(run.Profile);
         if (_stopModeButton is not null) _stopModeButton.IsEnabled = run is not null;
         if (_overviewMode is not null)
-            _overviewMode.Text = _runningMode is not null ? _runningModeName : Ui.Text("Gaming und Fokus");
+            _overviewMode.Text = _runningModeName ?? "";
     }
 
     private void RefreshOverview(AppSettings settings, Display? island, Display? dock)
     {
         if (_overviewIsland is null || _overviewDock is null) return;
-        _overviewStatus!.Text = settings.ShowNotch && island is not null || settings.ShowDock && dock is not null
-            ? Ui.Text("NexShell aktiv") : Ui.Text("Desktop-Oberflächen ausgeblendet");
+        _overviewStatus!.Visibility = settings.ShowNotch && island is not null || settings.ShowDock && dock is not null
+            ? Visibility.Collapsed : Visibility.Visible;
         _overviewIslandToggle!.IsChecked = settings.ShowNotch;
         _overviewDockToggle!.IsChecked = settings.ShowDock;
-        _overviewDisplays!.Text = Ui.Format("{0} Bildschirm(e)", _availableTargets.Length);
-        _overviewIslandSubtitle!.Text = Ui.Text(settings.ShowNotch ? "Sichtbar" : "Ausgeblendet");
-        _overviewDockSubtitle!.Text = Ui.Text(settings.ShowDock ? "Sichtbar" : "Ausgeblendet");
+        _overviewDisplays!.Text = _availableTargets.Length.ToString(CultureInfo.CurrentCulture);
+        string content = string.Join('|', settings.Pins.Append(settings.Customization.Dock.ShowClock.ToString()));
+        if (_dockPreviewContent != content)
+        {
+            _dockPreviewContent = content;
+            PaintDockPreview(_overviewDockItems!, settings, 6);
+            PaintDockPreview(DockSampleItems, settings, 4);
+        }
         var dockPreview = (FrameworkElement)_overviewDock.Parent;
         dockPreview.HorizontalAlignment = settings.Customization.Dock.Alignment switch
         {
@@ -242,8 +197,8 @@ public partial class SettingsWindow
             OverlayAlignment.Right => HorizontalAlignment.Right,
             _ => HorizontalAlignment.Center
         };
-        _overviewIsland.Visibility = settings.ShowNotch ? Visibility.Visible : Visibility.Hidden;
-        _overviewDock.Visibility = settings.ShowDock ? Visibility.Visible : Visibility.Hidden;
+        ((UIElement)_overviewIsland.Parent).Visibility = settings.ShowNotch ? Visibility.Visible : Visibility.Hidden;
+        dockPreview.Visibility = settings.ShowDock ? Visibility.Visible : Visibility.Hidden;
         _overviewIslandChrome.Apply(_overviewIsland, settings.Customization.Notch.EffectiveSurface, GlassDensity.Compact);
         _overviewDockChrome.Apply(_overviewDock, settings.Customization.Dock.Surface);
         _overviewIsland.LayoutTransform = new ScaleTransform(settings.NotchScale / 110d, settings.NotchScale / 110d);
@@ -252,7 +207,7 @@ public partial class SettingsWindow
         {
             AppearanceMode.Dark => "Dunkel", AppearanceMode.Light => "Hell", AppearanceMode.Custom => "Benutzerdefiniert", _ => "Windows übernehmen"
         })}""";
-        if (_overviewMode is not null) _overviewMode.Text = _runningModeName ?? Ui.Text("Gaming und Fokus");
+        if (_overviewMode is not null) _overviewMode.Text = _runningModeName ?? "";
     }
 
     private void SetPreviewClock()
@@ -273,22 +228,4 @@ public partial class SettingsWindow
         IslandPreviewClock.Text = time;
         if (_overviewClock is not null) _overviewClock.Text = time;
     }
-
-    private static void Heading(Panel panel, string title)
-    {
-        var heading = new TextBlock { Text = Ui.Text(title), Margin = new Thickness(0, 15, 0, 4) };
-        heading.SetResourceReference(StyleProperty, "SectionTitle");
-        panel.Children.Add(heading);
-    }
-
-    private static Button LinkButton(string accessibleName, object content, Action action)
-    {
-        var button = new Button { Content = content, MinHeight = 38, Padding = new Thickness(5, 6, 5, 6),
-            HorizontalContentAlignment = HorizontalAlignment.Stretch };
-        button.SetResourceReference(StyleProperty, "TextAction");
-        AutomationProperties.SetName(button, accessibleName);
-        button.Click += (_, _) => action();
-        return button;
-    }
-
 }

@@ -12,9 +12,9 @@ public partial class SettingsWindow
     private void BuildProductivity()
     {
         var root = Host(ProductivityHost);
-        var shelf = Card(root, "Dateiablage", "Dateien und Ordner auf die erweiterbare Notch ziehen. Die Ablage speichert Verweise auf lokale Originale.");
+        var shelf = Card(root, "Dateiablage", "Dateien und Ordner auf die Island ziehen. Die Ablage speichert Verweise auf lokale Originale.");
         ModuleCheck(shelf, "Dateiablage aktivieren", p => p.Shelf, (p, value) => p with { Shelf = value });
-        ModuleCheck(shelf, "Dateidrops auf der Notch erlauben", p => p.ShelfDrop, (p, value) => p with { ShelfDrop = value });
+        ModuleCheck(shelf, "Dateidrops auf der Island erlauben", p => p.ShelfDrop, (p, value) => p with { ShelfDrop = value });
         ModuleCheck(shelf, "Dateireferenzen über Neustarts behalten", p => p.KeepShelf, (p, value) => p with { KeepShelf = value });
         var shelfOptions = Disclosure(shelf, "Ablageoptionen");
         ModuleCheck(shelfOptions, "Bildvorschauen in der Dateiablage", p => p.ShelfPreviews, (p, value) => p with { ShelfPreviews = value });
@@ -22,15 +22,15 @@ public partial class SettingsWindow
         ModuleActions(shelf, ProductivityModule.Shelf, "Dateiablage öffnen", "Dateiablage leeren", "Alle Dateireferenzen entfernen?");
 
         var shortcut = Card(root, "Zwischenablage");
-        ActionButton(shortcut, "Zwischenablageverlauf einrichten", () => Reveal(SettingsArea.Privacy, PrivacyClipboard));
+        LinkRow(shortcut, "Zwischenablageverlauf einrichten", () => Reveal(SettingsArea.Privacy, PrivacyClipboard));
 
         var notes = Card(root, "Notizen", "Lokaler Texteditor mit automatischer Speicherung. Einzelne Notizen können im Editor als Textdatei exportiert werden.");
         ModuleCheck(notes, "Notizen aktivieren", p => p.Notes, (p, value) => p with { Notes = value });
         ModuleActions(notes, ProductivityModule.Notes, "Notizen öffnen", "Alle Notizen löschen", "Alle lokalen Notizen löschen?");
 
-        var tasks = Card(root, "Aufgaben", "Erinnerungen erscheinen in der Notch, während NexShell läuft. Offene Fälligkeiten sind in der Aufgabenliste sichtbar.");
+        var tasks = Card(root, "Aufgaben", "Erinnerungen erscheinen in der Island, während NexShell läuft. Offene Fälligkeiten sind in der Aufgabenliste sichtbar.");
         ModuleCheck(tasks, "Aufgaben aktivieren", p => p.Tasks, (p, value) => p with { Tasks = value });
-        ModuleCheck(tasks, "Notch-Erinnerungen anzeigen", p => p.Reminders, (p, value) => p with { Reminders = value });
+        ModuleCheck(tasks, "Erinnerungen in der Island anzeigen", p => p.Reminders, (p, value) => p with { Reminders = value });
         var reminderOptions = Disclosure(tasks, "Erinnerungsoptionen");
         ModuleNumber(reminderOptions, "Anzeigedauer einer Erinnerung", 4, 20, 1, " s", p => p.ReminderSeconds, (p, value) => p with { ReminderSeconds = value });
         ModuleNumber(reminderOptions, "Standardvorlauf für neue Erinnerungen in Minuten (0 = aus)", 0, 1440, 1, " min",
@@ -40,15 +40,13 @@ public partial class SettingsWindow
 
     private void BuildClipboard()
     {
-        var clipboard = Card(Host(ClipboardHost), "Zwischenablage",
+        var clipboard = Card(Host(ClipboardHost), null,
             "Der Verlauf kann kopierte Inhalte speichern. Ausschlusskennzeichen von Windows werden beachtet. Sensible Inhalte ohne Kennzeichen können erfasst werden.");
         ModuleCheck(clipboard, "Zwischenablageverlauf aktivieren", p => p.Clipboard, (p, value) => p with { Clipboard = value });
         ModuleCheck(clipboard, "Zwischenablageverlauf pausieren", p => p.ClipboardPaused, (p, value) => p with { ClipboardPaused = value });
         ModuleCheck(clipboard, "Kopierhinweis ohne Inhalt anzeigen", p => p.ClipboardActivity, (p, value) => p with { ClipboardActivity = value });
         ModuleCheck(clipboard, "Verlauf verschlüsselt über Neustarts behalten", p => p.KeepClipboard, (p, value) => p with { KeepClipboard = value });
-        var retention = new TextBlock { Text = Ui.Text("Beim Ausschalten der Persistenz bleibt die vorhandene Datei bis zur ausdrücklichen Löschung erhalten.") };
-        retention.SetResourceReference(StyleProperty, "SecondaryText");
-        clipboard.Children.Add(retention);
+        Note(clipboard, "Beim Ausschalten der Persistenz bleibt die vorhandene Datei bis zur ausdrücklichen Löschung erhalten.");
         var historyOptions = Disclosure(clipboard, "Formate und Speichergrenzen");
         ModuleCheck(historyOptions, "Text erfassen", p => p.ClipboardText, (p, value) => p with { ClipboardText = value });
         ModuleCheck(historyOptions, "Kompatible Bilder erfassen", p => p.ClipboardImages, (p, value) => p with { ClipboardImages = value });
@@ -62,14 +60,14 @@ public partial class SettingsWindow
 
     private void ModuleActions(Panel panel, ProductivityModule module, string open, string delete, string confirm)
     {
-        var button = ActionButton(panel, open, () => OpenProductivity?.Invoke(module));
-        _readers.Add(settings => button.IsEnabled = settings.ShowNotch && settings.Productivity.Enabled(module));
         ActionButton(panel, delete, () =>
         {
             if (MessageBox.Show(this, Ui.Text(confirm), "NexShell", MessageBoxButton.YesNo, MessageBoxImage.Question,
                     MessageBoxResult.No) == MessageBoxResult.Yes)
                 ClearProductivity?.Invoke(module);
-        });
+        }, "SettingsDestructive");
+        var button = ActionButton(panel, open, () => OpenProductivity?.Invoke(module));
+        _readers.Add(settings => button.IsEnabled = settings.ShowNotch && settings.Productivity.Enabled(module));
     }
 
     private void ModuleCheck(Panel panel, string label, Func<ProductivitySettings, bool> read, Func<ProductivitySettings, bool, ProductivitySettings> write) =>

@@ -11,12 +11,11 @@ public partial class SettingsWindow
 
     private void BuildWidgets(Panel root, Panel focusRoot)
     {
-        var card = Card(root, "Widgets", "Wetter, Kalender, Weltuhr und Fokus-Timer erscheinen direkt in der Dynamic Island.");
+        var card = Card(root, null, "Wetter, Kalender, Weltuhr und Fokus-Timer erscheinen direkt in der Dynamic Island.");
         Switch(card, "Widgets aktivieren", value => value.Enabled, (options, value) => options with { Enabled = value });
         var weather = Card(root, "Wetter");
         Switch(weather, "Wetter aktivieren", value => value.Weather, (options, value) => options with { Weather = value });
-        var privacy = FieldLabel(weather, "Open-Meteo erhält bei der Städtesuche den Suchtext und bei Vorhersagen die ausgewählten Koordinaten. Der kostenlose Dienst ist für nichtkommerzielle Nutzung vorgesehen. Der Anbieter kann IP-Adressen und Koordinaten protokollieren.");
-        privacy.TextWrapping = TextWrapping.Wrap;
+        Note(weather, "Open-Meteo erhält bei der Städtesuche den Suchtext und bei Vorhersagen die ausgewählten Koordinaten. Der kostenlose Dienst ist für nichtkommerzielle Nutzung vorgesehen. Der Anbieter kann IP-Adressen und Koordinaten protokollieren.");
         Source(weather, "Wetterstandort", value => value.Location?.Name, WidgetView.Weather, "Wetter öffnen");
 
         var sources = Card(root, "Kalender und Weltuhr");
@@ -24,7 +23,7 @@ public partial class SettingsWindow
         Source(sources, "Kalenderquelle", value => value.CalendarPath is { } path ? System.IO.Path.GetFileName(path) : null, WidgetView.Calendar, "Kalender öffnen");
         Switch(sources, "Weltuhr aktivieren", value => value.WorldClock, (options, value) => options with { WorldClock = value });
         Source(sources, "Ausgewählte Weltuhren", value => value.Zones.Length > 0 ? Ui.Format("{0} ausgewählt", value.Zones.Length) : null, WidgetView.WorldClock, "Weltuhr öffnen");
-        var focus = Card(focusRoot, "Fokus-Timer");
+        var focus = Card(focusRoot, null);
         Switch(focus, "Fokus-Timer aktivieren", value => value.Focus, (options, value) => options with { Focus = value });
         Switch(focus, "Weniger NexShell-Hinweise im Fokus", value => value.QuietFocus, (options, value) => options with { QuietFocus = value });
         Switch(focus, "Dock während Fokus ausblenden", value => value.HideDockDuringFocus, (options, value) => options with { HideDockDuringFocus = value });
@@ -38,7 +37,7 @@ public partial class SettingsWindow
             value => value.Widgets.ClockFormat, (settings, value) => settings with { Widgets = settings.Widgets with { ClockFormat = value } });
 
         var order = Disclosure(card, "Reihenfolge der Widgets");
-        var rows = new StackPanel();
+        var rows = new SettingsRows();
         order.Children.Add(rows);
         WidgetView[]? shown = null;
         _readers.Add(settings =>
@@ -49,27 +48,28 @@ public partial class SettingsWindow
             for (int i = 0; i < shown.Length; i++)
             {
                 int index = i;
-                var row = new StackPanel { Orientation = Orientation.Horizontal };
-                rows.Children.Add(row);
-                var title = FieldLabel(row, WidgetPanel.Title(shown[i]));
-                title.Width = 136;
-                var up = ActionButton(row, "Nach oben", () => Move(index, -1));
-                var down = ActionButton(row, "Nach unten", () => Move(index, 1));
+                var pair = new StackPanel { Orientation = Orientation.Horizontal };
+                SettingRow(rows, WidgetPanel.Title(shown[i]), pair);
+                var up = Pill("Nach oben", () => Move(index, -1));
+                var down = Pill("Nach unten", () => Move(index, 1));
+                down.Margin = new Thickness(8, 0, 0, 0);
+                pair.Children.Add(up);
+                pair.Children.Add(down);
                 up.IsEnabled = i > 0;
                 down.IsEnabled = i + 1 < shown.Length;
             }
         });
-        ActionButton(weather, "Wettercache löschen", () => ClearWeather?.Invoke());
+        ActionButton(weather, "Wettercache löschen", () => ClearWeather?.Invoke(), "SettingsDestructive");
 
-        ActionButton(card, "Fokus-Timer einrichten", () => Reveal(SettingsArea.Activities, ModesFocus));
+        LinkRow(card, "Fokus-Timer einrichten", () => Reveal(SettingsArea.Activities, ModesFocus));
 
         void Source(Panel section, string label, Func<WidgetOptions, string?> current, WidgetView view, string action)
         {
-            var field = FieldLabel(section, label);
-            var button = ActionButton(section, action, () => OpenWidget?.Invoke(view));
+            var button = Pill(action, () => OpenWidget?.Invoke(view));
+            var row = SettingRow(section, label, button);
             _readers.Add(settings =>
             {
-                field.Text = $"{Ui.Text(label)} · {current(settings.Widgets) ?? Ui.Text("Nicht ausgewählt")}";
+                row.Hint = current(settings.Widgets) ?? Ui.Text("Nicht ausgewählt");
                 button.IsEnabled = settings.ShowNotch && settings.Widgets.Shows(view);
             });
         }

@@ -14,30 +14,27 @@ public partial class SettingsWindow
 
     private void BuildPhone(Panel root)
     {
-        var card = Card(root, "Phone Connect", "Telefon im privaten Netz mit der Island verbinden. Jede Berechtigung wird für die Sitzung am PC freigegeben.");
+        var card = Card(root, null, "Telefon im privaten Netz mit der Island verbinden. Jede Berechtigung wird für die Sitzung am PC freigegeben.");
         void Toggle(string name, Func<PhoneOptions, bool> read, Func<PhoneOptions, bool, PhoneOptions> update) =>
             Check(card, name, s => read(s.Phone), (s, v) => s with { Phone = update(s.Phone, v) });
         Toggle("Phone Connect aktivieren", s => s.Enabled, (s, v) => s with { Enabled = v });
-        var hint = FieldLabel(card, "Für jede Verbindung werden ein privates Netzwerk und vertrauenswürdiges HTTPS benötigt.");
-        hint.TextWrapping = TextWrapping.Wrap;
+        Note(card, "Für jede Verbindung werden ein privates Netzwerk und vertrauenswürdiges HTTPS benötigt.");
         Toggle("Dateiübertragungen erlauben", s => s.Files, (s, v) => s with { Files = v });
         Toggle("Medienfernbedienung erlauben", s => s.Media, (s, v) => s with { Media = v });
         Toggle("Trackpad erlauben", s => s.Trackpad, (s, v) => s with { Trackpad = v });
         Toggle("Präsentationssteuerung erlauben", s => s.Slides, (s, v) => s with { Slides = v });
 
-        var folder = FieldLabel(card, "Empfangsordner");
-        folder.TextWrapping = TextWrapping.Wrap;
-        _readers.Add(s => folder.Text = Ui.Format("Empfangsordner · {0}", s.Phone.Folder ?? Ui.Text("Dokumente")));
-        ActionButton(card, "Empfangsordner wählen", () =>
+        var folder = SettingRow(card, "Empfangsordner", Pill("Empfangsordner wählen", () =>
         {
             var picker = new OpenFolderDialog { Title = Ui.Text("Empfangsordner wählen") };
             if (picker.ShowDialog(this) == true) Submit(_value with { Phone = _value.Phone with { Folder = picker.FolderName } });
-        });
+        }));
+        _readers.Add(s => folder.Hint = s.Phone.Folder ?? Ui.Text("Dokumente"));
+        var clear = ActionButton(card, "Phone-Verbindungsdaten löschen", () => { }, "SettingsDestructive");
+        var cancel = ActionButton(card, "Abbrechen", () => { });
+        var confirm = ActionButton(card, "Löschen bestätigen", () => { }, "SettingsDestructive");
         var open = ActionButton(card, "Phone Connect öffnen", () => OpenPhone?.Invoke());
         _readers.Add(s => open.IsEnabled = s.ShowNotch && s.Phone.Enabled);
-        var clear = ActionButton(card, "Phone-Verbindungsdaten löschen", () => { });
-        var confirm = ActionButton(card, "Löschen bestätigen", () => { });
-        var cancel = ActionButton(card, "Abbrechen", () => { });
         void SetConfirmation(bool shown)
         {
             clear.Visibility = shown ? Visibility.Collapsed : Visibility.Visible;
@@ -49,14 +46,14 @@ public partial class SettingsWindow
         confirm.Click += (_, _) => { SetConfirmation(false); ClearPhone?.Invoke(); };
 
         var advanced = Disclosure(card, "HTTPS und Netzwerk");
-        var description = FieldLabel(advanced, "Verwende ein bereits vertrautes Serverzertifikat aus dem persönlichen Windows-Zertifikatspeicher. Akzeptiere keine Browser-Zertifikatswarnung.");
-        description.TextWrapping = TextWrapping.Wrap;
+        Note(advanced, "Verwende ein bereits vertrautes Serverzertifikat aus dem persönlichen Windows-Zertifikatspeicher. Akzeptiere keine Browser-Zertifikatswarnung.");
         const string networkLabel = "Private Netzwerkschnittstelle";
         var networks = new ComboBox { DisplayMemberPath = nameof(NetworkChoice.Label) };
         AutomationProperties.SetName(networks, Ui.Text(networkLabel));
         SettingRow(advanced, networkLabel, networks);
+        var networkResult = Note(advanced, "");
+        System.Windows.Automation.AutomationProperties.SetLiveSetting(networkResult, System.Windows.Automation.AutomationLiveSetting.Polite);
         var scan = ActionButton(advanced, "Private Netzwerke ermitteln", () => { });
-        var networkResult = FieldLabel(advanced, "");
         scan.Click += async (_, _) =>
         {
             scan.IsEnabled = false;
@@ -106,7 +103,7 @@ public partial class SettingsWindow
             { networkResult.Text = Ui.Text("IPv4-Adresse, Zertifikatsname und Fingerabdruck prüfen."); return; }
             Submit(_value with { Phone = input });
             networkResult.Text = Ui.Text("HTTPS-Konfiguration gespeichert");
-        });
+        }, "SettingsPrimary");
         Number(advanced, "HTTPS-Port", 1024, 65535, 1, "", s => s.Phone.Port, (s, v) => s with { Phone = s.Phone with { Port = v } });
         Number(advanced, "Maximale Größe je Datei", 8, 256, 1, " MiB", s => s.Phone.LimitMiB, (s, v) => s with { Phone = s.Phone with { LimitMiB = v } });
         Number(advanced, "Maximale Sitzungsdauer", 5, 60, 1, " min", s => s.Phone.SessionMinutes, (s, v) => s with { Phone = s.Phone with { SessionMinutes = v } });

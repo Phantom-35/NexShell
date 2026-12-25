@@ -20,18 +20,23 @@ public partial class SettingsWindow
 
     private void BuildRelease(Panel root)
     {
-        var card = Card(root, "Softwareupdate", Ui.Format("Installiert: NexShell {0}", typeof(App).Assembly.GetName().Version?.ToString(3)));
+        var card = Card(root, null);
+        var actions = new WrapPanel { HorizontalAlignment = HorizontalAlignment.Right };
+        var installed = SettingRow(card, $"NexShell {typeof(App).Assembly.GetName().Version?.ToString(3)}", actions);
+        installed.Hint = Ui.Text("Installierte Version");
         var previews = new CheckBox { Content = Ui.Text("Vorabversionen einbeziehen") };
         card.Children.Add(previews);
-        var status = FieldLabel(card, "");
+        var status = new TextBlock { Text = "", TextWrapping = TextWrapping.Wrap, Margin = new Thickness(14, 12, 14, 12) };
+        card.Children.Add(status);
         status.Visibility = Visibility.Collapsed;
-        status.TextWrapping = TextWrapping.Wrap;
         System.Windows.Automation.AutomationProperties.SetLiveSetting(status, System.Windows.Automation.AutomationLiveSetting.Polite);
-        var notes = new TextBlock { TextWrapping = TextWrapping.Wrap, Visibility = Visibility.Collapsed, Margin = new Thickness(0, 7, 0, 4) };
-        card.Children.Add(notes);
-        var metadata = FieldLabel(card, "");
+        var metadata = Note(card, "");
+        metadata.Margin = new Thickness(14, -8, 14, 10);
         metadata.Visibility = Visibility.Collapsed;
-        var meter = new ProgressBar { Height = 4, Minimum = 0, Maximum = 100, Visibility = Visibility.Collapsed, Margin = new Thickness(0, 7, 0, 7) };
+        var notes = new SettingsNote { Visibility = Visibility.Collapsed };
+        card.Children.Add(notes);
+        var meter = new ProgressBar { Minimum = 0, Maximum = 100, Visibility = Visibility.Collapsed, Margin = new Thickness(14, 12, 14, 12) };
+        System.Windows.Automation.AutomationProperties.SetName(meter, Ui.Text("Downloadfortschritt"));
         card.Children.Add(meter);
         Uri? page = null;
         UpdatePackage? package = null;
@@ -100,10 +105,10 @@ public partial class SettingsWindow
                 meter.Visibility = cancel.Visibility = Visibility.Collapsed;
                 download.IsEnabled = check.IsEnabled = true;
             }
-        });
+        }, "SettingsPrimary");
         download.IsEnabled = false;
         download.Visibility = Visibility.Collapsed;
-        check = ActionButton(card, "Nach Updates suchen", async () =>
+        check = Pill("Nach Updates suchen", async () =>
         {
             if (_checkingRelease is not null || _downloadingRelease is not null) return;
             using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(8));
@@ -158,11 +163,7 @@ public partial class SettingsWindow
             }
         });
         _checkForUpdates = check;
-        check.SetResourceReference(StyleProperty, "SettingsHeroAction");
-        card.Children.Remove(check);
-        card.Children.Insert(card.Children.IndexOf(previews) + 1, check);
-        card.Children.Remove(open);
-        card.Children.Add(open);
+        actions.Children.Add(check);
     }
 
     private static async Task<ReleaseInfo?> ReadReleases(bool includePreviews, CancellationToken token)
