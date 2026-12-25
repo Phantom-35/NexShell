@@ -868,7 +868,7 @@ public partial class DockWindow : OverlayWindow
     private SurfaceStyle InlineMaterial => new()
     {
         Material = SurfaceMaterial.Glass, Opacity = _settings.Customization.Dock.Surface.Opacity,
-        Radius = _utilities is null ? 21 : 19, BorderWidth = 1
+        Radius = 26, BorderWidth = 1
     };
 
     private void CloseInline(bool reposition = true)

@@ -17,10 +17,11 @@ internal sealed class LiveBackdrop(Border surface, Window owner, Action<bool> ch
 {
     private HwndSource? _host;
     private DesktopWindowTarget? _target;
-    private SpriteVisual? _visual;
-    private CompositionRoundedRectangleGeometry? _geometry;
-    private CompositionGeometricClip? _clip;
+    private ContainerVisual? _root;
     private CompositionBackdropBrush? _brush;
+    private readonly List<Lens> _lenses = [];
+    private bool _light;
+    private bool _toned;
     private (int X, int Y, int Width, int Height, float Radius)? _bounds;
     private bool _visible;
     private bool _active;
@@ -29,12 +30,32 @@ internal sealed class LiveBackdrop(Border surface, Window owner, Action<bool> ch
     private bool _stopping;
     private bool _scheduled;
     private int _radius;
+
+    // Nested rounded shapes. Light and color gather toward the rim like in a thick
+    // glass edge. Windows rejects any transform of a backdrop brush, so the rim
+    // cannot bend the scene geometrically.
+    private static readonly (float Inset, float Glow, float Saturation)[] Profile =
+        [(0, .15f, 1.95f), (1.5f, .10f, 1.85f), (3.5f, .06f, 1.75f), (6.5f, .028f, 1.65f), (10.5f, 0, 1.55f)];
+
+    private sealed record Lens(SpriteVisual Visual, CompositionRoundedRectangleGeometry Geometry, CompositionGeometricClip Clip,
+        (float Inset, float Glow, float Saturation) Step)
+    {
+        public CompositionEffectBrush? Brush { get; set; }
+    }
+
     private static readonly global::Windows.UI.ViewManagement.UISettings Effects = new();
 
-    public void Request(bool enabled, int radius)
+    public void Request(bool enabled, int radius, bool light)
     {
         bool radiusChanged = _radius != radius;
         _radius = radius;
+        if (_light != light)
+        {
+            _light = light;
+            _toned = false;
+            _bounds = null;
+            radiusChanged = true;
+        }
         if (!enabled || !Effects.AdvancedEffectsEnabled)
         {
             Stop();
@@ -120,8 +141,7 @@ internal sealed class LiveBackdrop(Border surface, Window owner, Action<bool> ch
             if (_host is null) CreateLayer();
 
             var size = new Vector2(width, height);
-            _visual!.Size = _geometry!.Size = size;
-            _geometry.CornerRadius = new Vector2(radius);
+            Shape(size, radius);
             if (!SetWindowPos(_host!.Handle, foreground, bounds.Item1, bounds.Item2, width, height, NoActivateShow))
                 throw new System.ComponentModel.Win32Exception();
             _bounds = bounds;
@@ -129,6 +149,28 @@ internal sealed class LiveBackdrop(Border surface, Window owner, Action<bool> ch
             SetActive(true);
         }
         catch (Exception ex) when (CanFallback(ex)) { HandleFailure(ex); }
+    }
+
+    private void Shape(Vector2 size, float radius)
+    {
+        var compositor = LiveBackdropRuntime.Get(surface.Dispatcher);
+        float scale = (float)(size.X / Math.Max(1, surface.ActualWidth));
+        // Thin shapes such as hints and the compact Island keep a proportional rim.
+        float depth = Math.Min(1, Math.Min(size.X, size.Y) / (64 * scale)) * scale;
+        _root!.Size = size;
+        foreach (var lens in _lenses)
+        {
+            float inset = lens.Step.Inset * depth;
+            var inner = new Vector2(Math.Max(1, size.X - inset * 2), Math.Max(1, size.Y - inset * 2));
+            lens.Visual.Offset = new Vector3(inset, inset, 0);
+            lens.Visual.Size = lens.Geometry.Size = inner;
+            lens.Geometry.CornerRadius = new Vector2(Math.Max(0, radius - inset));
+            if (_toned) continue;
+            var previous = lens.Brush;
+            lens.Visual.Brush = lens.Brush = GlassEffect.Create(compositor, _brush!, _light, lens.Step.Glow, lens.Step.Saturation);
+            previous?.Dispose();
+        }
+        _toned = true;
     }
 
     private static bool CanFallback(Exception ex) => ex is COMException or InvalidOperationException or NotSupportedException or
@@ -158,13 +200,19 @@ internal sealed class LiveBackdrop(Border surface, Window owner, Action<bool> ch
         Marshal.ThrowExceptionForHR(interop.CreateDesktopWindowTarget(_host.Handle, true, out nint target));
         try { _target = MarshalInterface<DesktopWindowTarget>.FromAbi(target); }
         finally { if (target != 0) _ = Marshal.Release(target); }
-        _geometry = compositor.CreateRoundedRectangleGeometry();
-        _clip = compositor.CreateGeometricClip(_geometry);
         _brush = compositor.CreateHostBackdropBrush();
-        _visual = compositor.CreateSpriteVisual();
-        _visual.Clip = _clip;
-        _visual.Brush = _brush;
-        _target.Root = _visual;
+        _root = compositor.CreateContainerVisual();
+        foreach (var step in Profile)
+        {
+            var geometry = compositor.CreateRoundedRectangleGeometry();
+            var clip = compositor.CreateGeometricClip(geometry);
+            var visual = compositor.CreateSpriteVisual();
+            visual.Clip = clip;
+            _lenses.Add(new(visual, geometry, clip, step));
+            _root.Children.InsertAtTop(visual);
+        }
+        _toned = false;
+        _target.Root = _root;
     }
 
     private static nint Passive(nint hwnd, int message, nint wparam, nint lparam, ref bool handled)
@@ -208,10 +256,16 @@ internal sealed class LiveBackdrop(Border surface, Window owner, Action<bool> ch
             HideLayer();
             SetActive(false);
             if (_target is not null) _target.Root = null;
-            _visual?.Dispose(); _visual = null;
+            foreach (var lens in _lenses)
+            {
+                lens.Visual.Dispose();
+                lens.Brush?.Dispose();
+                lens.Clip.Dispose();
+                lens.Geometry.Dispose();
+            }
+            _lenses.Clear();
+            _root?.Dispose(); _root = null;
             _brush?.Dispose(); _brush = null;
-            _clip?.Dispose(); _clip = null;
-            _geometry?.Dispose(); _geometry = null;
             _target?.Dispose(); _target = null;
             _host?.Dispose(); _host = null;
         }

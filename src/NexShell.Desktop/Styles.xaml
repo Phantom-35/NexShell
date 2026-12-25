@@ -2,7 +2,7 @@
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                     xmlns:sys="clr-namespace:System;assembly=System.Runtime"
                     xmlns:local="clr-namespace:NexShell.Desktop">
-    <FontFamily x:Key="InterfaceFont">Segoe UI Variable, Segoe UI</FontFamily>
+    <FontFamily x:Key="InterfaceFont">Segoe UI Variable Text, Segoe UI Variable, Segoe UI</FontFamily>
     <sys:Double x:Key="SecondaryTextSize">13</sys:Double>
     <sys:Double x:Key="SectionTitleSize">16</sys:Double>
     <sys:Double x:Key="PageTitleSize">34</sys:Double>
@@ -12,7 +12,10 @@
     <Thickness x:Key="SectionStart">0,16,0,6</Thickness>
     <CornerRadius x:Key="ControlRadius">13</CornerRadius>
     <CornerRadius x:Key="CapsuleRadius">22</CornerRadius>
-    <CornerRadius x:Key="PanelRadius">19</CornerRadius>
+    <CornerRadius x:Key="PanelRadius">26</CornerRadius>
+    <CornerRadius x:Key="GroupRadius">16</CornerRadius>
+    <CornerRadius x:Key="RowRadius">10</CornerRadius>
+    <FontFamily x:Key="DisplayFont">Segoe UI Variable Display, Segoe UI Variable, Segoe UI</FontFamily>
 
     <Geometry x:Key="IconLogo">M 3,16 L 3,3 17,16 17,3</Geometry>
     <Geometry x:Key="IconSearch">M 14.8,8.8 A 6,6 0 1 1 2.8,8.8 A 6,6 0 0 1 14.8,8.8 M 13.2,13.2 L 19.2,19.2</Geometry>
@@ -101,6 +104,13 @@
         <Setter Property="StrokeLineJoin" Value="Round"/>
     </Style>
 
+    <!-- One inset surface per group of related rows. Never nest groups. -->
+    <Style x:Key="GlassGroup" TargetType="Border">
+        <Setter Property="Background" Value="{DynamicResource ControlTile}" />
+        <Setter Property="CornerRadius" Value="{StaticResource GroupRadius}" />
+        <Setter Property="Padding" Value="4" />
+        <Setter Property="SnapsToDevicePixels" Value="True" />
+    </Style>
     <Style TargetType="ToolTip">
         <Setter Property="Background" Value="{DynamicResource GlassHint}" />
         <Setter Property="Foreground" Value="{DynamicResource Text}" />
@@ -306,11 +316,11 @@
             <Setter.Value>
                 <ControlTemplate TargetType="Button">
                     <Grid x:Name="Hit" Background="Transparent" SnapsToDevicePixels="True">
-                        <Border x:Name="Shade" Background="{DynamicResource ListHover}" CornerRadius="6" Opacity="0" />
+                        <Border x:Name="Shade" Background="{DynamicResource ListHover}" CornerRadius="{StaticResource RowRadius}" Opacity="0" />
                         <ContentPresenter x:Name="Label" Margin="{TemplateBinding Padding}"
                                           HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
                                           VerticalAlignment="{TemplateBinding VerticalContentAlignment}" RecognizesAccessKey="True" />
-                        <Border x:Name="Focus" BorderBrush="Transparent" BorderThickness="1" CornerRadius="6" />
+                        <Border x:Name="Focus" BorderBrush="Transparent" BorderThickness="1" CornerRadius="{StaticResource RowRadius}" />
                     </Grid>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
@@ -391,18 +401,19 @@
             <Setter.Value>
                 <ControlTemplate TargetType="CheckBox">
                     <StackPanel Orientation="Horizontal" Background="Transparent">
-                        <Border x:Name="Track" Width="30" Height="17" CornerRadius="8.5" BorderThickness="1"
+                        <Border x:Name="Track" Width="36" Height="21" CornerRadius="10.5" BorderThickness="1"
                                 Background="{DynamicResource Raised}" BorderBrush="{DynamicResource Outline}"
                                 Padding="2" Margin="0,0,8,0">
-                            <Ellipse x:Name="Thumb" Width="11" Height="11" HorizontalAlignment="Left" Fill="{DynamicResource Muted}" />
+                            <Ellipse x:Name="Thumb" Width="15" Height="15" HorizontalAlignment="Left" Fill="{DynamicResource SwitchThumb}" />
                         </Border>
                         <ContentPresenter VerticalAlignment="Center" RecognizesAccessKey="True" />
                     </StackPanel>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsChecked" Value="True">
-                            <Setter TargetName="Track" Property="Background" Value="{DynamicResource AccentFill}" />
+                            <Setter TargetName="Track" Property="Background" Value="{DynamicResource ControlTileOn}" />
+                            <Setter TargetName="Track" Property="BorderBrush" Value="Transparent" />
                             <Setter TargetName="Thumb" Property="HorizontalAlignment" Value="Right" />
-                            <Setter TargetName="Thumb" Property="Fill" Value="{DynamicResource Accent}" />
+                            <Setter TargetName="Thumb" Property="Fill" Value="{DynamicResource ControlTileText}" />
                         </Trigger>
                         <Trigger Property="IsMouseOver" Value="True">
                             <Setter TargetName="Track" Property="BorderBrush" Value="{DynamicResource Accent}" />
@@ -440,9 +451,9 @@
                         <DockPanel LastChildFill="True">
                             <Border x:Name="Track" DockPanel.Dock="Right" Width="42" Height="24" CornerRadius="12"
                                     Background="{DynamicResource Raised}" BorderBrush="{DynamicResource Outline}" BorderThickness="1"
-                                    Padding="4" Margin="9,0,0,0" VerticalAlignment="Center">
-                                <Ellipse x:Name="Thumb" Width="14" Height="14" HorizontalAlignment="Left"
-                                         Fill="{DynamicResource Muted}" />
+                                    Padding="2" Margin="9,0,0,0" VerticalAlignment="Center">
+                                <Ellipse x:Name="Thumb" Width="18" Height="18" HorizontalAlignment="Left"
+                                         Fill="{DynamicResource SwitchThumb}" />
                             </Border>
                             <ContentPresenter VerticalAlignment="Center"/>
                         </DockPanel>
@@ -656,11 +667,12 @@
             <Setter.Value>
                 <ControlTemplate TargetType="ListBoxItem">
                     <Border x:Name="RowChrome" Background="Transparent" BorderBrush="Transparent" BorderThickness="1"
-                            Padding="3,3,7,3" MinHeight="27" CornerRadius="6">
+                            Padding="7,4,10,4" MinHeight="38" CornerRadius="{StaticResource RowRadius}">
                         <ContentPresenter />
                     </Border>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="RowChrome" Property="Background" Value="{DynamicResource ListHover}" /></Trigger>
+                        <Trigger Property="IsSelected" Value="True"><Setter TargetName="RowChrome" Property="Background" Value="{DynamicResource ListSelected}" /></Trigger>
                         <MultiDataTrigger>
                             <MultiDataTrigger.Conditions>
                                 <Condition Binding="{Binding IsKeyboardFocused, RelativeSource={RelativeSource Self}}" Value="True"/>
@@ -702,7 +714,7 @@
                             <Thumb>
                                 <Thumb.Template>
                                     <ControlTemplate TargetType="Thumb">
-                                        <Border x:Name="Grip" Background="{DynamicResource Muted}" CornerRadius="4" Margin="3,0" Opacity=".45"/>
+                                        <Border x:Name="Grip" Background="{DynamicResource Muted}" CornerRadius="2.5" Margin="3,2" Opacity=".32"/>
                                         <ControlTemplate.Triggers>
                                             <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Grip" Property="Opacity" Value=".85"/></Trigger>
                                             <Trigger Property="IsDragging" Value="True"><Setter TargetName="Grip" Property="Opacity" Value="1"/></Trigger>

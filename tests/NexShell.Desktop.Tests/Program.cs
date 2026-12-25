@@ -38,6 +38,7 @@ internal static class Program
         if (args is ["--desktop-displacement"]) return DesktopPreviewProbe.RunDisplacement(application);
         if (args is ["--desktop-focus"]) return DesktopPreviewProbe.RunFocus(application);
         if (args is ["--desktop-island-return"]) return DesktopPreviewProbe.RunIslandReturn(application);
+        if (args is ["--desktop-capture", var captureDirectory, ..]) return DesktopPreviewProbe.RunCapture(application, captureDirectory, args.ElementAtOrDefault(2) ?? "all");
         if (args is ["--desktop-settings", var destination])
         {
             VerifySettings(application, destination);
