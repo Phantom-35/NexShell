@@ -22,20 +22,31 @@ public static class PhoneNetworks
     private static readonly Guid ClassId = new("DCB00C01-570F-4A9B-8D69-199FDBA5723B");
     private static readonly string[] Excluded = ["virtual", "hyper-v", "vmware", "virtualbox", "vpn", "wireguard", "tailscale", "tap-", "loopback", "wintun"];
 
-    public static PhoneLan[] Eligible()
+    public static PhoneLan[] Eligible() => Find(marked: true);
+
+    /// <summary>
+    /// The network with the router, whatever Windows calls it. Windows 11 marks a new home network as public by default,
+    /// so the mark says little about it.
+    /// </summary>
+    public static PhoneLan? Home() => Find(marked: false).FirstOrDefault();
+
+    private static PhoneLan[] Find(bool marked)
     {
         try
         {
-            var profiles = PrivateAdapters();
+            var profiles = marked ? PrivateAdapters() : null;
             return NetworkInterface.GetAllNetworkInterfaces().Where(n => n.OperationalStatus == OperationalStatus.Up
                 && n.NetworkInterfaceType is NetworkInterfaceType.Ethernet or NetworkInterfaceType.Wireless80211
-                && Guid.TryParse(n.Id, out var id) && profiles.Contains(id)
+                && Guid.TryParse(n.Id, out var id) && (profiles is null ? Routed(n) : profiles.Contains(id))
                 && !Excluded.Any(word => n.Description.Contains(word, StringComparison.OrdinalIgnoreCase)))
                 .SelectMany(n => n.GetIPProperties().UnicastAddresses.Where(a => PhoneOptions.PrivateIPv4(a.Address) && a.PrefixLength is >= 8 and <= 30)
                     .Select(a => new PhoneLan(Guid.Parse(n.Id), n.Name, a.Address, a.PrefixLength))).ToArray();
         }
         catch (Exception ex) when (ex is COMException or InvalidCastException or NetworkInformationException or UnauthorizedAccessException) { return []; }
     }
+
+    private static bool Routed(NetworkInterface adapter) => adapter.GetIPProperties().GatewayAddresses
+        .Any(g => g.Address.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork && !g.Address.Equals(IPAddress.Any));
 
     private static HashSet<Guid> PrivateAdapters()
     {

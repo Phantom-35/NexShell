@@ -34,7 +34,7 @@ Die bestehende Island ist das einzige sichtbare Performance-Overlay. Ein kompakt
 
 ## Phase 7 · Phone Connect
 
-Die Island verbindet ein Telefon im ausgewählten privaten Netz mit NexShell. Die Browseroberfläche nutzt vertrauenswürdiges HTTPS. Der PC bestätigt jede neue Sitzung per Vergleichscode und erteilt File-Shelf-Transfers, Medien, Maus und Folien getrennt. Das Telefon zeigt seinen Verbindungsstatus und kann die Sitzung jederzeit beenden. [Phone Connect](PHONE_CONNECT.md) · [Sicherheitsmodell](PHONE_CONNECT_SECURITY.md)
+Die Island verbindet ein Telefon im ausgewählten privaten Netz mit NexShell. Die Verbindung ist verschlüsselt, im eigenen WLAN mit dem Schlüssel aus dem QR-Code, sonst über vertrauenswürdiges HTTPS. Der PC bestätigt jede neue Sitzung per Vergleichscode und erteilt File-Shelf-Transfers, Medien, Maus und Folien getrennt. Das Telefon zeigt seinen Verbindungsstatus und kann die Sitzung jederzeit beenden. [Phone Connect](PHONE_CONNECT.md) · [Sicherheitsmodell](PHONE_CONNECT_SECURITY.md)
 
 ## Phase 6 · Integrierte Widgets
 

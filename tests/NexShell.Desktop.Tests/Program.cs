@@ -21,6 +21,11 @@ internal static class Program
 #endif
         // The real guard only trusts a parent with the same executable.
         if (args is ["--restore-taskbar"] or ["--taskbar-guard", ..]) return TaskbarGuard.Run(args);
+        if (args is ["--who-gets-clicks", .. { Length: 5 } spot])
+        {
+            int[] n = [.. spot.Select(int.Parse)];
+            return DesktopPreviewProbe.WhoGetsClicks(n[0], n[1], n[2], n[3], n[4]);
+        }
         if (args is ["--preview-fixture"]) return DesktopPreviewProbe.Fixture();
         if (args is ["--launch-fixture"]) return DesktopPreviewProbe.Fixture(delay: true);
         var application = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
@@ -46,10 +51,12 @@ internal static class Program
         if (args is ["--desktop-day", ..]) return DesktopPreviewProbe.RunDay(application, args.ElementAtOrDefault(1));
         if (args is ["--desktop-menubar", ..]) return DesktopPreviewProbe.RunMenuBar(application, args.ElementAtOrDefault(1));
         if (args is ["--desktop-menubar-owner"]) return DesktopPreviewProbe.RunMenuBarOwner(application);
+        if (args is ["--desktop-dock-hover"]) return DesktopPreviewProbe.RunDockHover(application);
         if (args is ["--desktop-tidy"]) return DesktopPreviewProbe.RunTidy(application);
         if (args is ["--desktop-layout", ..]) return DesktopPreviewProbe.RunLayout(application, args.ElementAtOrDefault(1));
         if (args is ["--desktop-smooth", ..]) return DesktopPreviewProbe.RunSmooth(application, args.ElementAtOrDefault(1));
         if (args is ["--symbols", var symbolSheet]) { StatusSymbolSheet.Save(symbolSheet); return 0; }
+        if (args is ["--desktop-phone-home", .. var target]) return DesktopPreviewProbe.RunPhoneHome(application, target.FirstOrDefault());
         if (args is ["--desktop-phone"]) return DesktopPreviewProbe.RunPhone(application);
         if (args is ["--desktop-window-buttons-dock"]) return DesktopPreviewProbe.RunWindowButtonsDock(application);
         if (args is ["--desktop-window-buttons-live"]) return DesktopPreviewProbe.RunWindowButtonsLive(application);

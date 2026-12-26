@@ -95,7 +95,7 @@ public partial class DockWindow : OverlayWindow
     private readonly OverlayChrome _chrome = new() { Moves = true };
     private readonly OverlayChrome _statusChrome = new() { Moves = true };
     private const int Rim = 4, StatusGap = 10;
-    private double _growLeft, _growRight;
+    private double _growth, _lensPower, _lensCentre;
     private Metrics _layout;
     private bool? _wasSmall;
     private readonly List<LensItem> _lens = [];
@@ -541,6 +541,10 @@ public partial class DockWindow : OverlayWindow
         }
         _restShown = _resting.Select(item => item.Button).ToArray();
         _line = children.Cast<FrameworkElement>().Select(Lens).ToArray();
+        // The bar grows beyond the row. Its first and last picture move along and answer there as well.
+        var tiles = children.OfType<Button>().ToArray();
+        double beyond = _layout.Padding + MotionReserve(_settings.Customization.Dock);
+        foreach (var tile in tiles) tile.Padding = new Thickness(tile == tiles[0] ? -beyond : 0, 0, tile == tiles[^1] ? -beyond : 0, 0);
         if (_layout.Clock) RefreshClock();
         _lensHasPointer = Surface.IsMouseOver;
         if (_lensHasPointer) _lensPointer = Mouse.GetPosition(Items).X;
@@ -737,7 +741,8 @@ public partial class DockWindow : OverlayWindow
         return path;
     }
 
-    private int MotionReserve(DockLayout dock) => _animate ? Math.Max(20, (int)Math.Ceiling((dock.IconSize + 14) * dock.HoverZoom / 100d * 1.12)) : 0;
+    private int MotionReserve(DockLayout dock) => _animate ? Math.Max(20, (int)Math.Ceiling(Math.Max((dock.IconSize + 14) * dock.HoverZoom / 100d * 1.12,
+        DockMagnification.Growth(Math.Max(26, dock.IconSize + 4) + dock.ItemSpacing, dock.HoverZoom / 100d) + 3))) : 0;
 
     private void StartLens()
     {
@@ -765,57 +770,53 @@ public partial class DockWindow : OverlayWindow
         return new("", element, scale, offset, shift);
     }
 
-    // Tiles grow around the pointer and push their neighbours aside. The point below the pointer stays where it is,
-    // so the fixed click areas and the pictures always agree.
+    // Tiles grow around the pointer and push their neighbours aside. The size follows the pointer itself and not each
+    // tile on its own: tiles that lag behind pushed both ends of the bar to and fro while the pointer moved.
     private void LensFrame(object? sender, EventArgs e)
     {
-        bool open = _inlineOpen;
         if (!IsVisible || _line.Length == 0 || _dragging)
         {
             StopLens(reset: false);
             return;
         }
-        double pitch = _layout.Width + _layout.Gap, strength = _settings.Customization.Dock.HoverZoom / 100d;
         long now = Stopwatch.GetTimestamp();
-        double blend = 1 - Math.Exp(-Math.Clamp(Stopwatch.GetElapsedTime(_lensFrame, now).TotalMilliseconds, 1, 40)
-            / Theme.Motion(_settings, 37));
+        double passed = Math.Clamp(Stopwatch.GetElapsedTime(_lensFrame, now).TotalMilliseconds, 1, 40);
         _lensFrame = now;
-        bool inFlight = false;
-        Span<double> centres = stackalloc double[_line.Length], growth = stackalloc double[_line.Length], widths = stackalloc double[_line.Length];
-        for (int i = 0; i < _line.Length; i++)
+        double target = _lensHasPointer && !_inlineOpen ? 1 : 0;
+        // Coming from outside the lens opens where the pointer is. After that it glides there.
+        if (_lensPower <= 0) _lensCentre = _lensPointer;
+        _lensPower = Glide(_lensPower, target, 37, .002);
+        if (_lensHasPointer) _lensCentre = Glide(_lensCentre, _lensPointer, 14, .1);
+        double pitch = _layout.Width + _layout.Gap, strength = _settings.Customization.Dock.HoverZoom / 100d * _lensPower, width = Items.ActualWidth;
+        foreach (var item in _line)
         {
-            var item = _line[i];
             var slot = LayoutInformation.GetLayoutSlot(item.Slot);
-            (centres[i], widths[i]) = (slot.X + slot.Width / 2, slot.Width);
+            item.Shift.X = (Move(slot.Left) + Move(slot.Right)) / 2;
             if (item.Scale is null) continue;
             // A starting program stays as large as its neighbours and bounces, as long as the pointer is here.
-            double target = _lensHasPointer && !open
-                ? DockMagnification.Scale(centres[i] - _lensPointer, pitch, strength) : 1;
-            double scale = item.Scale.ScaleX;
-            if (Math.Abs(scale - target) <= .001) scale = target;
-            else { inFlight = true; scale += (target - scale) * blend; }
-            item.Scale.ScaleX = item.Scale.ScaleY = scale;
-            growth[i] = widths[i] * (scale - 1);
+            item.Scale.ScaleX = item.Scale.ScaleY = DockMagnification.Scale(slot.Left, slot.Right, _lensCentre, width, pitch, strength);
         }
-        Span<double> moves = stackalloc double[_line.Length];
-        (_growLeft, _growRight) = DockMagnification.Part(centres, widths, growth, _lensPointer, moves);
-        for (int i = 0; i < _line.Length; i++) _line[i].Shift.X = moves[i];
+        _growth = DockMagnification.Growth(pitch, strength);
         ApplyGrowth();
         PaintMinimized();
-        if (!inFlight) StopLens(reset: false);
+        if (_lensPower == target && (!_lensHasPointer || _lensCentre == _lensPointer)) StopLens(reset: false);
+
+        double Move(double x) => DockMagnification.Offset(x, _lensCentre, width, pitch, strength);
+        double Glide(double from, double to, double time, double near) =>
+            Math.Abs(to - from) <= near ? to : from + (to - from) * (1 - Math.Exp(-passed / Theme.Motion(_settings, time)));
     }
 
     // The bar grows with its tiles. Margin and padding change by the same whole pixels, so nothing else moves.
     private void ApplyGrowth()
     {
         double pixel = _layout.Pixel > 0 ? _layout.Pixel : 1;
-        double left = Math.Round(_growLeft / pixel) * pixel, right = Math.Round(_growRight / pixel) * pixel;
+        double grown = Math.Round(_growth / pixel) * pixel;
         var layout = _settings.Customization.Dock;
         int shadow = OverlayChrome.Margin(layout.Surface), edge = shadow + MotionReserve(layout);
         bool status = StatusSurface.Visibility == Visibility.Visible;
-        Surface.Padding = new Thickness(_layout.Padding + left, Rim, _layout.Padding + right, Rim);
-        Surface.Margin = new Thickness(edge - left, edge, status ? 0 : edge - right, shadow);
-        StatusSurface.Margin = new Thickness(StatusGap, edge, edge - right, shadow);
+        Surface.Padding = new Thickness(_layout.Padding + grown, Rim, _layout.Padding + grown, Rim);
+        Surface.Margin = new Thickness(edge - grown, edge, status ? 0 : edge - grown, shadow);
+        StatusSurface.Margin = new Thickness(StatusGap, edge, edge - grown, shadow);
     }
 
     // Windows does not always report that the pointer left: after a fast move, or when a window opens in between.
@@ -865,6 +866,13 @@ public partial class DockWindow : OverlayWindow
         double Left(FrameworkElement anchor, double size, double room)
         {
             double centre = anchor.TranslatePoint(new Point(anchor.ActualWidth / 2, 0), Row).X;
+            // Near an end the picture stands beside its resting place.
+            if (_animate && !_inlineOpen && Items.IsAncestorOf(anchor))
+            {
+                var slot = LayoutInformation.GetLayoutSlot(anchor);
+                double middle = slot.X + slot.Width / 2;
+                centre += DockMagnification.Offset(middle, middle, Items.ActualWidth, _layout.Width + _layout.Gap, _settings.Customization.Dock.HoverZoom / 100d);
+            }
             return Math.Round(Math.Clamp(centre - size / 2, 8, Math.Max(8, room - size - 8)));
         }
     }
@@ -881,7 +889,7 @@ public partial class DockWindow : OverlayWindow
             item.Shift.X = 0;
             item.Offset.BeginAnimation(TranslateTransform.YProperty, null);
         }
-        (_growLeft, _growRight) = (0, 0);
+        _growth = _lensPower = 0;
         ApplyGrowth();
         PaintMinimized();
     }

@@ -20,6 +20,8 @@ public sealed class PhoneTunnel : IDisposable
         get { try { return !_process.HasExited; } catch (InvalidOperationException) { return false; } }
     }
 
+    public static bool Installed => Program is not null;
+
     // Only the protected installation folder counts. A program from PATH could be anything.
     private static string? Program =>
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "Tailscale", "tailscale.exe") is var path && File.Exists(path) ? path : null;

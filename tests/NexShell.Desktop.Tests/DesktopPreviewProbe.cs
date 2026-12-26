@@ -395,9 +395,9 @@ internal static partial class DesktopPreviewProbe
         }
     }
 
-    private static async Task Until(Func<bool> ready, string failure)
+    private static async Task Until(Func<bool> ready, string failure, int limit = 3000)
     {
-        for (int attempt = 0; attempt < 40; attempt++)
+        for (int attempt = 0; attempt < limit / 75; attempt++)
         {
             if (ready()) return;
             await Task.Delay(75);

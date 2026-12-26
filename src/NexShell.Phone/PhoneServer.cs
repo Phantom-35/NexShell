@@ -1,5 +1,7 @@
+using System.Buffers.Text;
 using System.Net;
 using System.Security.Authentication;
+using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 using System.Text.Json;
 using Microsoft.AspNetCore.Builder;
@@ -33,7 +35,11 @@ public sealed class PhoneServer : IAsyncDisposable
     private readonly X509Certificate2? _certificate;
     // The only account whose devices may enter through the Tailscale share.
     private readonly string? _account;
-    private readonly int _port;
+    private readonly bool _sealed;
+    private readonly Lock _keyGate = new();
+    private readonly HashSet<ulong> _names = [];
+    private byte[]? _key;
+    private int _port;
     private readonly long _limit;
     private readonly string _host;
     private readonly RequestBudget _traffic = new(70, 180);
@@ -42,7 +48,7 @@ public sealed class PhoneServer : IAsyncDisposable
     private readonly PhonePermission _available;
     private int _connected;
     private int _closed;
-    public Uri Origin { get; }
+    public Uri Origin { get; private set; }
     public PhonePairing Pairing { get; }
     public PhoneTransfers Transfers { get; }
     public bool SessionEnded => Volatile.Read(ref _connected) != 0 && Pairing.Device is null;
@@ -52,6 +58,15 @@ public sealed class PhoneServer : IAsyncDisposable
     /// </summary>
     public static PhoneServer Shared(string host, int port, string account, PhoneOptions options, string staging, Func<bool> open, IPhoneControls controls) =>
         new(IPAddress.Loopback, 0, host, port, null, account, options, staging, address => open() && TailnetAddress(address), controls);
+
+    /// <summary>
+    /// Listens in the user's own network without any certificate. The QR code carries a one-time key,
+    /// and every request and answer is sealed with it. Only the empty page itself travels openly.
+    /// </summary>
+    public static PhoneServer Local(IPAddress address, string host, PhoneOptions options, string staging, Func<IPAddress, bool> inSubnet, IPhoneControls controls) =>
+        IPAddress.IsLoopback(address) || PhoneOptions.PrivateIPv4(address)
+            ? new(address, 0, host, 1, null, null, options, staging, inSubnet, controls, true)
+            : throw new ArgumentException("Only a selected local address is allowed.");
 
     public PhoneServer(IPAddress address, int port, string host, X509Certificate2 certificate, PhoneOptions options,
         string staging, Func<IPAddress, bool> inSubnet, IPhoneControls controls)
@@ -70,12 +85,13 @@ public sealed class PhoneServer : IAsyncDisposable
     }
 
     private PhoneServer(IPAddress address, int listen, string host, int port, X509Certificate2? certificate, string? account, PhoneOptions options,
-        string staging, Func<IPAddress, bool> inSubnet, IPhoneControls controls)
+        string staging, Func<IPAddress, bool> inSubnet, IPhoneControls controls, bool seal = false)
     {
+        _sealed = seal;
         _account = account;
         _host = host;
         _port = port;
-        Origin = new UriBuilder(Uri.UriSchemeHttps, host, port).Uri;
+        Origin = new UriBuilder(seal ? Uri.UriSchemeHttp : Uri.UriSchemeHttps, host, port).Uri;
         _certificate = certificate;
         _inSubnet = inSubnet;
         _controls = controls;
@@ -94,7 +110,7 @@ public sealed class PhoneServer : IAsyncDisposable
         {
             server.AddServerHeader = false;
             server.Limits.MaxConcurrentConnections = 16;
-            server.Limits.MaxRequestBodySize = _limit;
+            server.Limits.MaxRequestBodySize = seal ? _limit + _limit / 1024 + 8192 : _limit;
             server.Limits.MaxRequestHeadersTotalSize = 8192;
             server.Limits.MaxRequestHeaderCount = 40;
             server.Limits.MaxRequestLineSize = 1536;
@@ -115,7 +131,14 @@ public sealed class PhoneServer : IAsyncDisposable
         _app.Run(Handle);
     }
 
-    public Task Start(CancellationToken token) => _app.StartAsync(token);
+    public async Task Start(CancellationToken token)
+    {
+        await _app.StartAsync(token);
+        if (!_sealed) return;
+        _port = LocalPort;
+        Origin = new UriBuilder(Uri.UriSchemeHttp, _host, _port).Uri;
+    }
+
     public int LocalPort => new Uri(((IApplicationBuilder)_app).ServerFeatures.Get<IServerAddressesFeature>()!.Addresses.Single()).Port;
 
     public static bool TailnetAddress(IPAddress address)
@@ -129,6 +152,7 @@ public sealed class PhoneServer : IAsyncDisposable
     private IPAddress? Visitor(HttpContext context)
     {
         var remote = context.Connection.RemoteIpAddress;
+        if (_sealed) return remote;
         if (_account is null) return context.Request.IsHttps ? remote : null;
         var headers = context.Request.Headers;
         return remote is not null && IPAddress.IsLoopback(remote) && !headers.ContainsKey("Tailscale-Funnel-Request")
@@ -153,14 +177,40 @@ public sealed class PhoneServer : IAsyncDisposable
         Transfers.Revoke();
     }
 
-    public PairOffer? BeginPairing() => Volatile.Read(ref _closed) == 0 && Volatile.Read(ref _connected) == 0 ? Pairing.Begin() : null;
+    public PairOffer? BeginPairing()
+    {
+        if (Volatile.Read(ref _closed) != 0 || Volatile.Read(ref _connected) != 0) return null;
+        lock (_keyGate)
+        {
+            var offer = Pairing.Begin();
+            if (offer is not null && _sealed)
+            {
+                _key = RandomNumberGenerator.GetBytes(32);
+                _names.Clear();
+            }
+            return offer;
+        }
+    }
+
+    /// <summary>What the QR code shows. The part behind # never travels through the network.</summary>
+    public string? PairLink
+    {
+        get
+        {
+            lock (_keyGate)
+                return Pairing.Offer is not { } offer ? null : !_sealed ? Origin.AbsoluteUri + "#pair=" + offer.Token
+                    : _key is { } key ? Origin.AbsoluteUri + "#wlan=" + Base64Url.EncodeToString(key) + "." + offer.Token : null;
+        }
+    }
 
     public static bool HostAllowed(HostString actual, string host, int port) =>
         string.Equals(actual.Host, host, StringComparison.OrdinalIgnoreCase) && (actual.Port ?? 443) == port;
 
-    private async Task Handle(HttpContext request)
+    private Task Handle(HttpContext request) => Guard(request, () => Dispatch(request));
+
+    private static async Task Guard(HttpContext request, Func<Task> run)
     {
-        try { await Dispatch(request); }
+        try { await run(); }
         catch (OperationCanceledException) { request.Abort(); }
         catch (Microsoft.AspNetCore.Http.BadHttpRequestException ex) { Fail(request, ex.StatusCode); }
         catch (JsonException) { Fail(request, 400); }
@@ -192,11 +242,12 @@ public sealed class PhoneServer : IAsyncDisposable
             || request.Headers["Sec-Fetch-Site"].ToString() is "cross-site" or "same-site")
         { Fail(context, 403); return; }
 
-        if (get && path is "/" or "/app.css" or "/app.js")
+        if (get && path is "/" or "/app.css" or "/app.js" or "/seal.js")
         {
             var (resource, type) = path switch
             {
                 "/app.js" => ("app.js", "text/javascript; charset=utf-8"),
+                "/seal.js" => ("seal.js", "text/javascript; charset=utf-8"),
                 "/app.css" => ("app.css", "text/css; charset=utf-8"),
                 _ => ("index.html", "text/html; charset=utf-8")
             };
@@ -207,9 +258,72 @@ public sealed class PhoneServer : IAsyncDisposable
             return;
         }
 
+        if (!_sealed) { await Api(context, address, request.Cookies[Cookie]); return; }
+        if (!post || path != "/sealed" || origin.Count != 1 || request.Headers["X-NexShell"] != "1") { Fail(context, 403); return; }
+        await Unseal(context, address);
+    }
+
+    private sealed record SealedCall(string Method, string Path, string? Session, string? Type, string? Name, long Size);
+    private sealed record SealedAnswer(int Status, string? Type);
+    private static readonly JsonSerializerOptions Web = new(JsonSerializerDefaults.Web);
+
+    // The opened request runs through the same checks as one that arrived over HTTPS.
+    private async Task Unseal(HttpContext context, IPAddress address)
+    {
+        byte[]? key;
+        lock (_keyGate) key = _key;
+        if (key is null) { Fail(context, 403); return; }
+        var (request, response) = (context.Request, context.Response);
+        using var body = new PhoneSeal.Reader(request.Body, key, PhoneSeal.ToComputer);
+        SealedCall? call;
+        try
+        {
+            var (name, head) = await body.Begin(context.RequestAborted);
+            // A recorded message must not work a second time.
+            lock (_keyGate) if (!ReferenceEquals(key, _key) || _names.Count >= 500_000 || !_names.Add(name)) { Fail(context, 403); return; }
+            call = JsonSerializer.Deserialize<SealedCall>(head, Web);
+        }
+        catch (Exception ex) when (ex is CryptographicException or IOException) { Fail(context, 403); return; }
+        if (call is not { Method: "GET" or "POST", Path: { Length: > 1 and <= 200 }, Size: >= 0 } || call.Path[0] != '/') { Fail(context, 400); return; }
+
+        body.Expect(call.Size);
+        request.Method = call.Method;
+        request.Path = new PathString(call.Path);
+        request.ContentType = call.Type;
+        request.ContentLength = call.Size;
+        request.Headers["X-File-Name"] = call.Name;
+        request.Body = body;
+
+        var wire = context.Features.Get<IHttpResponseBodyFeature>()!;
+        byte[] answer = [];
+        response.OnStarting(() =>
+        {
+            answer = JsonSerializer.SerializeToUtf8Bytes(new SealedAnswer(response.StatusCode, response.ContentType), Web);
+            response.StatusCode = 200;
+            response.ContentLength = null;
+            response.ContentType = "application/octet-stream";
+            response.Headers.Remove("Content-Disposition");
+            return Task.CompletedTask;
+        });
+        using var output = new PhoneSeal.Writer(key, PhoneSeal.ToPhone, body.MessageName, async () =>
+        {
+            await wire.StartAsync(context.RequestAborted);
+            return (wire.Stream, answer);
+        });
+        response.Body = output;
+        await Guard(context, () => Api(context, address, call.Session));
+        if (context.RequestAborted.IsCancellationRequested) return;
+        await output.Finish(context.RequestAborted);
+    }
+
+    private async Task Api(HttpContext context, IPAddress address, string? session)
+    {
+        var (request, response) = (context.Request, context.Response);
+        string path = request.Path.Value ?? "";
+        bool get = HttpMethods.IsGet(request.Method), post = HttpMethods.IsPost(request.Method);
         bool attachment = get && path.StartsWith("/download/", StringComparison.Ordinal);
         // Same-origin cookie scope, an exact Origin on writes, and the custom header protect every API request.
-        if ((!get && !post) || (post && origin.Count != 1) || (!attachment && request.Headers["X-NexShell"] != "1"))
+        if ((!get && !post) || (post && request.Headers.Origin.Count != 1) || (!attachment && request.Headers["X-NexShell"] != "1"))
         { Fail(context, 403); return; }
 
         if (post && path is "/api/pair" or "/api/claim")
@@ -229,17 +343,16 @@ public sealed class PhoneServer : IAsyncDisposable
                 if (claim.Session is { } credentials)
                 {
                     Interlocked.Exchange(ref _connected, 1);
-                    response.Cookies.Append(Cookie, credentials, new CookieOptions
+                    if (!_sealed) response.Cookies.Append(Cookie, credentials, new CookieOptions
                     {
                         Secure = true, HttpOnly = true, SameSite = SameSiteMode.Strict, Path = "/", IsEssential = true
                     });
                 }
-                await response.WriteAsJsonAsync(new { claim.Status }, context.RequestAborted);
+                await response.WriteAsJsonAsync(new { claim.Status, Session = _sealed ? claim.Session : null }, context.RequestAborted);
             }
             return;
         }
 
-        var session = request.Cookies[Cookie];
         if (Pairing.Authorize(session) is not { } device) { Fail(context, 401); return; }
         bool Can(PhonePermission permission) => Volatile.Read(ref _closed) == 0 && _inSubnet(address)
             && Pairing.Authorize(session, permission, touch: false) is not null;
@@ -252,7 +365,7 @@ public sealed class PhoneServer : IAsyncDisposable
         else if (post && path == "/api/disconnect")
         {
             Disconnect();
-            response.Cookies.Delete(Cookie, new CookieOptions { Secure = true, HttpOnly = true, SameSite = SameSiteMode.Strict, Path = "/" });
+            if (!_sealed) response.Cookies.Delete(Cookie, new CookieOptions { Secure = true, HttpOnly = true, SameSite = SameSiteMode.Strict, Path = "/" });
             response.StatusCode = 204;
         }
         else if (post && path == "/api/upload" && Can(PhonePermission.Upload))

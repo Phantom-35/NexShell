@@ -4,6 +4,7 @@
   </PropertyGroup>
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <InternalsVisibleTo Include="NexShell.Tests" />
     <EmbeddedResource Include="Web/*" />
     <ProjectReference Include="../NexShell.Core/NexShell.Core.csproj" />
   </ItemGroup>

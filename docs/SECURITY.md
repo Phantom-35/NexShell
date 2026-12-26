@@ -65,9 +65,9 @@ Kamera startet ausschließlich lokal und ausdrücklich. Vorschau, Verlassen, Ger
 
 ## Phone Connect und externe Dienste
 
-Phase 7 konkretisiert die bisherige Netzwerkplanung. Die Anwendung verlangt vorhandenes TLS-Vertrauen und hält Daten, Pairing und Rechte lokal. Die Bedrohungen und verbleibenden Browsergrenzen sind im [Phone-Connect-Sicherheitsmodell](PHONE_CONNECT_SECURITY.md) dokumentiert.
+Phase 7 konkretisiert die bisherige Netzwerkplanung. Die Anwendung verlangt eine verschlüsselte Verbindung, seit 0.29.0 im eigenen WLAN mit einem einmaligen Schlüssel aus dem QR-Code, und hält Daten, Pairing und Rechte lokal. Die Bedrohungen und verbleibenden Browsergrenzen sind im [Phone-Connect-Sicherheitsmodell](PHONE_CONNECT_SECURITY.md) dokumentiert.
 
-- Netzwerkfunktionen bleiben standardmäßig aus. Eine Phone-Connect-Sitzung wird ausdrücklich gestartet, ist auf die beabsichtigte lokale Schnittstelle begrenzt und zeigt Verbindungsstatus und Abbruch an. Browservertrauen auf Android und iOS ist eine Freigabebedingung für private Übertragungen.
+- Ohne ausdrücklichen Start lauscht nichts im Netzwerk. Die Firewall-Regel entsteht nur über **Zugriff erlauben** und die Bestätigung durch Windows. Eine Phone-Connect-Sitzung wird ausdrücklich gestartet, ist auf die beabsichtigte lokale Schnittstelle begrenzt und zeigt Verbindungsstatus und Abbruch an. Die Abnahme mit echten Browsern auf Android und iOS bleibt Bedingung für eine stabile Freigabe.
 - Die Kopplung verwendet ein kurzlebiges, einmaliges Geheimnis, separate Bestätigung am PC und anschließend widerrufbare Gerätesitzungen. Kopplungsversuche sind begrenzt. Sitzung beenden, Modul abschalten oder Prozess beenden widerruft Zugriffe und beendet den Listener.
 - Dateioperationen bleiben auf ausdrücklich ausgewählte Freigaben und ein definiertes Ziel begrenzt. Server und UI prüfen Berechtigung je Aktion, Dateigrößen, Mengen, Zielpfade und Kollisionen. Abgebrochene Übertragungen geben temporäre Dateien und Ressourcen frei.
 - Gerätesteuerung erlaubt nur fest definierte Medien- und Präsentationsaktionen für ein freigegebenes Ziel. Remote-Shell und beliebige Befehlsausführung sind ausgeschlossen. OBS, Wetter, Songtexte oder Chats erhalten eine eigene Aktivierung und geprüfte Datenquellen.

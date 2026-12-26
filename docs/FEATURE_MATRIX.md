@@ -67,8 +67,8 @@ Die Phase gibt den geplanten Lieferzeitpunkt an. **Dokumentiert** bedeutet, dass
 
 | Funktion | Stand und Grenzen |
 | --- | --- |
-| HTTPS und Kopplung | Expliziter Start auf privater IPv4, zertifikatsgebunden, QR-Einmaltoken und PC-Freigabe. Ein aktives Gerät. |
-| Dateien und Shelf | Upload mit Freigabe am PC, Dateiangebot und Attachment-Download, lokale Staging-Grenzen. |
+| Verbindung und Kopplung | Expliziter Start. Im eigenen WLAN versiegelt mit dem Schlüssel aus dem QR-Code, von unterwegs über Tailscale, wahlweise eigenes Zertifikat. Einmaltoken und PC-Freigabe. Ein aktives Gerät. |
+| Dateien und Shelf | Upload nach Bestätigung des Geräts, Dateiangebot und Attachment-Download, lokale Staging-Grenzen. |
 | Medien | Ausgewählte GSMTC-Sitzung mit bestehenden Aktionen und PNG-/JPEG-Cover. |
 | Eingabe | Trackpad und ausgewählte PowerPoint-Bildschirmpräsentation, jeweils getrennte Freigabe und Windows-Grenzen. |
 | Smartphone-Browser | Appfreie, responsive lokale Seite. Geräteprüfung mit Safari und Chrome steht aus. |
@@ -94,7 +94,7 @@ Die Phase gibt den geplanten Lieferzeitpunkt an. **Dokumentiert** bedeutet, dass
 | --- | --- |
 | Integrierte Island | Gleiches HWND für Medien, Quellenwahl und vier Produktivitätsmodule. |
 | Optisches Material | Hintergrundbild-Abtastung mit Kantenverzerrung, Reflex und Fallback. |
-| Dock-Vergrößerung | Kontinuierliche Entfernungskurve und seitliches Packen der Symbole. |
+| Dock-Vergrößerung | Die Reihe dehnt sich um den Zeiger, beide Enden stehen still. |
 | Settings | Progressive Offenlegung und direkter Einstieg zu Presets. |
 
 ## Dynamic Notch

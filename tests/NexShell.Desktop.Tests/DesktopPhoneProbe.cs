@@ -25,7 +25,7 @@ internal static partial class DesktopPreviewProbe
         using var productivity = new ProductivityWorkspace(profile, (_, _) => { });
         using var phone = new PhoneWorkspace(app.Dispatcher, profile, productivity, () => null);
         phone.Update(new AppSettings().Phone, true);
-        phone.StartPair();
+        phone.StartPair(true);
         await Until(() => phone.Offer is not null || phone is { Starting: false, Running: false }, "Pairing did not start.");
         if (phone.Offer is not { } offer) throw new InvalidOperationException("Pairing failed: " + phone.Status);
         if (phone.PairUri?.StartsWith("https://" + identity.Host, StringComparison.Ordinal) != true)

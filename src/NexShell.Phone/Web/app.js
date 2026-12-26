@@ -8,8 +8,8 @@ const words = {
     play:"Play",pause:"Pause",slidesHelp:"Keep the selected PowerPoint slide show in the foreground on the PC.",
     backSlide:"Previous slide",nextSlide:"Next slide",end:"End slide show",disconnect:"Disconnect",waiting:"Compare this code on your PC.",
     denied:"Pairing ended. Generate a new QR code on the PC.",scan:"Open Phone Connect on your PC to generate a QR code.",
-    secure:"Connect using the trusted HTTPS address shown on your PC.",connected:"Connected",offline:"Connection interrupted.",
-    failed:"The action could not be completed.",empty:"Files shared by the PC appear here. Uploads require separate approval on the PC.",
+    secure:"Scan the QR code on your PC again.",connected:"Connected",offline:"Connection interrupted.",
+    failed:"The action could not be completed.",empty:"Files shared by the PC appear here.",
     choose:"Prepare download",save:"Save file",transferring:"Transferring…",noMedia:"No supported media session",
     permission:"Permissions",none:"Awaiting permissions on the PC",expired:"The session ended.",
     state:["Waiting","Transferring","Awaiting approval","Saving","Complete","Cancelled","Failed"]
@@ -22,8 +22,8 @@ const words = {
     play:"Wiedergabe",pause:"Pause",slidesHelp:"Lass die ausgewählte PowerPoint-Bildschirmpräsentation auf dem PC im Vordergrund.",
     backSlide:"Vorherige Folie",nextSlide:"Nächste Folie",end:"Präsentation beenden",disconnect:"Verbindung trennen",waiting:"Vergleiche diesen Code mit dem PC.",
     denied:"Die Kopplung ist beendet. Erzeuge am PC einen neuen QR-Code.",scan:"Öffne Phone Connect am PC, um einen QR-Code zu erzeugen.",
-    secure:"Verbinde dich über die am PC angezeigte vertrauenswürdige HTTPS-Adresse.",connected:"Verbunden",offline:"Verbindung unterbrochen.",
-    failed:"Die Aktion konnte nicht abgeschlossen werden.",empty:"Am PC freigegebene Dateien erscheinen hier. Uploads müssen am PC angenommen werden.",
+    secure:"Scanne den QR-Code am PC noch einmal.",connected:"Verbunden",offline:"Verbindung unterbrochen.",
+    failed:"Die Aktion konnte nicht abgeschlossen werden.",empty:"Am PC freigegebene Dateien erscheinen hier.",
     choose:"Download vorbereiten",save:"Datei speichern",transferring:"Übertragung läuft …",noMedia:"Keine unterstützte Mediensitzung",
     permission:"Berechtigungen",none:"Warte auf Berechtigungen am PC",expired:"Die Sitzung ist beendet.",
     state:["Wartet","Wird übertragen","Wartet auf Annahme","Wird gespeichert","Abgeschlossen","Abgebrochen","Fehlgeschlagen"]
@@ -33,6 +33,12 @@ const $ = id => document.getElementById(id);
 let language = navigator.language.startsWith("de") ? "de" : "en";
 const t = key => words[language][key];
 let offer = location.hash.startsWith("#pair=") ? location.hash.slice(6) : "";
+// In the home network the QR code brings the key. It stays in this tab and is never sent.
+let key, session;
+const local = location.hash.match(/^#wlan=([A-Za-z0-9_-]{43})\.([A-Za-z0-9_-]{43})$/);
+if (local) { [, key, offer] = local; sessionStorage.removeItem("nexshell"); }
+else if (!offer) [key, session] = (sessionStorage.getItem("nexshell") || "").split(".");
+const secret = key ? Uint8Array.from(atob(key.replace(/-/g, "+").replace(/_/g, "/") + "="), c => c.charCodeAt(0)) : undefined;
 if (location.hash) history.replaceState(null, "", "/");
 let device, tab = "connection", timer, upload, busy = false, mediaStamp = "", coverUrl, statusKey = "";
 let transferStamp = "", chosen = false;
@@ -52,7 +58,28 @@ function translate() {
 }
 $("language").onclick = () => { language = language === "en" ? "de" : "en"; translate(); };
 
-async function request(path, data) {
+async function sealed(method, path, body, { type, name, wait = 6000, progress, started } = {}) {
+  const call = await Seal.message(secret, { method, path, session, type, name }, body);
+  const buffer = await new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open("POST", "/sealed");
+    xhr.timeout = wait;
+    xhr.responseType = "arraybuffer";
+    xhr.setRequestHeader("X-NexShell", "1");
+    xhr.setRequestHeader("Content-Type", "application/octet-stream");
+    if (progress) xhr.upload.onprogress = progress;
+    xhr.onload = () => xhr.status === 200 ? resolve(xhr.response) : reject(Object.assign(new Error("request rejected"), { status: xhr.status }));
+    xhr.onerror = xhr.onabort = xhr.ontimeout = () => reject(new Error("connection"));
+    started?.(xhr);
+    xhr.send(call.data);
+  });
+  const { head, body: content } = await Seal.answer(secret, buffer, call.name);
+  if (head.status < 200 || head.status > 299) throw Object.assign(new Error("request rejected"), { status: head.status });
+  return new Response(head.status === 204 ? null : content, { status: head.status });
+}
+async function request(path, data, wait) {
+  if (secret) return sealed(data === undefined ? "GET" : "POST", path,
+    data === undefined ? undefined : new TextEncoder().encode(JSON.stringify(data)), { type: data === undefined ? undefined : "application/json", wait });
   const headers = { "X-NexShell": "1" };
   if (data !== undefined) headers["Content-Type"] = "application/json";
   const response = await fetch(path, { method: data === undefined ? "GET" : "POST", headers,
@@ -62,7 +89,8 @@ async function request(path, data) {
 }
 async function json(path, data) { return (await request(path, data)).json(); }
 
-function pairView(key) {
+function pairView(text) {
+  if (text === "expired" || text === "denied") sessionStorage.removeItem("nexshell");
   clearTimeout(timer);
   device = null;
   cancelUploads = true;
@@ -75,7 +103,7 @@ function pairView(key) {
   $("session").hidden = true;
   $("pairing").hidden = false;
   $("code").hidden = true;
-  message(key);
+  message(text);
 }
 async function pair() {
   pairView("");
@@ -93,10 +121,11 @@ async function pair() {
 }
 async function claim(ticket) {
   try {
-    const { status } = await json("/api/claim", { token: ticket });
+    const { status, session: opened } = await json("/api/claim", { token: ticket });
     if (status === "pending") timer = setTimeout(() => claim(ticket), 1300);
     else if (status === "connected") {
       $("code").textContent = "";
+      if (secret) { session = opened; sessionStorage.setItem("nexshell", key + "." + session); }
       refresh();
     } else pairView("denied");
   } catch { pairView("offline"); }
@@ -161,14 +190,23 @@ function renderTransfers(files) {
     line.children[1].textContent = [t("state")[file.state], size(file.size), file.state === 1 && file.size ? (100 * file.sent / file.size).toFixed(0) + "%" : ""].filter(Boolean).join(" · ");
     if (line.dataset.state === String(file.state)) continue;
     line.dataset.state = file.state;
+    // A file that already arrived on the phone can still be saved.
+    if (line.querySelector(".download[href^='blob:']")) continue;
     while (line.children.length > 2) line.lastElementChild.remove();
     if (file.direction === 1 && file.state === 0) line.append(fileButton(t("choose"), async button => {
       const { href } = await json("/api/download", { id: file.id });
       if (!/^\/download\/[A-Za-z0-9_-]{43}$/.test(href)) return;
       const link = document.createElement("a");
-      link.className = "download"; link.href = href; link.download = file.name; link.textContent = t("save");
+      link.className = "download"; link.href = href;
+      if (secret) {
+        button.disabled = true;
+        button.textContent = t("transferring");
+        try { link.href = URL.createObjectURL(await (await request(href, undefined, 185000)).blob()); }
+        catch (error) { button.disabled = false; button.textContent = t("choose"); throw error; }
+      }
+      link.download = file.name; link.textContent = t("save");
       button.replaceWith(link);
-      setTimeout(() => { if (link.isConnected) link.replaceWith(button); }, 19500);
+      if (!secret) setTimeout(() => { if (link.isConnected) link.replaceWith(button); }, 19500);
     }));
     if ([1, 2].includes(file.state)) line.append(fileButton(t("cancel"), () => request("/api/cancel", { id: file.id })));
   }
@@ -181,9 +219,10 @@ function fileButton(text, callback) {
   button.onclick = async () => { try { await callback(button); } catch { message("failed"); } };
   return button;
 }
-let cancelUploads = false;
+let cancelUploads = false, sending = false;
 $("upload").onchange = async () => {
-  if (upload) return;
+  if (sending) return;
+  sending = true;
   const files = [...$("upload").files];
   $("upload").value = "";
   cancelUploads = false;
@@ -196,9 +235,17 @@ $("upload").onchange = async () => {
     } catch { if (!cancelUploads) message("failed"); }
   }
   $("uploadProgress").hidden = $("cancelUpload").hidden = true;
+  sending = false;
 };
 $("cancelUpload").onclick = () => { cancelUploads = true; upload?.abort(); };
 function sendFile(file) {
+  if (secret) {
+    $("uploadProgress").value = 0;
+    message("transferring");
+    return sealed("POST", "/api/upload", file, { type: "application/octet-stream", name: encodeURIComponent(file.name), wait: 185000,
+      progress: event => { if (event.lengthComputable && event.total > 0) $("uploadProgress").value = event.loaded / event.total; },
+      started: xhr => { upload = xhr; if (cancelUploads) throw new Error("cancelled"); } }).finally(() => { upload = undefined; });
+  }
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest();
     upload = xhr;
@@ -296,5 +343,5 @@ $("disconnect").onclick = async () => {
   pairView("expired");
 };
 translate();
-if (window.isSecureContext && location.protocol === "https:") offer ? pair() : refresh();
+if (secret || window.isSecureContext && location.protocol === "https:") offer ? pair() : refresh();
 else { offer = ""; pairView("secure"); }

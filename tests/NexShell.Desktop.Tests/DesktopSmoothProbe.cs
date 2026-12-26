@@ -143,6 +143,7 @@ internal static partial class DesktopPreviewProbe
                 int moved = pixels.Max(frame => Strays(first.AsSpan(from), last.AsSpan(from), frame.AsSpan(from)));
                 if (moved > 250) faults.Add($"{name}: the Dock moved, {moved} pixels.");
             }
+            if (frames.Count < 12) faults.Add($"{name}: only {frames.Count} frames, the screen was not readable.");
             if (strays[worst] > Math.Max(480, changed / (panel ? 7 : 25))) faults.Add($"{name}: {strays[worst]} foreign pixels at {frames[worst].Time - start:F0} ms.");
             if (pictures is not null)
             {
