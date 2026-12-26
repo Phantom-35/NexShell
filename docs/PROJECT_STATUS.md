@@ -1,5 +1,7 @@
 # Projektstatus
 
+**26. Dezember 2026 · 0.31.1 Beta 1 veröffentlicht.** Aus `bf8d5a1`, Windows-CI bestanden. Der veröffentlichte 0.31.0-Updater fand die Beta, akzeptierte ihre Signatur und lud alle 67.184.550 Bytes. An Bens PC mit dem Setup über 0.30.2 installiert, alle Dateien stimmen mit dem Release überein, Einstellungen unverändert. [Release](https://github.com/Phantom-35/NexShell/releases/tag/0.31.1-beta.1)
+
 **26. Dezember 2026 · Gaming-Anzeige und Stabilität für 0.31.1.** Die ruhende Island misst ihre Werte aus, offene Einstellungen stehen im Dock, zehn Störfälle haben einen Rückweg. [Funde und Prüfung](INTERACTION_STABILITY.md#stabilität-ab-0311)
 
 **26. Dezember 2026 · 0.31.0 Beta 1 veröffentlicht.** Aus `051e204`, Windows-CI bestanden. Der veröffentlichte 0.30.3-Updater fand die Beta, akzeptierte ihre Signatur und lud alle 67.178.994 Bytes. Die Installation über das Update ist für diese Version nicht geprüft, der Weg auf 0.30.2 lief an Bens PC. [Release](https://github.com/Phantom-35/NexShell/releases/tag/0.31.0-beta.1)
