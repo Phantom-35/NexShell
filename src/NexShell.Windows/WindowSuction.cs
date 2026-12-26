@@ -14,7 +14,8 @@ public sealed record DockLanding(PixelRect Display, PixelRect Next, IReadOnlyDic
 /// </summary>
 public static class WindowSuction
 {
-    private const int Slices = 58, CoverSlices = 5;
+    // Windows composes about 110 slices within one refresh. Beyond that whole frames get lost.
+    private const int Slices = 104, CoverSlices = 2;
     private sealed record Rest(uint Process, PixelRect Normal, bool Maximized, PixelRect Bounds);
     private sealed record Job(nint Window, bool Restore);
     private sealed record Layer(nint[] Links, int Width, int Height, double Left, double Top, double Right, double Bottom);
@@ -30,6 +31,11 @@ public static class WindowSuction
     public static volatile int Duration;
     /// <summary>Own windows on top of a foreign one, so that they travel along.</summary>
     public static ConcurrentDictionary<nint, (nint Window, PixelRect Area)[]> Covers { get; } = new();
+    /// <summary>The Dock answers here as soon as its own small picture stands where the movement ended.</summary>
+    public static void Settled(nint window) { if (window == _landing) Landed.Set(); }
+    private static readonly ManualResetEventSlim Landed = new();
+    private static volatile nint _landing;
+
     /// <summary>Raised on the worker thread when a window has arrived.</summary>
     public static event Action<nint>? Finished;
     public static event Action<double[]>? Measured;
@@ -85,8 +91,7 @@ public static class WindowSuction
                     }
                 }
             }
-            Running.TryRemove(job.Window, out _);
-            Finished?.Invoke(job.Window);
+            if (Running.TryRemove(job.Window, out _)) Finished?.Invoke(job.Window);
         }
     }
 
@@ -124,7 +129,7 @@ public static class WindowSuction
             Draw(layers, bounds, aim, job.Restore ? 1 : 0, left, top);
             ShowWindow(stage, 4);
             _ = UpdateWindow(stage);
-            _ = DwmFlush();
+            // The picture has to stand before the window below it goes.
             _ = DwmFlush();
             if (!job.Restore)
             {
@@ -134,13 +139,14 @@ public static class WindowSuction
             }
 
             var frames = new List<double>();
+            Tick();
             var clock = Stopwatch.StartNew();
             double last = 0;
             while (clock.Elapsed.TotalMilliseconds < length)
             {
                 double progress = clock.Elapsed.TotalMilliseconds / length;
                 Draw(layers, bounds, Aim(window, bounds) ?? aim, job.Restore ? 1 - progress : progress, left, top);
-                _ = DwmFlush();
+                Tick();
                 Answer();
                 double now = clock.Elapsed.TotalMilliseconds;
                 frames.Add(now - last);
@@ -158,7 +164,18 @@ public static class WindowSuction
                 _ = DwmFlush();
                 _ = DwmFlush();
             }
-            else Finished?.Invoke(window);
+            else
+            {
+                // The travelling picture stays until the Dock shows its own one. Otherwise the place is empty for a moment.
+                Landed.Reset();
+                _landing = window;
+                Running.TryRemove(window, out _);
+                Finished?.Invoke(window);
+                Wait(() => Landed.IsSet, 180);
+                _landing = 0;
+                Tick();
+                Tick();
+            }
             Measured?.Invoke([.. frames]);
             return true;
         }
@@ -168,6 +185,13 @@ public static class WindowSuction
             foreach (var link in layers.SelectMany(layer => layer.Links)) _ = DwmUnregisterThumbnail(link);
             DestroyWindow(stage);
         }
+    }
+
+    // All slices have to change within one refresh, right after Windows has begun it. DwmFlush returns at a random
+    // moment, which tore the title bar off the rest of the window.
+    private static void Tick()
+    {
+        if (DCompositionWaitForCompositorClock(0, 0, 50) != 0) _ = DwmFlush();
     }
 
     private static readonly WindowProcedure Plain = (window, message, first, second) => DefWindowProcW(window, message, first, second);
@@ -197,12 +221,17 @@ public static class WindowSuction
     private static void Draw(List<Layer> layers, PixelRect bounds, PixelRect aim, double progress, int left, int top)
     {
         Span<SuctionStrip> strips = stackalloc SuctionStrip[Slices];
-        foreach (var layer in layers)
+        // Should Windows compose in the middle of it, the slices that hardly move are the ones left behind:
+        // at first the upper edge rests, later the lower one.
+        bool upwards = progress < .4;
+        for (int l = layers.Count - 1; l >= 0; l--)
         {
+            var layer = layers[l];
             var part = strips[..layer.Links.Length];
             SuctionModel.Slice(bounds, aim, progress, part, layer.Left, layer.Top, layer.Right, layer.Bottom);
-            for (int i = 0; i < part.Length; i++)
+            for (int n = 0; n < part.Length; n++)
             {
+                int i = upwards ? part.Length - 1 - n : n;
                 var (from, to, area) = part[i];
                 int y0 = (int)Math.Round(from * layer.Height), y1 = Math.Clamp((int)Math.Round(to * layer.Height), y0 + 1, Math.Max(y0 + 1, layer.Height));
                 _ = DwmUpdateThumbnailProperties(layer.Links[i], new Properties
@@ -222,10 +251,10 @@ public static class WindowSuction
         var next = landings.FirstOrDefault(item => x >= item.Display.X && x < item.Display.X + item.Display.Width &&
             y >= item.Display.Y && y < item.Display.Y + item.Display.Height);
         // Several Docks can hold a tile for the same window. The one on its own display comes first.
-        if (next is not null && next.Tiles.TryGetValue(window, out var near)) return near;
+        if (next is not null && next.Tiles.TryGetValue(window, out var near)) return DockPreviewPlacement.Letterbox(near, bounds.Width, bounds.Height);
         if (next is null)
             foreach (var landing in landings)
-                if (landing.Tiles.TryGetValue(window, out var tile)) return tile;
+                if (landing.Tiles.TryGetValue(window, out var tile)) return DockPreviewPlacement.Letterbox(tile, bounds.Width, bounds.Height);
         next ??= landings.FirstOrDefault();
         return next is null ? null : DockPreviewPlacement.Letterbox(next.Next, bounds.Width, bounds.Height);
     }
@@ -326,6 +355,7 @@ public static class WindowSuction
     [DllImport("dwmapi.dll")] private static extern int DwmUpdateThumbnailProperties(nint thumbnail, in Properties data);
     [DllImport("dwmapi.dll")] private static extern int DwmQueryThumbnailSourceSize(nint thumbnail, out Extent size);
     [DllImport("dwmapi.dll")] private static extern int DwmFlush();
+    [DllImport("dcomp.dll")] private static extern uint DCompositionWaitForCompositorClock(uint count, nint handles, uint timeout);
     [DllImport("dwmapi.dll")] private static extern int DwmExtendFrameIntoClientArea(nint window, in Margins margins);
     [DllImport("dwmapi.dll")] private static extern int DwmSetWindowAttribute(nint window, uint attribute, in int value, int size);
     [DllImport("dwmapi.dll")] private static extern int DwmGetWindowAttribute(nint window, uint attribute, out Rect value, int size);

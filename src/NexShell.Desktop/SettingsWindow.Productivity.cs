@@ -6,36 +6,21 @@ namespace NexShell.Desktop;
 
 public partial class SettingsWindow
 {
-    internal event Action<ProductivityModule>? OpenProductivity;
     internal event Action<ProductivityModule>? ClearProductivity;
 
     private void BuildProductivity()
     {
         var root = Host(ProductivityHost);
-        var shelf = Card(root, "Dateiablage", "Dateien und Ordner auf die Island ziehen. Die Ablage speichert Verweise auf lokale Originale.");
-        ModuleCheck(shelf, "Dateiablage aktivieren", p => p.Shelf, (p, value) => p with { Shelf = value });
-        ModuleCheck(shelf, "Dateidrops auf der Island erlauben", p => p.ShelfDrop, (p, value) => p with { ShelfDrop = value });
-        ModuleCheck(shelf, "Dateireferenzen über Neustarts behalten", p => p.KeepShelf, (p, value) => p with { KeepShelf = value });
-        var shelfOptions = Disclosure(shelf, "Ablageoptionen");
-        ModuleCheck(shelfOptions, "Bildvorschauen in der Dateiablage", p => p.ShelfPreviews, (p, value) => p with { ShelfPreviews = value });
-        ModuleNumber(shelfOptions, "Maximale Anzahl Dateien", 4, ShelfModel.Maximum, 1, "", p => p.ShelfLimit, (p, value) => p with { ShelfLimit = value });
-        ModuleActions(shelf, ProductivityModule.Shelf, "Dateiablage öffnen", "Dateiablage leeren", "Alle Dateireferenzen entfernen?");
-
-        var shortcut = Card(root, "Zwischenablage");
-        LinkRow(shortcut, "Zwischenablageverlauf einrichten", () => Reveal(SettingsArea.Privacy, PrivacyClipboard));
-
-        var notes = Card(root, "Notizen", "Lokaler Texteditor mit automatischer Speicherung. Einzelne Notizen können im Editor als Textdatei exportiert werden.");
-        ModuleCheck(notes, "Notizen aktivieren", p => p.Notes, (p, value) => p with { Notes = value });
-        ModuleActions(notes, ProductivityModule.Notes, "Notizen öffnen", "Alle Notizen löschen", "Alle lokalen Notizen löschen?");
-
-        var tasks = Card(root, "Aufgaben", "Erinnerungen erscheinen in der Island, während NexShell läuft. Offene Fälligkeiten sind in der Aufgabenliste sichtbar.");
-        ModuleCheck(tasks, "Aufgaben aktivieren", p => p.Tasks, (p, value) => p with { Tasks = value });
-        ModuleCheck(tasks, "Erinnerungen in der Island anzeigen", p => p.Reminders, (p, value) => p with { Reminders = value });
-        var reminderOptions = Disclosure(tasks, "Erinnerungsoptionen");
-        ModuleNumber(reminderOptions, "Anzeigedauer einer Erinnerung", 4, 20, 1, " s", p => p.ReminderSeconds, (p, value) => p with { ReminderSeconds = value });
-        ModuleNumber(reminderOptions, "Standardvorlauf für neue Erinnerungen in Minuten (0 = aus)", 0, 1440, 1, " min",
-            p => p.DefaultReminderMinutes, (p, value) => p with { DefaultReminderMinutes = value });
-        ModuleActions(tasks, ProductivityModule.Tasks, "Aufgaben öffnen", "Alle Aufgaben löschen", "Alle lokalen Aufgaben löschen?");
+        var tools = Card(root, null, "Alles liegt in der Dynamic Island und bleibt auf diesem PC. Erinnerungen erscheinen, während NexShell läuft.");
+        ModuleCheck(tools, "Aufgaben aktivieren", p => p.Tasks, (p, value) => p with { Tasks = value });
+        ModuleCheck(tools, "Erinnerungen in der Island anzeigen", p => p.Reminders, (p, value) => p with { Reminders = value });
+        ModuleCheck(tools, "Notizen aktivieren", p => p.Notes, (p, value) => p with { Notes = value });
+        ModuleCheck(tools, "Dateiablage aktivieren", p => p.Shelf, (p, value) => p with { Shelf = value });
+        ModuleCheck(tools, "Dateireferenzen über Neustarts behalten", p => p.KeepShelf, (p, value) => p with { KeepShelf = value });
+        var data = Disclosure(tools, "Daten löschen");
+        ModuleClear(data, ProductivityModule.Shelf, "Dateiablage leeren", "Alle Dateireferenzen entfernen?");
+        ModuleClear(data, ProductivityModule.Notes, "Alle Notizen löschen", "Alle lokalen Notizen löschen?");
+        ModuleClear(data, ProductivityModule.Tasks, "Alle Aufgaben löschen", "Alle lokalen Aufgaben löschen?");
     }
 
     private void BuildClipboard()
@@ -44,21 +29,15 @@ public partial class SettingsWindow
             "Der Verlauf kann kopierte Inhalte speichern. Ausschlusskennzeichen von Windows werden beachtet. Sensible Inhalte ohne Kennzeichen können erfasst werden.");
         ModuleCheck(clipboard, "Zwischenablageverlauf aktivieren", p => p.Clipboard, (p, value) => p with { Clipboard = value });
         ModuleCheck(clipboard, "Zwischenablageverlauf pausieren", p => p.ClipboardPaused, (p, value) => p with { ClipboardPaused = value });
-        ModuleCheck(clipboard, "Kopierhinweis ohne Inhalt anzeigen", p => p.ClipboardActivity, (p, value) => p with { ClipboardActivity = value });
         ModuleCheck(clipboard, "Verlauf verschlüsselt über Neustarts behalten", p => p.KeepClipboard, (p, value) => p with { KeepClipboard = value });
         Note(clipboard, "Beim Ausschalten der Persistenz bleibt die vorhandene Datei bis zur ausdrücklichen Löschung erhalten.");
-        var historyOptions = Disclosure(clipboard, "Formate und Speichergrenzen");
-        ModuleCheck(historyOptions, "Text erfassen", p => p.ClipboardText, (p, value) => p with { ClipboardText = value });
+        var historyOptions = Disclosure(clipboard, "Bilder und Aufbewahrung");
         ModuleCheck(historyOptions, "Kompatible Bilder erfassen", p => p.ClipboardImages, (p, value) => p with { ClipboardImages = value });
-        ModuleNumber(historyOptions, "Maximale Einträge im Verlauf", 5, ClipboardHistory.Maximum, 1, "",
-            p => p.ClipboardLimit, (p, value) => p with { ClipboardLimit = value });
         ModuleNumber(historyOptions, "Aufbewahrung in Stunden", 1, 168, 1, " h", p => p.ClipboardHours, (p, value) => p with { ClipboardHours = value });
-        ModuleNumber(historyOptions, "Maximale Größe pro Zwischenablagebild", 1, 4, 1, " MiB",
-            p => p.ClipboardImageMiB, (p, value) => p with { ClipboardImageMiB = value });
-        ModuleActions(clipboard, ProductivityModule.Clipboard, "Zwischenablageverlauf öffnen", "Verlauf löschen", "Den gesamten Zwischenablageverlauf löschen?");
+        ModuleClear(clipboard, ProductivityModule.Clipboard, "Verlauf löschen", "Den gesamten Zwischenablageverlauf löschen?");
     }
 
-    private void ModuleActions(Panel panel, ProductivityModule module, string open, string delete, string confirm)
+    private void ModuleClear(Panel panel, ProductivityModule module, string delete, string confirm)
     {
         ActionButton(panel, delete, () =>
         {
@@ -66,8 +45,6 @@ public partial class SettingsWindow
                     MessageBoxResult.No) == MessageBoxResult.Yes)
                 ClearProductivity?.Invoke(module);
         }, "SettingsDestructive");
-        var button = ActionButton(panel, open, () => OpenProductivity?.Invoke(module));
-        _readers.Add(settings => button.IsEnabled = settings.ShowNotch && settings.Productivity.Enabled(module));
     }
 
     private void ModuleCheck(Panel panel, string label, Func<ProductivitySettings, bool> read, Func<ProductivitySettings, bool, ProductivitySettings> write) =>

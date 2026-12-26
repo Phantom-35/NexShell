@@ -37,6 +37,63 @@ internal sealed class OverlayChrome : IDisposable
     public void PrepareBackdrop() => _backdrop?.Prepare();
     public void PresentBackdrop() => _backdrop?.Present();
 
+    /// <summary>Keeps the glass invisible while a new panel is put together. <see cref="Fade"/> brings it up.</summary>
+    public void Hold(UIElement surface, UIElement? shade = null, bool all = false)
+    {
+        _backdrop?.Fade(0, 0, 0);
+        // Not quite zero: WPF would skip the letters and draw them only when the movement already runs.
+        if (all) Veil(.01, surface, shade);
+    }
+
+    private static void Veil(double opacity, params UIElement?[] parts)
+    {
+        foreach (var part in parts)
+        {
+            if (part is null) continue;
+            part.BeginAnimation(UIElement.OpacityProperty, null);
+            part.Opacity = opacity;
+        }
+    }
+
+    /// <summary>Shows or hides the surface with its glass and shadow. The way out is quicker than the way in.</summary>
+    public void Fade(FrameworkElement surface, bool show, double milliseconds, Action? done = null, UIElement? shade = null)
+    {
+        int turn = ++_fade;
+        if (show)
+        {
+            // The first picture of a large panel takes longer than its glass. Both start together once it is drawn.
+            Hold(surface, shade, all: milliseconds > 0);
+            if (milliseconds <= 0) Veil(1, surface, shade);
+            int frames = 0;
+            CompositionTarget.Rendering += Wait;
+            void Wait(object? sender, EventArgs e)
+            {
+                if (turn == _fade && ++frames < 2) return;
+                CompositionTarget.Rendering -= Wait;
+                if (turn == _fade) Run(milliseconds);
+            }
+            return;
+        }
+        Run(milliseconds);
+
+        void Run(double milliseconds)
+        {
+            _backdrop?.Fade(show ? 0 : 1, show ? 1 : 0, milliseconds);
+            Veil(1, surface, shade);
+            if (milliseconds <= 0)
+            {
+                done?.Invoke();
+                return;
+            }
+            var fade = Motion.Curve(show ? 0 : 1, show ? 1 : 0, milliseconds);
+            if (!show) fade.FillBehavior = FillBehavior.HoldEnd;
+            shade?.BeginAnimation(UIElement.OpacityProperty, fade);
+            if (done is not null) fade.Completed += (_, _) => done();
+            surface.BeginAnimation(UIElement.OpacityProperty, fade);
+        }
+    }
+    private int _fade;
+
     public void Light(Border surface, Point pointer)
     {
         if (_reflection is not { } reflection || surface.ActualWidth <= 0 || surface.ActualHeight <= 0)

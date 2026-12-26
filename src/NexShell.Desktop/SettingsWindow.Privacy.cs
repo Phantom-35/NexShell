@@ -6,7 +6,6 @@ namespace NexShell.Desktop;
 
 public partial class SettingsWindow
 {
-    internal event Action? OpenPrivacy;
     internal event Action<string>? ObsPassword;
     internal event Action<ChatProvider, string, string>? ChatCredential;
 
@@ -21,8 +20,6 @@ public partial class SettingsWindow
             (s, v) => s with { Privacy = s.Privacy with { Camera = v } });
         Check(card, "Vorschau spiegeln", s => s.Privacy.Mirror,
             (s, v) => s with { Privacy = s.Privacy with { Mirror = v } });
-        LinkRow(card, "Mikrofon-Tastenkürzel bearbeiten", () => Reveal(SettingsArea.System, ShortcutPage));
-        ActionButton(card, "Datenschutz öffnen", () => OpenPrivacy?.Invoke());
 
         var obs = Card(streaming, "OBS");
         Check(obs, "OBS-Integration aktivieren", s => s.Privacy.Obs,

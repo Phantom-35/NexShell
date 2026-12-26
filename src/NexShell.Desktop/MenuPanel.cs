@@ -21,6 +21,7 @@ internal sealed class MenuPanel : OverlayWindow
     private readonly Border _side = new() { Visibility = Visibility.Collapsed }, _sideShade = Shade();
     private readonly OverlayChrome _sideChrome = new();
     private readonly System.Windows.Threading.DispatcherTimer _hover = new();
+    private readonly Grid _stage;
     private Button? _parent, _next;
     private Action<MenuList>? _fill;
     private AppSettings _settings = new();
@@ -46,7 +47,7 @@ internal sealed class MenuPanel : OverlayWindow
         SetResourceReference(FontFamilyProperty, "InterfaceFont");
         SetResourceReference(ForegroundProperty, "Text");
         _sideShade.Visibility = Visibility.Collapsed;
-        Content = new Grid { Children = { _shade, _surface, _sideShade, _side } };
+        Content = _stage = new Grid { Children = { _shade, _surface, _sideShade, _side } };
         _chrome.TrackBackdrop(_surface, this);
         _sideChrome.TrackBackdrop(_side, this);
         _hover.Tick += (_, _) => { _hover.Stop(); Side(_next, _fill); };
@@ -132,12 +133,23 @@ internal sealed class MenuPanel : OverlayWindow
         return shade;
     }
 
-    internal bool IsOpen => _surface.Child is not null;
+    private bool _open;
+    internal bool IsOpen => _open;
+    /// <summary>Length of the usual panel movement. Zero turns it off.</summary>
+    internal double MotionMs { get; set; }
+    private int _leaving;
+    // The very first picture of a process takes longer: letters appear after the surface. A short fade covers that.
+    private bool _drawn;
     internal nint Handle => new WindowInteropHelper(this).Handle;
 
     internal void Open(Display display, AppSettings settings, FrameworkElement content, int left, bool right)
     {
+        // Still on its way out: the new content must not inherit that.
+        bool again = IsVisible;
+        _leaving++;
         Release();
+        _open = true;
+        _stage.IsHitTestVisible = true;
         _utilities = content as DockUtilities;
         _settings = settings;
         if (content is MenuList rows) rows.Pointed += Point;
@@ -146,6 +158,9 @@ internal sealed class MenuPanel : OverlayWindow
         _surface.Child = content is MenuList rows_ ? Scroll(rows_) : content;
         _chrome.Pieces = _utilities is { } separate ? () => separate.Pieces : null;
         Dress(_surface, _shade, _chrome, sheet: _utilities is null);
+        _chrome.Hold(_surface, _shade, all: !_drawn);
+        // The picture of the menu before must not travel to the new place.
+        if (again && _place is { } before && before.Left != left) NativeWindows.ForgetPicture(Handle);
         _place = (display, left, right);
         Fit();
         WatchDismiss(true);
@@ -153,6 +168,9 @@ internal sealed class MenuPanel : OverlayWindow
         ResetDismissFocus();
         _chrome.PresentBackdrop();
         Edge(_surface, sheet: _utilities is null);
+        // As on the Mac a menu stands at once, the quick settings come up softly.
+        _chrome.Fade(_surface, true, again || _drawn && _utilities is null ? 0 : MotionMs, shade: _shade);
+        _drawn = true;
     }
 
     // On a white window the light rim alone would leave the sheet without an edge.
@@ -190,6 +208,7 @@ internal sealed class MenuPanel : OverlayWindow
         if (_parent is not null) MenuPointer.SetOpen(_parent, false);
         _parent = row;
         _side.Child = null;
+        _sideChrome.Hold(_side);
         if (row is null || fill is null) _side.Visibility = _sideShade.Visibility = Visibility.Collapsed;
         else
         {
@@ -206,6 +225,7 @@ internal sealed class MenuPanel : OverlayWindow
         Fit();
         if (row is null) return;
         _sideChrome.PresentBackdrop();
+        _sideChrome.Fade(_side, true, 0, shade: _sideShade);
         Edge(_side, sheet: true);
     }
 
@@ -267,11 +287,21 @@ internal sealed class MenuPanel : OverlayWindow
     internal void Dismiss()
     {
         if (!IsOpen) return;
-        Release();
+        _open = false;
+        _hover.Stop();
+        _stage.IsHitTestVisible = false;
         WatchDismiss(false);
         SetKeyboardMode(false);
-        _place = null;
-        Hide();
+        int leaving = ++_leaving;
+        void Gone()
+        {
+            if (leaving != _leaving || IsClosing) return;
+            Release();
+            _place = null;
+            Hide();
+        }
+        if (_parent is not null) _sideChrome.Fade(_side, false, MotionMs * .8, shade: _sideShade);
+        _chrome.Fade(_surface, false, MotionMs * .8, Gone, _shade);
         Dismissed?.Invoke();
     }
 
@@ -280,6 +310,8 @@ internal sealed class MenuPanel : OverlayWindow
         _utilities?.Dispose();
         _utilities = null;
         _hover.Stop();
+        _side.BeginAnimation(OpacityProperty, null);
+        _sideShade.BeginAnimation(OpacityProperty, null);
         (_parent, _side.Child) = (null, null);
         _side.Visibility = _sideShade.Visibility = Visibility.Collapsed;
         _surface.Child = null;

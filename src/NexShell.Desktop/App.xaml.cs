@@ -109,7 +109,6 @@ public partial class App : Application
             _notch = new NotchWorkspace(Dispatcher, OpenSettings, ReportAction, _productivity, _widgets, _phone, _gaming, _privacy, _outputAudio);
             _notch.ControlsChanged += (media, count) =>
             {
-                _settingsWindow?.UpdateMediaControls(media, count);
                 _bar?.SetMedia(media);
                 if (_dock?.SetMedia(media) == true) Queue(Render);
             };
@@ -228,8 +227,6 @@ public partial class App : Application
         _notch?.Update(MenuBarWorkspace.Island(_settings), MenuBarWorkspace.Island(_settings, notch), dock, animate, _dock?.Fullscreen, _dock?.Catalog ?? []);
         UpdateShortcuts();
         _settingsWindow?.Update(_settings, _displays, notch, dock, _theme.IsDark, _dock?.Catalog ?? []);
-        if (_notch?.Selection is { } selection)
-            _settingsWindow?.UpdateMediaControls(selection.Item, selection.Count);
         ReportStatus();
     }
 
@@ -276,9 +273,6 @@ public partial class App : Application
             if (_dock is { } dockWorkspace) window.AppIcon = dockWorkspace.GetIcon;
             window.UpdateActiveProfile(_modes?.Current);
             window.Changed += Change;
-            window.ToggleNotch += () => _notch?.ToggleExpanded();
-            window.MediaControl += action => _notch?.Use(action);
-            window.NextMediaSource += () => _notch?.CycleSource();
             window.OpenProgram += key => _ = _dock?.Launch(key);
             window.OpenLibrary += () => _dock?.ShowLibrary();
             window.ClearLauncherLearning += () => _dock?.ClearLearning();
@@ -298,12 +292,9 @@ public partial class App : Application
             window.ActivateMode += id => { if (_modes is { } modes) _ = modes.Activate(id); };
             window.StopMode += () => _modes?.Stop();
             window.ProfileTasks = () => _productivity?.Tasks ?? [];
-            window.OpenPrivacy += () => _notch?.OpenPrivacy();
             window.ObsPassword += value => _privacy?.SavePassword(value);
             window.ChatCredential += (provider, target, token) => _privacy?.Chat.Configure(provider, target, token);
             window.OpenWidget += view => _notch?.OpenWidgets(view);
-            window.ClearWeather += () => _widgets?.ClearWeather();
-            window.OpenProductivity += module => OpenProductivity(module);
             window.ClearProductivity += module =>
             {
                 _notch?.CloseProductivity(module);
@@ -320,8 +311,6 @@ public partial class App : Application
             var (notch, dock) = Targets();
             window.Update(_settings, _displays, notch, dock, _theme?.IsDark == true, _dock?.Catalog ?? []);
             UpdateShortcuts();
-            if (_notch?.Selection is { } selection)
-                window.UpdateMediaControls(selection.Item, selection.Count);
             ReportStatus();
             window.Show();
             RefreshTaskbarSession();

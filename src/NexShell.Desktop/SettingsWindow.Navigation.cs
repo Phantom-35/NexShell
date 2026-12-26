@@ -31,9 +31,7 @@ public partial class SettingsWindow
         foreach (var page in SettingsPages().Skip(1).Cast<StackPanel>())
             MoveHeader(page, 1);
         MoveHeader(SearchPage, 1);
-        Sections(NotchPage, (IslandLook, "SettingsView"), (IslandBehavior, "SettingsOperation"), (IslandContent, "SettingsMediaNotices"));
-        Sections(DockPage, (DockLook, "SettingsView"), (DockApps, "SettingsAppsStart"), (DockBehavior, "SettingsWindowsHover"), (DockWindowButtons, "SettingsWindowButtons"), (DockMenuBar, "SettingsMenuBar"), (DockTaskbar, "SettingsTaskbar"));
-        Sections(ThemePage, (ThemeLook, "SettingsColorsPresets"), (ThemeMotion, "SettingsReadingMotion"), (ProfilesPage, "SettingsDesignProfiles"));
+        Sections(DockPage, (DockLook, "SettingsView"), (DockApps, "SettingsAppsStart"), (DockMenuBar, "SettingsBarWindows"), (DockTaskbar, "SettingsTaskbar"));
         Sections(ModesPage, (ModesProfiles, "SettingsProfileEdit"), (ModesFocus, "WidgetText4"), (ModesGaming, "SettingsGamingPerformance"));
         Sections(ProductivityPage, (ProductivityTools, "Productivity"), (ProductivityWidgets, "SettingsWidgets"), (ProductivityPhone, "SettingsPhoneConnect"));
         Sections(PrivacyPage, (PrivacyDevices, "SettingsDevices"), (PrivacyClipboard, "Clipboard"), (PrivacyStreaming, "Privacy660"));

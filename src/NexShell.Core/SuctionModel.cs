@@ -26,7 +26,7 @@ public static class SuctionModel
 
         double Narrow(double y) => Ease((y - window.Y) / span) * bend;
         double Row(double share) => upper + (lower - upper) * share;
-        double Weight(double share) => share + 2.5 * Narrow(Row(share));
+        double Weight(double share) => share + 5 * Narrow(Row(share));
 
         double first = Weight(top), whole = Weight(bottom) - first, share = top;
         int count = strips.Length, y0 = (int)Math.Round(Row(top));

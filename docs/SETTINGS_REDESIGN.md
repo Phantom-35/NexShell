@@ -11,8 +11,8 @@ Der Zeilenabgleich berücksichtigt XAML, programmgenerierte Untergruppen, direkt
 | Aufgabe | Platzierung und Aktion |
 | --- | --- |
 | Island oder Dock zeigen und ausblenden | Zwei Schalter in der Übersicht mit sichtbarem Zustand. Die Beschriftung links öffnet unabhängig davon das passende Untermenü. |
-| Bildschirm zuordnen | Bildschirme in der Hauptnavigation, als Hauptaktion auf der Übersicht und als Direktlink am jeweiligen Overlay. Die Direktlinks markieren das jeweilige Auswahlfeld. |
-| Größe oder Material ändern | **Dynamic Island → Ansicht** bzw. **Smart Dock → Ansicht**. Vorschau, Größenregler und Materialwahl stehen vor den Detailmaßen. |
+| Bildschirm zuordnen | Bildschirme in der Hauptnavigation. |
+| Größe oder Material ändern | **Dynamic Island** bzw. **Smart Dock → Ansicht**. Vorschau, Größenregler und Materialwahl. |
 | Häufige Apps anheften und sortieren | **Smart Dock → Apps & Start**. Dock und Start erhalten getrennte, eigenständig bedienbare Listen. |
 | Aussehen oder Arbeitsprofil ändern | Zwei Übersichtseinstiege führen zu **Design** und **Modi & Profile**. Die Übersicht zeigt das Farbschema und ein laufendes Arbeitsprofil, wenn eines aktiv ist. |
 | Update prüfen | Feste Schaltfläche in der Kopfzeile und direkter Einstieg aus der Übersicht. Beide öffnen **System → Updates** am Prüfbutton. Der Netzwerkabruf erfolgt bei der eigentlichen Update-Suche. |
@@ -34,34 +34,35 @@ Der Zeilenabgleich berücksichtigt XAML, programmgenerierte Untergruppen, direkt
 
 **Prüfung.** `NexShell.Desktop.Tests.exe --desktop-settings <Ordner>` nimmt alle Seiten und Unterbereiche in Dunkel, Hell und bei 730 × 510 mit 130 % Text auf Englisch auf, dazu das Material und den deckenden Rückfall vom Bildschirm. Die Liste der Suchziele liegt daneben. Windows-Kontrastdesigns wurden nicht am Bildschirm geprüft.
 
+## Aufgeräumt in 0.28.0
+
+**26. Dezember 2026 · Status: umgesetzt.** Ben: „viel zu viele Einstellungen“, es soll „weniger kompakter“ sein. Die Zahl der auffindbaren Einträge sank von 336 auf rund 220, Zeilen sind 50 statt 44 Punkte hoch, der Abstand zwischen Gruppen wuchs.
+
+| Regel | Beispiele |
+| --- | --- |
+| Pixelmaße, Farbwerte und Messgrenzen haben keinen Regler mehr. | Breite, Höhe und Randabstände, Hexfarben, Deckkraft, Messintervall, Limits für Bilder, Dateien und Sitzungen |
+| Jede Einstellung steht nur an einem Ort. | Automatisches Ausblenden, Bildschirme, Zwischenablage, Fokus-Timer |
+| Aktionen bleiben dort, wo man sie benutzt. | Musiksteuerung, Notizen, Aufgaben, Reihenfolge der Widgets und Wettercache in der Island |
+| Seltenes liegt eingeklappt. | Ausnahmen der Fensterknöpfe, weitere Tastenkürzel, Designprofile, eigenes Zertifikat |
+
+Gespeicherte Werte der entfallenen Regler gelten weiter. **Alle Einstellungen zurücksetzen** bringt sie auf den Standard. Alternative war ein Bereich „Erweitert“ mit allem, der hätte die Menge nur verschoben. Neu bewerten, wenn eine entfallene Einstellung im Alltag fehlt.
+
 ## Verzeichnis der Einstellungen
 
 | Ziel | Einstellungen, Aktionen und Zustände |
 | --- | --- |
-| Dynamic Island › Ansicht | Sichtbarkeit, Vorschau ein- und ausklappen, Zielbildschirm. Liquid Glass, iPhone Black, einfarbig oder getönt. Drei Größenstufen und genauer Maßstab. Kompakte Breite und Höhe, erweiterte Breite, oberer Abstand, Hintergrund, Rahmen, Deckkraft und Layout-Rücksetzung. |
-| Dynamic Island › Bedienung | Beim Überfahren öffnen, beim Verlassen einklappen, bei Vollbild ausblenden und im Ruhezustand anzeigen. Schnellaktionen für Mikrofon, Gaming, Fokus-Timer, neue Notiz und Zwischenablage. |
-| Dynamic Island › Medien & Hinweise | Medienanzeige mit Mischzustand. Vorheriger Titel, Wiedergabe oder Pause, nächster Titel und Medienquelle für die vorhandene Sitzung. Gemeinsamer Schalter für Lautstärke-, Helligkeits- und Bluetooth-Hinweise mit Mischzustand. Separater Schalter für Akku und Laden. |
-| Smart Dock › Ansicht | Sichtbarkeit, Zielbildschirm, Maßstab, Material, Farbe, Rahmen, Deckkraft und Ausrichtung. Symbolgröße und -abstand, Innen- und Randabstand. Layout zurücksetzen. |
-| Smart Dock › Apps & Start | Dock-Pins mit App-Suche, EXE-Auswahl, Starten, Umsortieren und Entfernen. Start-Pins separat aus dem App-Katalog auswählen, hinzufügen, umsortieren und lösen. Personalisierung der App-Vorschläge und Löschung von Nutzungsdaten und Ausschlüssen. |
-| Smart Dock › Fenster & Hover | Automatisches Ausblenden, Vollbildverhalten und Fenstervorschau. Rand-Hover und Symbolvergrößerung. Uhr und Datum, System-Schnellzugriffe, laufende Apps, Balken oder Punkt als Aktivitätsmarkierung und ihre Größe. |
-| Smart Dock › Windows-Taskleiste | Koexistenz oder Abstimmung mit Windows-Auto-Hide, erkannter Windows-Status, Windows-Einstellungen und Wiederherstellung. Im Testabschnitt Status, reservierte Fläche oder schwebendes Dock, Test auslösen und bedingt für die Sitzung übernehmen. |
-| Bildschirme | Physische Anordnung, Primärmarkierung und aktuelle Ziele von Island und Dock. Separate Auswahl für beide, alle Bildschirme oder einzelne weitere Docks. Automatische Zuordnung enthält die bisherige gemeinsame Vorgabe und den Status bei getrenntem Bildschirm. |
-| Design › Farben & Vorlagen | Windows, Dunkel, Hell und benutzerdefinierter Modus. Fünf Designvorlagen mit Miniaturvorschau, Auswahl der Akzentfarbe und Akzentquelle. Eigene Akzent- und Hintergrundfarbe als Hexwert. Standarddesign zurücksetzen. |
-| Design › Lesbarkeit & Bewegung | Bewegungsreduktion, Animationen, Animationsgeschwindigkeit und Textgröße. |
-| Design › Designprofile | Name, aktuellen Look speichern, vorhandenes Profil wählen, anwenden, importieren, exportieren und entfernen. Die Vorlagen haben einen gemeinsamen Einstieg unter Farben & Vorlagen. |
-| Modi & Profile › Starten & bearbeiten | Arbeitsprofil auswählen, App- und Aufgabenübersicht, starten, beenden und anlegen. Editor für Name, Typ, Routinehinweise, Fokus-Timer, Aufgabe, Apps und Spotify. Speichern und Entfernen eigener Profile. |
-| Modi & Profile › Fokus-Timer | Aktivierung, Standarddauer, weniger Hinweise und Dock während Fokus ausblenden. Kurze und lange Pausen sowie automatische Phasenwechsel. |
-| Modi & Profile › Gaming & Performance | Monitoring, Gaming-Freigabe, Erkennung, Vollbildplatzierung, Warnungen und Island-Einstieg. Bis zu drei Werte, bevorzugte Apps und deren Entfernung. Messintervall, Historie, FPS-Quelle, Auswahl und Abschalten von PresentMon. |
-| Module › Produktivität | Dateiablage mit Drop, Neustartverhalten, Bildvorschau, Limit, Öffnen und Leeren. Notizen mit Aktivierung, Öffnen und Löschen. Aufgaben mit Aktivierung, Erinnerungen, Anzeigedauer, Vorlauf, Öffnen und Löschen. Direktlink zur Zwischenablage. |
-| Module › Widgets | Widgets aktivieren und sortieren. Wetter mit Datenhinweis, Ort in der Island und Cache löschen. Lokale ICS-Quelle und Weltuhren in der Island, Auswahl des Uhrzeitformats. Link zu den Fokus-Timer-Einstellungen. |
-| Module › Phone Connect | Aktivierung, Voraussetzung für privates Netz und HTTPS, Einstieg in die Island. Freigabeoptionen für Dateiübertragung, Medien, Trackpad und Präsentation, Empfangsordner, Dateilimit, Sitzungsdauer und bestätigtes Löschen der Verbindungsdaten. Schnittstelle, lokale IP, Zertifikatsname, Fingerabdruck, Port und Speichern im Netzwerkabschnitt. |
-| Datenschutz › Mikrofon & Kamera | Steuerung des Standardmikrofons, Mikrofon-Tastenkürzel, Datenschutzindikatoren, Kameravorschau, Spiegelung und Island-Einstieg. Der eigentliche Kamerastart erfolgt in der Island. |
-| Datenschutz › Zwischenablage | Aktivieren, pausieren, Kopierhinweis ohne Inhalte und verschlüsselte Persistenz. Erfassungsformate, Anzahl, Aufbewahrung und Bildlimit. Öffnen und bestätigtes Löschen. |
-| Datenschutz › Streaming | OBS aktivieren, Loopback-Port, Passwort speichern und löschen. Getrennte Twitch- und YouTube-Abschnitte mit Freigabe, Zielkennung, Sitzungstoken, Autorisierung und Widerruf. |
-| System › Allgemein | Autostart für das Windows-Konto, Hintergrundstart, Sprache und NexShell beenden. |
-| System › Tastenkürzel | Globale Aktivierung. Zuordnungen für Island, Dock, App-Suche, Einstellungen, Medien, Dateiablage, Zwischenablage, Notizen, Aufgaben, Widgets, Kalender, Fokus, Gaming, Performance, Mikrofon und Messsitzung. Registrierungsstatus, Standards und erneute Registrierung. |
-| System › Updates | Installierte Version, Vorabversionsauswahl und Update-Suche. Bedingte Zustände für Ergebnis, Paketgröße, Release-Notizen und Release-Seite. Download oder signierte In-App-Installation, Fortschritt und Abbruch. |
-| System › Diagnose & Rückbau | Einstieg zum Taskleisten-Rückbau, Laufzeitdaten, Bericht exportieren, Log-Verzeichnis, bestätigtes Zurücksetzen und Über NexShell. |
+| Übersicht | Island, Dock und Menüleiste ein- und ausschalten. Wege zu Erscheinungsbild und Taskleisten-Rückweg. |
+| Dynamic Island | Sichtbarkeit, Größe, Material, Öffnen beim Überfahren, Ausblenden bei Vollbild. Medien, Systemhinweise und Downloads. |
+| Smart Dock › Ansicht | Sichtbarkeit, Größe, Vergrößerung, Material, automatisches Ausblenden, Fenstervorschau. |
+| Smart Dock › Apps & Start | Dock-Pins und Start-Pins getrennt bearbeiten. App-Vorschläge und Löschen ihrer Daten. |
+| Smart Dock › Leiste & Fenster | Menüleiste oben. Farbige Fensterknöpfe mit eingeklappten Ausnahmen. |
+| Smart Dock › Windows-Taskleiste | Ersatz, Platz für maximierte Fenster, Aufgabenansicht, Uhr, Sekunden und Desktop anzeigen. Wiederherstellung. |
+| Bildschirme | Anordnung, Ziele für Island und Dock. Weitere Docks nur bei mehreren Bildschirmen. |
+| Design | Vorlagen, Farbmodus, Akzentfarbe oder Windows-Akzent, weniger Bewegung, Textgröße. Designprofile eingeklappt. |
+| Modi & Profile | Arbeitsprofile starten und bearbeiten. Fokus-Timer mit Dauer und Pausen. Messwerte, Spielerkennung und FPS-Quelle. |
+| Module | Aufgaben, Notizen, Dateiablage und Löschen ihrer Daten. Wetter, Kalender und Weltuhr. Phone Connect mit Freigaben, Empfangsordner und eingeklapptem eigenen Zertifikat. |
+| Datenschutz | Mikrofon, Kamera und Hinweise. Zwischenablageverlauf mit Aufbewahrung und Löschen. OBS, Twitch und YouTube. |
+| System | Autostart, Sprache, Beenden. Sieben häufige Tastenkürzel, weitere eingeklappt. Updates. Diagnose, Rückweg und Zurücksetzen. |
 
 ## Entscheidungen vom 6. Dezember 2026
 

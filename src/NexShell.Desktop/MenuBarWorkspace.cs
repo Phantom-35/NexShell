@@ -211,6 +211,7 @@ internal sealed class MenuBarWorkspace : IDisposable
             Fill(list, menu);
         }
         bar.Mark(menu);
+        _panel.MotionMs = motion;
         _panel.Open(display, _settings, content, bar.Offset(menu), right: menu is BarMenu.Status);
     }
 

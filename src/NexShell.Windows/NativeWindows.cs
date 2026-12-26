@@ -89,6 +89,19 @@ public static class NativeWindows
             && !IsIconic(window) && (GetWindowLongPtrW(window, -20) & 0x08000080) == 0;
     }
 
+    /// <summary>
+    /// Hides the picture a layered window still holds from its last use. The next one the window draws is visible again.
+    /// </summary>
+    public static void ForgetPicture(nint window)
+    {
+        var none = new Blend { Format = 1 };
+        _ = UpdateLayeredWindow(window, 0, 0, 0, 0, 0, 0, in none, 2);
+    }
+
+    [StructLayout(LayoutKind.Sequential)] private struct Blend { public byte Operation, Flags, Alpha, Format; }
+    [DllImport("user32.dll")] private static extern bool UpdateLayeredWindow(nint window, nint screen, nint place, nint size, nint source,
+        nint start, uint key, in Blend blend, uint flags);
+
     public static void SetPassive(nint window, bool allowActivation = false)
     {
         const int extendedStyle = -20;

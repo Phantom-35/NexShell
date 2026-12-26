@@ -24,16 +24,12 @@ public partial class SettingsWindow : Window
         public override string ToString() => Name;
     }
     private AppSettings _value = new();
-    private IReadOnlyList<Display>? _displays;
     private InstalledApp[]? _catalog;
     private bool _refreshing = true;
     private bool _darkCaption;
     private readonly bool _preview;
 
     internal event Action<AppSettings>? Changed;
-    internal event Action? ToggleNotch;
-    internal event Action<MediaAction>? MediaControl;
-    internal event Action? NextMediaSource;
     internal event Action<string>? OpenProgram;
     internal event Action? OpenLibrary;
     internal event Action? ClearLauncherLearning;
@@ -54,10 +50,6 @@ public partial class SettingsWindow : Window
         _preview = preview;
         InitializeComponent();
         Icon = Brand.WindowIcon();
-        InterfaceIcon.Set(NotchPrevious, "IconPrevious", 12);
-        InterfaceIcon.Set(NotchPlayPause, "IconPlay", 12);
-        InterfaceIcon.Set(NotchNext, "IconNext", 12);
-        foreach (var key in new[] { NotchPrevious, NotchPlayPause, NotchNext }) InterfaceIcon.Fill(key);
         PrepareSettingsPages();
         VersionLabel.Text = $"NexShell {typeof(App).Assembly.GetName().Version?.ToString(3)}";
         Closed += (_, _) =>
@@ -115,46 +107,28 @@ public partial class SettingsWindow : Window
             RefreshLanguage();
             Welcome.Visibility = settings.WelcomeDismissed ? Visibility.Collapsed : Visibility.Visible;
             NotchEnabled.IsChecked = settings.ShowNotch;
-            NotchPreview.IsEnabled = settings.ShowNotch && active is not null;
             DockEnabled.IsChecked = settings.ShowDock;
             ReduceMotion.IsChecked = settings.ReduceMotion || !settings.Customization.Animations;
             NotchScale.Value = settings.NotchScale;
             IslandSampleScale.ScaleX = IslandSampleScale.ScaleY = settings.NotchScale / 100d;
             _sampleChrome.Apply(IslandMaterialSample, settings.Customization.Notch.EffectiveSurface, GlassDensity.Compact);
-            UpdateIslandSizePresets(settings.NotchScale);
             NotchMedia.IsChecked = !settings.NotchMedia ? false :
                 settings.NotchAutomaticMedia && settings.NotchCompactMedia ? true : null;
-            RoutineNotices.IsChecked = Mixed(settings.NotchVolume, settings.NotchBrightness, settings.NotchBluetooth);
-            NotchBattery.IsChecked = settings.NotchBattery;
+            RoutineNotices.IsChecked = Mixed(settings.NotchVolume, settings.NotchBrightness, settings.NotchBluetooth, settings.NotchBattery);
             NotchDownloads.IsChecked = settings.NotchDownloads;
-            NotchAutoCollapse.IsChecked = settings.NotchAutoCollapse;
             NotchOpenOnHover.IsChecked = settings.NotchOpenOnHover;
             NotchHideFullscreen.IsChecked = settings.NotchHideFullscreen;
             DockScale.Value = settings.DockScale;
             DockSampleScale.ScaleX = DockSampleScale.ScaleY = settings.DockScale / 100d;
             _dockSampleChrome.Apply(DockMaterialSample, settings.Customization.Dock.Surface);
             AutoHide.IsChecked = settings.DockAutoHide;
-            HideFullscreen.IsChecked = settings.DockHideInFullscreen;
             ShowPreviews.IsChecked = settings.DockPreviews;
+            // The own colours of an older file stay selectable, but nobody has to choose between four modes.
+            var modes = new List<Choice<AppearanceMode>>(Choices((AppearanceMode.System, "Windows übernehmen"), (AppearanceMode.Light, "Hell"), (AppearanceMode.Dark, "Dunkel")));
+            if (settings.Theme == AppearanceMode.Custom) modes.Add(new(AppearanceMode.Custom, Ui.Text("Benutzerdefiniert")));
+            if (ThemePicker.ItemsSource is not Choice<AppearanceMode>[] old || !old.SequenceEqual(modes)) ThemePicker.ItemsSource = modes.ToArray();
             ThemePicker.SelectedValue = settings.Theme;
             AccentPicker.SelectedValue = settings.Accent;
-            bool missing = settings.MonitorId is not null && !displays.Any(display => display.Id == settings.MonitorId);
-            if (!ReferenceEquals(displays, _displays) || _value.MonitorId != settings.MonitorId)
-            {
-                var options = new List<Choice<string?>> { new(null, Ui.Text("Primärbildschirm (automatisch)")) };
-                options.AddRange(displays.Select(display => new Choice<string?>(display.Id, display.Name)));
-                if (missing)
-                    options.Add(new(settings.MonitorId, Ui.Text("Gespeicherter Bildschirm (getrennt)")));
-                DisplayPicker.ItemsSource = options;
-                DisplayPicker.SelectedItem = options.First(choice => choice.Value == settings.MonitorId);
-                _displays = displays;
-            }
-            bool missingTarget = new[] { settings.NotchMonitorId ?? settings.MonitorId, settings.DockMonitorId ?? settings.MonitorId }
-                .Any(id => id is not (null or OverlayPlacement.PrimaryMonitor) && !displays.Any(display => display.Id == id));
-            DisplayRow.Hint = Ui.Format(missingTarget
-                ? "Der gewählte Bildschirm ist getrennt. Aktuell: {0}." : "Aktuell: {0}.",
-                string.Join(" / ", new[] { active?.Name, dock?.Name }.OfType<string>().Distinct()));
-
             if (!ReferenceEquals(catalog, _catalog) || !_value.Pins.SequenceEqual(settings.Pins, StringComparer.OrdinalIgnoreCase))
             {
                 var selected = Pins.SelectedItem as Pin;
@@ -235,34 +209,11 @@ public partial class SettingsWindow : Window
             Submit(_value with
             {
                 DockAutoHide = AutoHide.IsChecked == true,
-                DockHideInFullscreen = HideFullscreen.IsChecked == true,
                 DockPreviews = ShowPreviews.IsChecked == true
             });
     }
 
     private void OpenLibrary_Click(object sender, RoutedEventArgs e) => OpenLibrary?.Invoke();
-
-    internal void UpdateMediaControls(MediaItem? media, int sources)
-    {
-        MediaControlRow.Label = media?.Title ?? Ui.Text(media is null ? "Keine Mediensitzung" : "Unbekannter Titel");
-        NotchPrevious.IsEnabled = media?.Controls.HasFlag(MediaControls.Previous) == true;
-        NotchNext.IsEnabled = media?.Controls.HasFlag(MediaControls.Next) == true;
-        NotchPlayPause.IsEnabled = media?.CanToggle == true;
-        bool playing = media?.Status == Playback.Playing;
-        string toggle = Ui.Text(playing ? "Wiedergabe pausieren" : "Wiedergabe starten");
-        InterfaceIcon.Set(NotchPlayPause, playing ? "IconPause" : "IconPlay", 12);
-        AutomationProperties.SetName(NotchPlayPause, toggle);
-        NotchPlayPause.ToolTip = toggle;
-        NotchCycle.IsEnabled = sources > 1;
-    }
-
-    private void MediaControlClicked(object sender, RoutedEventArgs e)
-    {
-        if (sender is Button { Tag: string value } && Enum.TryParse<MediaAction>(value, out var action))
-            MediaControl?.Invoke(action);
-    }
-
-    private void CycleMediaClicked(object sender, RoutedEventArgs e) => NextMediaSource?.Invoke();
 
     private void NotchOptionsChanged(object sender, RoutedEventArgs e)
     {
@@ -277,48 +228,24 @@ public partial class SettingsWindow : Window
         if (ReferenceEquals(sender, RoutineNotices))
         {
             bool enabled = RoutineNotices.IsChecked == true;
-            Submit(_value with { NotchVolume = enabled, NotchBrightness = enabled, NotchBluetooth = enabled });
+            Submit(_value with { NotchVolume = enabled, NotchBrightness = enabled, NotchBluetooth = enabled, NotchBattery = enabled });
             return;
         }
         Submit(_value with
         {
-            NotchBattery = NotchBattery.IsChecked == true,
             NotchDownloads = NotchDownloads.IsChecked == true,
-            NotchAutoCollapse = NotchAutoCollapse.IsChecked == true,
             NotchOpenOnHover = NotchOpenOnHover.IsChecked == true,
             NotchHideFullscreen = NotchHideFullscreen.IsChecked == true
         });
     }
 
-    private static bool? Mixed(bool first, bool second, bool third) =>
-        first == second && second == third ? first : null;
+    private static bool? Mixed(params bool[] values) => values.All(value => value) ? true : values.Any(value => value) ? null : false;
 
     private void Scale_Changed(object sender, RoutedPropertyChangedEventArgs<double> e)
     {
         if (_refreshing)
             return;
         Submit(_value with { NotchScale = (int)NotchScale.Value, DockScale = (int)DockScale.Value });
-    }
-
-    private void IslandSizePreset_Click(object sender, RoutedEventArgs e)
-    {
-        if (sender is Button { Tag: string value } && int.TryParse(value, out var scale))
-            NotchScale.Value = scale;
-    }
-
-    private void UpdateIslandSizePresets(int scale)
-    {
-        SetPreset(IslandCompactPreset, scale == 85);
-        SetPreset(IslandStandardPreset, scale == 100);
-        SetPreset(IslandLargePreset, scale == 120);
-
-        static void SetPreset(Button button, bool selected)
-        {
-            button.SetResourceReference(Control.ForegroundProperty, selected ? "SettingsSegmentText" : "Muted");
-            if (selected) button.SetResourceReference(BackgroundProperty, "SettingsSegment");
-            else button.Background = System.Windows.Media.Brushes.Transparent;
-            AutomationProperties.SetItemStatus(button, selected ? Ui.Text("aktiv") : "");
-        }
     }
 
     private void Theme_Changed(object sender, SelectionChangedEventArgs e)
@@ -333,13 +260,6 @@ public partial class SettingsWindow : Window
             Submit(_value with { Accent = value, Customization = _value.Customization with { AccentSource = AccentSource.Palette } });
     }
 
-    private void Display_Changed(object sender, SelectionChangedEventArgs e)
-    {
-        if (DisplayPicker.SelectedItem is Choice<string?> choice)
-            Submit(_value with { MonitorId = choice.Value });
-    }
-
-    private void ToggleNotch_Click(object sender, RoutedEventArgs e) => ToggleNotch?.Invoke();
     private void Pins_SelectionChanged(object sender, SelectionChangedEventArgs e) => UpdatePinButtons();
     private void Pins_MouseDoubleClick(object sender, MouseButtonEventArgs e)
     {

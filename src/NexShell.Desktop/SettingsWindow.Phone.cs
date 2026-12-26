@@ -106,8 +106,6 @@ public partial class SettingsWindow
             networkResult.Text = Ui.Text("HTTPS-Konfiguration gespeichert");
         }, "SettingsPrimary");
         Number(advanced, "HTTPS-Port", 1024, 65535, 1, "", s => s.Phone.Port, (s, v) => s with { Phone = s.Phone with { Port = v } });
-        Number(card, "Maximale Größe je Datei", 8, 256, 1, " MiB", s => s.Phone.LimitMiB, (s, v) => s with { Phone = s.Phone with { LimitMiB = v } });
-        Number(card, "Maximale Sitzungsdauer", 5, 60, 1, " min", s => s.Phone.SessionMinutes, (s, v) => s with { Phone = s.Phone with { SessionMinutes = v } });
     }
 
     private sealed record NetworkChoice(string Address, string Label);

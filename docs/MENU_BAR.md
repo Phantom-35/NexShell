@@ -1,6 +1,6 @@
 # Menüleiste oben
 
-**26. Dezember 2026 · 0.22.0.** Eine schmale Glasleiste am oberen Rand jedes Bildschirms. Sie ist ab Werk aus. Einschalten unter **Smart Dock → Menüleiste oben** oder im Tray-Menü.
+**26. Dezember 2026 · 0.22.0.** Eine schmale Glasleiste am oberen Rand jedes Bildschirms. Sie ist ab Werk aus. Einschalten unter **Smart Dock → Leiste & Fenster** oder im Tray-Menü.
 
 ## Aufbau
 
@@ -23,6 +23,19 @@ Genau eine Zeile leuchtet blau mit weißer Schrift: die unter dem Zeiger oder, b
 
 Ist ein Menü offen, wechselt der Zeiger ohne Klick zum nächsten. Escape, ein Klick daneben oder ein zweiter Klick schließen es. Pfeiltasten wandern durch die Zeilen, links und rechts wechseln zum Nachbarmenü, ein Buchstabe springt zur nächsten passenden Zeile. Der Wechsel per Zeiger gilt seit 0.24.0 auch für Geräte und Status. Eine offene Rückfrage bleibt dabei stehen, und eine gehaltene Eingabetaste beantwortet sie nicht. Lange Listen scrollen im Menü.
 
+## Bewegung
+
+**Seit 0.28.0, 26. Dezember 2026.** Ben: „dann kommt immer erst irgendwas anderes kurz“. Zwei Ursachen waren in Einzelbildern sichtbar:
+
+- Alle Menüs teilen ein Fenster. Windows zeigte beim Öffnen für ein Bild dessen letzten Inhalt. Der wird jetzt vor dem Anzeigen verworfen (`UpdateLayeredWindow` mit Deckkraft 0). Alternative: ein Fenster je Menü, das kostet Speicher und Zeit beim ersten Öffnen.
+- Das Dock-Fenster wuchs mit seinem Panel nach oben. Windows verschob dabei zuerst das alte Bild, das Dock sprang. Das Fenster behält jetzt die Größe, die Panels brauchen. Leere Flächen lassen Klicks durch.
+
+Menüs stehen sofort und blenden kurz aus, wie auf dem Mac. Start und Schnelleinstellungen blenden in 145 ms ein und schneller aus. Glas und Inhalt beginnen erst, wenn der Inhalt gezeichnet ist. „Animationen reduzieren“ schaltet beides ab. Start behält sein Raster zwischen zwei Öffnungen im Speicher.
+
+## Statussymbole
+
+**Seit 0.28.0.** NexShell zeichnet Akku, WLAN, Netzwerk, Ton und USB selbst (`StatusSymbols.cs`). Gerade Kanten liegen auf ganzen Bildpunkten. Vorher kamen sie aus Segoe Fluent Icons, deren dünne Linien zwischen zwei Punkten lagen und grau und ausgefranst wirkten. Der Akku zeigt den echten Füllstand, rot bis 20 % und grün beim Laden. Keine Zeichnung stammt von Apple. Neu bewerten bei weiteren Symbolen.
+
 ## Entscheidungen vom 26. Dezember 2026
 
 | Thema | Entscheidung | Grund und Neubewertung |
@@ -40,6 +53,8 @@ Ist ein Menü offen, wechselt der Zeiger ohne Klick zum nächsten. Escape, ein K
 Ausschalten in den Einstellungen oder im Tray-Menü entfernt die Leiste sofort. Kapsel, Island-Höhe und Arbeitsfläche kehren zurück. Die Windows-Taskleiste ist davon unabhängig. [Dock als Taskleiste](TASKBAR.md)
 
 ## Prüfung
+
+`NexShell.Desktop.Tests.exe --desktop-smooth [Ordner]` filmt Öffnen und Schließen von Menüs, Schnelleinstellungen, Dock-Menü und Start und zählt Bildpunkte, die weder zum Bild davor noch zum Bild danach gehören. `--symbols <Datei>` zeichnet alle Statussymbole vergrößert.
 
 `NexShell.Desktop.Tests.exe --desktop-menubar [Ordner]` prüft am echten Desktop: Lage und Höhe auf jedem Bildschirm, reservierten Platz, Island vor der Leiste, Vollbild und Rückkehr, alle Menüs, Untermenü, Rückfrage und Herunterfahren genau einmal (Aktion ersetzt), Anordnen eines Testfensters, entfallene Kapsel sowie Rückgabe des Platzes beim Schließen und nach einem Absturz. Bestanden auf Windows-Build 26300 mit zwei Bildschirmen und 96 DPI.
 

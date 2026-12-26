@@ -23,7 +23,7 @@ Der Papierkorb öffnet den Windows-Papierkorb. „Papierkorb leeren …“ zeigt
 
 ## Einsaugen
 
-`SuctionModel` berechnet 58 waagerechte Streifen, dichter an schrägen Kanten. `WindowSuction` lässt Windows das Fenster in diesen Streifen zeichnen (DWM-Vorschau) und verschiebt sie auf einem eigenen Thread. NexShell liest keine Pixel und lädt keinen Code in andere Programme. Die farbigen Punkte wandern als eigene Ebenen mit. Dauer 430 ms, abhängig von der eingestellten Bewegungsdauer.
+`SuctionModel` berechnet 104 waagerechte Streifen, dichter an schrägen Kanten. `WindowSuction` lässt Windows das Fenster in diesen Streifen zeichnen (DWM-Vorschau) und verschiebt sie auf einem eigenen Thread. NexShell liest keine Pixel und lädt keinen Code in andere Programme. Die farbigen Punkte wandern als eigene Ebenen mit. Dauer 430 ms, abhängig von der eingestellten Bewegungsdauer.
 
 | Fall | Verhalten |
 | --- | --- |
@@ -34,12 +34,20 @@ Der Papierkorb öffnet den Windows-Papierkorb. „Papierkorb leeren …“ zeigt
 
 Für die Dauer der Bewegung schaltet NexShell die Windows-Animation dieses einen Fensters über `DWMWA_TRANSITIONS_FORCEDISABLED` ab und danach wieder ein.
 
-**Grenze:** In Standbildern sind an schrägen Kanten Stufen zu sehen. Mehr Streifen kosten Bildrate (160 Streifen: 26 ms je Bild). Zuschneiden über eine Fensterregion wirkt auf DWM-Vorschauen nicht.
+**Entscheidung, 26. Dezember 2026, für 0.28.0.** Auslöser war Bens „noch ein bisschen so ruckelig“. Einzelbilder zeigten drei Ursachen:
+
+| Ursache | Lösung |
+| --- | --- |
+| `DwmFlush` kehrt zu unregelmäßigen Zeiten zurück. Bilder dauerten 12 bis 28 ms, und eine Änderung verteilte sich auf zwei Bilder: Die Titelleiste riss ab. | Takt über das dokumentierte `DCompositionWaitForCompositorClock`, Zeichnen direkt danach. `DwmFlush` bleibt der Ersatz, falls Windows den Takt nicht liefert. |
+| Die Ebene verschwand, bevor das Dock sein Bild zeigte: rund 60 ms Lücke. | Das wandernde Bild bleibt stehen, bis das Dock seine Kachel gemeldet hat, höchstens 180 ms. |
+| Das Dock wurde schlagartig breiter. | Neue Kacheln öffnen ihren Platz in 240 ms, entfernte schließen ihn ebenso. Das Fenster folgt seinem Ziel. |
+
+**Grenze:** Etwa 110 Streifen setzt Windows auf dem Prüfrechner in jedem Bild zusammen, bei 180 fielen Bilder aus. Neu bewerten auf langsameren Grafikchips. Zuschneiden über eine Fensterregion wirkt auf DWM-Vorschauen nicht.
 
 Verworfen: Bildschirmaufnahme (Datenschutz), Code in fremden Programmen (Sicherheitsregel). Neu bewerten, wenn Windows eine öffentliche Verformung von Live-Bildern anbietet.
 
 ## Prüfung
 
-**26. Dezember 2026, Windows-Build 26300, 96 DPI, zwei Bildschirme:** `--desktop-suction [Bildordner]` minimiert ein Fenster eines anderen Prozesses fünfmal und holt es zurück. Geprüft werden Bild in der Kachel, alter Platz, freier Weg, Knöpfe und das Ende mitten in der Bewegung. Bilddauer im Median 13 bis 14 ms, 95 % unter 22 ms. Die längste Pause des Docks lag bei 28 bis 86 ms.
+**26. Dezember 2026, Windows-Build 26300, 96 DPI, zwei Bildschirme:** `--desktop-suction [Bildordner]` minimiert ein Fenster eines anderen Prozesses fünfmal und holt es zurück. Geprüft werden Bild in der Kachel, alter Platz, freier Weg, Knöpfe und das Ende mitten in der Bewegung. Seit 0.28.0 Bilddauer im Median 13,3 ms und 95 % unter 14 ms bei 75 Hz, davor 95 % unter 22 ms. Die längste Pause des Docks lag bei 28 bis 86 ms.
 
 **Offen:** gemischte und höhere DPI, Spiele, Discord, längere Nutzung im installierten Build.

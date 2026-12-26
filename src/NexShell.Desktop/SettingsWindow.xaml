@@ -23,7 +23,7 @@
         </Style>
         <Style TargetType="local:SettingsSection">
             <Setter Property="Focusable" Value="False"/>
-            <Setter Property="Margin" Value="0,0,0,22"/>
+            <Setter Property="Margin" Value="0,0,0,28"/>
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="local:SettingsSection">
@@ -44,7 +44,7 @@
         <Style TargetType="local:SettingsRow">
             <Setter Property="Focusable" Value="False"/>
             <Setter Property="Padding" Value="14,6"/>
-            <Setter Property="MinHeight" Value="44"/>
+            <Setter Property="MinHeight" Value="50"/>
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="local:SettingsRow">
@@ -237,7 +237,7 @@
             <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
             <Setter Property="Foreground" Value="{DynamicResource Text}"/>
             <Setter Property="Cursor" Value="Hand"/>
-            <Setter Property="MinHeight" Value="44"/>
+            <Setter Property="MinHeight" Value="50"/>
             <Setter Property="Padding" Value="14,6"/>
             <Setter Property="Template">
                 <Setter.Value>
@@ -295,7 +295,7 @@
             <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
             <Setter Property="Foreground" Value="{DynamicResource Text}"/>
             <Setter Property="Cursor" Value="Hand"/>
-            <Setter Property="MinHeight" Value="44"/>
+            <Setter Property="MinHeight" Value="50"/>
             <Setter Property="Padding" Value="14,6"/>
             <EventSetter Event="Loaded" Handler="SettingsSwitchState"/>
             <EventSetter Event="Checked" Handler="SettingsSwitchState"/>
@@ -585,7 +585,7 @@
                             <ToggleButton FocusVisualStyle="{x:Null}" Cursor="Hand" Content="{TemplateBinding Header}" IsChecked="{Binding IsExpanded, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}">
                                 <ToggleButton.Template>
                                     <ControlTemplate TargetType="ToggleButton">
-                                        <Grid Background="Transparent" MinHeight="44">
+                                        <Grid Background="Transparent" MinHeight="50">
                                             <Border x:Name="Shade" Margin="4" CornerRadius="12" Background="Transparent" BorderBrush="Transparent" BorderThickness="1"/>
                                             <DockPanel Margin="14,6">
                                                 <Path x:Name="Arrow" DockPanel.Dock="Right" Data="{StaticResource IconChevron}" Width="10" Height="5" Stretch="Fill" Stroke="{DynamicResource Muted}" StrokeThickness="1.5" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" VerticalAlignment="Center" Margin="12,0,1,0" RenderTransformOrigin=".5,.5"/>
@@ -755,61 +755,33 @@
                             <local:SettingsSection>
                                 <local:SettingsRows>
                                     <CheckBox x:Name="NotchEnabled" Content="{DynamicResource Ui.ShowDynamicNotch}" Checked="Visibility_Changed" Unchecked="Visibility_Changed"/>
-                                    <ContentControl x:Name="IslandMonitorLink"/>
-                                    <Button x:Name="NotchPreview" HorizontalAlignment="Right" Margin="14,8" Content="{DynamicResource Ui.ExpandOrCollapseTheNotch}" Click="ToggleNotch_Click"/>
                                 </local:SettingsRows>
                             </local:SettingsSection>
-                            <local:SettingsSection Header="{DynamicResource Ui.SettingsMaterialSize}">
+                            <local:SettingsSection>
                                 <local:SettingsRows>
-                                    <ContentControl x:Name="IslandMaterialHost"/>
                                     <local:SettingsRow Label="{DynamicResource Ui.Size}">
-                                        <Border CornerRadius="17" Padding="3" Background="{DynamicResource SettingsField}">
-                                            <StackPanel Orientation="Horizontal">
-                                                <Button x:Name="IslandCompactPreset" Style="{StaticResource SettingsPreset}" Content="{DynamicResource Ui.SizeCompact}" Click="IslandSizePreset_Click" Tag="85"/>
-                                                <Button x:Name="IslandStandardPreset" Style="{StaticResource SettingsPreset}" Content="{DynamicResource Ui.SizeStandard}" Click="IslandSizePreset_Click" Tag="100"/>
-                                                <Button x:Name="IslandLargePreset" Style="{StaticResource SettingsPreset}" Content="{DynamicResource Ui.SizeLarge}" Click="IslandSizePreset_Click" Tag="120"/>
-                                            </StackPanel>
-                                        </Border>
-                                    </local:SettingsRow>
-                                    <local:SettingsRow Label="{DynamicResource Ui.SettingsScale}">
                                         <DockPanel>
                                             <local:SoftText DockPanel.Dock="Right" Text="{Binding Value, ElementName=NotchScale, StringFormat={}{0:0} %}" Style="{StaticResource SettingsValue}"/>
                                             <Slider x:Name="NotchScale" AutomationProperties.Name="{DynamicResource Ui.NotchSize}" ValueChanged="Scale_Changed"/>
                                         </DockPanel>
                                     </local:SettingsRow>
+                                    <ContentControl x:Name="IslandMaterialHost"/>
                                 </local:SettingsRows>
                             </local:SettingsSection>
-                            <ContentControl x:Name="NotchLayoutHost"/>
                         </StackPanel>
                         <StackPanel x:Name="IslandBehavior">
                             <local:SettingsSection Header="{DynamicResource Ui.Interaction}">
                                 <local:SettingsRows>
                                     <CheckBox x:Name="NotchOpenOnHover" Content="{DynamicResource Ui.ExpandWhenHovering}" Checked="NotchOptionsChanged" Unchecked="NotchOptionsChanged"/>
-                                    <CheckBox x:Name="NotchAutoCollapse" Content="{DynamicResource Ui.CollapseWhenThePointerLeaves}" Checked="NotchOptionsChanged" Unchecked="NotchOptionsChanged"/>
                                     <CheckBox x:Name="NotchHideFullscreen" Content="{DynamicResource Ui.HideWhenAnAppIs}" Checked="NotchOptionsChanged" Unchecked="NotchOptionsChanged"/>
-                                    <ContentControl x:Name="IslandIdleHost"/>
                                 </local:SettingsRows>
                             </local:SettingsSection>
-                            <ContentControl x:Name="IslandBehaviorHost"/>
                         </StackPanel>
                         <StackPanel x:Name="IslandContent">
-                            <local:SettingsSection Header="{DynamicResource Ui.Media}">
-                                <local:SettingsRows>
-                                    <CheckBox x:Name="NotchMedia" Content="{DynamicResource Ui.IslandMedia15}" Checked="NotchOptionsChanged" Unchecked="NotchOptionsChanged" Indeterminate="NotchOptionsChanged"/>
-                                    <local:SettingsRow x:Name="MediaControlRow">
-                                        <StackPanel Orientation="Horizontal">
-                                            <Button x:Name="NotchPrevious" Style="{StaticResource SettingsIconButton}" ToolTip="{DynamicResource Ui.PreviousTrack}" AutomationProperties.Name="{DynamicResource Ui.PreviousTrack}" Tag="Previous" Click="MediaControlClicked"/>
-                                            <Button x:Name="NotchPlayPause" Style="{StaticResource SettingsIconButton}" ToolTip="{DynamicResource Ui.StartPlayback}" AutomationProperties.Name="{DynamicResource Ui.StartPlayback}" Tag="Toggle" Click="MediaControlClicked"/>
-                                            <Button x:Name="NotchNext" Style="{StaticResource SettingsIconButton}" ToolTip="{DynamicResource Ui.NextTrack}" AutomationProperties.Name="{DynamicResource Ui.NextTrack}" Tag="Next" Click="MediaControlClicked"/>
-                                            <Button x:Name="NotchCycle" Content="{DynamicResource Ui.SwitchMediaSource}" Click="CycleMediaClicked" Margin="4,0,0,0"/>
-                                        </StackPanel>
-                                    </local:SettingsRow>
-                                </local:SettingsRows>
-                            </local:SettingsSection>
                             <local:SettingsSection Header="{DynamicResource Ui.SystemAndNotifications}">
                                 <local:SettingsRows>
+                                    <CheckBox x:Name="NotchMedia" Content="{DynamicResource Ui.IslandMedia15}" Checked="NotchOptionsChanged" Unchecked="NotchOptionsChanged" Indeterminate="NotchOptionsChanged"/>
                                     <CheckBox x:Name="RoutineNotices" Content="{DynamicResource Ui.RoutineNotices15}" Checked="NotchOptionsChanged" Unchecked="NotchOptionsChanged" Indeterminate="NotchOptionsChanged"/>
-                                    <CheckBox x:Name="NotchBattery" Content="{DynamicResource Ui.BatteryAndChargingNotifications}" Checked="NotchOptionsChanged" Unchecked="NotchOptionsChanged"/>
                                     <CheckBox x:Name="NotchDownloads" Content="{DynamicResource Ui.FinishedDownloads}" Checked="NotchOptionsChanged" Unchecked="NotchOptionsChanged"/>
                                 </local:SettingsRows>
                             </local:SettingsSection>
@@ -829,10 +801,9 @@
                             <local:SettingsSection>
                                 <local:SettingsRows>
                                     <CheckBox x:Name="DockEnabled" Content="{DynamicResource Ui.ShowSmartDock}" Checked="Visibility_Changed" Unchecked="Visibility_Changed"/>
-                                    <ContentControl x:Name="DockMonitorLink"/>
                                 </local:SettingsRows>
                             </local:SettingsSection>
-                            <local:SettingsSection Header="{DynamicResource Ui.SettingsSizePosition}">
+                            <local:SettingsSection>
                                 <local:SettingsRows>
                                     <local:SettingsRow Label="{DynamicResource Ui.Size}">
                                         <DockPanel>
@@ -843,7 +814,12 @@
                                     <ContentControl x:Name="DockShapeHost"/>
                                 </local:SettingsRows>
                             </local:SettingsSection>
-                            <ContentControl x:Name="DockLayoutHost"/>
+                            <local:SettingsSection Header="{DynamicResource Ui.Behavior}">
+                                <local:SettingsRows>
+                                    <CheckBox x:Name="AutoHide" Content="{DynamicResource Ui.AutoHide}" Checked="DockBehavior_Changed" Unchecked="DockBehavior_Changed"/>
+                                    <CheckBox x:Name="ShowPreviews" Content="{DynamicResource Ui.OfferAWindowPreviewIn}" Checked="DockBehavior_Changed" Unchecked="DockBehavior_Changed"/>
+                                </local:SettingsRows>
+                            </local:SettingsSection>
                         </StackPanel>
                         <StackPanel x:Name="DockApps">
                             <local:SettingsSection Header="{DynamicResource Ui.PinnedApps}" Note="{DynamicResource Ui.DragAppsInTheDock}">
@@ -871,22 +847,9 @@
                             <ContentControl x:Name="StartPinsHost"/>
                             <ContentControl x:Name="LauncherPreferencesHost"/>
                         </StackPanel>
-                        <StackPanel x:Name="DockBehavior">
-                            <local:SettingsSection Header="{DynamicResource Ui.Behavior}">
-                                <local:SettingsRows>
-                                    <CheckBox x:Name="AutoHide" Content="{DynamicResource Ui.AutoHide}" Checked="DockBehavior_Changed" Unchecked="DockBehavior_Changed"/>
-                                    <ContentControl x:Name="DockRevealHost"/>
-                                    <CheckBox x:Name="HideFullscreen" Content="{DynamicResource Ui.HideWhenAnAppIs2}" Checked="DockBehavior_Changed" Unchecked="DockBehavior_Changed"/>
-                                    <CheckBox x:Name="ShowPreviews" Content="{DynamicResource Ui.OfferAWindowPreviewIn}" Checked="DockBehavior_Changed" Unchecked="DockBehavior_Changed"/>
-                                </local:SettingsRows>
-                            </local:SettingsSection>
-                            <ContentControl x:Name="DockBehaviorHost"/>
-                        </StackPanel>
-                        <StackPanel x:Name="DockWindowButtons">
-                            <ContentControl x:Name="WindowButtonsHost"/>
-                        </StackPanel>
                         <StackPanel x:Name="DockMenuBar">
                             <ContentControl x:Name="MenuBarHost"/>
+                            <ContentControl x:Name="WindowButtonsHost"/>
                         </StackPanel>
                         <StackPanel x:Name="DockTaskbar">
                             <ContentControl x:Name="TaskbarIntegrationHost"/>
@@ -909,13 +872,12 @@
                             </local:SettingsSection>
                         </StackPanel>
                         <StackPanel x:Name="ThemeMotion">
-                            <local:SettingsSection Header="{DynamicResource Ui.Motion}">
+                            <local:SettingsSection Header="{DynamicResource Ui.SettingsReadingMotion}">
                                 <local:SettingsRows>
                                     <CheckBox x:Name="ReduceMotion" Content="{DynamicResource Ui.ReduceMotion}" Checked="Motion_Changed" Unchecked="Motion_Changed"/>
-                                    <ContentControl x:Name="MotionHost"/>
+                                    <ContentControl x:Name="ReadabilityHost"/>
                                 </local:SettingsRows>
                             </local:SettingsSection>
-                            <ContentControl x:Name="ReadabilityHost"/>
                         </StackPanel>
                         <StackPanel x:Name="ProfilesPage">
                             <ContentControl x:Name="ProfilesHost"/>
@@ -963,15 +925,6 @@
                     <StackPanel x:Name="DisplayPage" Visibility="Collapsed">
                         <local:SoftText Text="{DynamicResource Ui.Displays}" Style="{StaticResource SettingsPageTitle}"/>
                         <ContentControl x:Name="DisplayTargetsHost"/>
-                        <local:SettingsSection>
-                            <Expander Style="{StaticResource SettingsDisclosure}" Header="{DynamicResource Ui.SettingsAutomaticDisplay}">
-                                <local:SettingsRows>
-                                    <local:SettingsRow x:Name="DisplayRow" Label="{DynamicResource Ui.SettingsFallbackDisplay}">
-                                        <ComboBox x:Name="DisplayPicker" AutomationProperties.Name="{DynamicResource Ui.SettingsFallbackDisplay}" local:SoftText.Member="Label" SelectionChanged="Display_Changed"/>
-                                    </local:SettingsRow>
-                                </local:SettingsRows>
-                            </Expander>
-                        </local:SettingsSection>
                     </StackPanel>
                     <StackPanel x:Name="PrivacyPage" Visibility="Collapsed">
                         <local:SoftText Text="{DynamicResource Ui.Privacy654}" Style="{StaticResource SettingsPageTitle}"/>

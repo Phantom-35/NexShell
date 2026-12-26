@@ -156,7 +156,7 @@ public partial class DockWindow : OverlayWindow
         _collapse.Tick += (_, _) =>
         {
             _collapse.Stop();
-            if (!IsMouseOver && !_dragging && _preview is null && InlinePanel.Visibility != Visibility.Visible)
+            if (!IsMouseOver && !_dragging && _preview is null && !_inlineOpen)
             {
                 _expanded = false;
                 Position();
@@ -195,7 +195,7 @@ public partial class DockWindow : OverlayWindow
             StopPreview();
             return true;
         }
-        if (_dragging || InlinePanel.Visibility != Visibility.Visible) return false;
+        if (_dragging || !_inlineOpen) return false;
         if (_libraryPanel?.DismissFlyout() == true) return true;
         CloseInline();
         return true;
@@ -262,7 +262,7 @@ public partial class DockWindow : OverlayWindow
         var shown = candidates.Take(visible).ToArray();
         if (reloadIcons || _languageRevision != Ui.Revision || _layout != metrics || !RestShown || !_shown.Select(e => (e.Key, e.Name, e.Pin)).SequenceEqual(shown.Select(e => (e.Key, e.Name, e.Pin))))
         {
-            if (_dragging || InlinePanel.Visibility == Visibility.Visible)
+            if (_dragging || _inlineOpen)
             {
                 _reloadAfterInteraction |= reloadIcons;
                 shown = _shown;
@@ -352,17 +352,19 @@ public partial class DockWindow : OverlayWindow
         double available = _display.WorkArea.Width / (dpiScale * scale);
         bool library = _libraryPanel is not null;
         bool utilities = _utilities is not null;
-        InlinePanel.MaxWidth = Math.Min(library ? 652 : 420, Math.Max(100, available - 16));
-        InlinePanel.MaxHeight = Math.Max(100, Math.Min(library ? 680 : utilities ? 604 : 320, _display.WorkArea.Height / (dpiScale * scale) - 115));
+        if (_inlineOpen) InlinePanel.MaxWidth = Math.Min(library ? 652 : 420, Math.Max(100, available - 16));
+        if (_inlineOpen) InlinePanel.MaxHeight = Math.Max(100, Math.Min(library ? 680 : utilities ? 604 : 320, _display.WorkArea.Height / (dpiScale * scale) - 115));
+        bool leaving = !_inlineOpen && InlinePanel.Visibility == Visibility.Visible;
         int width = library ? 636 : utilities ? 368 : _windowGroup is not null || _devicePanel is not null ? 340 : 0;
         int height = library ? 656 : utilities ? 604 : _windowGroupData is { } group
             ? 60 + 40 * Math.Max(1, group.Windows.Length) + (_windowActions ? 8 + 36 * WindowActionCount(group) : 0) : 0;
-        InlinePanel.Width = width > 0 ? Math.Min(width, InlinePanel.MaxWidth) : double.NaN;
-        InlinePanel.Height = height > 0 ? Math.Min(height, InlinePanel.MaxHeight) : double.NaN;
+        // A panel on its way out keeps its size and place.
+        if (!leaving) InlinePanel.Width = width > 0 ? Math.Min(width, InlinePanel.MaxWidth) : double.NaN;
+        if (!leaving) InlinePanel.Height = height > 0 ? Math.Min(height, InlinePanel.MaxHeight) : double.NaN;
         // Items that just arrived deep inside the Dock have to reach the measured size of the whole frame.
         DockFrame.UpdateLayout();
         Row.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
-        HoverLabel.Visibility = small || InlinePanel.Visibility == Visibility.Visible ? Visibility.Collapsed
+        HoverLabel.Visibility = small || _inlineOpen || leaving ? Visibility.Collapsed
             : CanShowLabel ? Visibility.Visible : Visibility.Hidden;
         if (!small) HoverLabel.MaxWidth = Math.Max(40, Math.Min(360, Row.DesiredSize.Width - 16));
         AnchorPanel();
@@ -374,6 +376,8 @@ public partial class DockWindow : OverlayWindow
             var work = placement.WorkArea;
             placement = placement with { WorkArea = work with { Height = bounds.Y + bounds.Height - work.Y } };
         }
+        Stage.Side = layout.Alignment;
+        size = Room(size, new Size(available, _display.WorkArea.Height / (dpiScale * scale)));
         Present(placement, size.Width * scale, size.Height * scale, OverlayEdge.Bottom,
             TaskbarIntegration.DockGap(_settings.TaskbarIntegration, layout.EdgeGap, small && layout.RevealOnHover, ReplacesTaskbar), layout.Alignment);
         // The guard process reserves this height for maximized windows. Zero means that the Dock floats.
@@ -390,6 +394,19 @@ public partial class DockWindow : OverlayWindow
             _clock.Stop();
         else if (!_clock.IsEnabled)
             RefreshClock();
+    }
+
+    // Windows moves the old picture of a window that grows upwards or to the left, and the new one follows a moment
+    // later. The Dock jumped every time a panel opened. Its window therefore keeps the size that panels need.
+    private (string Display, double Width, double Height) _room;
+    private Size Room(Size wanted, Size available)
+    {
+        const double Step = 240, Panel = 680, Tall = 800;
+        if (_room.Display != _display!.Id) _room = (_display.Id, 0, 0);
+        double width = Math.Ceiling(Math.Max(wanted.Width + 60, Panel) / Step) * Step;
+        _room = (_display.Id, Math.Min(Math.Max(width, _room.Width), Math.Max(wanted.Width, available.Width)),
+            Math.Max(wanted.Height, Math.Min(Tall, available.Height)));
+        return new(_room.Width, _room.Height);
     }
 
     private void RevealDock(object sender, RoutedEventArgs e) => Expand();
@@ -420,7 +437,7 @@ public partial class DockWindow : OverlayWindow
 
     private void QueueCollapse()
     {
-        if (_suspended || !_settings.DockAutoHide || !_expanded || _dragging || _preview is not null || InlinePanel.Visibility == Visibility.Visible)
+        if (_suspended || !_settings.DockAutoHide || !_expanded || _dragging || _preview is not null || _inlineOpen)
             return;
         _collapse.Stop();
         _collapse.Start();
@@ -494,16 +511,25 @@ public partial class DockWindow : OverlayWindow
         ArrangeStatus();
         if (_layout.Desktop) children.Add(_desktopButton!);
         var desired = children.ToHashSet();
+        var known = Items.Children.Cast<UIElement>().ToHashSet();
+        bool soft = _animate && IsVisible && known.Count > 0;
         for (int i = Items.Children.Count - 1; i >= 0; i--)
-            if (!desired.Contains(Items.Children[i])) Items.Children.RemoveAt(i);
+        {
+            if (desired.Contains(Items.Children[i])) continue;
+            var gone = Items.Children[i];
+            Items.Children.RemoveAt(i);
+            if (soft && gone is Button { ActualWidth: > 1 }) CloseGap(i);
+        }
 
         // Only app tiles move around the fixed Start and Control Center controls.
-        for (int i = 0; i < children.Count; i++)
+        for (int i = 0, at = 0; i < children.Count; i++, at++)
         {
             var child = children[i];
-            if (i < Items.Children.Count && ReferenceEquals(Items.Children[i], child)) continue;
+            while (at < Items.Children.Count && Items.Children[at] is Border { Tag: "gap" }) at++;
+            if (at < Items.Children.Count && ReferenceEquals(Items.Children[at], child)) continue;
             if (Items.Children.Contains(child)) Items.Children.Remove(child);
-            Items.Children.Insert(i, child);
+            Items.Children.Insert(Math.Min(at, Items.Children.Count), child);
+            if (soft && !known.Contains(child) && child is Button added) OpenGap(added);
         }
         foreach (var entry in shown)
         {
@@ -519,6 +545,49 @@ public partial class DockWindow : OverlayWindow
         _lensHasPointer = Surface.IsMouseOver;
         if (_lensHasPointer) _lensPointer = Mouse.GetPosition(Items).X;
         StartLens();
+    }
+
+    // The Dock makes room for a new tile and closes the gap of one that left, instead of changing its width at once.
+    private double GapTime => Theme.Motion(_settings, 240);
+    private static readonly IEasingFunction GapEase = new CubicEase { EasingMode = EasingMode.EaseInOut };
+    private int _gaps;
+
+    private void OpenGap(Button tile)
+    {
+        var time = TimeSpan.FromMilliseconds(GapTime);
+        var margin = tile.Margin;
+        var grow = new DoubleAnimation(0, tile.Width, time) { EasingFunction = GapEase, FillBehavior = FillBehavior.Stop };
+        grow.Completed += (_, _) => EndGap();
+        BeginGap();
+        tile.BeginAnimation(MarginProperty, new ThicknessAnimation(new Thickness(0, margin.Top, 0, margin.Bottom), margin, time)
+            { EasingFunction = GapEase, FillBehavior = FillBehavior.Stop });
+        tile.BeginAnimation(WidthProperty, grow);
+        if (tile.Content is UIElement picture)
+            picture.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, time) { EasingFunction = GapEase, FillBehavior = FillBehavior.Stop });
+    }
+
+    private void CloseGap(int index)
+    {
+        var gap = new Border { Tag = "gap", Width = _layout.Width + _layout.Gap, IsHitTestVisible = false };
+        Items.Children.Insert(index, gap);
+        var shrink = new DoubleAnimation(gap.Width, 0, TimeSpan.FromMilliseconds(GapTime)) { EasingFunction = GapEase };
+        shrink.Completed += (_, _) => { Items.Children.Remove(gap); EndGap(); };
+        BeginGap();
+        gap.BeginAnimation(WidthProperty, shrink);
+    }
+
+    // A window on its way into the Dock follows its place while the row still moves.
+    private void BeginGap() { if (_gaps++ == 0) CompositionTarget.Rendering += FollowGap; }
+    private void EndGap()
+    {
+        if (--_gaps > 0) return;
+        CompositionTarget.Rendering -= FollowGap;
+        FollowGap(null, EventArgs.Empty);
+    }
+    private void FollowGap(object? sender, EventArgs e)
+    {
+        PaintMinimized();
+        Placed?.Invoke();
     }
 
     private Tile CreateTile(DockEntry entry)
@@ -700,7 +769,7 @@ public partial class DockWindow : OverlayWindow
     // so the fixed click areas and the pictures always agree.
     private void LensFrame(object? sender, EventArgs e)
     {
-        bool open = InlinePanel.Visibility == Visibility.Visible;
+        bool open = _inlineOpen;
         if (!IsVisible || _line.Length == 0 || _dragging)
         {
             StopLens(reset: false);
@@ -776,7 +845,7 @@ public partial class DockWindow : OverlayWindow
     private void AnchorPanel()
     {
         double width = Row.DesiredSize.Width;
-        if (InlinePanel.Visibility == Visibility.Visible)
+        if (_inlineOpen)
         {
             InlinePanel.Margin = new Thickness(8, 4, 8, 2);
             InlinePanel.HorizontalAlignment = _libraryPanel is null ? HorizontalAlignment.Left : HorizontalAlignment.Center;
@@ -1134,16 +1203,25 @@ public partial class DockWindow : OverlayWindow
         _panelAnchor = anchor;
         anchor.SetResourceReference(Control.ForegroundProperty, "Accent");
         InlineContent.Content = content;
+        _inlineChrome.Hold(InlinePanel);
         _inlineChrome.Pieces = _utilities is { } separate ? () => separate.Pieces : null;
         InlinePanel.Padding = _utilities is null ? new Thickness(14, 11, 14, 11) : default;
         _inlineChrome.Apply(InlinePanel, InlineMaterial, InlineDensity);
+        _inlineLeaving++;
+        _inlineOpen = true;
+        InlinePanel.IsHitTestVisible = true;
         InlinePanel.Visibility = Visibility.Visible;
         // The tiles sink back softly instead of jumping when a menu opens.
         StartLens();
         WatchDismiss(true);
         Position();
         _inlineChrome.PresentBackdrop();
+        // As on the Mac a menu stands at once, large panels come up softly.
+        _inlineChrome.Fade(InlinePanel, true, _animate && (_utilities is not null || _libraryPanel is not null) ? Theme.Motion(_settings, 145) : 0);
     }
+
+    private bool _inlineOpen;
+    private int _inlineLeaving;
 
     private GlassDensity InlineDensity => _utilities is null ? GlassDensity.Launcher : GlassDensity.Controls;
     private SurfaceStyle InlineMaterial => new()
@@ -1154,10 +1232,10 @@ public partial class DockWindow : OverlayWindow
 
     private void CloseInline(bool reposition = true)
     {
-        if (InlinePanel.Visibility != Visibility.Visible) return;
-        InlinePanel.Visibility = Visibility.Collapsed;
+        if (!_inlineOpen) return;
+        _inlineOpen = false;
+        InlinePanel.IsHitTestVisible = false;
         WatchDismiss(false);
-        InlinePanel.BeginAnimation(OpacityProperty, null);
         _panelAnchor?.ClearValue(Control.ForegroundProperty);
         _panelAnchor = null;
         if (_utilities is not null)
@@ -1169,7 +1247,14 @@ public partial class DockWindow : OverlayWindow
         _devicePanel = null;
         _windowGroup = null;
         _windowGroupData = null;
-        InlineContent.Content = null;
+        int leaving = ++_inlineLeaving;
+        _inlineChrome.Fade(InlinePanel, false, _animate && reposition ? Theme.Motion(_settings, 115) : 0, () =>
+        {
+            if (leaving != _inlineLeaving) return;
+            InlinePanel.Visibility = Visibility.Collapsed;
+            InlineContent.Content = null;
+            if (reposition && !IsClosing) Position();
+        });
         if (_libraryPanel is { } library)
         {
             _libraryPanel = null;
@@ -1187,7 +1272,7 @@ public partial class DockWindow : OverlayWindow
     {
         button.MouseEnter += (_, _) =>
         {
-            if (InlinePanel.Visibility == Visibility.Visible || _dragging) return;
+            if (_inlineOpen || _dragging) return;
             _hoverButton = button;
             _hoverKey = app;
             if (_settings.DockPreviews && app is not null && FindEntry(app)?.Windows.Length > 0)
@@ -1248,7 +1333,7 @@ public partial class DockWindow : OverlayWindow
             return;
         }
 
-        if (_suspended || _dragging || !_settings.DockPreviews || InlinePanel.Visibility == Visibility.Visible ||
+        if (_suspended || _dragging || !_settings.DockPreviews || _inlineOpen ||
             _hoverButton is not { IsMouseOver: true } button || _hoverKey is not { } key ||
             _display is not { } display || FindEntry(key) is not { Windows.Length: > 0 } candidate)
         {

@@ -16,9 +16,6 @@ public partial class SettingsWindow
         Switch("Messwerte beim Zocken anzeigen", p => p.Gaming, (p, value) => p with { Gaming = value });
         Pick(card, "Automatische Spielerkennung", Choices((GamingAuto.Off, "Aus"), (GamingAuto.Preferred, "Bevorzugte Anwendungen"), (GamingAuto.Fullscreen, "Vollbildanwendungen")),
             s => s.Gaming.Auto, (s, v) => s with { Gaming = s.Gaming with { Auto = v } });
-        Pick(card, "Gaming bei Vollbild", Choices((GamingPlacement.FollowSettings, "Island-Vollbildregel verwenden"), (GamingPlacement.VisibleOnTarget, "Gaming-Island einblenden"),
-            (GamingPlacement.PreferSecondDisplay, "Zweiten Monitor bevorzugen")), s => s.Gaming.Placement, (s, v) => s with { Gaming = s.Gaming with { Placement = v } });
-        Switch("Performance-Warnungen", p => p.Warnings, (p, value) => p with { Warnings = value });
         var compact = Disclosure(card, "Kompakte Messwerte (bis zu drei)");
         foreach (var (metric, label) in new (GamingMetric, string)[] { (GamingMetric.Fps,"FPS"), (GamingMetric.Gpu,"GPU"), (GamingMetric.Vram,"VRAM"),
             (GamingMetric.Cpu,"CPU"), (GamingMetric.Ram,"RAM"), (GamingMetric.Temperature,"Temperatur") })
@@ -51,11 +48,7 @@ public partial class SettingsWindow
             }
         });
 
-        var advanced = Disclosure(card, "Performance-Quellen und Verlauf");
-        Number(advanced, "Messintervall", 750, 3000, 250, " ms", s => s.Gaming.IntervalMilliseconds,
-            (s, v) => s with { Gaming = s.Gaming with { IntervalMilliseconds = v } });
-        Number(advanced, "Verlaufspunkte", 30, 180, 15, "", s => s.Gaming.HistoryPoints,
-            (s, v) => s with { Gaming = s.Gaming with { HistoryPoints = v } });
+        var advanced = Disclosure(card, "FPS-Quelle");
         Pick(advanced, "FPS-Datenquelle", Choices((FpsProvider.Automatic, "Automatisch"), (FpsProvider.PresentMon, "PresentMon"), (FpsProvider.Rtss, "RTSS")),
             s => s.Gaming.FpsSource, (s, v) => s with { Gaming = s.Gaming with { FpsSource = v } });
         var choose = Pill("PresentMon auswählen", () =>

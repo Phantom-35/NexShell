@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.28.0 · Flüssig, scharf und aufgeräumt · Beta
+
+- Einsaugen läuft im Takt des Bildschirms, mit feineren Kanten. Das Fenster zerreißt nicht mehr, und am Ziel gibt es keine Lücke mehr, bevor das kleine Bild im Dock erscheint. Das Dock macht weich Platz. [Einsaugeffekt](docs/WINDOW_SUCTION.md)
+- Fehler behoben: Beim Öffnen eines Menüs blitzte kurz das vorherige auf, und das ganze Dock sprang für ein Bild nach oben. [Menüleiste](docs/MENU_BAR.md#bewegung)
+- Start und Schnelleinstellungen blenden weich ein und aus, Glas und Inhalt zusammen. Start steht beim zweiten Öffnen deutlich schneller.
+- Akku, WLAN, Lautstärke, USB und Netzwerk sind neu gezeichnet und liegen bei jeder Skalierung auf ganzen Bildpunkten. Der Akku zeigt seinen echten Stand.
+- Einstellungen: rund ein Drittel der Bedienelemente entfällt, die Island hat nur noch eine Seite, alles hat mehr Luft. Bisherige Werte bleiben gültig. [Einstellungen](docs/SETTINGS_REDESIGN.md)
+
 ## 0.27.0 · Eine Island für den Alltag · Beta
 
 - Die Island zeigt in Ruhe, was gerade zählt: den nächsten Termin, heute fällige Aufgaben oder das Wetter. In der Menüleiste war sie bisher leer. [Island im Alltag](docs/ISLAND_DAY.md)
