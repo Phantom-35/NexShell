@@ -52,6 +52,9 @@ internal sealed class Theme(ResourceDictionary resources)
         var windowsAccent = Parse(systemAccent);
         Set("ControlTileOn", windowsAccent, SystemColors.HighlightColor);
         Set("ControlTileText", Contrast(Colors.White, windowsAccent) >= 4.5 ? Colors.White : Readable(windowsAccent), SystemColors.HighlightTextColor);
+        // Menus mark the row under the pointer in one clear blue, with white text at 5.3 to 1.
+        Set("MenuHighlight", Parse("#0A64E4"), SystemColors.HighlightColor);
+        Set("MenuHighlightText", Colors.White, SystemColors.HighlightTextColor);
         Set("MenuSurface", dark ? Mix(surface, text, .10) : Mix(surface, canvas, .35), SystemColors.WindowColor);
         Set("Outline", customCanvas is not null ? Mix(surface, text, .24) : Parse(dark ? "#3B3E49" : "#C5CAD6"), SystemColors.WindowTextColor);
         Set("Text", text, SystemColors.WindowTextColor);

@@ -407,6 +407,51 @@
             </Setter.Value>
         </Setter>
     </Style>
+    <!-- A row of a menu. Exactly one row is lit: the one under the pointer, or the focused one while the keyboard leads. -->
+    <Style x:Key="MenuRow" TargetType="Button">
+        <Style.Resources>
+            <!-- Text in the row turns white together with the row. -->
+            <Style TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
+                <Setter Property="Foreground" Value="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
+            </Style>
+        </Style.Resources>
+        <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+        <Setter Property="Foreground" Value="{DynamicResource Text}" />
+        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+        <Setter Property="VerticalContentAlignment" Value="Center" />
+        <Setter Property="local:MenuPointer.Leads" Value="True" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Border x:Name="Hit" Background="Transparent" CornerRadius="6" SnapsToDevicePixels="True">
+                        <ContentPresenter Margin="{TemplateBinding Padding}" HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                          VerticalAlignment="{TemplateBinding VerticalContentAlignment}" RecognizesAccessKey="True" />
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <MultiDataTrigger>
+                            <MultiDataTrigger.Conditions>
+                                <Condition Binding="{Binding IsMouseOver, RelativeSource={RelativeSource Self}}" Value="True"/>
+                                <Condition Binding="{Binding Keyboard, Source={x:Static local:FocusCue.Current}}" Value="False"/>
+                            </MultiDataTrigger.Conditions>
+                            <Setter TargetName="Hit" Property="Background" Value="{DynamicResource MenuHighlight}" />
+                            <Setter Property="Foreground" Value="{DynamicResource MenuHighlightText}" />
+                        </MultiDataTrigger>
+                        <MultiDataTrigger>
+                            <MultiDataTrigger.Conditions>
+                                <Condition Binding="{Binding IsKeyboardFocused, RelativeSource={RelativeSource Self}}" Value="True"/>
+                                <Condition Binding="{Binding Keyboard, Source={x:Static local:FocusCue.Current}}" Value="True"/>
+                            </MultiDataTrigger.Conditions>
+                            <Setter TargetName="Hit" Property="Background" Value="{DynamicResource MenuHighlight}" />
+                            <Setter Property="Foreground" Value="{DynamicResource MenuHighlightText}" />
+                        </MultiDataTrigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter TargetName="Hit" Property="Opacity" Value=".45" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
     <Style x:Key="TextFilter" TargetType="ToggleButton">
         <Setter Property="Foreground" Value="{DynamicResource Muted}" />
         <Setter Property="FocusVisualStyle" Value="{x:Null}" />

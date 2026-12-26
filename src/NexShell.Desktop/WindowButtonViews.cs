@@ -31,6 +31,7 @@ internal static class CaptionColors
     // A thin rim in a deeper tone of the same colour keeps the edge crisp on every background.
     public static readonly Pen RedRim = Rim("#FFD9453E"), YellowRim = Rim("#FFDB9A17"), GreenRim = Rim("#FF17A22D"), DarkRim = Rim("#FF5D5E64"), LightRim = Rim("#FF7D7E83");
     public static readonly Brush DarkLine = Solid("#33FFFFFF"), LightLine = Solid("#26000000");
+    public static readonly Brush Highlight = Solid("#FF0A64E4");
     public static readonly Brush DarkHover = Solid("#24FFFFFF"), LightHover = Solid("#14000000");
     public static readonly Brush Catch = Solid("#01000000");
     public static readonly FontFamily Font = new(new Uri("pack://application:,,,/"), "/NexShell;component/Assets/Fonts/#Instrument Sans, Segoe UI Variable Text, Segoe UI");
@@ -507,11 +508,22 @@ internal sealed class ArrangeMenu : IDisposable
     {
         var item = new Border { Child = content, Padding = padding, CornerRadius = new CornerRadius(7), Background = Brushes.Transparent };
         AutomationProperties.SetName(item, name);
-        item.MouseEnter += (_, _) => item.Background = _dark ? CaptionColors.DarkHover : CaptionColors.LightHover;
-        item.MouseLeave += (_, _) => item.Background = Brushes.Transparent;
+        item.MouseEnter += (_, _) => Light(item, CaptionColors.Highlight, Brushes.White);
+        item.MouseLeave += (_, _) => Light(item, Brushes.Transparent, _dark ? CaptionColors.DarkText : CaptionColors.LightText);
         // Release counts too: press green, drag to an arrangement and let go.
         item.MouseLeftButtonUp += (_, e) => { e.Handled = true; run(); };
         return item;
+    }
+
+    /// <summary>The item under the pointer turns blue, its text or picture white.</summary>
+    private static void Light(Border item, Brush background, Brush ink)
+    {
+        item.Background = background;
+        if (item.Child is TextBlock text) text.Foreground = ink;
+        if (item.Child is not Canvas scene) return;
+        foreach (var shape in scene.Children.OfType<Rectangle>())
+            if (shape.Stroke is null) shape.Fill = ink;
+            else shape.Stroke = ink;
     }
 
     private static string SpotName(WindowSpot spot) => Ui.Text(spot switch
