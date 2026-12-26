@@ -12,11 +12,7 @@
                     BorderBrush="{DynamicResource Outline}" Background="{DynamicResource Overlay}">
                 <ContentControl x:Name="InlineContent" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" />
             </Border>
-            <Border x:Name="HoverLabel" Visibility="Hidden" HorizontalAlignment="Left" IsHitTestVisible="False"
-                    Height="30" CornerRadius="{StaticResource CapsuleRadius}" Padding="13,4" Margin="8,2,8,0" Background="{DynamicResource GlassHint}"
-                    BorderBrush="{DynamicResource Outline}" BorderThickness="1">
-                <local:SoftText x:Name="HoverText" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" FontSize="12" />
-            </Border>
+            <Canvas x:Name="LabelLayer" Height="0" IsHitTestVisible="False"><local:DockLabel x:Name="HoverLabel" /></Canvas>
             <StackPanel x:Name="Row" Orientation="Horizontal" HorizontalAlignment="Center">
             <Border x:Name="Surface" Background="{DynamicResource Overlay}" BorderBrush="{DynamicResource Outline}" BorderThickness="1"
                     CornerRadius="19" Padding="9,8" Height="65">

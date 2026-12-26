@@ -2,6 +2,8 @@
 
 **Seit dem 25. Dezember 2026 ersetzt das Dock die Windows-Taskleiste auf Wunsch dauerhaft.** Es gilt [Dock als Windows-Taskleiste](TASKBAR.md). Die folgenden Absätze beschreiben frühere Stände.
 
+**Namen und Vorschau, 27. Dezember 2026.** Auslöser war Bens Kritik am Schriftzug über den Symbolen. `DockLabel` zeichnet eine 28 Punkte hohe Kapsel mit kleiner Spitze, mittig über dem vergrößerten Symbol und immer 5 bis 6 Punkte darüber. Von Symbol zu Symbol wechselt sie sofort und blendet nur am Anfang und Ende. Die Fläche ist fast deckend. Alternative war Glas wie bisher, verworfen, weil es seinem Inhalt einige Bilder hinterherläuft und auf hellen Hintergründen schlechter lesbar ist. Minimierte Fenster neben dem Papierkorb zeigen dieselbe Vorschau wie laufende Programme, mit Zurückholen und Schließen. Neu bewerten, wenn Ben Glas wünscht. Prüfung: `--desktop-dock-label [Bildordner]`.
+
 0.15.0 kann mehrere Docks aus einem Workspace anzeigen. Pins und laufende Fenster sind gemeinsam, Start-Pins eigenständig. Das Startmenü hat eine Scrollfläche, seine Suche und sein Fußbereich bleiben stehen. Live-Vorschauen öffnen nach etwa 600 ms. Der explizite Taskleisten-Test bietet auf dem Haupt-Dock reservierten oder schwebenden Betrieb. [Abnahme](PRODUCT_ACCEPTANCE_0.15.0.md)
 
 0.13.0 kann beim ausdrücklich gestarteten Taskleisten-Test den unteren Rand durch temporäres Windows-Auto-Hide freigeben. Die AppBar und ein eigenes physisches Dock-Koordinatensystem halten die Position stabil. Der unabhängige Guard stellt die ursprüngliche Einstellung wieder her. [Versuch und Rückwege](PRODUCT_ACCEPTANCE_0.13.0.md)
