@@ -1,5 +1,7 @@
 # Das Dock als Windows-Taskleiste
 
+**26. Dezember 2026 · für 0.24.0.** Endet die Windows-Sitzung vor der Wiederherstellung, räumt der Wächter beim nächsten Start den Rest der alten Sitzung auf. So bleibt das automatische Ausblenden der Taskleiste nicht dauerhaft an. Er liest nur Zustandsdateien von Sitzungen, die nicht mehr laufen.
+
 **Entscheidung, 25. Dezember 2026, Ben.** Das Dock ersetzt die Windows-Taskleiste dauerhaft, wenn der Schalter dafür an ist. Die Übernahme beginnt mit jedem Start von NexShell. Der zeitbegrenzte Test aus 0.12.2 mit 25 Sekunden und Bestätigung je Sitzung entfällt.
 
 **Gründe.** Eine Taskleiste, die man jedes Mal neu bestätigen muss, ist kein Ersatz. **Alternativen:** Shell Launcher ersetzt die ganze Explorer-Shell und fehlt in Windows Home. Ein Eingriff in den Explorer-Prozess scheidet nach [Sicherheit](SECURITY.md) aus. **Neu bewerten,** wenn Windows die Fensterklassen `Shell_TrayWnd` oder `Shell_SecondaryTrayWnd` ändert oder eine offizielle Schnittstelle anbietet.

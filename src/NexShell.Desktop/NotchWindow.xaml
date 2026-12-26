@@ -99,7 +99,7 @@
                                 <Thumb>
                                     <Thumb.Template>
                                         <ControlTemplate TargetType="Thumb">
-                                            <Border Background="{DynamicResource Accent}" CornerRadius="2" Width="4" Opacity=".52" />
+                                            <Border Background="{DynamicResource Text}" CornerRadius="2" Width="4" Opacity=".32" />
                                         </ControlTemplate>
                                     </Thumb.Template>
                                 </Thumb>
@@ -168,7 +168,7 @@
                                        TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
                             <StackPanel x:Name="GamingValues" Grid.Column="2" Orientation="Horizontal" Visibility="Collapsed"
                                         VerticalAlignment="Center" Margin="8,0,0,0" />
-                            <Border x:Name="NoticeLevel" Grid.Column="2" Visibility="Collapsed" Width="92" Height="6" CornerRadius="3"
+                            <Border x:Name="NoticeLevel" Grid.Column="2" Visibility="Collapsed" Width="76" Height="6" CornerRadius="3"
                                     HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,12,0" IsHitTestVisible="False"
                                     Background="{DynamicResource IslandTrack}">
                                 <Border x:Name="NoticeMeter" HorizontalAlignment="Left" CornerRadius="3" Background="{DynamicResource Text}" />

@@ -130,12 +130,23 @@ public sealed class WindowTracker : IDisposable
         return (result.ToArray(), FullscreenArea(result, foreground));
     }
 
-    private static PixelRect? FullscreenArea(List<TrackedWindow> windows, nint foreground)
+    private PixelRect? FullscreenArea(List<TrackedWindow> windows, nint foreground)
     {
         var active = windows.FirstOrDefault(window => window.Handle == foreground);
         if (active is null || active.Minimized)
-            return null;
-        return InspectFullscreen(foreground);
+            return Covered(null, foreground);
+        return Covered(InspectFullscreen(foreground), foreground);
+    }
+
+    // A video on one display stays full screen while the user works on another one.
+    private nint _covering;
+    private PixelRect? Covered(PixelRect? area, nint foreground)
+    {
+        if (area is not null) { _covering = foreground; return area; }
+        if (_covering == 0 || foreground == 0) return null;
+        if (IsWindowVisible(_covering) && !IsIconic(_covering) && InspectFullscreen(_covering) is { } kept && NativeWindows.MonitorBounds(foreground) != kept) return kept;
+        _covering = 0;
+        return null;
     }
 
     public PixelRect? CaptureFullscreen()
@@ -143,13 +154,13 @@ public sealed class WindowTracker : IDisposable
         nint foreground = GetForegroundWindow();
         _foregroundCandidate = foreground;
         if (!_foregroundOnly)
-            return _known.Contains(foreground) && !IsIconic(foreground) ? InspectFullscreen(foreground) : null;
+            return Covered(_known.Contains(foreground) && !IsIconic(foreground) ? InspectFullscreen(foreground) : null, foreground);
         if (foreground == 0 || foreground == GetShellWindow() || !IsWindowVisible(foreground) || IsIconic(foreground)
             || GetWindowTextLengthW(foreground) == 0 || SystemClasses.Contains(ClassName(foreground))
             || (GetWindowLongPtrW(foreground, -20) & 0x08000080) != 0)
-            return null;
+            return Covered(null, foreground);
         GetWindowThreadProcessId(foreground, out uint pid);
-        return pid == (uint)Environment.ProcessId ? null : InspectFullscreen(foreground);
+        return Covered(pid == (uint)Environment.ProcessId ? null : InspectFullscreen(foreground), foreground);
     }
 
     public GameTarget? CaptureGameTarget(out PixelRect? fullscreen)
@@ -168,7 +179,9 @@ public sealed class WindowTracker : IDisposable
             if (string.IsNullOrWhiteSpace(name) || SystemPrograms.Contains(name) || name.Equals("explorer", StringComparison.OrdinalIgnoreCase))
                 return null;
             fullscreen = InspectFullscreen(foreground);
-            return new((int)pid, name + ".exe", fullscreen is not null);
+            bool covers = fullscreen is not null;
+            fullscreen = Covered(fullscreen, foreground);
+            return new((int)pid, name + ".exe", covers);
         }
         catch (Exception ex) when (ex is InvalidOperationException or ArgumentException or System.ComponentModel.Win32Exception)
         { return null; }
@@ -212,7 +225,18 @@ public sealed class WindowTracker : IDisposable
         IsCurrent(window) && IsIconic(window.Handle) && ShowWindowAsync(window.Handle, 4);
 
     public static bool RequestClose(TrackedWindow window) =>
-        IsCurrent(window) && PostMessageW(window.Handle, 0x0010, 0, 0);
+        IsCurrent(window) && (IsWindowEnabled(window.Handle) ? PostMessageW(window.Handle, 0x0010, 0, 0) : ShowDialogOf(window.Handle));
+
+    // A window behind its own dialog cannot be closed. Like with its X, the dialog comes to the front instead.
+    private static bool ShowDialogOf(nint window)
+    {
+        nint dialog = GetLastActivePopup(window);
+        return dialog != 0 && (SetForegroundWindow(dialog) || GetForegroundWindow() == dialog);
+    }
+
+    [DllImport("user32.dll")] [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool IsWindowEnabled(nint window);
+    [DllImport("user32.dll")] private static extern nint GetLastActivePopup(nint window);
 
     [DllImport("user32.dll")] [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool PostMessageW(nint window, uint message, nint wParam, nint lParam);

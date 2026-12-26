@@ -234,6 +234,8 @@ internal sealed class CaptionDots : CaptionSurface
             _hold.Stop();
             if (_hover != 2 || !_look.CanMaximize) return;
             _held = _down == 2;
+            // Without the capture the menu feels the pointer, so press, drag to a row and let go works.
+            if (_held) ReleaseMouseCapture();
             ArrangeRequested?.Invoke();
         };
         AutomationProperties.SetName(this, Ui.Text("Fensterknöpfe"));

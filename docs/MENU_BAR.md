@@ -21,7 +21,7 @@ Die Kapsel neben dem Dock entfällt, solange die Leiste sichtbar ist. Der Status
 
 Genau eine Zeile leuchtet blau mit weißer Schrift: die unter dem Zeiger oder, bei Tastaturbedienung, die fokussierte. Dieselbe Zeile verwenden Start, Dock und das Menü am grünen Fensterpunkt. Das Blau steht im [Designsystem](DESIGN_SYSTEM.md).
 
-Ist ein Menü offen, wechselt der Zeiger ohne Klick zum nächsten. Escape, ein Klick daneben oder ein zweiter Klick schließen es. Pfeiltasten wandern durch die Zeilen.
+Ist ein Menü offen, wechselt der Zeiger ohne Klick zum nächsten. Escape, ein Klick daneben oder ein zweiter Klick schließen es. Pfeiltasten wandern durch die Zeilen, links und rechts wechseln zum Nachbarmenü, ein Buchstabe springt zur nächsten passenden Zeile. Der Wechsel per Zeiger gilt seit 0.24.0 auch für Geräte und Status. Eine offene Rückfrage bleibt dabei stehen, und eine gehaltene Eingabetaste beantwortet sie nicht. Lange Listen scrollen im Menü.
 
 ## Entscheidungen vom 26. Dezember 2026
 

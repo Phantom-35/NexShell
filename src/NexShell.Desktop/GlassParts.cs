@@ -89,6 +89,14 @@ internal static class GlassParts
         return button;
     }
 
+    /// <summary>A button in the signal colour darkens under the pointer. The light veil of the glass would swallow its white label.</summary>
+    public static void Filled(Button button, bool filled)
+    {
+        foreach (var (key, veil) in new[] { ("ListHover", (byte)26), ("Hover", (byte)52) })
+            if (filled) button.Resources[key] = SystemParameters.HighContrast ? Brushes.Transparent : Theme.Brush(Color.FromArgb(veil, 0, 0, 0));
+            else button.Resources.Remove(key);
+    }
+
     public static Button Pill(string name, Action run)
     {
         var button = Button("PartPill", name, run);

@@ -33,6 +33,8 @@ public static class WindowSuction
     /// <summary>Raised on the worker thread when a window has arrived.</summary>
     public static event Action<nint>? Finished;
     public static event Action<double[]>? Measured;
+    /// <summary>Raised on the worker thread when a window did not come back.</summary>
+    public static event Action? Refused;
 
     public static void SetLandings(DockLanding[] landings) => _landings = landings;
     public static bool Busy(nint window) => Running.ContainsKey(window);
@@ -71,7 +73,17 @@ public static class WindowSuction
             if (!done)
             {
                 if (!job.Restore) ShowWindowAsync(job.Window, 6);
-                else { ShowWindowAsync(job.Window, 9); _ = SetForegroundWindow(job.Window); }
+                else
+                {
+                    ShowWindowAsync(job.Window, 9);
+                    _ = SetForegroundWindow(job.Window);
+                    // Windows ignores both for programs with administrator rights. Never leave such a window behind in silence.
+                    if (!Wait(() => !IsIconic(job.Window), 500))
+                    {
+                        SwitchToThisWindow(job.Window, true);
+                        if (!Wait(() => !IsIconic(job.Window), 500) && IsWindow(job.Window)) Refused?.Invoke();
+                    }
+                }
             }
             Running.TryRemove(job.Window, out _);
             Finished?.Invoke(job.Window);
@@ -206,11 +218,15 @@ public static class WindowSuction
     private static PixelRect? Aim(nint window, PixelRect bounds)
     {
         var landings = _landings;
-        foreach (var landing in landings)
-            if (landing.Tiles.TryGetValue(window, out var tile)) return tile;
         int x = bounds.X + bounds.Width / 2, y = bounds.Y + bounds.Height / 2;
         var next = landings.FirstOrDefault(item => x >= item.Display.X && x < item.Display.X + item.Display.Width &&
-            y >= item.Display.Y && y < item.Display.Y + item.Display.Height) ?? landings.FirstOrDefault();
+            y >= item.Display.Y && y < item.Display.Y + item.Display.Height);
+        // Several Docks can hold a tile for the same window. The one on its own display comes first.
+        if (next is not null && next.Tiles.TryGetValue(window, out var near)) return near;
+        if (next is null)
+            foreach (var landing in landings)
+                if (landing.Tiles.TryGetValue(window, out var tile)) return tile;
+        next ??= landings.FirstOrDefault();
         return next is null ? null : DockPreviewPlacement.Letterbox(next.Next, bounds.Width, bounds.Height);
     }
 
@@ -321,6 +337,7 @@ public static class WindowSuction
     [DllImport("user32.dll")] private static extern bool ShowWindowAsync(nint window, int command);
     [DllImport("user32.dll")] private static extern bool SetForegroundWindow(nint window);
     [DllImport("user32.dll")] private static extern bool IsWindow(nint window);
+    [DllImport("user32.dll")] private static extern void SwitchToThisWindow(nint window, bool altTab);
     [DllImport("user32.dll")] private static extern bool IsIconic(nint window);
     [DllImport("user32.dll")] private static extern bool IsZoomed(nint window);
     [DllImport("user32.dll")] private static extern bool IsHungAppWindow(nint window);

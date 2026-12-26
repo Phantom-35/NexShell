@@ -18,6 +18,10 @@ internal static class InterfaceIcon
     public static void Set(Path path, string key) =>
         path.Data = (Geometry)Application.Current.FindResource(key);
 
+    /// <summary>Media keys are filled shapes everywhere.</summary>
+    public static void Fill(Button button) => ((Path)button.Content).SetBinding(Shape.FillProperty,
+        new System.Windows.Data.Binding(nameof(Shape.Stroke)) { RelativeSource = System.Windows.Data.RelativeSource.Self });
+
     public static void Set(Button button, string key, double size = 17)
     {
         if (button.Content is Path path) Set(path, key);

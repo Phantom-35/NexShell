@@ -15,7 +15,7 @@ internal static class PrivacyTests
         var settings = (new AppSettings { Privacy = new() { ObsPort = 99999 } }).Normalize();
         Check(settings.Privacy is { Microphone: true, Camera: true, Obs: false, Twitch: false, YouTube: false, ObsPort: 65535 }, "Useful parts on, accounts stay opt-in, bounds.");
         var shortcut = settings.Shortcuts.Single(x => x.Action == ShortcutAction.Microphone);
-        Check(shortcut.Key == 'M' && shortcut.Modifiers == (ShortcutModifiers.Control | ShortcutModifiers.Alt), "Default key.");
+        Check(shortcut.Key == 'M' && shortcut.Modifiers == (ShortcutModifiers.Control | ShortcutModifiers.Alt | ShortcutModifiers.Shift), "Default key.");
         using var buffer = new MemoryStream();
         ProfileFiles.Export(buffer, AppearanceProfile.Capture("Privacy test", settings with { Privacy = new() { Camera = true, Obs = true } }));
         Check(!Encoding.UTF8.GetString(buffer.ToArray()).Contains("obsPort", StringComparison.OrdinalIgnoreCase), "No OBS configuration in appearance profiles.");

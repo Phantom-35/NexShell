@@ -132,9 +132,8 @@ internal sealed class WindowButtons : IDisposable
                 continue;
             }
             if (known is null) _frames.Add(window, known = new Frame(window, process));
-            Look(known);
             known.Parked = false;
-            Draw(known);
+            if (Look(known)) Draw(known);
         }
         // From back to front, so that every piece ends up directly above its own window.
         foreach (nint window in candidates.Reverse())
@@ -174,18 +173,19 @@ internal sealed class WindowButtons : IDisposable
     }
 
     // The strip only changes with the scale, the state and while a program is still starting.
-    private void Look(Frame frame)
+    private bool Look(Frame frame)
     {
-        if (CaptionWindows.Place(frame.Window) is not { } place) { frame.Dispose(); return; }
+        // Too small for the buttons. They return with the size.
+        if (CaptionWindows.Place(frame.Window) is not { } place) { frame.Dispose(); return false; }
         long now = Environment.TickCount64;
         bool changed = place.Scale != frame.Place.Scale || place.Maximized != frame.Place.Maximized;
         frame.Place = place;
         if (changed) { frame.Looks = 0; frame.NextLook = 0; }
-        if (now < frame.NextLook) return;
+        if (now < frame.NextLook) return true;
         var answer = CaptionWindows.Inspect(frame.Window, place);
         frame.NextLook = now + (frame.Looks++ < 6 ? 600 : 15000);
         // A program that is busy for a moment does not answer and keeps what it has.
-        if (answer is not { } shape) return;
+        if (answer is not { } shape) return true;
         if (shape.Kind != frame.Shape.Kind) frame.Dispose();
         frame.Shape = shape;
         if (shape.Kind != CaptionKind.None && Program(frame.Process) is { } program && !_seen.Any(item => item.Key == program.Key))
@@ -193,6 +193,7 @@ internal sealed class WindowButtons : IDisposable
             _seen = [.. _seen, program];
             ProgramsChanged?.Invoke();
         }
+        return true;
     }
 
     private void Follow(nint window)
@@ -247,18 +248,19 @@ internal sealed class WindowButtons : IDisposable
 
     private CaptionPiece Grip(Frame frame, CaptionSurface surface)
     {
-        (int X, int Y)? grip = null;
+        (double Share, int Y)? grip = null;
         surface.DragStarted += point =>
         {
             grip = null;
             if (!Valid(frame)) return;
             var bounds = frame.Place.Bounds;
-            grip = (bounds.X + bounds.Width - point.X, bounds.Y - point.Y);
+            // A share of the width, because a full window gets its earlier size back while it is dragged.
+            grip = ((point.X - bounds.X) / (double)Math.Max(1, bounds.Width), bounds.Y - point.Y);
             CaptionWindows.BeginDrag(frame.Window);
         };
         surface.DragMoved += point =>
         {
-            if (grip is { } held && Valid(frame)) CaptionWindows.DragTo(frame.Window, point.X + held.X, point.Y + held.Y);
+            if (grip is { } held && Valid(frame)) CaptionWindows.DragTo(frame.Window, point.X, held.Share, point.Y + held.Y);
         };
         surface.ZoomRequested += () => { if (Valid(frame) && frame.Shape.CanMaximize) Zoom(frame); };
         return new CaptionPiece(surface);
@@ -295,7 +297,7 @@ internal sealed class WindowButtons : IDisposable
         nint window = frame.Window;
         bool full = CaptionWindows.Fills(window);
         _menu = new ArrangeMenu(window, frame.Shape.Dark, frame.Place, dots, full, spot => { CloseMenu(); if (Valid(frame)) _ = CaptionWindows.Arrange(window, spot); },
-            () => { CloseMenu(); if (Valid(frame)) { if (full) CaptionWindows.Unfill(window); else CaptionWindows.ToggleMaximize(window); } },
+            () => { CloseMenu(); if (Valid(frame)) { if (full) CaptionWindows.Unfill(window, dragging: true); CaptionWindows.ToggleMaximize(window); } },
             () => Act(frame, CaptionButton.Fill), CloseMenu);
     }
 

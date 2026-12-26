@@ -144,8 +144,9 @@ public partial class App : Application
             _signals = new DesktopSignals();
             _signals.DisplaysChanged += () => Queue(RefreshDisplays);
             _signals.AppearanceChanged += () => Queue(Render);
-            _signals.Suspending += () => Queue(() => { _modes.Stop(); _gaming.Suspend(true); _privacy.StopPreview(); _dock.ResetLearningContext(); });
-            _signals.SessionLocked += () => Queue(() => { _modes.Stop(); _privacy.StopPreview(); _dock.ResetLearningContext(); });
+            // A mode survives the lock screen and standby. Only the user or the end of the game ends it.
+            _signals.Suspending += () => Queue(() => { _gaming.Suspend(true); _privacy.StopPreview(); _dock.ResetLearningContext(); });
+            _signals.SessionLocked += () => Queue(() => { _privacy.StopPreview(); _dock.ResetLearningContext(); });
             _signals.Resumed += () => Queue(() =>
             {
                 _gaming.Suspend(false);
@@ -416,6 +417,8 @@ public partial class App : Application
             ReportAction("Windows-Autostart konnte nicht geändert werden.", ex);
         }
         _startupEnabled = ReadStartup();
+        if (enabled && UserStartup.Blocked)
+            ReportAction("Windows hat den Autostart von NexShell abgeschaltet. Schalte ihn im Task-Manager unter Autostart wieder ein.", null);
         UpdateShortcuts();
     }
 

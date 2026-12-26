@@ -58,7 +58,7 @@ public partial class SettingsWindow
             (AppearanceMode.System, "Windows übernehmen"), (AppearanceMode.Dark, "Dunkel"),
             (AppearanceMode.Light, "Hell"), (AppearanceMode.Custom, "Benutzerdefiniert"));
         AccentPicker.ItemsSource = Choices(
-            (AccentTone.Neutral, "Neutral"), (AccentTone.Jade, "Jade"), (AccentTone.Blue, "Blau"), (AccentTone.Lilac, "Flieder"),
+            (AccentTone.Neutral, "NexShell-Blau"), (AccentTone.Jade, "Jade"), (AccentTone.Blue, "Dunkelblau"), (AccentTone.Lilac, "Flieder"),
             (AccentTone.Coral, "Koralle"), (AccentTone.Amber, "Bernstein"));
         _displays = null;
         ApplySettingsSearch();
@@ -205,8 +205,6 @@ public partial class SettingsWindow
         Note(colors, "Farbwerte als #RRGGBB eingeben und mit Enter übernehmen.");
         ActionButton(colors, "Darstellung zurücksetzen", () => Submit(Customization.ApplyPreset(_value, ProfilePreset.Standard)), "SettingsDestructive");
         var motion = Rows(MotionHost);
-        Check(motion, "Animationen verwenden", s => s.Customization.Animations,
-            (s, v) => WithVisual(s, s.Customization with { Animations = v }));
         Number(motion, "Animationsgeschwindigkeit", 50, 180, 5, " %", s => s.Customization.MotionPercent,
             (s, v) => WithVisual(s, s.Customization with { MotionPercent = v }));
         Number(Card(Host(ReadabilityHost), "Lesbarkeit"), "Textgröße in den Einstellungen", 90, 130, 5, " %", s => s.Customization.TextPercent,
@@ -238,13 +236,13 @@ public partial class SettingsWindow
             }));
         var tuning = Card(Host(NotchLayoutHost), "Island-Layout und Farben");
         var shape = Disclosure(tuning, "Form und Position");
-        Number(shape, "Kompakte Breite", 200, 400, 1, " DIP", s => s.Customization.Notch.CompactWidth,
+        Number(shape, "Kompakte Breite", 200, 400, 1, " px", s => s.Customization.Notch.CompactWidth,
             (s, v) => WithNotch(s, s.Customization.Notch with { CompactWidth = v }));
-        Number(shape, "Kompakte Höhe", 42, 64, 1, " DIP", s => s.Customization.Notch.CompactHeight,
+        Number(shape, "Kompakte Höhe", 42, 64, 1, " px", s => s.Customization.Notch.CompactHeight,
             (s, v) => WithNotch(s, s.Customization.Notch with { CompactHeight = v }));
-        Number(shape, "Erweiterte Breite", 420, 560, 1, " DIP", s => s.Customization.Notch.ExpandedWidth,
+        Number(shape, "Erweiterte Breite", 420, 560, 1, " px", s => s.Customization.Notch.ExpandedWidth,
             (s, v) => WithNotch(s, s.Customization.Notch with { ExpandedWidth = v }));
-        Number(shape, "Abstand zum oberen Rand", 0, 36, 1, " DIP", s => s.Customization.Notch.EdgeGap,
+        Number(shape, "Abstand zum oberen Rand", 0, 36, 1, " px", s => s.Customization.Notch.EdgeGap,
             (s, v) => WithNotch(s, s.Customization.Notch with { EdgeGap = v }));
         Note(shape, "Ein Randabstand von 0 verankert die Island am Arbeitsbereich.");
         var surface = Disclosure(tuning, "Fläche und Rahmen");
@@ -268,13 +266,13 @@ public partial class SettingsWindow
         Pick(shape, "Ausrichtung am unteren Rand", Choices((OverlayAlignment.Center, "Zentriert"), (OverlayAlignment.Left, "Links"), (OverlayAlignment.Right, "Rechts")),
             s => s.Customization.Dock.Alignment, (s, v) => WithDock(s, s.Customization.Dock with { Alignment = v }));
         var dimensions = Disclosure(shape, "Symbolgrößen und Abstände");
-        Number(dimensions, "Symbolgröße", 18, 64, 1, " DIP", s => s.Customization.Dock.IconSize,
+        Number(dimensions, "Symbolgröße", 18, 64, 1, " px", s => s.Customization.Dock.IconSize,
             (s, v) => WithDock(s, s.Customization.Dock with { IconSize = v }));
-        Number(dimensions, "Symbolabstand", 2, 14, 1, " DIP", s => s.Customization.Dock.ItemSpacing,
+        Number(dimensions, "Symbolabstand", 2, 14, 1, " px", s => s.Customization.Dock.ItemSpacing,
             (s, v) => WithDock(s, s.Customization.Dock with { ItemSpacing = v }));
-        Number(dimensions, "Innenabstand", 5, 20, 1, " DIP", s => s.Customization.Dock.Padding,
+        Number(dimensions, "Innenabstand", 5, 20, 1, " px", s => s.Customization.Dock.Padding,
             (s, v) => WithDock(s, s.Customization.Dock with { Padding = v }));
-        Number(dimensions, "Abstand zum unteren Rand", 0, 40, 1, " DIP", s => s.Customization.Dock.EdgeGap,
+        Number(dimensions, "Abstand zum unteren Rand", 0, 40, 1, " px", s => s.Customization.Dock.EdgeGap,
             (s, v) => WithDock(s, s.Customization.Dock with { EdgeGap = v }));
         ActionButton(dimensions, "Dock-Layout zurücksetzen", () => Submit(WithDock(_value, new())), "SettingsDestructive");
         var surface = Card(Host(DockLayoutHost), "Fläche und Rahmen");
@@ -295,7 +293,7 @@ public partial class SettingsWindow
             (s, v) => WithDock(s, s.Customization.Dock with { ShowRunning = v }));
         Pick(content, "Aktivitätsindikator", Choices((DockIndicator.Bar, "Balken"), (DockIndicator.Dot, "Punkt")),
             s => s.Customization.Dock.Indicator, (s, v) => WithDock(s, s.Customization.Dock with { Indicator = v }));
-        Number(content, "Größe des Aktivitätsindikators", 2, 6, 1, " DIP", s => s.Customization.Dock.IndicatorSize,
+        Number(content, "Größe des Aktivitätsindikators", 2, 6, 1, " px", s => s.Customization.Dock.IndicatorSize,
             (s, v) => WithDock(s, s.Customization.Dock with { IndicatorSize = v }));
         Number(content, "Hover-Vergrößerung", 0, 60, 1, " %", s => s.Customization.Dock.HoverZoom,
             (s, v) => WithDock(s, s.Customization.Dock with { HoverZoom = v }));
@@ -622,7 +620,7 @@ public partial class SettingsWindow
         ShortcutAction.Clipboard => "Zwischenablageverlauf öffnen", ShortcutAction.Notes => "Notizen öffnen",
         ShortcutAction.NewNote => "Neue Notiz", ShortcutAction.Tasks => "Aufgaben öffnen",
         ShortcutAction.Widgets => "Widgets öffnen", ShortcutAction.WidgetCalendar => "Kalender öffnen",
-        ShortcutAction.WidgetFocus => "Fokus-Timer öffnen", ShortcutAction.ToggleFocus => "Fokus-Timer starten oder pausieren",
+        ShortcutAction.WidgetFocus => "Fokus-Timer öffnen", ShortcutAction.ToggleFocus => "Fokus umschalten",
         ShortcutAction.Performance => "Performance öffnen", ShortcutAction.Gaming => "Gaming umschalten", ShortcutAction.Microphone => "Mikrofon umschalten", _ => "Messung starten oder beenden"
     };
 
@@ -751,7 +749,7 @@ public partial class SettingsWindow
         LinkRow(Card(support, "Wiederherstellung"), "Rückweg zur Windows-Taskleiste öffnen", OpenTaskbarRecovery);
         var diagnostics = Card(support, "Diagnose");
         var info = Note(diagnostics, "");
-        _readers.Add(_ => info.Text = Ui.Format("NexShell {0} · Windows-Build {1} · .NET {2} · {3} Bildschirm(e)",
+        _readers.Add(_ => info.Text = Ui.Format("NexShell {0} · Windows-Build {1} · .NET {2} · Bildschirme: {3}",
             typeof(App).Assembly.GetName().Version?.ToString(3), Environment.OSVersion.Version.Build,
             Environment.Version, _availableTargets.Length));
         ActionButton(diagnostics, "Log-Verzeichnis öffnen", () => OpenLogs?.Invoke());
@@ -927,7 +925,13 @@ public partial class SettingsWindow
         var box = new CheckBox { Content = Ui.Text(title) };
         void Changed(object sender, RoutedEventArgs e)
         {
-            if (!_refreshing) Submit(write(_value, box.IsChecked == true));
+            if (_refreshing) return;
+            Submit(write(_value, box.IsChecked == true));
+            // A change that was not accepted must not stay visible.
+            if (box.IsChecked == read(_value)) return;
+            _refreshing = true;
+            try { box.IsChecked = read(_value); }
+            finally { _refreshing = false; }
         }
         box.Checked += Changed;
         box.Unchecked += Changed;
@@ -943,6 +947,7 @@ public partial class SettingsWindow
         AutomationProperties.SetName(slider, Ui.Text(title));
         var display = new SoftText();
         display.SetResourceReference(StyleProperty, "SettingsValue");
+        display.Margin = new Thickness(12, 0, 0, 0);
         var row = new DockPanel();
         DockPanel.SetDock(display, Dock.Right);
         row.Children.Add(display);

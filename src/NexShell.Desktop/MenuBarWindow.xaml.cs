@@ -50,7 +50,7 @@ public partial class MenuBarWindow
         foreach (var (menu, button) in _buttons)
         {
             button.Click += (_, _) => MenuRequested?.Invoke(menu);
-            if (menu is BarMenu.Logo or BarMenu.App or BarMenu.Window or BarMenu.Arrange) button.MouseEnter += (_, _) => MenuHovered?.Invoke(menu);
+            button.MouseEnter += (_, _) => MenuHovered?.Invoke(menu);
         }
         TrayButton.Click += (_, _) => TrayRequested?.Invoke();
         ClockButton.Click += (_, _) => NotificationsRequested?.Invoke();
@@ -123,6 +123,14 @@ public partial class MenuBarWindow
     {
         foreach (var (menu, button) in _buttons) button.Tag = menu == open ? "open" : null;
         ClockButton.Tag = open == BarMenu.Clock ? "open" : null;
+    }
+
+    /// <summary>The visible menu beside the given one. The row of menus is closed to a ring.</summary>
+    internal BarMenu Beside(BarMenu menu, int step)
+    {
+        var shown = _buttons.Where(entry => entry.Value.IsVisible).Select(entry => entry.Key).ToArray();
+        int at = Array.IndexOf(shown, menu);
+        return at < 0 ? menu : shown[(at + step + shown.Length) % shown.Length];
     }
 
     /// <summary>Distance of an entry from the left edge of the display in screen pixels.</summary>

@@ -1,5 +1,7 @@
 # Update-Hinweis
 
+**26. Dezember 2026 · für 0.24.0.** Solange die installierte Version unter 1.0 liegt, ist **Vorabversionen einbeziehen** vorausgewählt. Bis dahin gibt es nur Betas, die Suche fand sonst keinen Nachfolger. Ab 1.0 ist die Auswahl wieder aus.
+
 0.17.0 Beta 1 ist über die Update-Suche von 0.16.0 mit **Vorabversionen einbeziehen** verfügbar. Öffentliche Signatur, vollständiger Download und getrenntes Upgrade mit Datenerhalt wurden geprüft. [Release](https://github.com/Phantom-35/NexShell/releases/tag/0.17.0-beta.1)
 
 Ab 0.16.0 führt die feste Schaltfläche **Updates** direkt zu **System → Updates → Nach Updates suchen**. Der explizite Klick auf die Suche löst den Abruf aus. 0.15.0 findet 0.16.0 Beta 1, verifiziert die öffentliche RSA-PSS-Signatur und prüft den vollständigen Download. Der stabile Kanal bleibt bei 0.10.5. [Release](https://github.com/Phantom-35/NexShell/releases/tag/0.16.0-beta.1) · [Paketabnahme](SETTINGS_REDESIGN.md#veröffentlichung)

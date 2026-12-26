@@ -30,6 +30,8 @@ internal sealed class MenuPanel : OverlayWindow
     /// <summary>The bar handles its own clicks: the same entry closes, another one switches.</summary>
     internal Func<bool>? PointerOnBar { get; set; }
     internal event Action? Dismissed;
+    /// <summary>Left or right with no submenu in that direction: the neighbouring menu of the bar.</summary>
+    internal event Action<int>? Stepped;
 
     public MenuPanel()
     {
@@ -49,8 +51,11 @@ internal sealed class MenuPanel : OverlayWindow
         _sideChrome.TrackBackdrop(_side, this);
         _hover.Tick += (_, _) => { _hover.Stop(); Side(_next, _fill); };
         _side.MouseEnter += (_, _) => _hover.Stop();
+        PreviewTextInput += (_, e) => e.Handled = Find(e.Text);
         PreviewKeyDown += (_, e) =>
         {
+            // A held key answers only once. Otherwise the same press would open a question and answer it.
+            if (e.Key == Key.Enter && e.IsRepeat) { e.Handled = true; return; }
             if (e.Key == Key.Right && Keyboard.FocusedElement is Button { Tag: Action<MenuList> fill } row)
             {
                 e.Handled = true;
@@ -58,11 +63,17 @@ internal sealed class MenuPanel : OverlayWindow
                 _side.MoveFocus(new TraversalRequest(FocusNavigationDirection.First));
                 return;
             }
-            if (e.Key == Key.Left && _parent is { } parent && _side.IsKeyboardFocusWithin)
+            if (e.Key == Key.Left && _parent is { } parent)
             {
                 e.Handled = true;
                 Side(null, null);
                 parent.Focus();
+                return;
+            }
+            if (e.Key is Key.Left or Key.Right && Rows is { Question: false })
+            {
+                e.Handled = true;
+                Stepped?.Invoke(e.Key == Key.Right ? 1 : -1);
                 return;
             }
             if (_utilities is not null || e.Key is not (Key.Down or Key.Up)) return;
@@ -70,8 +81,40 @@ internal sealed class MenuPanel : OverlayWindow
             if (Keyboard.FocusedElement is UIElement focused && !ReferenceEquals(focused, this))
                 focused.MoveFocus(new TraversalRequest(e.Key == Key.Down ? FocusNavigationDirection.Next : FocusNavigationDirection.Previous));
             else _surface.MoveFocus(new TraversalRequest(FocusNavigationDirection.First));
+            LeaveSide();
         };
     }
+
+    /// <summary>The rows of the open menu, or null for the devices and the quick settings.</summary>
+    internal MenuList? Rows => (_surface.Child as ScrollViewer)?.Content as MenuList;
+
+    // Arrow keys and letters move on like the pointer does: a submenu they leave closes.
+    private void LeaveSide()
+    {
+        if (_parent is { IsKeyboardFocused: false } && !_side.IsKeyboardFocusWithin) Side(null, null);
+    }
+
+    /// <summary>A typed letter goes to the next row that starts with it.</summary>
+    private bool Find(string text)
+    {
+        var list = _side.IsKeyboardFocusWithin ? (_side.Child as ScrollViewer)?.Content as MenuList : Rows;
+        if (list is null || list.Question || string.IsNullOrWhiteSpace(text)) return false;
+        var rows = list.Children.OfType<Button>().Where(row => row.IsEnabled).ToArray();
+        int at = Array.FindIndex(rows, row => row.IsKeyboardFocused);
+        for (int step = 1; step <= rows.Length; step++)
+        {
+            var row = rows[(at + step + rows.Length) % rows.Length];
+            if (!AutomationProperties.GetName(row).TrimStart('‹', ' ', '„').StartsWith(text, StringComparison.CurrentCultureIgnoreCase)) continue;
+            row.Focus();
+            LeaveSide();
+            break;
+        }
+        return true;
+    }
+
+    // A list longer than the display scrolls inside its sheet.
+    private static ScrollViewer Scroll(MenuList list) => new() { Content = list, Focusable = false,
+        VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled };
 
     // The shadow is its own shape around the sheet, so it never softens the text.
     private static Border Shade()
@@ -100,7 +143,7 @@ internal sealed class MenuPanel : OverlayWindow
         if (content is MenuList rows) rows.Pointed += Point;
         KeyboardNavigation.SetTabNavigation(content, KeyboardNavigationMode.Cycle);
         KeyboardNavigation.SetDirectionalNavigation(content, KeyboardNavigationMode.Cycle);
-        _surface.Child = content;
+        _surface.Child = content is MenuList rows_ ? Scroll(rows_) : content;
         _chrome.Pieces = _utilities is { } separate ? () => separate.Pieces : null;
         Dress(_surface, _shade, _chrome, sheet: _utilities is null);
         _place = (display, left, right);
@@ -109,6 +152,15 @@ internal sealed class MenuPanel : OverlayWindow
         SetKeyboardMode(true);
         ResetDismissFocus();
         _chrome.PresentBackdrop();
+        Edge(_surface, sheet: _utilities is null);
+    }
+
+    // On a white window the light rim alone would leave the sheet without an edge.
+    // The first blur of a window paints the rim again, so this comes after it.
+    private void Edge(Border surface, bool sheet)
+    {
+        if (sheet && TryFindResource("Text") is SolidColorBrush { Color: { R: < 128 } } && !SystemParameters.HighContrast)
+            surface.BorderBrush = Theme.Brush(Color.FromArgb(38, 0, 0, 0));
     }
 
     private void Dress(Border surface, Border shade, OverlayChrome chrome, bool sheet)
@@ -117,9 +169,7 @@ internal sealed class MenuPanel : OverlayWindow
         chrome.Apply(surface, new SurfaceStyle { Material = SurfaceMaterial.Glass, Opacity = _settings.Customization.Dock.Surface.Opacity,
             Radius = sheet ? 12 : 28, BorderWidth = 1, Shadow = 0 }, sheet ? GlassDensity.Launcher : GlassDensity.Controls);
         shade.Visibility = sheet && !SystemParameters.HighContrast ? Visibility.Visible : Visibility.Collapsed;
-        // On a white window the light rim alone would leave the sheet without an edge.
-        if (sheet && TryFindResource("Text") is SolidColorBrush { Color: { R: < 128 } } && !SystemParameters.HighContrast)
-            surface.BorderBrush = Theme.Brush(Color.FromArgb(38, 0, 0, 0));
+        Edge(surface, sheet);
     }
 
     // The pointer may cross other rows on its way into the submenu, so an open one waits a little longer.
@@ -149,12 +199,14 @@ internal sealed class MenuPanel : OverlayWindow
             KeyboardNavigation.SetDirectionalNavigation(list, KeyboardNavigationMode.Cycle);
             MenuPointer.SetOpen(row, true);
             if (IsActive) row.Focus();
-            _side.Child = list;
+            _side.Child = Scroll(list);
             _side.Visibility = Visibility.Visible;
             Dress(_side, _sideShade, _sideChrome, sheet: true);
         }
         Fit();
-        if (row is not null) _sideChrome.PresentBackdrop();
+        if (row is null) return;
+        _sideChrome.PresentBackdrop();
+        Edge(_side, sheet: true);
     }
 
     /// <summary>Measures the content again, for example after a page of the menu changed.</summary>
@@ -169,6 +221,16 @@ internal sealed class MenuPanel : OverlayWindow
             int above = shaded ? Below : 0, around = shaded ? Reach : 0;
             int top = (int)Math.Round((MenuBarWindow.BarHeight + Below - above) * scale);
             double room = (bounds.Height - top) / scale - 24;
+            // Padding and border of the sheet, the shadow below it.
+            double tallest = Math.Max(80, room - above - around - 12);
+            foreach (var sheet in new[] { _surface, _side })
+                if (sheet.Child is ScrollViewer { Content: MenuList list } scroll)
+                {
+                    scroll.MaxHeight = tallest;
+                    // A new page only marks the list. Without this the sheet would keep the size of the page before.
+                    for (DependencyObject? part = list; part is UIElement element; part = ReferenceEquals(part, sheet) ? null : VisualTreeHelper.GetParent(part))
+                        element.InvalidateMeasure();
+                }
             _surface.Margin = default;
             _surface.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
             var size = _utilities is null ? _surface.DesiredSize : new Size(368, 604);
@@ -182,20 +244,23 @@ internal sealed class MenuPanel : OverlayWindow
                 side = _side.DesiredSize;
                 // Its first row lines up with the row it belongs to.
                 drop = parent.TransformToAncestor(_surface).Transform(new Point()).Y - 6;
+                drop = Math.Clamp(drop, 0, Math.Max(0, tallest + 12 - side.Height));
                 size = new Size(size.Width + side.Width - Overlap, Math.Max(size.Height, drop + side.Height));
             }
             // The menu starts under its entry and never leaves the display.
-            int free = Math.Max(0, bounds.Width - (int)Math.Ceiling((size.Width + 16 + around) * scale));
-            int shift = place.Right ? 0 : Math.Clamp(place.Left - (int)Math.Round(8 * scale), 0, free);
-            // Near the left edge the shadow gets only the room that is there.
-            int before = Math.Min(shift, (int)Math.Round(around * scale));
-            shift -= before;
-            _surface.Margin = _shade.Margin = new Thickness(before / scale, above, around + size.Width - main.Width, around + size.Height - main.Height);
-            if (side.Width > 0) _side.Margin = _sideShade.Margin = new Thickness(before / scale + main.Width - Overlap, above + drop, around,
+            int gap = (int)Math.Round(8 * scale), width = (int)Math.Ceiling(size.Width * scale);
+            int last = Math.Max(gap, bounds.Width - gap - width);
+            int left = place.Right ? last : Math.Clamp(place.Left, gap, last);
+            // Near an edge of the display the shadow gets the room that is there.
+            int before = Math.Min(left, (int)Math.Round(around * scale));
+            int after = Math.Clamp(bounds.Width - left - width, 0, (int)Math.Round(around * scale));
+            _surface.Margin = _shade.Margin = new Thickness(before / scale, above, after / scale + size.Width - main.Width, around + size.Height - main.Height);
+            if (side.Width > 0) _side.Margin = _sideShade.Margin = new Thickness(before / scale + main.Width - Overlap, above + drop, after / scale,
                 around + size.Height - drop - side.Height);
-            size = new Size(size.Width + before / scale + around, size.Height + above + around);
-            Present(place.Display with { WorkArea = new(bounds.X + shift, bounds.Y + top, bounds.Width - shift, bounds.Height - top) },
-                size.Width, Math.Min(size.Height, room), OverlayEdge.Top, 0, place.Right ? OverlayAlignment.Right : OverlayAlignment.Left);
+            size = new Size(size.Width + (before + after) / scale, size.Height + above + around);
+            // The placement keeps a gap at both sides on its own, so the area starts that much further out.
+            Present(place.Display with { WorkArea = new(bounds.X + left - before - gap, bounds.Y + top, bounds.Width - left + before + 2 * gap, bounds.Height - top) },
+                size.Width, Math.Min(size.Height, room), OverlayEdge.Top, 0, OverlayAlignment.Left);
         }
     }
 
@@ -241,6 +306,9 @@ internal sealed class MenuList : StackPanel
 {
     public MenuList() => MinWidth = 220;
 
+    /// <summary>A question waits for its answer. Nothing but the answer, Escape or a click outside ends it.</summary>
+    internal bool Question { get; private set; }
+
     /// <summary>The row the pointer rests on and what its submenu holds. The last value asks for the submenu at once.</summary>
     internal event Action<Button?, Action<MenuList>?, bool>? Pointed;
 
@@ -262,6 +330,7 @@ internal sealed class MenuList : StackPanel
     public void Ask(string question, string note, string answer, Action run, Action cancel)
     {
         MinWidth = 0;
+        Question = true;
         var title = new SoftText { Text = question, FontSize = 13, FontWeight = FontWeights.SemiBold };
         var body = new SoftText { Text = note, FontSize = 12, Margin = new Thickness(0, 6, 0, 0) };
         body.SetResourceReference(TextBlock.ForegroundProperty, "Muted");
@@ -270,6 +339,7 @@ internal sealed class MenuList : StackPanel
         // The usual light fill would vanish on a white sheet.
         no.SetResourceReference(Control.BackgroundProperty, "Outline");
         yes.SetResourceReference(Control.BackgroundProperty, "MenuHighlight");
+        GlassParts.Filled(yes, true);
         var ink = new SoftText { Text = answer, FontSize = 12, FontWeight = FontWeights.SemiBold };
         ink.SetResourceReference(TextBlock.ForegroundProperty, "MenuHighlightText");
         yes.Content = ink;
@@ -284,6 +354,7 @@ internal sealed class MenuList : StackPanel
 
     public Button Row(string text, Action run, string? detail = null, bool enabled = true, ImageSource? icon = null)
     {
+        Question = false;
         var content = new DockPanel();
         if (icon is not null)
         {
@@ -294,7 +365,7 @@ internal sealed class MenuList : StackPanel
         if (detail is not null)
         {
             var note = new SoftText { Text = detail, FontSize = 12, Margin = new Thickness(20, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
-            note.Opacity = .85;
+            note.Opacity = .92;
             DockPanel.SetDock(note, Dock.Right);
             content.Children.Add(note);
         }

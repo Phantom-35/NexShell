@@ -608,16 +608,26 @@ internal sealed class NotchWorkspace : IDisposable
         catch (OperationCanceledException) when (token.IsCancellationRequested) { }
     }
 
+    private double? _nextBrightness;
+
     private async Task WriteBrightness(double value)
     {
-        if (_brightnessBusy || _brightness is not { } known || _display is not { } display || _brightnessLifetime is null)
+        if (_brightness is not { } known || _display is not { } display || _brightnessLifetime is null)
             return;
+        // While one value is on its way, only the latest one waits.
+        _nextBrightness = value;
+        if (_brightnessBusy) return;
         _brightnessBusy = true;
         var token = _brightnessLifetime.Token;
         try
         {
-            if (!await InternalBrightness.WriteAsync(known, value, token) && !token.IsCancellationRequested)
+            while (_nextBrightness is { } next)
+            {
+                _nextBrightness = null;
+                if (await InternalBrightness.WriteAsync(known, next, token) || token.IsCancellationRequested) continue;
                 _report("Der Bildschirm hat die Helligkeitsänderung abgelehnt.", null);
+                break;
+            }
             await ReadBrightness(display, token);
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested) { }

@@ -45,7 +45,7 @@
     <Geometry x:Key="IconWorld">M 20,11 A 9,9 0 1 1 2,11 A 9,9 0 0 1 20,11 M 11,2 C 5,7 5,15 11,20 C 17,15 17,7 11,2 M 2,11 H 20</Geometry>
     <Geometry x:Key="IconPhone">M 6,2 H 16 Q 18,2 18,4 V 18 Q 18,20 16,20 H 6 Q 4,20 4,18 V 4 Q 4,2 6,2 Z M 9,16.5 H 13</Geometry>
     <Geometry x:Key="IconShield">M 11,2 Q 14,4 19,5 V 11 Q 19,17 11,21 Q 3,17 3,11 V 5 Q 8,4 11,2 Z M 7,11 L 10,14 15,9</Geometry>
-    <Geometry x:Key="IconBack">M 12,4 L 5,11 12,18 M 5,11 H 20</Geometry>
+    <Geometry x:Key="IconBack">M 14,4 L 7,11 14,18</Geometry>
     <Geometry x:Key="IconRight">M 8,4 L 15,11 8,18</Geometry>
     <Geometry x:Key="IconAccessibility">M 13,4 A 2,2 0 1 1 9,4 A 2,2 0 1 1 13,4 M 4,8 Q 11,11 18,8 M 11,10 V 14 M 11,14 L 7,20 M 11,14 L 15,20</Geometry>
     <Geometry x:Key="IconPlane">M 4,12 L 9,13 12,10 5,6 7,4 15,7 18,4 Q 21,3 20,6 L 17,9 19,17 17,19 14,12 11,15 11,19 9,20 7,16 3,14 Z</Geometry>
@@ -379,6 +379,7 @@
             <Setter.Value>
                 <ControlTemplate TargetType="Button">
                     <Grid x:Name="Hit" Background="Transparent" SnapsToDevicePixels="True">
+                        <Border Background="{TemplateBinding Background}" CornerRadius="{StaticResource RowRadius}" />
                         <Border x:Name="Shade" Background="{DynamicResource ListHover}" CornerRadius="{StaticResource RowRadius}" Opacity="0" />
                         <ContentPresenter x:Name="Label" Margin="{TemplateBinding Padding}"
                                           HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
@@ -461,25 +462,22 @@
     <Style x:Key="TextFilter" TargetType="ToggleButton">
         <Setter Property="Foreground" Value="{DynamicResource Muted}" />
         <Setter Property="FocusVisualStyle" Value="{x:Null}" />
-        <Setter Property="Padding" Value="8,4" />
+        <Setter Property="Padding" Value="11,4" />
         <Setter Property="Cursor" Value="Hand" />
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="ToggleButton">
-                    <Border x:Name="FocusRing" Background="Transparent" BorderBrush="Transparent" BorderThickness="1" CornerRadius="5">
+                    <Border x:Name="FocusRing" Background="Transparent" BorderBrush="Transparent" BorderThickness="1" CornerRadius="12">
                         <Grid>
                             <ContentPresenter Margin="{TemplateBinding Padding}" VerticalAlignment="Center"/>
-                            <Border x:Name="Indicator" Height="2" Width="14" VerticalAlignment="Bottom" CornerRadius="1"
-                                    Background="{DynamicResource Accent}" Visibility="Hidden" />
                         </Grid>
                     </Border>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsChecked" Value="True">
-                            <Setter TargetName="Indicator" Property="Visibility" Value="Visible" />
+                            <Setter TargetName="FocusRing" Property="Background" Value="{DynamicResource Hover}" />
                             <Setter Property="Foreground" Value="{DynamicResource Text}" />
-                            <Setter Property="FontWeight" Value="SemiBold" />
                         </Trigger>
-                        <Trigger Property="IsMouseOver" Value="True"><Setter Property="Foreground" Value="{DynamicResource Accent}" /></Trigger>
+                        <Trigger Property="IsMouseOver" Value="True"><Setter Property="Foreground" Value="{DynamicResource Text}" /></Trigger>
                         <Trigger Property="IsPressed" Value="True"><Setter TargetName="FocusRing" Property="Opacity" Value=".72" /></Trigger>
                         <MultiDataTrigger>
                             <MultiDataTrigger.Conditions>
@@ -665,9 +663,9 @@
                 <ControlTemplate TargetType="CheckBox">
                     <StackPanel Orientation="Horizontal" Background="Transparent">
                         <Border x:Name="Track" Width="36" Height="21" CornerRadius="10.5" BorderThickness="1"
-                                Background="{DynamicResource Raised}" BorderBrush="{DynamicResource Outline}"
+                                Background="{DynamicResource SwitchTrack}" BorderBrush="{DynamicResource SettingsEdge}"
                                 Padding="2" Margin="0,0,8,0">
-                            <Ellipse x:Name="Thumb" Width="15" Height="15" HorizontalAlignment="Left" Fill="{DynamicResource SwitchThumb}" />
+                            <Ellipse x:Name="Thumb" Width="15" Height="15" HorizontalAlignment="Left" Fill="{DynamicResource SettingsKnob}" Stroke="{DynamicResource SettingsKnobEdge}" StrokeThickness=".5" />
                         </Border>
                         <ContentPresenter VerticalAlignment="Center" RecognizesAccessKey="True" />
                     </StackPanel>
@@ -713,10 +711,10 @@
                             CornerRadius="7" Padding="{TemplateBinding Padding}">
                         <DockPanel LastChildFill="True">
                             <Border x:Name="Track" DockPanel.Dock="Right" Width="42" Height="24" CornerRadius="12"
-                                    Background="{DynamicResource Raised}" BorderBrush="{DynamicResource Outline}" BorderThickness="1"
+                                    Background="{DynamicResource SwitchTrack}" BorderBrush="{DynamicResource SettingsEdge}" BorderThickness="1"
                                     Padding="2" Margin="9,0,0,0" VerticalAlignment="Center">
                                 <Ellipse x:Name="Thumb" Width="18" Height="18" HorizontalAlignment="Left"
-                                         Fill="{DynamicResource SwitchThumb}" />
+                                         Fill="{DynamicResource SettingsKnob}" Stroke="{DynamicResource SettingsKnobEdge}" StrokeThickness=".5" />
                             </Border>
                             <ContentPresenter VerticalAlignment="Center"/>
                         </DockPanel>
@@ -818,7 +816,7 @@
     </Style>
     <Style TargetType="Slider">
             <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
-            <Setter Property="Foreground" Value="{DynamicResource Accent}" />
+            <Setter Property="Foreground" Value="{DynamicResource SliderFill}" />
             <Setter Property="Height" Value="19" />
             <Setter Property="Template">
                 <Setter.Value>
@@ -841,7 +839,7 @@
                                         <Thumb.Template>
                                             <ControlTemplate TargetType="Thumb">
                                                 <Grid Background="Transparent">
-                                                    <Ellipse Width="15" Height="15" Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Slider}}" Stroke="{DynamicResource Overlay}" StrokeThickness="1" />
+                                                    <Ellipse Width="15" Height="15" Fill="{DynamicResource SettingsKnob}" Stroke="{DynamicResource SettingsKnobEdge}" StrokeThickness=".5" />
                                                 </Grid>
                                             </ControlTemplate>
                                         </Thumb.Template>
@@ -994,6 +992,8 @@
                             <Setter TargetName="Back" Property="Command" Value="ScrollBar.PageLeftCommand"/>
                             <Setter TargetName="Forward" Property="Command" Value="ScrollBar.PageRightCommand"/>
                         </Trigger>
+                        <!-- A page that fits keeps the room of the bar, so its content does not jump sideways. -->
+                        <Trigger Property="IsEnabled" Value="False"><Setter TargetName="PART_Track" Property="Visibility" Value="Hidden"/></Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
             </Setter.Value>

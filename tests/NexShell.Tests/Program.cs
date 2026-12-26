@@ -1034,6 +1034,12 @@ static void ShelfReferences() => WithStore((folder, _) =>
     store.Write(added);
     File.Move(file, file + ".moved");
     Equal(modelPath, store.Read().Items[0]);
+    File.WriteAllText(Path.Combine(folder, "shelf.json"), "{ broken");
+    Equal(DataLoadStatus.Unavailable, store.Read().Status);
+    Equal(true, store.SetAside());
+    Equal(DataLoadStatus.Ready, store.Read().Status);
+    Equal("{ broken", File.ReadAllText(Path.Combine(folder, "shelf.json.unreadable")));
+    store.Write(added);
     store.Delete();
     Equal("QA fixture", File.ReadAllText(file + ".moved"));
 });
@@ -1287,6 +1293,11 @@ static void RedesignMigration() => WithStore((folder, store) =>
     Equal(0, s.Customization.Notch.HoverDelay);
     Equal(46, s.Customization.Dock.HoverZoom);
     Equal(AccentTone.Neutral, s.Accent);
+    // Ctrl+Alt is AltGr: the untouched old microphone key moves away from µ, an own choice stays.
+    File.WriteAllText(Path.Combine(folder, "settings.json"), """{"version":15,"shortcuts":[{"action":"Microphone","modifiers":"Control, Alt","key":77}]}""");
+    Equal(ShortcutModifiers.Control | ShortcutModifiers.Alt | ShortcutModifiers.Shift, store.Load().Value.Shortcuts.Single().Modifiers);
+    File.WriteAllText(Path.Combine(folder, "settings.json"), """{"version":15,"shortcuts":[{"action":"Microphone","modifiers":"Control, Alt","key":75}]}""");
+    Equal(ShortcutModifiers.Control | ShortcutModifiers.Alt, store.Load().Value.Shortcuts.Single().Modifiers);
     Equal("#0E3342", s.Customization.Dock.Surface.Background);
     Equal(SurfaceMaterial.Glass, s.Customization.Notch.Surface.Material);
     Equal("app:demo", s.Pins.Single());

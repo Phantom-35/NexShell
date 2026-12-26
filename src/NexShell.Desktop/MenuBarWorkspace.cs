@@ -147,7 +147,8 @@ internal sealed class MenuBarWorkspace : IDisposable
         };
         bar.MenuHovered += menu =>
         {
-            if (_owner == bar && _open is BarMenu.Logo or BarMenu.App or BarMenu.Window or BarMenu.Arrange && _open != menu) Show(bar, menu);
+            // An open question stays until it is answered.
+            if (_owner == bar && _open is not null && _open != menu && _panel?.Rows is not { Question: true }) Show(bar, menu);
         };
         bar.Dismissed += () => _panel?.Dismiss();
         bar.TrayRequested += () => _ = OpenTray();
@@ -173,6 +174,10 @@ internal sealed class MenuBarWorkspace : IDisposable
         {
             _panel = new MenuPanel { PointerOnBar = () => _owner is { } owner && NativeWindows.PointerOnWindow(owner.Handle) };
             Created?.Invoke(_panel);
+            _panel.Stepped += step =>
+            {
+                if (_owner is { } owner && _open is { } current && owner.Beside(current, step) is var next && next != current) Show(owner, next);
+            };
             _panel.Dismissed += () =>
             {
                 _owner?.Mark(null);
@@ -206,7 +211,7 @@ internal sealed class MenuBarWorkspace : IDisposable
             Fill(list, menu);
         }
         bar.Mark(menu);
-        _panel.Open(display, _settings, content, bar.Offset(menu), right: menu is BarMenu.Status or BarMenu.Devices or BarMenu.Clock);
+        _panel.Open(display, _settings, content, bar.Offset(menu), right: menu is BarMenu.Status);
     }
 
     // The menu closes first, so the program in front has the keyboard again before anything happens to it.

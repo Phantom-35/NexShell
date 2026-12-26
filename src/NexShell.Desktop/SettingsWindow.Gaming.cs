@@ -52,7 +52,7 @@ public partial class SettingsWindow
         });
 
         var advanced = Disclosure(card, "Performance-Quellen und Verlauf");
-        Number(advanced, "Messintervall (ms)", 750, 3000, 250, " ms", s => s.Gaming.IntervalMilliseconds,
+        Number(advanced, "Messintervall", 750, 3000, 250, " ms", s => s.Gaming.IntervalMilliseconds,
             (s, v) => s with { Gaming = s.Gaming with { IntervalMilliseconds = v } });
         Number(advanced, "Verlaufspunkte", 30, 180, 15, "", s => s.Gaming.HistoryPoints,
             (s, v) => s with { Gaming = s.Gaming with { HistoryPoints = v } });

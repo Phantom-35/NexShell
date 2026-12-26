@@ -107,7 +107,12 @@ public sealed class SettingsStore(string folder)
                 };
             }
             if (settings is { Version: < 10 } previous && (previous.Shortcuts ?? []).All(item => item?.Action != ShortcutAction.Microphone))
-                settings = previous with { Shortcuts = [.. previous.Shortcuts ?? [], new(ShortcutAction.Microphone, ShortcutModifiers.Control | ShortcutModifiers.Alt, 'M')] };
+                settings = previous with { Shortcuts = [.. previous.Shortcuts ?? [], new(ShortcutAction.Microphone, ShortcutModifiers.Control | ShortcutModifiers.Alt | ShortcutModifiers.Shift, 'M')] };
+            // Ctrl+Alt is AltGr. The old default took the µ key away from German keyboards.
+            var typing = new Shortcut(ShortcutAction.Microphone, ShortcutModifiers.Control | ShortcutModifiers.Alt, 'M');
+            var beside = typing with { Modifiers = typing.Modifiers | ShortcutModifiers.Shift };
+            if (settings is { Version: < 16, Shortcuts: { } keys } && keys.Contains(typing) && !keys.Any(item => item is not null && item.Modifiers == beside.Modifiers && item.Key == beside.Key))
+                settings = settings with { Shortcuts = [.. keys.Select(item => item == typing ? beside : item)] };
             if (settings is { Version: < 11 }) settings = settings with { WelcomeDismissed = true };
             // Version 14 turns the useful functions on once. Whoever turns one off afterwards keeps it off.
             // Microphone, camera and clipboard stay as they were in an existing profile.

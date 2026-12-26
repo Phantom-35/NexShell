@@ -28,6 +28,8 @@ internal sealed class WidgetPanel : UserControl, IDisposable
     private TextBlock? _phase;
     private FocusPhase _selectedPhase;
     private StackPanel? _phaseButtons;
+    private FrameworkElement? _header;
+    private Button? _forget, _reload;
     private TextBox? _minutes;
     private Button? _end;
     private Button? _reset;
@@ -101,6 +103,7 @@ internal sealed class WidgetPanel : UserControl, IDisposable
         _toggle = _end = _reset = null;
         _selectedPhase = _work.TimerPhase;
         _phaseButtons = null;
+        _forget = _reload = null;
         _minutes = null;
         _root.Children.Clear();
         _data.Children.Clear();
@@ -114,7 +117,8 @@ internal sealed class WidgetPanel : UserControl, IDisposable
         _status.TextWrapping = TextWrapping.NoWrap;
         _status.TextTrimming = TextTrimming.CharacterEllipsis;
         // The Island header already shows this name and the local time.
-        if (View != WidgetView.WorldClock) _root.Children.Add(IslandParts.Header(_title, _status));
+        _header = IslandParts.Header(_title, _status);
+        if (View != WidgetView.WorldClock) _root.Children.Add(_header);
         switch (View)
         {
             case WidgetView.Weather: WeatherTools(); break;
@@ -151,7 +155,19 @@ internal sealed class WidgetPanel : UserControl, IDisposable
             case WidgetView.Calendar: PaintCalendar(); break;
             case WidgetView.WorldClock: PaintClocks(); break;
         }
+        FoldHeader();
         Resize();
+    }
+
+    // The Island header above already names the module, so an empty second line would only be a gap.
+    private void FoldHeader()
+    {
+        if (_header is null) return;
+        bool title = _title.Visibility == Visibility.Visible && _title.Text.Length > 0;
+        _header.Visibility = title || _status.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+        if (_forget is not null) _forget.Visibility = View == WidgetView.Weather && _work.Options.Location is null ||
+            View == WidgetView.Calendar && _work.Options.CalendarPath is null ? Visibility.Collapsed : Visibility.Visible;
+        if (_reload is not null) _reload.Visibility = _work.Options.CalendarPath is null ? Visibility.Collapsed : Visibility.Visible;
     }
 
     private void Resize()
@@ -219,7 +235,7 @@ internal sealed class WidgetPanel : UserControl, IDisposable
         {
             if (e.Key == Key.Enter && button.IsEnabled) { e.Handled = true; await Search(); }
         };
-        Button(row, "Standort entfernen", () =>
+        _forget = Button(row, "Standort entfernen", () =>
         {
             _work.Set(_work.Options with { Location = null });
             _work.ClearWeather();
@@ -262,12 +278,14 @@ internal sealed class WidgetPanel : UserControl, IDisposable
     private void PaintWeather()
     {
         var now = DateTimeOffset.UtcNow;
-        _title.Text = _work.Options.Location?.Name ?? Ui.Text(Title(View));
+        // Without a city the header above already says it all.
+        _title.Text = _work.Options.Location?.Name ?? "";
+        _title.Visibility = _title.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
         _status.Text = "";
         if (_work.Weather is not { } report || !report.Matches(report.Place, now))
         {
             Text(_data, Ui.Text(_work.WeatherMessage ?? (_work.Options.Location is null ? "Stadt auswählen" : "Keine Wetterdaten")), 12, muted: true)
-                .Margin = new Thickness(10, 8, 10, 0);
+                .Margin = new Thickness(0, 8, 0, 0);
             WeatherCredit(_data);
             return;
         }
@@ -384,8 +402,8 @@ internal sealed class WidgetPanel : UserControl, IDisposable
             if (picker.ShowDialog(Window.GetWindow(this)) == true)
                 _work.Set(_work.Options with { CalendarPath = picker.FileName });
         });
-        Button(row, "Neu laden", _work.RefreshCalendar);
-        Button(row, "Quelle entfernen", () => _work.Set(_work.Options with { CalendarPath = null }));
+        _reload = Button(row, "Neu laden", _work.RefreshCalendar);
+        _forget = Button(row, "Quelle entfernen", () => _work.Set(_work.Options with { CalendarPath = null }));
     }
 
     private void PaintCalendar()
@@ -403,7 +421,7 @@ internal sealed class WidgetPanel : UserControl, IDisposable
                 Detail: Ui.Text("Aufgabe"), Location: (string?)null, Icon: "IconTasks"))).OrderBy(row => row.Day).Take(100).ToArray();
         if (agenda.Length == 0) Text(_data, Ui.Text(_work.Options.CalendarPath is null ? "Wähle eine lokale ICS-Datei für Termine."
             : _work.Agenda is null && _work.CalendarMessage is null ? "Kalender wird geladen …" : "Keine anstehenden Termine"), 12, muted: true)
-            .Margin = new Thickness(10, 8, 10, 0);
+            .Margin = new Thickness(0, 8, 0, 0);
         foreach (var day in agenda.GroupBy(row => row.Day))
         {
             var caption = Text(_data, day.Key == today ? Ui.Text("Heute") : day.Key.ToString("ddd, d MMM"), 12, muted: true, strong: true);
@@ -567,6 +585,7 @@ internal sealed class WidgetPanel : UserControl, IDisposable
             else if (_minutes is not null && int.TryParse(_minutes.Text, out int amount) && amount is >= 1 and <= 180)
                 _work.Start(_selectedPhase, amount * 60);
         });
+        InterfaceIcon.Fill(_toggle);
         var actions = IslandParts.Actions(_tools);
         _end = Button(actions, "Beenden", _work.Stop);
         _reset = Button(actions, "Neu starten", _work.Reset);
@@ -578,8 +597,11 @@ internal sealed class WidgetPanel : UserControl, IDisposable
         if (View == WidgetView.Overview) { _timer.Text = Summary(WidgetView.Focus); return; }
         if (View != WidgetView.Focus || _phase is null || _toggle is null || _progress is null) return;
         var phase = _work.TimerActive ? _work.TimerPhase : _selectedPhase;
+        // The segments below name the phase already.
         _phase.Text = Ui.Text(PhaseName(phase));
+        _phase.Visibility = _phaseButtons is null ? Visibility.Visible : Visibility.Collapsed;
         _status.Text = _work.TimerActive && !_work.TimerRunning ? Ui.Text("Pausiert") : "";
+        FoldHeader();
         bool valid = int.TryParse(_minutes?.Text, out int amount) && amount is >= 1 and <= 180;
         _timer.Text = _work.TimerActive ? Duration(_work.TimerSeconds) : valid ? Duration(amount * 60) : "—:—";
         _progress.Value = _work.Progress;

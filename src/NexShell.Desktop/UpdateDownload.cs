@@ -81,6 +81,10 @@ internal static class UpdateDownload
                     (file.Attributes & FileAttributes.ReparsePoint) == 0 && file.LastWriteTimeUtc < DateTime.UtcNow.AddDays(-1))
                     DeleteOwned(file.FullName);
             }
+            foreach (var file in folder.EnumerateFiles(".nexshell-*.part").Take(32))
+                if (Guid.TryParseExact(Path.GetFileNameWithoutExtension(file.Name)[10..], "N", out _) &&
+                    (file.Attributes & FileAttributes.ReparsePoint) == 0 && file.LastWriteTimeUtc < DateTime.UtcNow.AddDays(-1))
+                    DeleteOwned(file.FullName);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
     }

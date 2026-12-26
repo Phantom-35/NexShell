@@ -4,6 +4,7 @@ using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
@@ -157,11 +158,43 @@ internal static partial class DesktopPreviewProbe
                 Save($"menu-recent-{theme}", new(left, top, 760, 420));
                 await Pick("Herunterfahren …");
                 Require(effects.Count == 0, "Shut down did not ask first.");
+                Require(bar.Panel.Rows is { Question: true } asked && asked.ActualWidth >= 252 && asked.ActualHeight < 220,
+                    $"The sheet kept the size of the menu before: {bar.Panel.Rows?.ActualWidth} x {bar.Panel.Rows?.ActualHeight}.");
                 Save($"menu-ask-{theme}", new(left, top, 760, 300));
                 await Pick("Herunterfahren");
                 await Task.Delay(150);
                 Require(effects.SequenceEqual([SessionAction.ShutDown]) && !bar.Panel.IsOpen, "Shut down did not run exactly once.");
                 effects.Clear();
+
+                // Letters and arrows work like in any menu, and a held key never answers a question.
+                Press(main, BarMenu.Logo);
+                // On a row with a submenu the arrow goes inside and back, on any other row to the next menu.
+                Letter("z");
+                Send(Key.Right);
+                Send(Key.Left);
+                Require(bar.Panel!.Rows!.Children.OfType<Button>().Any(button => button.IsKeyboardFocused && AutomationProperties.GetName(button) == "Zuletzt benutzt"),
+                    "The arrows did not enter and leave the submenu.");
+                Letter("s");
+                Send(Key.Right);
+                Require(bar.Panel.Rows is { } next && next.Children.OfType<Button>().All(button => AutomationProperties.GetName(button) != "Zuletzt benutzt"),
+                    "The right arrow did not open the next menu.");
+                Send(Key.Left);
+                Require(bar.Panel.Rows!.Children.OfType<Button>().Any(button => AutomationProperties.GetName(button) == "Zuletzt benutzt"), "The left arrow did not come back.");
+                await Pick("Herunterfahren …");
+                Send(Key.Right);
+                Require(bar.Panel.IsOpen && bar.Panel.Rows is { Question: true } && effects.Count == 0, "An arrow left the question.");
+                Press(main, BarMenu.Logo);
+
+                void Letter(string text)
+                {
+                    var typed = new TextCompositionEventArgs(Keyboard.PrimaryDevice, new TextComposition(InputManager.Current, bar.Panel!, text))
+                        { RoutedEvent = UIElement.PreviewTextInputEvent };
+                    bar.Panel!.RaiseEvent(typed);
+                    Require(typed.Handled, $"The menu ignored the letter {text}.");
+                }
+
+                void Send(Key key) => bar.Panel!.RaiseEvent(new KeyEventArgs(Keyboard.PrimaryDevice, PresentationSource.FromVisual(bar.Panel)!, 0, key)
+                    { RoutedEvent = Keyboard.PreviewKeyDownEvent });
 
                 Press(main, BarMenu.Arrange);
                 await Pick("Linke Hälfte");

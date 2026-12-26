@@ -24,7 +24,7 @@ public partial class SettingsWindow
         var actions = new WrapPanel { HorizontalAlignment = HorizontalAlignment.Right };
         var installed = SettingRow(card, $"NexShell {typeof(App).Assembly.GetName().Version?.ToString(3)}", actions);
         installed.Hint = Ui.Text("Installierte Version");
-        var previews = new CheckBox { Content = Ui.Text("Vorabversionen einbeziehen") };
+        var previews = new CheckBox { Content = Ui.Text("Vorabversionen einbeziehen"), IsChecked = Beta };
         card.Children.Add(previews);
         var status = new SoftText { Text = "", TextWrapping = TextWrapping.Wrap, Margin = new Thickness(14, 12, 14, 12) };
         card.Children.Add(status);
@@ -154,7 +154,7 @@ public partial class SettingsWindow
                     metadata.Visibility = Visibility.Visible;
                 }
             }
-            catch (Exception ex) when (ex is OperationCanceledException or HttpRequestException or JsonException or IOException)
+            catch (Exception ex) when (ex is OperationCanceledException or HttpRequestException or JsonException or IOException or InvalidDataException)
             { if (IsLoaded) status.Text = Ui.Text("Die Update-Suche ist momentan nicht verfügbar."); }
             finally
             {
@@ -191,8 +191,11 @@ public partial class SettingsWindow
             if (data.Length + read > limit) throw new InvalidDataException();
             data.Write(chunk, 0, read);
         }
-        return ReleaseInfo.Select(data.ToArray(), InstalledVersion, installedPreview: false, includePreviews);
+        return ReleaseInfo.Select(data.ToArray(), InstalledVersion, installedPreview: Beta, includePreviews);
     }
+
+    // Everything before 1.0 is a beta. Without the preview channel such a build would never find its successor.
+    private static bool Beta => InstalledVersion.Major == 0;
 
     private static Version InstalledVersion
     {

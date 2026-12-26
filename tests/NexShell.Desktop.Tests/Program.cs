@@ -306,11 +306,15 @@ internal static class Program
         power.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
         choices = menu.Children.OfType<Button>().ToArray();
         choices[^1].RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+        // Everything that closes programs asks first.
+        choices = menu.Children.OfType<Button>().ToArray();
+        Assert(effects.Count == 0 && choices.Length == 2, "Shutting down must ask before anything happens.");
+        choices[0].RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
         var framePump = new DispatcherFrame();
         _ = Task.Delay(350).ContinueWith(_ => application.Dispatcher.BeginInvoke(() => framePump.Continue = false));
         Dispatcher.PushFrame(framePump);
-        Assert(effects.SequenceEqual([SessionAction.Restart]) && menu.Children.Count == 0,
-            "Explicitly choosing restart forwards one action directly and closes the flyout.");
+        Assert(effects.SequenceEqual([SessionAction.ShutDown]) && menu.Children.Count == 0,
+            "Confirming the shutdown forwards one action directly and closes the flyout.");
 
         var text = new Button { Style = (Style)application.FindResource("TextAction"), Content = "Network description" };
         text.Measure(new Size(180, 36));

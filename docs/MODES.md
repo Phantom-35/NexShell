@@ -1,4 +1,6 @@
 ---
+
+**26. Dezember 2026 · für 0.24.0.** Sperren und Standby beenden einen Modus nicht mehr. Er endet durch die Person, das Ende des erkannten Spiels oder das Programmende. Vorher kostete jede kurze Pause den laufenden Modus. Neu bewerten, falls Standby Lautstärke oder Dock in falschem Zustand hinterlässt.
 aliases:
   - Modi
   - Arbeitsprofile

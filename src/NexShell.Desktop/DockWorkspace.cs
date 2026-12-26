@@ -188,6 +188,7 @@ internal sealed class DockWorkspace(string profile, OutputAudio outputAudio, Act
             _settle.Tick -= Reconcile;
             _tracker.Changed -= OnWindowEvent;
             WindowSuction.Finished -= Arrived;
+            WindowSuction.Refused -= Stuck;
             _tracker.GeometryChanged -= ScheduleReconcile;
             _tracker.Dispose();
             _tracker = null;
@@ -201,6 +202,7 @@ internal sealed class DockWorkspace(string profile, OutputAudio outputAudio, Act
             _tracker = new WindowTracker(foregroundOnly: !apps);
             _tracker.Changed += OnWindowEvent;
             WindowSuction.Finished += Arrived;
+            WindowSuction.Refused += Stuck;
             _tracker.GeometryChanged += ScheduleReconcile;
             _settle.Tick += Reconcile;
             if (!_tracker.HasHooks)
@@ -374,6 +376,7 @@ internal sealed class DockWorkspace(string profile, OutputAudio outputAudio, Act
         _library?.Update(Catalog, entries, _settings.StartPins, Icons, _status);
         Rendered?.Invoke();
         QueueLandings();
+        _trashWatch ??= new TrashWatch(() => _ = ReadTrash(now: true));
         _ = ReadTrash();
     }
 
@@ -398,7 +401,13 @@ internal sealed class DockWorkspace(string profile, OutputAudio outputAudio, Act
         if (!_disposed) OnWindowEvent();
     });
 
+    private void Stuck() => System.Windows.Application.Current?.Dispatcher.BeginInvoke(() =>
+    {
+        if (!_disposed) ActionFailed("Windows gibt dieses Fenster nicht frei. Programme mit Administratorrechten holst du mit Alt+Tab zurück.", null);
+    });
+
     private long _trashRead;
+    private TrashWatch? _trashWatch;
     private async Task ReadTrash(bool now = false)
     {
         long time = Environment.TickCount64;
@@ -705,6 +714,7 @@ internal sealed class DockWorkspace(string profile, OutputAudio outputAudio, Act
         if (_disposed)
             return;
         _disposed = true;
+        _trashWatch?.Dispose();
         WindowSuction.Duration = 0;
         WindowSuction.SetLandings([]);
         _learning.Dispose();
