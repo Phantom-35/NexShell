@@ -58,6 +58,8 @@ using NexShell.Core;
     ("Games are recognised by their store folder, not by fullscreen", GameFolders),
     ("An active profile takes precedence while media stays explicitly reachable", IslandPriority),
     ("Automatic gaming tolerates short focus switches and honors dismissal", GamingAutoTransitions),
+    ("The way into the Dock is closed, starts at the window and ends at the tile", SuctionShape),
+    ("The slimmer Dock keeps own measures", SlimDockMigration),
     ("Dock distance magnification is smooth and packs without overlap", DockLens),
     ("Island density distinguishes compact, album and detail surfaces", IslandGlassProfiles),
     ("Dock preview migration preserves previous choices and new defaults", DockPreviewMigration),
@@ -913,7 +915,7 @@ static void NormalizeAppearance()
     Equal(3, visual.Notch.Surface.BorderWidth);
     Equal<string?>(null, visual.Notch.Surface.Border);
     Equal(OverlayAlignment.Center, visual.Dock.Alignment);
-    Equal(40, visual.Dock.IconSize);
+    Equal(64, visual.Dock.IconSize);
     Equal(0, visual.Dock.RevealDelay);
     var preset = Customization.ApplyPreset(settings with { DockMonitorId = "external", StartInBackground = true }, ProfilePreset.Glass);
     Equal("external", preset.DockMonitorId);
@@ -1180,7 +1182,69 @@ static void DockLens()
     Equal(-12d, offsets[0]);
     Equal(4d, offsets[1]);
     Equal(16d, offsets[2]);
+    // Growing tiles touch without overlapping and the point below the pointer rests.
+    Span<double> moves = stackalloc double[3];
+    var (left, right) = DockMagnification.Part([20, 60, 100], [40, 40, 40], [8, 24, 8], 60, moves);
+    Equal(20d, left);
+    Equal(20d, right);
+    Equal(0d, moves[1]);
+    Equal(-16d, moves[0]);
+    Equal(16d, moves[2]);
+    (left, right) = DockMagnification.Part([20, 60, 100], [40, 40, 40], [24, 8, 0], 0, moves);
+    Equal(0d, left);
+    Equal(32d, right);
+    Equal(12d, moves[0]);
 }
+
+static void SuctionShape()
+{
+    PixelRect window = new(200, 100, 1000, 600), dock = new(900, 1000, 48, 29);
+    Span<SuctionStrip> strips = stackalloc SuctionStrip[58];
+    for (int step = 0; step <= 40; step++)
+    {
+        SuctionModel.Slice(window, dock, step / 40d, strips);
+        Equal(0d, strips[0].SourceTop);
+        Equal(1d, strips[^1].SourceBottom);
+        for (int i = 1; i < strips.Length; i++)
+        {
+            Equal(strips[i - 1].SourceBottom, strips[i].SourceTop);
+            Equal(strips[i - 1].Area.Y + strips[i - 1].Area.Height, strips[i].Area.Y);
+            Equal(true, strips[i].SourceBottom >= strips[i].SourceTop && strips[i].Area.Width >= 1);
+        }
+    }
+    SuctionModel.Slice(window, dock, 0, strips);
+    Equal(true, strips.ToArray().All(strip => strip.Area.X == 200 && strip.Area.Width == 1000));
+    Equal(700, strips[^1].Area.Y + strips[^1].Area.Height);
+    SuctionModel.Slice(window, dock, 1, strips);
+    Equal(true, strips.ToArray().All(strip => strip.Area.X == 900 && strip.Area.Width == 48));
+    Equal(1000, strips[0].Area.Y);
+    // An own piece keeps its place inside the window.
+    SuctionModel.Slice(window, dock, 0, strips[..5], .8, 0, 1, .05);
+    Equal(1000, strips[0].Area.X);
+    Equal(200, strips[0].Area.Width);
+    Equal(130, strips[4].Area.Y + strips[4].Area.Height);
+}
+
+static void SlimDockMigration() => WithStore((folder, store) =>
+{
+    File.WriteAllText(Path.Combine(folder, "settings.json"), """
+        {"version":14,"customization":{"dock":{"iconSize":32,"itemSpacing":6,"padding":9,"edgeGap":20,"indicator":"Bar","indicatorSize":2}}}
+        """);
+    var dock = store.Load().Value.Customization.Dock;
+    Equal(40, dock.IconSize);
+    Equal(4, dock.ItemSpacing);
+    Equal(7, dock.Padding);
+    Equal(20, dock.EdgeGap);
+    Equal(DockIndicator.Dot, dock.Indicator);
+    File.WriteAllText(Path.Combine(folder, "settings.json"), """
+        {"version":14,"customization":{"dock":{"iconSize":26,"itemSpacing":10,"padding":14,"indicator":"Bar","indicatorSize":4}}}
+        """);
+    dock = store.Load().Value.Customization.Dock;
+    Equal(26, dock.IconSize);
+    Equal(10, dock.ItemSpacing);
+    Equal(14, dock.Padding);
+    Equal(DockIndicator.Bar, dock.Indicator);
+});
 
 static void IslandMaterial() => WithStore((folder, store) =>
 {

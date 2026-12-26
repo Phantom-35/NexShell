@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.21.0 · Einsaugeffekt und schlankes Dock · Beta
+
+- Fenster fließen beim Minimieren über den gelben Punkt oder das Dock in das Dock hinein und beim Klick wieder heraus. [Einsaugeffekt und Dock](docs/WINDOW_SUCTION.md)
+- Minimierte Fenster liegen als kleine Bilder rechts im Dock, daneben der Papierkorb.
+- Dock flacher und kürzer: größere Symbole, engeres Raster, kleine Punkte für laufende Programme. Beim Darüberfahren weichen die Nachbarn aus. Status und Uhr stehen in einer eigenen Kapsel.
+- Fensterpunkte mit frischeren Farben, feinem Rand und weich eingeblendeten Symbolen. Die Kapsel bei Explorer und Edge ist schmaler und ruhiger.
+- Fehler behoben: Nach dem Ziehen einer Titelleiste ging gelegentlich der nächste Klick auf einen Punkt verloren.
+- Fehler behoben: Beim Ende des Taskleisten-Ersatzes konnte die Windows-Taskleiste in seltenen Fällen ausgeblendet bleiben.
+
 ## 0.20.0 · Farbige Fensterknöpfe und glatte Schrift · Beta
 
 - Drei farbige Punkte statt der Windows-Fensterknöpfe, einschaltbar unter Smart Dock → Fensterknöpfe und im Tray-Menü. Ausschalten bringt die Windows-Knöpfe sofort zurück. [Fensterknöpfe](docs/WINDOW_BUTTONS.md)

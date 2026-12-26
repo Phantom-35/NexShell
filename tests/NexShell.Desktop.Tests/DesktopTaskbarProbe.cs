@@ -118,8 +118,8 @@ internal static partial class DesktopPreviewProbe
                     new Theme(app.Resources).Apply(stage.Settings, theme == AppearanceMode.Dark, "#CFD9EC");
                     stage.Update();
                     var dock = Docks(app).First(window => NativeWindows.MonitorBounds(window.OverlayHandle).X != 0 || Docks(app).Length == 1);
-                    System.Windows.Controls.Button Named(string name) => ((System.Windows.Controls.StackPanel)dock.FindName("Items")).Children
-                        .OfType<System.Windows.Controls.Button>().Single(button => System.Windows.Automation.AutomationProperties.GetName(button) == Ui.Text(name));
+                    System.Windows.Controls.Button Named(string name) => Descendants<System.Windows.Controls.Button>((System.Windows.Controls.Panel)dock.FindName("Row"))
+                       .Single(button => System.Windows.Automation.AutomationProperties.GetName(button) == Ui.Text(name));
                     if (devices.Length > 0)
                     {
                         Named("Geräte auswerfen").RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));

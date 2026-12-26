@@ -7,7 +7,7 @@
 | Aktion | Wirkung |
 | --- | --- |
 | Rot | Schließanfrage wie vom Windows-Knopf. Die meisten Programme enden dabei. |
-| Gelb | Minimiert, Klick im Dock holt das Fenster zurück |
+| Gelb | Fenster fließt ins Dock, Klick auf seine Kachel holt es zurück. [Einsaugeffekt](WINDOW_SUCTION.md) |
 | Grün | Ganzer Bildschirm. Dock und Island weichen und erscheinen, solange der Zeiger am unteren Rand oder oben in der Mitte ist. Noch einmal Grün stellt die vorherige Größe her. |
 | Zeiger auf Grün oder Grün halten | Hälften, Viertel, bis zum Dock füllen, Vollbild |
 | Alt + Grün, Doppelklick auf die Titelleiste | Füllt den Arbeitsbereich, das Dock bleibt |
@@ -42,5 +42,7 @@ Verworfen: Code in fremde Programme laden (Sicherheitsregel, Anti-Cheat), Pixel 
 - `--desktop-window-buttons [Bildordner]`: Reihenfolge, Folgen, Ziehen, echte Mausklicks auf alle drei Punkte, Vollbild und zurück, Füllen, Hälfte, Ausnahme, Abbau ohne Reste.
 - `--desktop-window-buttons-dock`: Dock und Island im Vollbild eines anderen Prozesses, Rand oben und unten, Rückkehr, Ausschalten im Vollbild.
 - Angesehen an Zeichentabelle, Paint, Explorer, Rechner, Edge und Firefox, normal und maximiert.
+
+**26. Dezember 2026:** neue Farben mit feinem Rand, Symbole blenden weich ein, schmalere Kapsel ohne Kontur. Ein gezogener Griff gab die Maus manchmal nicht frei und schluckte den nächsten Klick, behoben. 24 Läufe in Folge bestanden. Ein installiertes NexShell bemalt dieselben Testfenster, deshalb vor der Prüfung beenden.
 
 **Offen:** gemischte und höhere DPI, Discord und Spotify, Spiele, Programme mit Administratorrechten in der Praxis, längere Nutzung im installierten Build.

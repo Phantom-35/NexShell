@@ -163,6 +163,7 @@ internal sealed class DockWorkspace(string profile, OutputAudio outputAudio, Act
             _settle.Stop();
             _settle.Tick -= Reconcile;
             _tracker.Changed -= OnWindowEvent;
+            WindowSuction.Finished -= Arrived;
             _tracker.GeometryChanged -= ScheduleReconcile;
             _tracker.Dispose();
             _tracker = null;
@@ -175,6 +176,7 @@ internal sealed class DockWorkspace(string profile, OutputAudio outputAudio, Act
             _tracksApps = apps;
             _tracker = new WindowTracker(foregroundOnly: !apps);
             _tracker.Changed += OnWindowEvent;
+            WindowSuction.Finished += Arrived;
             _tracker.GeometryChanged += ScheduleReconcile;
             _settle.Tick += Reconcile;
             if (!_tracker.HasHooks)
@@ -343,6 +345,45 @@ internal sealed class DockWorkspace(string profile, OutputAudio outputAudio, Act
         }
 
         _library?.Update(Catalog, entries, _settings.StartPins, Icons, _status);
+        QueueLandings();
+        _ = ReadTrash();
+    }
+
+    // Measured after the layout has settled. The movement itself runs on its own thread.
+    private bool _landingsQueued;
+    private void QueueLandings()
+    {
+        if (_landingsQueued || _disposed) return;
+        _landingsQueued = true;
+        System.Windows.Application.Current?.Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () =>
+        {
+            _landingsQueued = false;
+            if (_disposed) return;
+            WindowSuction.Duration = _animate ? (int)Theme.Motion(_settings, 430) : 0;
+            WindowSuction.SetLandings(_docks.Values.Select(dock => dock.Landing()).OfType<DockLanding>().ToArray());
+        });
+    }
+
+    private void Arrived(nint window) => System.Windows.Application.Current?.Dispatcher.BeginInvoke(DispatcherPriority.Render, () =>
+    {
+        foreach (var dock in _docks.Values) dock.ShowArrived();
+        if (!_disposed) OnWindowEvent();
+    });
+
+    private long _trashRead;
+    private async Task ReadTrash(bool now = false)
+    {
+        long time = Environment.TickCount64;
+        if (!now && time - _trashRead < 5000 || _docks.Count == 0) return;
+        _trashRead = time;
+        bool? full = await Task.Run(RecycleBin.HasItems);
+        if (full is { } value) foreach (var dock in _docks.Values) dock.SetTrash(value);
+    }
+
+    private async Task Empty(nint owner)
+    {
+        await Task.Run(() => RecycleBin.AskToEmpty(owner));
+        if (!_disposed) await ReadTrash(now: true);
     }
 
     private async Task RetryPlacement()
@@ -387,6 +428,8 @@ internal sealed class DockWorkspace(string profile, OutputAudio outputAudio, Act
         window.Report += message => ActionFailed(message, null);
         window.OpenDockSettings += openDockSettings;
         window.CloseWindow += CloseWindow;
+        window.EmptyTrash += () => _ = Empty(window.OverlayHandle);
+        window.Placed += QueueLandings;
         window.MediaRequested += action => MediaRequested?.Invoke(action);
         window.RestoreTaskbar += () => TaskbarRestoreRequested?.Invoke();
         return window;
@@ -568,7 +611,9 @@ internal sealed class DockWorkspace(string profile, OutputAudio outputAudio, Act
 
     private void UseWindow(TrackedWindow window, bool minimize)
     {
-        if (!(minimize ? WindowTracker.Minimize(window) : WindowTracker.Activate(window)))
+        bool accepted = WindowTracker.IsCurrent(window) && (minimize ? WindowSuction.Minimize(window.Handle)
+            : WindowSuction.Restore(window.Handle) || WindowTracker.Activate(window));
+        if (!accepted)
             ActionFailed("Windows hat die Fensteraktion abgelehnt oder das Fenster wurde geschlossen.", null);
         OnWindowEvent();
     }
@@ -631,6 +676,8 @@ internal sealed class DockWorkspace(string profile, OutputAudio outputAudio, Act
         if (_disposed)
             return;
         _disposed = true;
+        WindowSuction.Duration = 0;
+        WindowSuction.SetLandings([]);
         _learning.Dispose();
         WatchSystem();
         _gameWatch.Stop();

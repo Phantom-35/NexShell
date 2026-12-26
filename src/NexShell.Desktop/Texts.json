@@ -1174,5 +1174,8 @@
   {"German":"Benachrichtigungen einstellen","English":"Notification settings","Key":""},
   {"German":"Netzwerkkabel","English":"Wired network","Key":""},
   {"German":"Kein Internet","English":"No internet","Key":""},
-  {"German":"Braucht deine Aufmerksamkeit","English":"Needs your attention","Key":""}
+  {"German":"Braucht deine Aufmerksamkeit","English":"Needs your attention","Key":""},
+  {"German":"Papierkorb","English":"Recycle Bin","Key":""},
+  {"German":"Papierkorb leeren …","English":"Empty Recycle Bin …","Key":""},
+  {"German":"Der Papierkorb konnte nicht geöffnet werden.","English":"The Recycle Bin could not be opened.","Key":""}
 ]

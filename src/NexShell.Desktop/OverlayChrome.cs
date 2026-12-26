@@ -19,13 +19,16 @@ internal sealed class OverlayChrome : IDisposable
     /// <summary>Own material recipe of one surface. Without it the shared glass applies unchanged. Set before tracking.</summary>
     public GlassBody? Body { get; init; }
 
+    /// <summary>The surface changes its width while the pointer moves. Set before tracking.</summary>
+    public bool Moves { get; init; }
+
     public void TrackBackdrop(Border surface, Window owner) =>
         _backdrop = new LiveBackdrop(surface, owner, active =>
         {
             _blur = active;
             if (_previous is { Density: { } density } current && owner is not OverlayWindow { IsClosing: true })
                 Apply(surface, current.Style, density);
-        }, Body);
+        }, Body, Moves);
 
     public void PrepareBackdrop() => _backdrop?.Prepare();
     public void PresentBackdrop() => _backdrop?.Present();

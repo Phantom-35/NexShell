@@ -120,9 +120,9 @@ internal static partial class DesktopPreviewProbe
             {
                 dock.Update(display, settings, entries, animate: false, fullscreen: false, icons, reloadIcons: false);
                 await Task.Delay(250);
-                var surface = (Border)dock.FindName("Surface");
+                var surface = (FrameworkElement)dock.FindName("Row");
                 var panel = (Border)dock.FindName("InlinePanel");
-                var items = (Panel)dock.FindName("Items");
+                var items = (Panel)dock.FindName("Row");
                 if (group is "all" or "dock") await Shot($"dock-{theme}", dock, surface);
                 if (group is "all" or "dock") await StatusViews(theme, surface);
                 if (group is "all" or "start") await StartViews(theme, surface, panel, items);
@@ -131,7 +131,7 @@ internal static partial class DesktopPreviewProbe
             }
 
             // The replacement Dock with every status item, at the sizes people really set.
-            async Task StatusViews(string theme, Border surface)
+            async Task StatusViews(string theme, FrameworkElement surface)
             {
                 using var status = new SystemStatus(new OutputAudio());
                 foreach (int scale in new[] { 100, 105, 130 })
@@ -153,7 +153,7 @@ internal static partial class DesktopPreviewProbe
                 await Task.Delay(200);
             }
 
-            async Task StartViews(string theme, Border surface, Border panel, Panel items)
+            async Task StartViews(string theme, FrameworkElement surface, Border panel, Panel items)
             {
                 var launcher = new AppLibrary(_ => true, _ => false);
                 // The footer would otherwise show the Windows account name in shared screenshots.
@@ -184,7 +184,7 @@ internal static partial class DesktopPreviewProbe
                 dock.DismissLibrary();
             }
 
-            async Task ControlViews(string theme, Border surface, Border panel, Panel items)
+            async Task ControlViews(string theme, FrameworkElement surface, Border panel, Panel items)
             {
                 var quick = Descendants<Button>(items)
                     .FirstOrDefault(button => AutomationProperties.GetName(button) == Ui.Text("System-Schnellzugriffe"));

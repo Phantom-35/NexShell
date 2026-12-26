@@ -25,13 +25,22 @@ internal static class CaptionColors
     public static readonly Brush DarkText = Solid("#FFF1F1F2"), LightText = Solid("#FF1C1C1E");
     public static readonly Brush DarkQuiet = Solid("#FFA2A3A8"), LightQuiet = Solid("#FF66676B");
     public static readonly Brush DarkIdle = Solid("#FF6B6C72"), LightIdle = Solid("#FF8B8C91");
-    public static readonly Brush Red = Solid("#FFED6360"), Yellow = Solid("#FFF5C445"), Green = Solid("#FF5BC657");
-    public static readonly Brush RedDown = Solid("#FFC94A47"), YellowDown = Solid("#FFD0A02C"), GreenDown = Solid("#FF429F40");
-    public static readonly Brush RedInk = Solid("#FF7A1A18"), YellowInk = Solid("#FF7A5200"), GreenInk = Solid("#FF12591A");
+    public static readonly Brush Red = Solid("#FFFF5F57"), Yellow = Solid("#FFFEBC2E"), Green = Solid("#FF28C840");
+    public static readonly Brush RedDown = Solid("#FFC9453F"), YellowDown = Solid("#FFC99022"), GreenDown = Solid("#FF1D9A30");
+    public static readonly Brush RedInk = Solid("#FF7A0F0B"), YellowInk = Solid("#FF7A4B00"), GreenInk = Solid("#FF0A5216");
+    // A thin rim in a deeper tone of the same colour keeps the edge crisp on every background.
+    public static readonly Pen RedRim = Rim("#FFD9453E"), YellowRim = Rim("#FFDB9A17"), GreenRim = Rim("#FF17A22D"), DarkRim = Rim("#FF5D5E64"), LightRim = Rim("#FF7D7E83");
     public static readonly Brush DarkLine = Solid("#33FFFFFF"), LightLine = Solid("#26000000");
     public static readonly Brush DarkHover = Solid("#24FFFFFF"), LightHover = Solid("#14000000");
     public static readonly Brush Catch = Solid("#01000000");
     public static readonly FontFamily Font = new(new Uri("pack://application:,,,/"), "/NexShell;component/Assets/Fonts/#Instrument Sans, Segoe UI Variable Text, Segoe UI");
+
+    private static Pen Rim(string value)
+    {
+        var pen = new Pen(Solid(value), .75);
+        pen.Freeze();
+        return pen;
+    }
 
     private static Brush Solid(string value)
     {
@@ -82,6 +91,14 @@ internal sealed class CaptionPiece : IDisposable
         if (_shown) return;
         _shown = true;
         CaptionWindows.Show(Handle, true);
+    }
+
+    /// <summary>Keeps the piece alive outside of every screen.</summary>
+    public void Park()
+    {
+        if (_source.IsDisposed || Area.Width == 0) return;
+        CaptionWindows.Move(Handle, Area with { X = -32000, Y = -32000 }, true);
+        Area = default;
     }
 
     public void Dispose()
@@ -158,7 +175,12 @@ internal abstract class CaptionSurface : FrameworkElement
     protected override void OnMouseMove(MouseEventArgs e)
     {
         base.OnMouseMove(e);
-        if (e.LeftButton != MouseButtonState.Pressed || NativeWindows.PointerPosition is not { } point) { _press = null; return; }
+        if (e.LeftButton != MouseButtonState.Pressed || NativeWindows.PointerPosition is not { } point)
+        {
+            _press = null;
+            if (e.LeftButton != MouseButtonState.Pressed && IsMouseCaptured) ReleaseMouseCapture();
+            return;
+        }
         if (_drag is not null) { DragMoved?.Invoke(point); return; }
         if (_press is not { } start || (e.GetPosition(this) - start).Length < 3) return;
         _drag = point;
@@ -168,9 +190,10 @@ internal abstract class CaptionSurface : FrameworkElement
     protected override void OnMouseLeftButtonUp(MouseButtonEventArgs e)
     {
         base.OnMouseLeftButtonUp(e);
-        if (_press is null) return;
-        ReleaseMouseCapture();
-        e.Handled = true;
+        bool pressed = _press is not null;
+        // A move can arrive between button and release and end the press first. Keeping the mouse would swallow the next click.
+        if (IsMouseCaptured) ReleaseMouseCapture();
+        e.Handled = pressed;
     }
 
     protected override void OnLostMouseCapture(MouseEventArgs e)
@@ -243,12 +266,14 @@ internal sealed class CaptionDots : CaptionSurface
 
     protected override void OnRender(DrawingContext context)
     {
+        Dispatcher.BeginInvoke(DispatcherPriority.Input, Fade);
         if (RenderSize.Width < 20 || RenderSize.Height < 10) return;
         if (_capsule)
         {
             // Opaque and wide enough for all three original symbols below.
-            var area = new Rect(3.5, 1.5, Math.Max(1, RenderSize.Width - 7), RenderSize.Height - 3);
-            context.DrawRoundedRectangle(_look.Surface, new Pen(_look.Dark ? CaptionColors.DarkLine : CaptionColors.LightLine, 1), area, area.Height / 2, area.Height / 2);
+            double inset = Math.Clamp(RenderSize.Width / 6 - 15, 3, 12), height = Math.Min(26, RenderSize.Height - 2);
+            var area = new Rect(inset, Math.Round((RenderSize.Height - height) / 2), Math.Max(1, RenderSize.Width - 2 * inset), height);
+            context.DrawRoundedRectangle(_look.Surface, null, area, height / 2, height / 2);
             // Keeps the corners between capsule and edge from reaching the covered buttons.
             context.DrawRectangle(CaptionColors.Catch, null, new Rect(RenderSize));
         }
@@ -265,16 +290,21 @@ internal sealed class CaptionDots : CaptionSurface
                     _ => _down == 2 ? CaptionColors.GreenDown : CaptionColors.Green
                 };
             var centre = Centre(i);
-            context.DrawEllipse(fill, null, centre, Dot / 2, Dot / 2);
-            if (_inside && coloured) Symbol(context, i, centre);
+            var rim = !coloured ? _look.Dark ? CaptionColors.DarkRim : CaptionColors.LightRim
+                : i switch { 0 => CaptionColors.RedRim, 1 => CaptionColors.YellowRim, _ => CaptionColors.GreenRim };
+            context.DrawEllipse(fill, rim, centre, Dot / 2 - .375, Dot / 2 - .375);
+            if (Symbols <= 0 || !coloured) continue;
+            context.PushOpacity(Symbols);
+            Symbol(context, i, centre);
+            context.Pop();
         }
     }
 
     private void Symbol(DrawingContext context, int index, Point c)
     {
         var ink = index switch { 0 => CaptionColors.RedInk, 1 => CaptionColors.YellowInk, _ => CaptionColors.GreenInk };
-        var pen = new Pen(ink, 1.8) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round };
-        const double r = 2.5;
+        var pen = new Pen(ink, 1.6) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round };
+        const double r = 2.7;
         if (index == 0)
         {
             context.DrawLine(pen, new(c.X - r, c.Y - r), new(c.X + r, c.Y + r));
@@ -305,7 +335,23 @@ internal sealed class CaptionDots : CaptionSurface
     }
 
     /// <summary>Paints the state under the pointer for the visual check.</summary>
-    internal void ShowSymbols() { _inside = true; InvalidateVisual(); }
+    internal void ShowSymbols() { _inside = true; Fade(); InvalidateVisual(); }
+
+    private static readonly DependencyProperty SymbolsProperty = DependencyProperty.Register(nameof(Symbols), typeof(double), typeof(CaptionDots),
+        new FrameworkPropertyMetadata(0d, FrameworkPropertyMetadataOptions.AffectsRender));
+    private double Symbols => (double)GetValue(SymbolsProperty);
+    private bool _symbols;
+
+    // The symbols come softly and leave a little slower.
+    private void Fade()
+    {
+        if (_symbols == _inside) return;
+        _symbols = _inside;
+        double to = _inside ? 1 : 0;
+        if (SystemParameters.ClientAreaAnimation)
+            BeginAnimation(SymbolsProperty, new System.Windows.Media.Animation.DoubleAnimation(to, TimeSpan.FromMilliseconds(_inside ? 110 : 170)));
+        else { BeginAnimation(SymbolsProperty, null); SetValue(SymbolsProperty, to); }
+    }
 
     private void Hover(int index)
     {
@@ -351,8 +397,7 @@ internal sealed class CaptionDots : CaptionSurface
 
     protected override void OnMouseLeftButtonUp(MouseButtonEventArgs e)
     {
-        base.OnMouseLeftButtonUp(e);
-        if (_down < 0) return;
+        if (_down < 0) { base.OnMouseLeftButtonUp(e); return; }
         int pressed = _down;
         bool hit = At(e.GetPosition(this)) == pressed, held = _held;
         _hold.Stop();
