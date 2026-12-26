@@ -64,6 +64,7 @@ internal static class Program
         if (args is ["--desktop-window-buttons", ..]) return DesktopPreviewProbe.RunWindowButtons(application, args.ElementAtOrDefault(1));
         if (args is ["--desktop-focus"]) return DesktopPreviewProbe.RunFocus(application);
         if (args is ["--desktop-island-return"]) return DesktopPreviewProbe.RunIslandReturn(application);
+        if (args is ["--desktop-island-pages"]) return DesktopPreviewProbe.RunIslandPages(application);
         if (args is ["--desktop-capture", var captureDirectory, ..]) return DesktopPreviewProbe.RunCapture(application, captureDirectory, args.ElementAtOrDefault(2) ?? "all");
         if (args is ["--desktop-settings", var destination])
         {

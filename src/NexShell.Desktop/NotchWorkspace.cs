@@ -713,6 +713,7 @@ internal sealed class NotchWorkspace : IDisposable
             return;
         if (_window?.HasModule == true)
         {
+            _hovered = _pinned = false;
             _window.RequestModuleClose(navigate: false);
             return;
         }

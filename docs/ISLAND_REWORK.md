@@ -41,6 +41,6 @@
 
 ## Prüfung
 
-`--desktop-capture <Ordner> island` nimmt jede Seite hell und dunkel auf, `--desktop-day` bedient Heute, Wetter und Kalender, `--desktop-island-return` klickt mit echtem Zeiger durch die Tabs, `--desktop-layout` sucht überlappende und abgeschnittene Texte.
+`--desktop-capture <Ordner> island` nimmt jede Seite hell und dunkel auf, `--desktop-day` bedient Heute, Wetter und Kalender, `--desktop-island-return` prüft den ruhenden Zeiger beim Tabwechsel, `--desktop-island-pages` klickt mit echtem Zeiger durch alle Tabs und Seiten, schreibt eine Notiz und schließt über den Pfeil, `--desktop-layout` sucht überlappende und abgeschnittene Texte.
 
 [Island im Alltag](ISLAND_DAY.md) · [Dynamic Island](DYNAMIC_NOTCH.md) · [Widgets](WIDGETS.md) · [Produktivität](PRODUCTIVITY.md)
