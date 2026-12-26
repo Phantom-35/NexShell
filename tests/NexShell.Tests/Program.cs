@@ -1346,10 +1346,13 @@ static void DockLens()
 static void SuctionShape()
 {
     PixelRect window = new(200, 100, 1000, 600), dock = new(900, 1000, 48, 29);
-    Span<SuctionStrip> strips = stackalloc SuctionStrip[58];
+    var model = new SuctionModel();
+    Span<SuctionStrip> room = stackalloc SuctionStrip[100];
+    foreach (double phase in new[] { 0, .5 })
     for (int step = 0; step <= 40; step++)
     {
-        SuctionModel.Slice(window, dock, step / 40d, strips);
+        var (_, travel) = model.Pose(window, dock, step / 40d);
+        var strips = room[..model.Slice(room, phase)];
         Equal(0d, strips[0].SourceTop);
         Equal(1d, strips[^1].SourceBottom);
         for (int i = 1; i < strips.Length; i++)
@@ -1357,19 +1360,23 @@ static void SuctionShape()
             Equal(strips[i - 1].SourceBottom, strips[i].SourceTop);
             Equal(strips[i - 1].Area.Y + strips[i - 1].Area.Height, strips[i].Area.Y);
             Equal(true, strips[i].SourceBottom >= strips[i].SourceTop && strips[i].Area.Width >= 1);
+            // The bend stays small enough that the steps at the sides do not show.
+            Equal(true, Math.Abs(strips[i].Area.X - strips[i - 1].Area.X) <= Math.Max(1, travel / 99) * 1.6 + 1);
         }
     }
-    SuctionModel.Slice(window, dock, 0, strips);
-    Equal(true, strips.ToArray().All(strip => strip.Area.X == 200 && strip.Area.Width == 1000));
-    Equal(700, strips[^1].Area.Y + strips[^1].Area.Height);
-    SuctionModel.Slice(window, dock, 1, strips);
-    Equal(true, strips.ToArray().All(strip => strip.Area.X == 900 && strip.Area.Width == 48));
-    Equal(1000, strips[0].Area.Y);
+    model.Pose(window, dock, 0);
+    Equal(1, model.Slice(room));
+    Equal(new PixelRect(200, 100, 1000, 600), room[0].Area);
+    // At its end the picture is exactly as large as the tile, however many slices there could be.
+    model.Pose(window, dock, 1);
+    Equal(1, model.Slice(room));
+    Equal(dock, room[0].Area);
     // An own piece keeps its place inside the window.
-    SuctionModel.Slice(window, dock, 0, strips[..5], .8, 0, 1, .05);
-    Equal(1000, strips[0].Area.X);
-    Equal(200, strips[0].Area.Width);
-    Equal(130, strips[4].Area.Y + strips[4].Area.Height);
+    model.Pose(window, dock, 0);
+    int count = model.Slice(room[..5], 0, false, .8, 0, 1, .05);
+    Equal(1000, room[0].Area.X);
+    Equal(200, room[0].Area.Width);
+    Equal(130, room[count - 1].Area.Y + room[count - 1].Area.Height);
 }
 
 static void SlimDockMigration() => WithStore((folder, store) =>

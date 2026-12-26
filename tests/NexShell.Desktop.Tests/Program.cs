@@ -29,6 +29,7 @@ internal static class Program
             return DesktopPreviewProbe.WhoGetsClicks(n[0], n[1], n[2], n[3], n[4]);
         }
         if (args is ["--preview-fixture"]) return DesktopPreviewProbe.Fixture();
+        if (args is ["--page-fixture"]) return DesktopPreviewProbe.PageFixture();
         if (args is ["--launch-fixture"]) return DesktopPreviewProbe.Fixture(delay: true);
         var application = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
         application.Resources.MergedDictionaries.Add(new ResourceDictionary
@@ -64,6 +65,8 @@ internal static class Program
         if (args is ["--desktop-window-buttons-dock"]) return DesktopPreviewProbe.RunWindowButtonsDock(application);
         if (args is ["--desktop-window-buttons-live"]) return DesktopPreviewProbe.RunWindowButtonsLive(application);
         if (args is ["--desktop-suction", ..]) return DesktopPreviewProbe.RunSuction(application, args.ElementAtOrDefault(1));
+        if (args is ["--desktop-arrival", ..]) return DesktopPreviewProbe.RunArrival(application, args.ElementAtOrDefault(1));
+        if (args is ["--desktop-dock-label", ..]) return DesktopPreviewProbe.RunDockLabel(application, args.ElementAtOrDefault(1));
         if (args is ["--desktop-window-buttons", ..]) return DesktopPreviewProbe.RunWindowButtons(application, args.ElementAtOrDefault(1));
         if (args is ["--desktop-focus"]) return DesktopPreviewProbe.RunFocus(application);
         if (args is ["--desktop-island-return"]) return DesktopPreviewProbe.RunIslandReturn(application);

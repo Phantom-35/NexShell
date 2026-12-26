@@ -33,7 +33,7 @@ Verworfen: nur die Rundung auf ganze Bildpunkte dämpfen, das verdeckt die Ursac
 
 ## Einsaugen
 
-`SuctionModel` berechnet 104 waagerechte Streifen, dichter an schrägen Kanten. `WindowSuction` lässt Windows das Fenster in diesen Streifen zeichnen (DWM-Vorschau) und verschiebt sie auf einem eigenen Thread. NexShell liest keine Pixel und lädt keinen Code in andere Programme. Die farbigen Punkte wandern als eigene Ebenen mit. Dauer 430 ms, abhängig von der eingestellten Bewegungsdauer.
+`SuctionModel` berechnet 100 bis 220 waagerechte Streifen, dichter an schrägen Kanten. `WindowSuction` lässt Windows das Fenster in diesen Streifen zeichnen (DWM-Vorschau) und verschiebt sie auf einem eigenen Thread. NexShell liest keine Pixel und lädt keinen Code in andere Programme. Die farbigen Punkte wandern als eigene Ebenen mit. Dauer 430 ms, abhängig von der eingestellten Bewegungsdauer.
 
 | Fall | Verhalten |
 | --- | --- |
@@ -52,11 +52,37 @@ Für die Dauer der Bewegung schaltet NexShell die Windows-Animation dieses einen
 | Die Ebene verschwand, bevor das Dock sein Bild zeigte: rund 60 ms Lücke. | Das wandernde Bild bleibt stehen, bis das Dock seine Kachel gemeldet hat, höchstens 180 ms. |
 | Das Dock wurde schlagartig breiter. | Neue Kacheln öffnen ihren Platz in 240 ms, entfernte schließen ihn ebenso. Das Fenster folgt seinem Ziel. |
 
-**Grenze:** Etwa 110 Streifen setzt Windows auf dem Prüfrechner in jedem Bild zusammen, bei 180 fielen Bilder aus. Neu bewerten auf langsameren Grafikchips. Zuschneiden über eine Fensterregion wirkt auf DWM-Vorschauen nicht.
+**Grenze:** Jede Änderung eines Streifens kostet rund 0,03 ms, nacheinander. 240 Streifen passten auf dem Prüfrechner in jedes Bild, 400 nicht mehr. Die frühere Grenze von 110 galt vor dem festen Takt. NexShell misst die Zeit und passt die Zahl an. Zuschneiden über eine Fensterregion wirkt auf DWM-Vorschauen nicht.
 
 Verworfen: Bildschirmaufnahme (Datenschutz), Code in fremden Programmen (Sicherheitsregel). Neu bewerten, wenn Windows eine öffentliche Verformung von Live-Bildern anbietet.
 
+**Entscheidung, 27. Dezember 2026.** Auslöser war Bens „immer noch richtig pixelig und das buggt dann auch“, wenn das Fenster im Dock ankommt. Einzelbilder eines eigenen Testfensters zeigten diese Ursachen:
+
+| Ursache | Lösung |
+| --- | --- |
+| Windows verkleinert Live-Bilder ohne Filter. Schrift und Linien flimmerten, schräge Seiten hatten harte Stufen. | Mehrere Bilder desselben Fensters liegen halbdurchsichtig übereinander und sind um Teile eines Bildpunkts versetzt. Das mittelt Schrift und Kanten. |
+| Jeder Streifen war mindestens einen Bildpunkt hoch. 104 Streifen ergaben am Ziel ein bis zu 82 Punkte hohes Bild, das dann auf 24 Punkte sprang. | Am Ziel werden es weniger Streifen. Das Bild kommt genau in der Größe der Kachel an. |
+| Der Trichter war bei breiten Fenstern zu flach. | Die Verjüngung ist begrenzt und verteilt sich auf mehr Bilder. |
+| Windows nennt die Bildgröße ohne den unsichtbaren Fensterrand, zählt den Ausschnitt aber ab dessen Ecke. Das Bild stand 7 Punkte neben dem Fenster und zeigte den Rand mit. | `WindowGrip` rechnet den Rand ein. |
+| Windows setzte ein Bild zusammen, während die Streifen noch wanderten. | Zwei Ebenen: Die nächste entsteht unsichtbar, dann tauschen beide. |
+| Wartende Fenster verloren ihr Dock-Bild, bis sie an der Reihe waren. | Nur das Fenster in Bewegung gibt sein Dock-Bild ab. |
+| Das Ziel kannte die Vergrößerung nicht, und eine Vorschau hob das Dock über das wandernde Bild. | Ziel und Dock-Bild nutzen dieselbe Rechnung. Das wandernde Bild bleibt vorn. |
+
+Das Bild im Dock ist gefiltert, abgerundet und trägt unten rechts das Programmsymbol. Weil Windows Live-Bilder immer über den Inhalt eines Fensters legt, zeichnet `DockRestSheet` Rand und Symbol in ein eigenes, unsichtbares Fenster, das als weiteres Live-Bild darüberliegt.
+
+| Eigenes Testfenster, 75 Hz, 96 DPI | 0.29.0 | Jetzt |
+| --- | --- | --- |
+| Größte Abweichung der Seite von einer glatten Linie, Minimieren | 3,2 Punkte | 1,1 bis 1,3 Punkte |
+| Dasselbe beim Zurückholen | 6,3 Punkte | 1,1 bis 1,2 Punkte |
+| Höhe des Bildes kurz vor der Ankunft (Kachel: 24) | bis 82 Punkte | 24 Punkte |
+| Kachel eines wartenden Fensters fehlt | 975 bis 1248 ms | nie |
+| Bilddauer Median und 95 % | 13,3 und 13,4 ms | 13,3 und 13,4 ms |
+
+Verworfen: `Windows.UI.Composition`, weil es fremde Fenster nur über die gesperrte Aufnahme oder undokumentierte Aufrufe zeigt. Reines Verkleinern ohne Trichter, weil Ben das Einsaugen wünscht. Neu bewerten, wenn Windows eine öffentliche Verformung von Live-Bildern anbietet.
+
 ## Prüfung
+
+`--desktop-arrival [Bildordner]` filmt seit dem 27. Dezember 2026 eigene Testfenster beim Minimieren und Zurückholen, auch mit dem Zeiger auf dem Dock und mit mehreren Fenstern nacheinander. Es scheitert, wenn eine Seite mehr als 1,6 Punkte von einer glatten Linie abweicht oder ein angekommenes Bild springt, doppelt erscheint oder fehlt.
 
 **26. Dezember 2026, Windows-Build 26300, 96 DPI, zwei Bildschirme:** `--desktop-suction [Bildordner]` minimiert ein Fenster eines anderen Prozesses fünfmal und holt es zurück. Geprüft werden Bild in der Kachel, alter Platz, freier Weg, Knöpfe und das Ende mitten in der Bewegung. Seit 0.28.0 Bilddauer im Median 13,3 ms und 95 % unter 14 ms bei 75 Hz, davor 95 % unter 22 ms. Die längste Pause des Docks lag bei 28 bis 86 ms.
 

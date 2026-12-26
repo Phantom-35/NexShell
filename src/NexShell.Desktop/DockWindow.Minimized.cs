@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
@@ -17,14 +18,28 @@ public partial class DockWindow
         public Button Button { get; } = button;
         public Grid Artwork { get; } = artwork;
         public WindowThumbnail? Picture { get; set; }
+        public WindowThumbnail? Edge { get; set; }
         public bool Tried { get; set; }
-        public Border? Rim { get; set; }
+        /// <summary>Place of the picture inside its square tile, in pixels at rest.</summary>
+        public PixelRect Inside { get; set; }
+        public ImageSource? Icon { get; set; }
+        public int Slot { get; init; }
+        /// <summary>It came through the air, so its tile must not grow once more.</summary>
+        public bool Flown { get; set; }
+        public double Shown { get; set; }
+        public void Release()
+        {
+            Picture?.Dispose();
+            Edge?.Dispose();
+            (Picture, Edge, Tried) = (null, null, false);
+        }
     }
 
     private readonly List<Resting> _resting = [];
     private Button? _trashButton;
     private DockArt? _trashArt;
     private Border? _restDivider;
+    private DockRestSheet? _restSheet;
     internal event Action? EmptyTrash;
     internal event Action? Placed;
     internal void ShowArrived() => PaintMinimized();
@@ -38,8 +53,9 @@ public partial class DockWindow
         var current = MinimizedWindows(entries);
         foreach (var gone in _resting.Where(item => current.All(window => window.Handle != item.Window.Handle || window.ProcessId != item.Window.ProcessId)).ToArray())
         {
-            gone.Picture?.Dispose();
-            if (ReferenceEquals(_hoverButton, gone.Button)) ClearLabel();
+            gone.Release();
+            if (ReferenceEquals(_hoverRest, gone)) StopPreview();
+            if (ReferenceEquals(_hoverButton, gone.Button)) ClearLabel(now: true);
             _resting.Remove(gone);
         }
         foreach (var window in current)
@@ -70,7 +86,7 @@ public partial class DockWindow
             if (_resting.FirstOrDefault(item => ReferenceEquals(item.Button, sender)) is { } item) WindowAction?.Invoke(item.Window, false);
         });
         button.Content = area;
-        var result = new Resting(window, button, area);
+        var result = new Resting(window, button, area) { Slot = Enumerable.Range(0, MaxMinimized).First(slot => _resting.All(item => item.Slot != slot)) };
         button.PreviewMouseRightButtonUp += (_, e) =>
         {
             e.Handled = true;
@@ -80,14 +96,16 @@ public partial class DockWindow
                 ("Fenster schließen", "IconClose", () => CloseWindow?.Invoke(result.Window))
             ]);
         };
-        WatchLabel(button);
+        WatchLabel(button, rest: result);
         return result;
     }
 
-    // Only visible when Windows has no picture of the window.
+    // Small at the corner of the picture. Without a picture it fills the tile.
     private async Task LoadIcon(Resting item, Task<ImageSource?> task)
     {
-        if (await task is not { } source || !_resting.Contains(item) || item.Rim is not null) return;
+        if (await task is not { } source || !_resting.Contains(item)) return;
+        item.Icon = source;
+        if (item.Picture is not null) { PaintMinimized(); return; }
         item.Artwork.Children.Clear();
         item.Artwork.Children.Add(new Image { Source = source, Width = _layout.Icon, Height = _layout.Icon });
     }
@@ -115,43 +133,94 @@ public partial class DockWindow
     {
         if (_suspended || !IsVisible || Surface.Visibility != Visibility.Visible)
         {
-            foreach (var item in _resting) item.Picture?.Hide();
+            foreach (var item in _resting) { item.Picture?.Hide(); item.Edge?.Hide(); }
             return;
         }
+        if (_resting.Count == 0) return;
+        double scale = ScreenScale * _settings.DockScale / 100d;
+        if (_restSheet is null || _restSheet.Icon != _layout.Icon || Math.Abs(_restSheet.Scale - scale) > .001)
+        {
+            foreach (var item in _resting) item.Release();
+            _restSheet?.Dispose();
+            _restSheet = new DockRestSheet(MaxMinimized, _layout.Icon, scale);
+        }
+        bool fading = false;
         foreach (var item in _resting)
         {
-            bool flying = WindowSuction.Busy(item.Window.Handle);
-            item.Artwork.Opacity = flying ? 0 : 1;
             // Its size is known before it arrives, so the movement ends exactly on it.
-            if (item.Picture is null && !item.Tried)
+            if (!item.Tried) Attach(item);
+            // The list of windows follows some moments later. Until then a window that is back must not show up twice.
+            if (WindowSuction.Flying(item.Window.Handle) || !CaptionWindows.IsMinimized(item.Window.Handle))
             {
-                item.Tried = true;
-                item.Picture = WindowThumbnail.Rest(OverlayHandle, item.Window);
-                if (item.Picture is { } picture) Frame(item, picture);
+                (item.Flown, item.Shown, item.Artwork.Opacity) = (true, 0, 0);
+                item.Picture?.Hide();
+                item.Edge?.Hide();
+                continue;
             }
-            if (flying) { item.Picture?.Hide(); continue; }
-            if (item.Picture is null || Place(item.Artwork) is not { } area) continue;
-            item.Picture.Move(area);
+            item.Artwork.Opacity = 1;
+            if (item.Picture is not { } picture) continue;
+            // A window that Windows minimized itself grows together with the place the Dock makes for it.
+            double grown = item.Flown ? 1 : Math.Clamp(item.Button.ActualWidth / Math.Max(1, _layout.Width), 0, 1);
+            if (Box(item.Artwork, grown) is not { } box || box.Width < 6) { picture.Hide(); item.Edge?.Hide(); continue; }
+            picture.Place(Inside(item, box), new(0, 0, picture.Width, picture.Height), 255);
+            _restSheet.Set(item.Slot, new Rect(item.Inside.X / scale, item.Inside.Y / scale, item.Inside.Width / scale, item.Inside.Height / scale), item.Icon);
+            double rim = DockRestSheet.Rim * box.Width / _layout.Icon;
+            box.Inflate(rim, rim);
+            item.Edge?.Place(Whole(box), _restSheet.Part(item.Slot), (byte)Math.Round(255 * item.Shown));
+            fading |= item.Shown < 1;
+        }
+        if (fading && !_restFading)
+        {
+            _restFading = true;
+            _restFrame = Stopwatch.GetTimestamp();
+            CompositionTarget.Rendering += FadeRest;
         }
 
-        // A dark window on dark glass would look like a hole. A fine light line gives it an edge.
-        void Frame(Resting item, WindowThumbnail picture)
+        void Attach(Resting item)
         {
-            double ratio = Math.Min(_layout.Icon / (double)Math.Max(1, picture.Width), _layout.Icon / (double)Math.Max(1, picture.Height));
-            item.Rim = new Border { Width = Math.Round(picture.Width * ratio) + 2, Height = Math.Round(picture.Height * ratio) + 2, CornerRadius = new CornerRadius(2.5),
-                HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, BorderThickness = new Thickness(1),
-                BorderBrush = Theme.Brush(Color.FromArgb(120, 255, 255, 255)) };
+            item.Tried = true;
+            item.Picture = WindowThumbnail.Rest(OverlayHandle, item.Window, (int)Math.Round(4 * scale));
+            if (item.Picture is not { } picture) return;
+            item.Edge = WindowThumbnail.Own(OverlayHandle, _restSheet!.Handle);
+            int size = (int)Math.Round(_layout.Icon * scale);
+            item.Inside = DockPreviewPlacement.Letterbox(new(0, 0, size, size), picture.Width, picture.Height);
             item.Artwork.Children.Clear();
-            item.Artwork.Children.Add(item.Rim);
         }
+    }
 
-        PixelRect? Place(FrameworkElement artwork)
-        {
-            if (PresentationSource.FromVisual(artwork) is not { CompositionTarget: { } target, RootVisual: { } root }) return null;
-            var box = new Rect((artwork.ActualWidth - _layout.Icon) / 2, (artwork.ActualHeight - _layout.Icon) / 2, _layout.Icon, _layout.Icon);
-            var device = Rect.Transform(artwork.TransformToAncestor(root).TransformBounds(box), target.TransformToDevice);
-            return new((int)Math.Round(device.X), (int)Math.Round(device.Y), (int)Math.Round(device.Width), (int)Math.Round(device.Height));
-        }
+    // Edge and icon come up softly once the picture has its place.
+    private bool _restFading;
+    private long _restFrame;
+    private void FadeRest(object? sender, EventArgs e)
+    {
+        double part = Stopwatch.GetElapsedTime(_restFrame).TotalMilliseconds / Math.Max(1, _animate ? Theme.Motion(_settings, 150) : 1);
+        _restFrame = Stopwatch.GetTimestamp();
+        foreach (var item in _resting) item.Shown = Math.Min(1, item.Shown + part);
+        PaintMinimized();
+        if (_resting.Any(item => item.Shown < 1 && !WindowSuction.Flying(item.Window.Handle) && item.Picture is not null)) return;
+        CompositionTarget.Rendering -= FadeRest;
+        _restFading = false;
+    }
+
+    /// <summary>The square of a tile in pixels of the Dock window, as large as it is drawn right now.</summary>
+    private Rect? Box(FrameworkElement artwork, double grown = 1)
+    {
+        if (PresentationSource.FromVisual(artwork) is not { CompositionTarget: { } target, RootVisual: { } root }) return null;
+        double size = _layout.Icon * grown;
+        var box = new Rect((artwork.ActualWidth - size) / 2, (artwork.ActualHeight - size) / 2, size, size);
+        return Rect.Transform(artwork.TransformToAncestor(root).TransformBounds(box), target.TransformToDevice);
+    }
+
+    private static PixelRect Whole(Rect rect)
+    {
+        int x = (int)Math.Round(rect.X), y = (int)Math.Round(rect.Y);
+        return new(x, y, (int)Math.Round(rect.Right) - x, (int)Math.Round(rect.Bottom) - y);
+    }
+
+    private PixelRect Inside(Resting item, Rect box)
+    {
+        double part = box.Width / (_layout.Icon * ScreenScale * _settings.DockScale / 100d);
+        return Whole(new Rect(box.X + item.Inside.X * part, box.Y + item.Inside.Y * part, item.Inside.Width * part, item.Inside.Height * part));
     }
 
     /// <summary>Screen places for windows on their way into the Dock, or null while nothing can land here.</summary>
@@ -159,21 +228,18 @@ public partial class DockWindow
     {
         if (_display is not { } display) return null;
         var area = display.Bounds ?? display.WorkArea;
-        if (_suspended || !IsVisible || Surface.Visibility != Visibility.Visible || _trashButton is not { IsVisible: true } trash)
+        if (_suspended || !IsVisible || Surface.Visibility != Visibility.Visible || _trashButton is not { IsVisible: true, Content: FrameworkElement bin } ||
+            PresentationSource.FromVisual(bin)?.RootVisual is not UIElement root || Box(bin) is not { } trash)
             return new(area, new(area.X + area.Width / 2 - 24, area.Y + area.Height - 40, 48, 36), new Dictionary<nint, PixelRect>());
-        double scale = ScreenScale * _settings.DockScale / 100d;
-        int icon = (int)Math.Round(_layout.Icon * scale), half = (int)Math.Round((_layout.Width + _layout.Gap) * scale / 2);
-        PixelRect Box(FrameworkElement element, int shift)
-        {
-            var centre = element.PointToScreen(new Point(element.ActualWidth / 2, element.ActualHeight / 2));
-            return new((int)centre.X - icon / 2 + shift, (int)centre.Y - icon / 2, icon, icon);
-        }
-        var tiles = _resting.Where(item => item.Button.IsVisible).ToDictionary(item => item.Window.Handle, item =>
-        {
-            var box = Box(item.Button, 0);
-            return item.Picture is { } picture ? DockPreviewPlacement.Letterbox(box, picture.Width, picture.Height) : box;
-        });
+        // The same places that PaintMinimized uses, so a picture ends exactly where the Dock goes on with it.
+        var corner = root.PointToScreen(new Point());
+        PixelRect Screen(PixelRect place) => place with { X = place.X + (int)Math.Round(corner.X), Y = place.Y + (int)Math.Round(corner.Y) };
+        var tiles = new Dictionary<nint, PixelRect>();
+        foreach (var item in _resting)
+            if (item.Button.IsVisible && Box(item.Artwork) is { } box)
+                tiles[item.Window.Handle] = Screen(item.Picture is null ? Whole(box) : Inside(item, box));
         // A new tile moves the bin half a step to the right and takes its place on the left.
-        return new(area, Box(trash, -half), tiles);
+        trash.Offset(-(_layout.Width + _layout.Gap) / _layout.Icon * trash.Width / 2, 0);
+        return new(area, Screen(Whole(trash)), tiles);
     }
 }

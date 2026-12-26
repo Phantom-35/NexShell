@@ -189,6 +189,7 @@ internal sealed class DockWorkspace(string profile, OutputAudio outputAudio, Act
             _settle.Stop();
             _settle.Tick -= Reconcile;
             _tracker.Changed -= OnWindowEvent;
+            WindowSuction.Started -= Departed;
             WindowSuction.Finished -= Arrived;
             WindowSuction.Refused -= Stuck;
             _tracker.GeometryChanged -= ScheduleReconcile;
@@ -203,6 +204,7 @@ internal sealed class DockWorkspace(string profile, OutputAudio outputAudio, Act
             _tracksApps = apps;
             _tracker = new WindowTracker(foregroundOnly: !apps);
             _tracker.Changed += OnWindowEvent;
+            WindowSuction.Started += Departed;
             WindowSuction.Finished += Arrived;
             WindowSuction.Refused += Stuck;
             _tracker.GeometryChanged += ScheduleReconcile;
@@ -402,11 +404,16 @@ internal sealed class DockWorkspace(string profile, OutputAudio outputAudio, Act
         });
     }
 
-    private void Arrived(nint window) => System.Windows.Application.Current?.Dispatcher.BeginInvoke(DispatcherPriority.Render, () =>
+    private void Departed(nint window) => System.Windows.Application.Current?.Dispatcher.BeginInvoke(DispatcherPriority.Send, () =>
     {
         foreach (var dock in _docks.Values) dock.ShowArrived();
-        // Behind the next picture of the Dock itself, so its frame around the window is there as well.
-        System.Windows.Application.Current?.Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () => WindowSuction.Settled(window));
+    });
+
+    // Windows shows the pictures of the Dock at once. Ahead of all other work, so the travelling one can leave.
+    private void Arrived(nint window) => System.Windows.Application.Current?.Dispatcher.BeginInvoke(DispatcherPriority.Send, () =>
+    {
+        foreach (var dock in _docks.Values) dock.ShowArrived();
+        WindowSuction.Settled(window);
         if (!_disposed) OnWindowEvent();
     });
 
