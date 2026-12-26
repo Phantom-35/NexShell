@@ -444,6 +444,10 @@
                             <Setter TargetName="Hit" Property="Background" Value="{DynamicResource MenuHighlight}" />
                             <Setter Property="Foreground" Value="{DynamicResource MenuHighlightText}" />
                         </MultiDataTrigger>
+                        <Trigger Property="local:MenuPointer.Open" Value="True">
+                            <Setter TargetName="Hit" Property="Background" Value="{DynamicResource MenuHighlight}" />
+                            <Setter Property="Foreground" Value="{DynamicResource MenuHighlightText}" />
+                        </Trigger>
                         <Trigger Property="IsEnabled" Value="False">
                             <Setter TargetName="Hit" Property="Opacity" Value=".45" />
                         </Trigger>

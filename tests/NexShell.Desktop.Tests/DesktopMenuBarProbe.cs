@@ -64,7 +64,7 @@ internal static partial class DesktopPreviewProbe
             var entries = new[] { new DockEntry("app:QA", "Editor", null, true, null, [Tracked(guestHandle, "Notizen", true), Tracked(0, "Einkaufsliste", false)]) };
             bar = new MenuBarWorkspace(dock, new OutputAudio(), () => { }, () => { }, (text, _) => reports.Add(text), reserve: true)
             {
-                Entries = () => entries, Fullscreen = () => covered, Created = window => window.Owner = behind, Available = _ => true,
+                Entries = () => entries, Fullscreen = () => covered, Created = window => window.Owner = behind, Available = _ => true, Account = "NexShell QA",
                 Execute = action => { effects.Add(action); return true; },
                 Recent = () => [new("Angebot.pdf", ""), new("Urlaub 2026", ""), new("Tabelle.xlsx", "")]
             };
@@ -148,10 +148,16 @@ internal static partial class DesktopPreviewProbe
                 await Pick("Programm sofort beenden …");
                 await Pick("Editor");
                 Save($"menu-end-{theme}", new(left, top, 760, 300));
+                await Pick("Abbrechen");
                 await Pick("Zurück", partial: true);
-                await Pick("Zuletzt benutzt …");
-                Save($"menu-recent-{theme}", new(left, top, 760, 300));
-                await Pick("Zurück", partial: true);
+                await Pick("Zuletzt benutzt");
+                await Task.Delay(250);
+                Require(Descendants<Button>(bar.Panel).Any(button => button.IsVisible && AutomationProperties.GetName(button) == "Angebot.pdf") &&
+                    Descendants<Button>(bar.Panel).Any(button => button.IsVisible && AutomationProperties.GetName(button) == "Zuletzt benutzt"), "The submenu does not stand beside its menu.");
+                Save($"menu-recent-{theme}", new(left, top, 760, 420));
+                await Pick("Herunterfahren …");
+                Require(effects.Count == 0, "Shut down did not ask first.");
+                Save($"menu-ask-{theme}", new(left, top, 760, 300));
                 await Pick("Herunterfahren");
                 await Task.Delay(150);
                 Require(effects.SequenceEqual([SessionAction.ShutDown]) && !bar.Panel.IsOpen, "Shut down did not run exactly once.");

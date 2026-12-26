@@ -33,6 +33,7 @@ internal sealed class MenuBarWorkspace : IDisposable
     internal Func<DockEntry[]>? Entries { get; init; }
     internal Func<PixelRect?>? Fullscreen { get; init; }
     internal Action<Window>? Created { get; init; }
+    internal string Account { get; init; } = SessionActions.DisplayName;
     internal Func<RecentFile[]> Recent { get; init; } = () => RecentFiles.Read(10);
 
     public MenuBarWorkspace(DockWorkspace dock, OutputAudio audio, Action openSettings, Action openUpdates,
@@ -235,10 +236,11 @@ internal sealed class MenuBarWorkspace : IDisposable
         list.Row(Ui.Text("Über diesen PC"), () => Run(() => _dock.OpenPage(SystemPage.About)));
         list.Line();
         list.Row(Ui.Text("NexShell-Einstellungen"), () => Run(_openSettings));
-        list.Row(Ui.Text("Windows-Einstellungen"), () => Run(() => _dock.OpenPage(SystemPage.Home)));
+        list.Row(Ui.Text("Windows-Einstellungen"), () => Run(() => _dock.OpenPage(SystemPage.Home)), "Win I");
         list.Row(Ui.Text("Nach Updates suchen"), () => Run(_openUpdates));
         list.Line();
-        list.Row(Ui.Text("Zuletzt benutzt …"), () => Page(list, RecentPage));
+        list.More(Ui.Text("Zuletzt benutzt"), RecentPage);
+        list.Line();
         list.Row(Ui.Text("Programm sofort beenden …"), () => Page(list, EndPage));
         foreach (var group in new[]
         {
@@ -248,8 +250,36 @@ internal sealed class MenuBarWorkspace : IDisposable
         {
             var actions = group.Where(Available).ToArray();
             if (actions.Length > 0) list.Line();
-            foreach (var action in actions) list.Row(Ui.Text(AppLibrary.Label(action)), () => Run(() => _ = Perform(action)));
+            foreach (var action in actions)
+            {
+                string text = Ui.Text(AppLibrary.Label(action));
+                void Go() => Run(() => _ = Perform(action));
+                // Everything that closes programs asks first.
+                if (action is SessionAction.Restart or SessionAction.ShutDown or SessionAction.SignOut)
+                    list.Row(action == SessionAction.SignOut ? Ui.Format("{0} abmelden …", Account) : text + " …", () => Ask(list, action, text, Go));
+                else list.Row(text, Go, action == SessionAction.Lock ? "Win L" : null);
+            }
         }
+    }
+
+    private void Ask(MenuList list, SessionAction action, string answer, Action run)
+    {
+        list.Children.Clear();
+        list.Ask(Ui.Text(action switch
+        {
+            SessionAction.Restart => "PC jetzt neu starten?",
+            SessionAction.ShutDown => "PC jetzt herunterfahren?",
+            _ => "Jetzt abmelden?"
+        }), Ui.Text("Speichere vorher, woran du gerade arbeitest. Alle Programme werden geschlossen."), answer, run, () => Home(list));
+        _panel?.Fit();
+    }
+
+    private void Home(MenuList list)
+    {
+        list.Children.Clear();
+        list.MinWidth = 220;
+        LogoMenu(list);
+        Settle(list);
     }
 
     private async Task Perform(SessionAction action)
@@ -267,12 +297,7 @@ internal sealed class MenuBarWorkspace : IDisposable
     private void Page(MenuList list, Action<MenuList> fill)
     {
         list.Children.Clear();
-        list.Row("‹  " + Ui.Text("Zurück"), () =>
-        {
-            list.Children.Clear();
-            LogoMenu(list);
-            Settle(list);
-        });
+        list.Row("‹  " + Ui.Text("Zurück"), () => Home(list));
         list.Line();
         fill(list);
         Settle(list);
@@ -299,20 +324,20 @@ internal sealed class MenuBarWorkspace : IDisposable
     {
         var running = (Entries?.Invoke() ?? _dock.Entries).Where(entry => entry.Windows.Length > 0 && entry.Key != LocalProgram.Explorer).ToArray();
         if (running.Length == 0) list.Note(Ui.Text("Gerade läuft kein Programm mit Fenster."));
-        foreach (var entry in running) list.Row(entry.Name, () => Page(list, page => ConfirmEnd(page, entry)));
+        foreach (var entry in running) list.Row(entry.Name, () => ConfirmEnd(list, entry));
     }
 
     private void ConfirmEnd(MenuList list, DockEntry entry)
     {
-        list.Title(Ui.Format("„{0}“ sofort beenden?", entry.Name));
-        list.Note(Ui.Text("Nicht gespeicherte Arbeit in diesem Programm geht verloren."));
-        list.Row(Ui.Text("Sofort beenden"), () => Run(() =>
+        list.Children.Clear();
+        list.Ask(Ui.Format("„{0}“ sofort beenden?", entry.Name), Ui.Text("Nicht gespeicherte Arbeit in diesem Programm geht verloren."), Ui.Text("Sofort beenden"), () => Run(() =>
         {
             bool ended = true;
             foreach (uint process in entry.Windows.Where(WindowTracker.IsCurrent).Select(window => window.ProcessId).Distinct().ToArray())
                 ended &= RunningPrograms.End(process);
             if (!ended) _report("Windows erlaubt das sofortige Beenden dieses Programms nicht.", null);
-        }));
+        }), () => { list.MinWidth = 220; Page(list, EndPage); });
+        _panel?.Fit();
     }
 
     private void AppMenu(MenuList list)
