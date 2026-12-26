@@ -80,7 +80,9 @@ public static class StartCatalog
         if (!ProgramTypes.Contains(Path.GetExtension(target))) return true;
         string program = Path.GetFileName(target), arguments = app.Arguments ?? "";
         if (arguments.Length > 0 && (Keys.Equals(program, "explorer.exe") || Keys.Equals(program, "hh.exe"))) return true;
-        string text = string.Join('\n', app.Name, program, Keys.Equals(program, "msiexec.exe") ? "msiexec " + arguments.TrimStart() : arguments);
+        // „Geek Uninstaller“ is a program of its own, as long as its file does not say otherwise.
+        string name = app.Name.EndsWith(" Uninstaller", StringComparison.OrdinalIgnoreCase) ? "" : app.Name;
+        string text = string.Join('\n', name, program, Keys.Equals(program, "msiexec.exe") ? "msiexec " + arguments.TrimStart() : arguments);
         return Removers.Any(word => text.Contains(word, StringComparison.OrdinalIgnoreCase));
     }
 

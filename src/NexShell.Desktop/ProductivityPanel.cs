@@ -22,7 +22,7 @@ internal sealed class ProductivityPanel : UserControl, IDisposable, IIslandPage
     private const int Batch = 40, SearchFrom = 7;
     private readonly ProductivityWorkspace _work;
     private readonly Action _keyboard;
-    private readonly Action<QuickEntry> _add;
+    private readonly Func<QuickEntry, string?> _add;
     private readonly StackPanel _root = new() { Margin = IslandParts.Insets };
     private readonly StackPanel _list = new();
     private readonly ScrollViewer _scroll;
@@ -42,7 +42,7 @@ internal sealed class ProductivityPanel : UserControl, IDisposable, IIslandPage
     public event Action? BackRequested;
     public event Action? LayoutChanged;
 
-    public ProductivityPanel(ProductivityWorkspace work, Action keyboard, Action<QuickEntry> add)
+    public ProductivityPanel(ProductivityWorkspace work, Action keyboard, Func<QuickEntry, string?> add)
     {
         (_work, _keyboard, _add) = (work, keyboard, add);
         Content = _scroll = new ScrollViewer { Content = _root, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Focusable = false };
@@ -151,11 +151,7 @@ internal sealed class ProductivityPanel : UserControl, IDisposable, IIslandPage
         _entry.Allow(tasks: true, timer: false, busy: false);
         _entry.KeyboardWanted += _keyboard;
         _entry.KeyboardDone += () => BackRequested?.Invoke();
-        _entry.Added += entry =>
-        {
-            if (_work.Tasks.Length >= QuickTask.Limit) Say(Ui.Text("Das Limit für Aufgaben wurde erreicht."));
-            else _add(entry.AsReminder(DateTimeOffset.Now, Ui.Text("Aufgabe")));
-        };
+        _entry.Added += entry => _add(entry.AsReminder(DateTimeOffset.Now, Ui.Text("Aufgabe")));
         _root.Children.Add(_entry);
     }
 
@@ -168,8 +164,13 @@ internal sealed class ProductivityPanel : UserControl, IDisposable, IIslandPage
 
     private void Tools()
     {
-        if (_module == ProductivityModule.Tasks) return;
         var bar = new StackPanel { Orientation = Orientation.Horizontal };
+        if (_module == ProductivityModule.Tasks)
+        {
+            if (_work.Tasks.Any(task => task.Done)) IslandParts.Sure(bar, Ui.Text("Erledigte löschen"), "IconDelete", Ui.Text("Erledigte löschen"), _work.ClearDoneTasks);
+            Actions = bar;
+            return;
+        }
         if (Count > 0 && _module != ProductivityModule.Notes)
             IslandParts.Sure(bar, Ui.Text("Liste leeren"), "IconDelete", Ui.Text("Alle entfernen"), () => _work.Clear(_module));
         if (_module == ProductivityModule.Notes) IslandParts.IconButton(bar, Ui.Text("Neue Notiz"), IslandParts.Icon("IconPlus"), () => { _create = true; Build(); });
@@ -259,7 +260,7 @@ internal sealed class ProductivityPanel : UserControl, IDisposable, IIslandPage
         var title = IslandParts.Chip(_list, Ui.Format(_done ? "Erledigte ausblenden" : "{0} erledigt", done.Length), () => { _done = !_done; Fill(); LayoutChanged?.Invoke(); });
         title.HorizontalAlignment = HorizontalAlignment.Left;
         title.Margin = new Thickness(0, 10, 0, 4);
-        if (_done) foreach (var task in done.Take(_shown)) _list.Children.Add(TaskRow(task));
+        if (_done) Rows(done, TaskRow);
     }
 
     private static DateOnly? Day(QuickTask task) => task.Due ?? (task.RemindAt is { } at ? DateOnly.FromDateTime(at.LocalDateTime) : null);
@@ -387,7 +388,12 @@ internal sealed class ProductivityPanel : UserControl, IDisposable, IIslandPage
         string more = string.IsNullOrWhiteSpace(note.Title) ? Line(note.Text.TrimStart().Split('\n', 2) is [_, var rest] ? rest : "") : Line(note.Text);
         var row = new IslandRow(title.Length > 0 ? title : Ui.Text("Neue Notiz"), more.Length > 0 ? more : Ui.Text("Kein weiterer Text"), Ago(note.Updated), () => { _note = note; Build(); });
         if (note.Favorite) row.Lead("IconStar");
-        row.Tool(Ui.Text(note.Favorite ? "Favorit entfernen" : "Als Favorit markieren"), "IconStar", () => _work.SaveNote(note with { Favorite = !note.Favorite }));
+        row.Tool(Ui.Text(note.Favorite ? "Favorit entfernen" : "Als Favorit markieren"), "IconStar", () =>
+        {
+            _work.SaveNote(note with { Favorite = !note.Favorite });
+            // The workspace answers only once it has written. The rows must not act on the old note until then.
+            Fill();
+        });
         row.Tool(Ui.Text("In Zwischenablage kopieren"), "IconCopy", () => Copy(note.Text));
         return row;
     }

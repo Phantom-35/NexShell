@@ -39,3 +39,7 @@ Das feste Panelmaß von bis zu 600 × 594 DIP richtet sich nach der verfügbaren
 | Taskleiste | NexShell Start erweitert den Koexistenzmodus. | Ein künftiger optionaler Ersatz braucht einen geprüften Rückweg, Arbeitsflächenreservierung und eigene Abnahme. [Roadmap](ROADMAP.md) |
 
 [Empfehlungen und Datenschutz](APP_RECOMMENDATIONS.md) · [Oberflächen-Audit](VISUAL_QUALITY_AUDIT.md) · [Prüfprotokoll](TESTING.md)
+
+## Neue und entfernte Apps (26. Dezember 2026, 0.30.2)
+
+Start und die App-Auswahl der Einstellungen lesen den Katalog beim Öffnen still neu, wenn er älter als eine Minute ist. Die Ansicht ändert sich nur bei einem Unterschied. Alternative war ein Beobachter der Startmenü-Ordner. Er sieht Store-Apps nicht und liefe dauernd mit. Einträge, deren Name auf „ Uninstaller“ endet, gelten nur dann als Deinstallierer, wenn ihre Datei oder ihre Argumente es sagen.

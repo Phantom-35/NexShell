@@ -77,7 +77,7 @@ public partial class NotchWindow
 
     private string? _download;
     private long _downloadUntil;
-    internal event Action<QuickEntry>? EntryAdded;
+    internal event Func<QuickEntry, string?>? EntryAdded;
     internal event Action<Guid>? TaskCompleted;
     internal event Action<WidgetView>? InviteDismissed;
     internal event Action<string>? DownloadRequested;

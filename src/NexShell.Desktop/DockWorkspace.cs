@@ -550,24 +550,39 @@ internal sealed class DockWorkspace(string profile, OutputAudio outputAudio, Act
                 Render();
                 return;
             }
-            if (!_loaded && !_loading) _ = LoadCatalog();
+            RefreshCatalog();
         }
     }
     private AppLibrary? _resting;
     private int _restingRevision;
 
-    private async Task LoadCatalog()
+    /// <summary>Someone looks at the programs. What was installed or removed since the last look appears without a restart.</summary>
+    internal void RefreshCatalog()
+    {
+        if (_disposed || _loading) return;
+        if (!_loaded) _ = LoadCatalog();
+        else if (Environment.TickCount64 - _catalogRead > 60_000) _ = LoadCatalog(quiet: true);
+    }
+    private long _catalogRead;
+
+    /// <param name="quiet">Says nothing and changes nothing unless the programs differ.</param>
+    private async Task LoadCatalog(bool quiet = false)
     {
         if (_loading || _disposed)
             return;
         _loading = true;
-        _status = "Windows-Apps werden geladen …";
-        _library?.Message(_status);
+        if (!quiet)
+        {
+            _status = "Windows-Apps werden geladen …";
+            _library?.Message(_status);
+        }
         try
         {
             var apps = await Shell.DiscoverAsync();
             if (_disposed)
                 return;
+            _catalogRead = Environment.TickCount64;
+            if (quiet && (apps.Length == 0 || apps.Length == Catalog.Length && apps.Zip(Catalog).All(pair => pair.First.Same(pair.Second)))) return;
             Catalog = apps;
             Programs = StartCatalog.Programs(apps);
             _loaded = true;
@@ -579,6 +594,9 @@ internal sealed class DockWorkspace(string profile, OutputAudio outputAudio, Act
         }
         catch (Exception ex) when (!_disposed)
         {
+            _catalogRead = Environment.TickCount64;
+            // The list from before still holds.
+            if (quiet) return;
             _loaded = true;
             _status = "Windows-Apps konnten nicht geladen werden. Aktualisieren versucht es erneut.";
             _library?.Message(_status);

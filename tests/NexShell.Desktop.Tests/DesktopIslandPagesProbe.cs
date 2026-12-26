@@ -38,6 +38,8 @@ internal static partial class DesktopPreviewProbe
             gaming.Update(settings.Gaming, island: true);
             privacy.Update(settings.Privacy);
             workspace.Update(settings, display, null, true, null, []);
+            // Notes are read when their page opens.
+            productivity.Open(ProductivityModule.Notes);
             await Until(() => productivity.Ready(ProductivityModule.Notes) && productivity.Ready(ProductivityModule.Tasks), "The local data did not load.");
             var island = app.Windows.OfType<NotchWindow>().Single();
             var surface = (Border)island.FindName("Surface");

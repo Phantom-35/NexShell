@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.30.2 · Fehlersuche und aufgeräumte Schnelleinstellungen · Beta
+
+- Aufgaben gehen nicht mehr verloren, wenn Erinnerungen ausgeschaltet sind. Vorher konnte die erste neue Aufgabe nach einem Neustart die gespeicherte Liste überschreiben. [Produktivität](docs/PRODUCTIVITY.md)
+- Passt eine Aufgabe nicht mehr in die Liste, bleibt der Text stehen und der Grund erscheint. Erledigte Aufgaben lassen sich alle sehen und auf einmal löschen.
+- Neu installierte und entfernte Apps erscheinen beim nächsten Öffnen von Start ohne Neustart. [Startmenü](docs/INTELLIGENT_LAUNCHER.md)
+- Programme, die „Uninstaller“ heißen, stehen wieder in Start.
+- Schnelleinstellungen: keine abgeschnittenen Texte, Flugmodus und Nachtmodus öffnen direkt die Windows-Einstellung, einheitliche Namen. [Control Center](docs/NATIVE_CONTROL_CENTER.md)
+- Kleinere Fehler in Weltuhr, Wettersuche und bei Notiz-Favoriten behoben.
+
 ## 0.30.1 · Island am Bildschirmrand, keine Musik im Dock · Beta
 
 - Mit eingeschalteter Menüleiste sitzt die Island jetzt bündig am oberen Bildschirmrand, oben gerade und unten rund. Vorher hatte sie oben einen Spalt und ragte bei größeren Einstellungen unten über die Leiste. [Menüleiste](docs/MENU_BAR.md)

@@ -49,6 +49,14 @@ internal static class StartTests
             (@"C:\Windows\explorer.exe", @"C:\A", true), (@"C:\Windows\explorer.exe", "", false), ("http://example.org", null, true), ("::{2}", null, false), (@"C:\Windows\hh.exe", @"C:\A\a.chm", true)
         })
             Check(StartCatalog.IsExtra(App("x", "Tool", target, arguments)) == extra, $"{target} {arguments}");
+        foreach (var (name, target, extra) in new[]
+        {
+            ("Geek Uninstaller", @"C:\Geek\geek.exe", false), ("Studio Uninstaller", @"C:\Studio\uninstall.exe", true),
+            ("Studio Uninstaller", @"C:\Studio\unins000.exe", true), ("Uninstaller", @"C:\Studio\remove.exe", true), ("Uninstall Studio", @"C:\Studio\remove.exe", true)
+        })
+            Check(StartCatalog.IsExtra(App("x", name, target)) == extra, $"{name} {target}");
+        Check(App("x", "Tool", @"C:\A\a.exe") with { Aliases = ["b"] } is var first && first.Same(first with { Aliases = ["b"] }) &&
+            !first.Same(first with { Aliases = ["c"] }) && !first.Same(first with { Stamp = "2" }), "An unchanged program is recognised");
 
         // The Dock shows a window of either identity on the same tile and starts the plain command of a shared file.
         var window = new TrackedWindow(1, 1, "Studio", "new.studio", @"C:\Studio\Studio.exe", "Studio", true, false);

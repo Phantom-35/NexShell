@@ -15,6 +15,8 @@ internal sealed class ProductivityData<T>(ProductivityStore<T> store, Action cha
 
     public T[] Items { get; private set; } = [];
     public bool Loading { get; private set; }
+    /// <summary>What is on disk has been read. Saving earlier would write over it.</summary>
+    public bool Ready => _ready && !Loading;
     public bool Unavailable => _blocked;
 
     public void Load(Func<T[], T[], T[]>? merge = null, bool saveMerge = false)

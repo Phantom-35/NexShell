@@ -274,7 +274,7 @@ public partial class App : Application
             window.UpdateActiveProfile(_modes?.Current);
             window.Changed += Change;
             window.OpenProgram += key => _ = _dock?.Launch(key);
-            window.NeedApps += () => _dock?.EnsureCatalog();
+            window.NeedApps += () => _dock?.RefreshCatalog();
             window.ClearLauncherLearning += () => _dock?.ClearLearning();
             window.TaskbarRestore += RestoreTaskbar;
             window.EditShortcut += editing => { _editingShortcut = editing; UpdateShortcuts(); };

@@ -73,9 +73,11 @@ internal static partial class DesktopPreviewProbe
             island.ModuleLayoutChanged += () => Present();
             island.EntryAdded += entry =>
             {
+                string? refused = null;
                 if (entry.TimerSeconds is int seconds) widgets.Start(FocusPhase.Timer, seconds, entry.Title);
-                else productivity.SaveTask(new(Guid.NewGuid(), entry.Title, "", now, false, TaskPriority.Normal, entry.Due, entry.RemindAt, null, false));
+                else refused = productivity.AddTask(new(Guid.NewGuid(), entry.Title, "", now, false, TaskPriority.Normal, entry.Due, entry.RemindAt, null, false));
                 Present();
+                return refused;
             };
             island.TaskCompleted += id => { productivity.SaveTask(productivity.Tasks.Single(item => item.Id == id) with { Done = true }); Present(); };
             island.InviteDismissed += item => { widgets.Set(options with { WeatherInvite = item != WidgetView.Weather && options.WeatherInvite, CalendarInvite = item != WidgetView.Calendar && options.CalendarInvite }); Present(); };
@@ -181,6 +183,28 @@ internal static partial class DesktopPreviewProbe
                 await Task.Delay(400);
             }
             lock (names) Require(names is ["Bild.png"], "The download watch reported " + string.Join(", ", names));
+
+            // A full list keeps what was typed and says so.
+            Present(view with { Expanded = true });
+            for (int i = productivity.Tasks.Length; i < QuickTask.Limit; i++)
+                Require(productivity.AddTask(new(Guid.NewGuid(), "QA " + i, "", now, i % 2 == 0, TaskPriority.Normal, null, null, null, false)) is null, "A free place was refused.");
+            entry.Text = "Eine zu viel";
+            entry.RaiseEvent(new KeyEventArgs(Keyboard.PrimaryDevice, PresentationSource.FromVisual(entry)!, 0, Key.Enter) { RoutedEvent = Keyboard.PreviewKeyDownEvent });
+            Require(entry.Text == "Eine zu viel" && productivity.Tasks.Length == QuickTask.Limit, "A refused task was lost.");
+            entry.Clear();
+
+            // After a restart without reminders the stored tasks are read before anything is written.
+            var store = new ProductivityStore<QuickTask>(Path.Combine(profile, "tasks.json"), 4 * 1024 * 1024, items => items);
+            for (int i = 0; i < 100 && store.Read().Items.Length < QuickTask.Limit; i++) await Task.Delay(50);
+            using (var next = new ProductivityWorkspace(profile, (_, _) => { }))
+            {
+                next.Update(settings);
+                Require(next.AddTask(new(Guid.NewGuid(), "Zu früh", "", now, false, TaskPriority.Normal, null, null, null, false)) is not null, "A task was taken before the stored ones were read.");
+                await Until(() => next.Ready(ProductivityModule.Tasks), "The tasks were not read after a restart.");
+                Require(next.Tasks.Length == QuickTask.Limit, "Tasks got lost over a restart.");
+                next.ClearDoneTasks();
+                Require(next.Tasks.Length > 0 && next.Tasks.All(item => !item.Done), "Clearing the completed tasks took open ones along or left some.");
+            }
             Console.WriteLine("PASS day: glance, invitations, quick entry, timer, tasks, encrypted calendar address, downloads.");
 
             async Task Type(string text)

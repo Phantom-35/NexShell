@@ -290,8 +290,8 @@ internal static partial class DesktopPreviewProbe
 
                 foreach (var (file, label, radio) in new[]
                 {
-                    ("wifi", "WLAN", true), ("bluetooth", "Bluetooth", true), ("airplane", "Flugzeugmodus", true),
-                    ("energy", "Energie", false), ("accessibility", "Barrierefreiheit", false), ("nightlight", "Nachtmodus", false),
+                    ("wifi", "WLAN", true), ("bluetooth", "Bluetooth", true),
+                    ("energy", "Energie", false), ("accessibility", "Bedienhilfen", false),
                     ("display", "Anzeige", false), ("audio", "Audio-Ausgabe", false), ("more", "Weitere Systemaktionen", false)
                 })
                 {
@@ -586,8 +586,8 @@ internal static partial class DesktopPreviewProbe
             buttons.FirstOrDefault(button => AutomationProperties.GetName(button) is var name &&
                 name.Contains(label, StringComparison.Ordinal) && name.Contains("Details", StringComparison.Ordinal));
         if (details is not null) return details;
-        // Flight mode has no switch today; its tile only navigates. WLAN and Bluetooth tiles never qualify.
-        if (radio && label != Ui.Text("Flugzeugmodus")) return null;
+        // The main button of a WLAN or Bluetooth tile switches the adapter.
+        if (radio) return null;
         return buttons.FirstOrDefault(button => AutomationProperties.GetName(button) == label) ??
             buttons.FirstOrDefault(button => AutomationProperties.GetName(button).Contains(label, StringComparison.Ordinal));
     }
