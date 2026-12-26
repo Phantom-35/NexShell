@@ -102,6 +102,29 @@ internal static partial class DesktopPreviewProbe
             await Task.Delay(125);
             if (!pinGrid.IsVisible || !viewer.IsAncestorOf(pinGrid))
                 throw new InvalidOperationException("The recycled catalog header must return with its interactive pins.");
+            library.FocusSearch(overflow: false);
+            await Task.Delay(120);
+            var source = PresentationSource.FromVisual(library);
+            void Press(System.Windows.Input.Key key)
+            {
+                var focused = (UIElement)System.Windows.Input.Keyboard.FocusedElement;
+                focused.RaiseEvent(new System.Windows.Input.KeyEventArgs(System.Windows.Input.Keyboard.PrimaryDevice, source, 0, key)
+                    { RoutedEvent = UIElement.PreviewKeyDownEvent });
+            }
+            string Focused() => System.Windows.Input.Keyboard.FocusedElement is DependencyObject item ? AutomationProperties.GetName(item) : "";
+            Press(System.Windows.Input.Key.Down);
+            string firstApp = Focused();
+            Press(System.Windows.Input.Key.Down);
+            string firstOfAll = Focused();
+            Press(System.Windows.Input.Key.Right);
+            string second = Focused();
+            Press(System.Windows.Input.Key.Down);
+            string below = Focused();
+            if (firstApp.Length == 0 || firstOfAll != Ui.Text("Datei-Explorer") || second != "Test app 0000" || below != "Test app 0006")
+                throw new InvalidOperationException($"Arrow keys left the app grid: {firstApp} → {firstOfAll} → {second} → {below}.");
+            for (int step = 0; step < 12; step++) Press(System.Windows.Input.Key.Down);
+            if (Focused() != "Test app 0078") throw new InvalidOperationException($"Arrow keys stopped at the visible edge: {Focused()}.");
+            Console.WriteLine("PASS arrow keys move through pins and the app grid beyond the visible lines.");
 
             var other = windows.FirstOrDefault(window => window != onTarget) ?? onTarget;
             var panelAction = Descendants<Button>((Panel)other.FindName("Row")).Single(button =>

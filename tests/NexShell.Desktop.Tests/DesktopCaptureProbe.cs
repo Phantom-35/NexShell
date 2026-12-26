@@ -166,6 +166,13 @@ internal static partial class DesktopPreviewProbe
                 await Task.Delay(300);
                 await Shot($"start-home-{theme}", dock, panel, surface);
 
+                if (((Panel)launcher.FindName("Groups")).Children.OfType<ToggleButton>().LastOrDefault() is { } chip)
+                {
+                    chip.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+                    await Shot($"start-group-{theme}", dock, panel, surface);
+                    ((ToggleButton)launcher.FindName("EveryApp")).RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+                }
+
                 if (launcher.FindName("Query") is TextBox query)
                 {
                     query.Text = "re";

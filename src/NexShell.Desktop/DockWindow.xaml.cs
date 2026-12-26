@@ -356,7 +356,6 @@ public partial class DockWindow : OverlayWindow
             ? 60 + 40 * Math.Max(1, group.Windows.Length) + (_windowActions ? 8 + 36 * WindowActionCount(group) : 0) : 0;
         InlinePanel.Width = width > 0 ? Math.Min(width, InlinePanel.MaxWidth) : double.NaN;
         InlinePanel.Height = height > 0 ? Math.Min(height, InlinePanel.MaxHeight) : double.NaN;
-        _libraryPanel?.UpdateViewport(InlinePanel.Height);
         // Items that just arrived deep inside the Dock have to reach the measured size of the whole frame.
         DockFrame.UpdateLayout();
         Row.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));

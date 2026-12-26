@@ -397,8 +397,13 @@ static void LauncherSearch()
     Equal(true, LauncherModel.SearchScore("Visual Studio Code", "visaul studio") > 0);
     Equal(true, LauncherModel.SearchScore("Windows Notepad", "notpad") > 0);
     Equal(-1, LauncherModel.SearchScore("Windows Notepad", "zzzzzz"));
-    Equal("Ä", LauncherModel.AlphabetGroup("  äther", new System.Globalization.CultureInfo("de-DE")));
-    Equal("#", LauncherModel.AlphabetGroup("7-Zip", System.Globalization.CultureInfo.InvariantCulture));
+    Equal(AppGroup.Work, AppGroups.Of("Microsoft Word", null));
+    Equal(AppGroup.Work, AppGroups.Of("Visual Studio Code", null));
+    Equal(AppGroup.Games, AppGroups.Of("Irgendein Spiel", @"D:\Steam\steamapps\common\Spiel\spiel.exe"));
+    Equal(AppGroup.Media, AppGroups.Of("Spotify", null));
+    Equal(AppGroup.Internet, AppGroups.Of("Microsoft Edge", null));
+    Equal(AppGroup.System, AppGroups.Of("Unbekanntes Werkzeug", Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "werkzeug.exe")));
+    Equal(null, AppGroups.Of("Passwords", null));
 }
 
 static void LauncherRanking()

@@ -62,13 +62,6 @@ public static class LauncherModel
             .DistinctBy(item => item.App.Key, Keys).Take(4).ToArray();
     }
 
-    public static string AlphabetGroup(string name, CultureInfo culture)
-    {
-        string first = StringInfo.GetNextTextElement(name.TrimStart());
-        return first.Length > 0 && Rune.TryGetRuneAt(first, 0, out var initial) && Rune.IsLetter(initial)
-            ? culture.TextInfo.ToUpper(first) : "#";
-    }
-
     public static int SearchScore(string name, string query, string? executable = null)
     {
         var words = Words(name);
