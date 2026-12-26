@@ -484,7 +484,7 @@ public partial class NotchWindow : OverlayWindow
         CompactTime.FontSize = Math.Clamp(_settings.Customization.Notch.CompactHeight * (mediaCompact ? .44 : .54), 19, 32);
         HeaderTitle.Visibility = LinkVisibility(!clockFirst || mediaCompact && !string.IsNullOrWhiteSpace(media?.Title));
         HeaderTitle.FontWeight = mediaCompact ? FontWeights.Normal : FontWeights.SemiBold;
-        HeaderTitle.Margin = new Thickness(homeHeader ? 0 : mediaCompact ? 12 : 9, 0, 0, 0);
+        HeaderTitle.Margin = new Thickness(homeHeader ? 0 : mediaCompact ? 12 : 9, 0, notice is not null ? 14 : 0, 0);
         HeaderValue.Visibility = LinkVisibility(!clockFirst);
         // Right live slots: running mode beside music, focus ring, playback.
         CompactMode.Visibility = LinkVisibility(mode is not null && mediaCompact);
@@ -513,12 +513,13 @@ public partial class NotchWindow : OverlayWindow
         ShelfBadge.Visibility = LinkVisibility(_view.ShelfCount > 0 && !_view.Expanded && notice is null);
         ShelfBadge.Text = Ui.Format("↥ {0}", _view.ShelfCount);
         ShelfBadge.ToolTip = Ui.Format("{0} Dateien in der Ablage", _view.ShelfCount);
-        bool isLevel = notice?.Kind == NotchNoticeKind.Volume
-            && int.TryParse(notice.Detail.TrimEnd(' ', '%'), CultureInfo.InvariantCulture, out _);
+        // Muted keeps the empty meter, and the number has room for 100 %. The shape stays still while the level moves.
+        bool isLevel = notice?.Kind == NotchNoticeKind.Volume;
         NoticeLevel.Visibility = LinkVisibility(isLevel);
+        HeaderValue.MinWidth = isLevel ? 46 : 0;
         if (isLevel && notice is not null)
         {
-            int amount = int.Parse(notice.Detail.TrimEnd(' ', '%'), CultureInfo.InvariantCulture);
+            _ = int.TryParse(notice.Detail.TrimEnd(' ', '%'), CultureInfo.InvariantCulture, out int amount);
             NoticeMeter.Width = NoticeLevel.Width * Math.Clamp(amount, 0, 100) / 100;
         }
         AutomationProperties.SetName(Toggle, Ui.Text(_view.Expanded ? "Notch einklappen" : "Notch ausklappen"));
@@ -725,12 +726,12 @@ public partial class NotchWindow : OverlayWindow
     }
 
     // In the menu bar the Island is as wide as what it shows. A fixed width looked like a stretched strip.
-    private int HeaderWidth()
+    private int HeaderWidth(int least = 150, int most = 330)
     {
         Toggle.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
         double wanted = Toggle.DesiredSize.Width;
         Toggle.InvalidateMeasure();
-        return (int)Math.Clamp(Math.Ceiling(wanted) + 4, Glance.IsVisible ? 64 : 150, 330);
+        return (int)Math.Clamp(Math.Ceiling(wanted) + 4, Glance.Visibility == Visibility.Visible ? 64 : least, most);
     }
 
     private void SetShape(bool motionChanged)
@@ -740,7 +741,7 @@ public partial class NotchWindow : OverlayWindow
         // Pending visibility changes must be processed, or a switched activity keeps the previous height.
         Details.UpdateLayout();
         Details.Measure(new Size(Details.Width, double.PositiveInfinity));
-        var next = (_view.Expanded ? viewport.Width : _view.Notice is not null ? Math.Min(layout.ExpandedWidth - 12, Math.Max(258, layout.CompactWidth + 42))
+        var next = (_view.Expanded ? viewport.Width : _view.Notice is not null ? HeaderWidth(Math.Min(200, layout.ExpandedWidth - 12), layout.ExpandedWidth - 12)
             : _blank ? 132
             : _gamingCompact ? Math.Min(layout.ExpandedWidth - 12, Math.Max(layout.CompactWidth, _privacyStatus ? 373 : 314))
             : _settings.MenuBar && (_privacyStatus || Glance.Visibility == Visibility.Visible || _view.Media is not null && _settings.NotchCompactMedia) ? HeaderWidth()

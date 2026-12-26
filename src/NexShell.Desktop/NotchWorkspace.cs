@@ -557,7 +557,7 @@ internal sealed class NotchWorkspace : IDisposable
         var previous = _volume;
         _volume = rebind ? audio.Rebind() : audio.Read();
         if (_volume is { } updated && updated != previous && previous?.Endpoint == updated.Endpoint)
-            Notice(NotchNoticeKind.Volume, "Systemlautstärke", updated.Muted ? "Stumm" : $"{updated.Percent} %");
+            Notice(NotchNoticeKind.Volume, "Lautstärke", updated.Muted ? "Stumm" : $"{updated.Percent} %");
         else if (previous?.Endpoint != _volume?.Endpoint)
             _state.Clear(NotchNoticeKind.Volume);
         Render();

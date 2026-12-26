@@ -411,6 +411,8 @@ internal static partial class DesktopPreviewProbe
         var plain = Descendants<TextBlock>(root).Where(text => text is not SoftText && text.IsVisible && text.Text.Length > 0 &&
             !text.Inlines.OfType<System.Windows.Documents.Hyperlink>().Any()).Select(text => text.Text).Distinct().ToArray();
         if (plain.Length > 0) throw new InvalidOperationException($"{surface} shows text with hard steps: {string.Join(" | ", plain.Take(12))}");
+        if (root is FrameworkElement element)
+            foreach (string fault in LayoutAudit.Check(element)) Console.WriteLine($"LAYOUT {surface}: {fault}");
     }
 
     private static IEnumerable<T> Descendants<T>(DependencyObject obj) where T : DependencyObject
