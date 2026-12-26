@@ -16,8 +16,8 @@ internal static partial class DesktopPreviewProbe
     public static int RunWindowButtonsLive(Application app) => Run(app, async () =>
     {
         using var buttons = new WindowButtons([]);
-        await Task.Delay(TimeSpan.FromSeconds(40));
-        Console.WriteLine($"Bar {buttons.Count(CaptionKind.Bar)}, corner {buttons.Count(CaptionKind.Corner)}, own {buttons.Count(CaptionKind.None)}, failed {buttons.Failed}");
+        await Task.Delay(TimeSpan.FromSeconds(12));
+        Console.WriteLine($"Bar {buttons.Count(CaptionKind.Bar)}, corner {buttons.Count(CaptionKind.Corner)}, own {buttons.Count(CaptionKind.None)}, failed {buttons.Failed} {buttons.Fault}");
     });
 
     // Every state of the dots without a foreign window, light above dark, four times enlarged.
@@ -75,6 +75,16 @@ internal static partial class DesktopPreviewProbe
             foreach (var kind in new[] { CaptionKind.Bar, CaptionKind.Corner }) Console.WriteLine($"{kind}: {buttons.Count(kind)}");
 
             // Every piece sits directly above its own window and below the next one.
+            // Windows that come and go while the buttons ask others once ended the buttons for every program.
+            for (int i = 0; i < 40; i++)
+            {
+                var passing = Fixture("NexShell QA passing", 700);
+                passing.ShowActivated = i % 2 == 0;
+                passing.Show();
+                await Task.Delay(15 + i * 7 % 40);
+                passing.Close();
+            }
+            Require(!buttons.Failed && buttons.Fault is null, "Passing windows stopped the buttons: " + buttons.Fault);
             second.Activate();
             await Task.Delay(200);
             Require(Above(b, buttons) && Above(a, buttons), "Buttons must keep the order of their windows.");

@@ -158,8 +158,20 @@ internal static partial class DesktopPreviewProbe
                                 (place.Left < bar.Left || place.Right > bar.Right)) throw new InvalidOperationException($"A tile leaves the Dock at {scale} %.");
                         if (scale == 105) await Shot($"warm-hover{index}-{theme}", dock, row);
                     }
-                    SetCursorPos(2, GetSystemMetrics(1) / 2);
+                    // A starting program stays large below the pointer. Everything sinks back when the pointer leaves, in any order of events.
+                    var starting = (Button)line.Children[2];
+                    var pose = ((TransformGroup)((Panel)starting.Content).Children[0].RenderTransform).Children.OfType<ScaleTransform>().Single();
+                    var target = starting.PointToScreen(new Point(starting.ActualWidth / 2, starting.ActualHeight / 2));
+                    SetCursorPos((int)target.X, (int)target.Y);
+                    await Task.Delay(450);
+                    foreach (var entry in entries) dock.BeginLaunch(entry.Key);
                     await Task.Delay(300);
+                    if (pose.ScaleX < 1.2) throw new InvalidOperationException($"A starting program lost its size below the pointer at {scale} %.");
+                    SetCursorPos(2, GetSystemMetrics(1) / 2);
+                    await Task.Delay(700);
+                    if (pose.ScaleX != 1) throw new InvalidOperationException($"A tile stayed large without the pointer at {scale} %.");
+                    foreach (var entry in entries) dock.FinishLaunch(entry.Key);
+                    await Task.Delay(200);
                 }
                 if (group == "warm")
                 {
@@ -241,6 +253,15 @@ internal static partial class DesktopPreviewProbe
                 dock.SetFocus(false);
                 if (!await Open()) { Skip($"control-*-{theme}", "control center did not open"); return; }
                 await Shot($"control-home-{theme}", dock, panel, surface);
+                if (DetailButton(panel, "Bluetooth", true) is { } tile)
+                {
+                    var spot = tile.PointToScreen(new Point(tile.ActualWidth * .7, tile.ActualHeight / 2));
+                    SetCursorPos((int)spot.X, (int)spot.Y);
+                    await Task.Delay(350);
+                    await Shot($"control-hover-{theme}", dock, panel, surface);
+                    SetCursorPos(2, GetSystemMetrics(1) / 2);
+                    await Task.Delay(100);
+                }
                 dock.SetFocus(true);
                 dock.SetMedia(new MediaItem(1, "qa", "Abendlicht", "NexShell QA", null, DrawCover(0), Playback.Playing,
                     MediaControls.Play | MediaControls.Pause | MediaControls.Previous | MediaControls.Next, null));

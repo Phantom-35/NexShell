@@ -102,9 +102,7 @@ public partial class DockWindow : OverlayWindow
     private sealed record LensItem(string Key, FrameworkElement Slot, ScaleTransform? Scale, TranslateTransform Offset, TranslateTransform Shift);
     private LensItem[] _line = [];
     private readonly Dictionary<string, long> _launches = new(StringComparer.OrdinalIgnoreCase);
-    private readonly HashSet<string> _launchHoverLocks = new(StringComparer.OrdinalIgnoreCase);
     private readonly DispatcherTimer _launchPulse = new(DispatcherPriority.Background) { Interval = TimeSpan.FromMilliseconds(200) };
-    private Point _launchPointer;
     private bool _lensRunning;
     private bool _lensHasPointer;
     private double _lensPointer;
@@ -176,18 +174,13 @@ public partial class DockWindow : OverlayWindow
         Surface.MouseMove += (_, e) =>
         {
             _chrome.Light(Surface, e.GetPosition(Surface));
-            if (_launchHoverLocks.Count > 0 && (e.GetPosition(this) - _launchPointer).Length > 3)
-                _launchHoverLocks.Clear();
             _lensHasPointer = true;
+            _lensWatch.Start();
             _lensPointer = e.GetPosition(Items).X;
             StartLens();
         };
-        Surface.MouseLeave += (_, _) =>
-        {
-            _chrome.ResetLight();
-            _lensHasPointer = false;
-            StartLens();
-        };
+        Surface.MouseLeave += (_, _) => LeaveLens();
+        _lensWatch.Tick += (_, _) => { if (!PointerOnBar()) { LeaveLens(); ClearLabel(); QueueCollapse(); } };
         MouseLeave += (_, _) =>
         {
             ClearLabel();
@@ -679,7 +672,7 @@ public partial class DockWindow : OverlayWindow
 
     private void StartLens()
     {
-        if (_lensRunning || !_animate || _line.Length == 0 || _dragging || InlinePanel.Visibility == Visibility.Visible)
+        if (_lensRunning || !_animate || _line.Length == 0 || _dragging)
             return;
         _lensRunning = true;
         _lensFrame = Stopwatch.GetTimestamp();
@@ -707,7 +700,8 @@ public partial class DockWindow : OverlayWindow
     // so the fixed click areas and the pictures always agree.
     private void LensFrame(object? sender, EventArgs e)
     {
-        if (!IsVisible || _line.Length == 0 || _dragging || InlinePanel.Visibility == Visibility.Visible)
+        bool open = InlinePanel.Visibility == Visibility.Visible;
+        if (!IsVisible || _line.Length == 0 || _dragging)
         {
             StopLens(reset: false);
             return;
@@ -725,7 +719,8 @@ public partial class DockWindow : OverlayWindow
             var slot = LayoutInformation.GetLayoutSlot(item.Slot);
             (centres[i], widths[i]) = (slot.X + slot.Width / 2, slot.Width);
             if (item.Scale is null) continue;
-            double target = _lensHasPointer && !_launchHoverLocks.Contains(item.Key) && !_launches.ContainsKey(item.Key)
+            // A starting program stays as large as its neighbours and bounces, as long as the pointer is here.
+            double target = _lensHasPointer && !open
                 ? DockMagnification.Scale(centres[i] - _lensPointer, pitch, strength) : 1;
             double scale = item.Scale.ScaleX;
             if (Math.Abs(scale - target) <= .001) scale = target;
@@ -752,6 +747,26 @@ public partial class DockWindow : OverlayWindow
         Surface.Padding = new Thickness(_layout.Padding + left, Rim, _layout.Padding + right, Rim);
         Surface.Margin = new Thickness(edge - left, edge, status ? 0 : edge - right, shadow);
         StatusSurface.Margin = new Thickness(StatusGap, edge, edge - right, shadow);
+    }
+
+    // Windows does not always report that the pointer left: after a fast move, or when a window opens in between.
+    private readonly DispatcherTimer _lensWatch = new() { Interval = TimeSpan.FromMilliseconds(70) };
+
+    private bool PointerOnBar()
+    {
+        if (!IsVisible || !_lensHasPointer || PresentationSource.FromVisual(Surface) is null ||
+            NativeWindows.PointerPosition is not { } point) return false;
+        var place = Surface.PointFromScreen(new Point(point.X, point.Y));
+        return place.X >= -1 && place.Y >= -1 && place.X <= Surface.ActualWidth + 1 && place.Y <= Surface.ActualHeight + 1 &&
+            NativeWindows.PointerOnWindow(new System.Windows.Interop.WindowInteropHelper(this).Handle);
+    }
+
+    private void LeaveLens()
+    {
+        _lensWatch.Stop();
+        _chrome.ResetLight();
+        _lensHasPointer = false;
+        StartLens();
     }
 
     private Button[] _restShown = [];
@@ -830,8 +845,6 @@ public partial class DockWindow : OverlayWindow
     {
         if (!_tiles.ContainsKey(key) || FindEntry(key) is not { Windows.Length: 0 }) return;
         _launches[key] = NativeWindows.ElapsedMilliseconds + 10000;
-        _launchHoverLocks.Add(key);
-        _launchPointer = Mouse.GetPosition(this);
         _launchPulse.Start();
         PaintLaunch(key);
         if (_animate) StartLens();
@@ -878,7 +891,6 @@ public partial class DockWindow : OverlayWindow
     {
         _launchPulse.Stop();
         _launches.Clear();
-        _launchHoverLocks.Clear();
     }
 
     private DockEntry? FindEntry(string key) => _entries.FirstOrDefault(entry =>
@@ -1116,7 +1128,6 @@ public partial class DockWindow : OverlayWindow
     private void OpenInline(Button anchor, FrameworkElement content)
     {
         OpeningPanel?.Invoke();
-        StopLens(reset: true);
         StopPreview();
         ClearLabel();
         _collapse.Stop();
@@ -1127,6 +1138,8 @@ public partial class DockWindow : OverlayWindow
         InlinePanel.Padding = _utilities is null ? new Thickness(14, 11, 14, 11) : default;
         _inlineChrome.Apply(InlinePanel, InlineMaterial, InlineDensity);
         InlinePanel.Visibility = Visibility.Visible;
+        // The tiles sink back softly instead of jumping when a menu opens.
+        StartLens();
         WatchDismiss(true);
         Position();
         _inlineChrome.PresentBackdrop();

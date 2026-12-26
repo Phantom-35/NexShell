@@ -398,21 +398,23 @@ internal sealed class DockUtilities : UserControl, IDisposable
     }
 
     // The disc switches the adapter, everything right of it leads to the details.
-    private DockPanel Connection(string label, string icon, Page destination, RadioKind kind)
+    // The whole tile lights up like its neighbours. The disc is a switch of its own and lies on top.
+    private Grid Connection(string label, string icon, Page destination, RadioKind kind)
     {
-        var row = new DockPanel();
+        var row = new Grid();
         var toggle = GlassParts.Round(Ui.Text(label), icon, () => _ = ChangeRadio(kind), 38, 19);
         toggle.Margin = new Thickness(11, 0, 0, 0);
+        toggle.HorizontalAlignment = HorizontalAlignment.Left;
         _radioButtons[kind] = toggle;
-        DockPanel.SetDock(toggle, Dock.Left);
-        row.Children.Add(toggle);
         var caption = GlassParts.Text("", 12, "Muted");
         _radioCaptions[kind] = caption;
-        var detail = GlassParts.Button("PartRow", Ui.Format("{0} · Details", Ui.Text(label)), () => Show(destination));
-        detail.Margin = new Thickness(3, 5, 6, 5);
-        detail.Padding = new Thickness(7, 0, 4, 0);
-        detail.Content = Lines(GlassParts.Text(Ui.Text(label), strong: true), caption);
+        var detail = GlassParts.Button("PartSquare", Ui.Format("{0} · Details", Ui.Text(label)), () => Show(destination));
+        detail.HorizontalContentAlignment = HorizontalAlignment.Stretch;
+        var lines = Lines(GlassParts.Text(Ui.Text(label), strong: true), caption);
+        lines.Margin = new Thickness(59, 0, 10, 0);
+        detail.Content = lines;
         row.Children.Add(detail);
+        row.Children.Add(toggle);
         return row;
     }
 

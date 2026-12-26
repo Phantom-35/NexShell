@@ -45,4 +45,11 @@ Verworfen: Code in fremde Programme laden (Sicherheitsregel, Anti-Cheat), Pixel 
 
 **26. Dezember 2026:** neue Farben mit feinem Rand, Symbole blenden weich ein, schmalere Kapsel ohne Kontur. Ein gezogener Griff gab die Maus manchmal nicht frei und schluckte den nächsten Klick, behoben. 24 Läufe in Folge bestanden. Ein installiertes NexShell bemalt dieselben Testfenster, deshalb vor der Prüfung beenden.
 
+**26. Dezember 2026, für 0.26.0**, nach Bens Hinweis auf PowerPoint, Einstellungen und Spotify:
+
+- Absturz behoben. Während NexShell ein Fenster fragt, stellt Windows wartende Ereignisse zu. Ein zweiter Durchlauf im ersten trug dasselbe Fenster doppelt ein, danach fehlten die Knöpfe überall. Durchläufe warten jetzt aufeinander. Nach einem Fehler baut sich der Teil neu auf, erst der vierte in einer Minute beendet ihn. Nachgestellt mit ständig startenden Fenstern: vorher zwei von zwei Läufen abgestürzt, danach keiner von zwei.
+- Office meldet die ganze Leiste als Titelleiste und zeichnet die Knöpfe in einem Unterfenster. Die Abfrage geht dafür tiefer.
+- Die Höhe des Knopfstreifens wird gemessen. Spotify zeichnet ihn 64 statt 32 Punkte hoch.
+- Angesehen an PowerPoint maximiert, Windows-Einstellungen und Spotify.
+
 **Offen:** gemischte und höhere DPI, Discord und Spotify, Spiele, Programme mit Administratorrechten in der Praxis, längere Nutzung im installierten Build.
