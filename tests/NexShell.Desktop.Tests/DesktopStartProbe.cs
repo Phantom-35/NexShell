@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.IO;
+using System.Reflection;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Threading;
@@ -52,6 +53,35 @@ internal static partial class DesktopPreviewProbe
             window.DismissPanel();
             await Task.Delay(500);
         }
+
+        // Reading the programs again in the background holds nothing up, clears an old error and never swallows a refresh.
+        const BindingFlags hidden = BindingFlags.Instance | BindingFlags.NonPublic;
+        FieldInfo Field(string name) => typeof(DockWorkspace).GetField(name, hidden) ?? throw new MissingFieldException(name);
+        bool Loading() => (bool)Field("_loading").GetValue(dock)!;
+        var shell = (ShellApps)typeof(DockWorkspace).GetProperty("Shell", hidden)!.GetValue(dock)!;
+        await Until(() => !Loading(), "The first reading did not end.", 15000);
+        await shell.Run(() => 0);
+        var before = dock.Catalog;
+        Field("_status").SetValue(dock, "Windows-Apps konnten nicht geladen werden. Aktualisieren versucht es erneut.");
+        Field("_catalogRead").SetValue(dock, -100_000L);
+        watch.Restart();
+        dock.ShowLibrary();
+        if (!Loading()) throw new InvalidOperationException("Opening Start did not look for new programs.");
+        await shell.Run(() => 0);
+        long free = watch.ElapsedMilliseconds;
+        await Until(() => !Loading(), "The quiet reading did not end.", 15000);
+        long read = watch.ElapsedMilliseconds;
+        Console.WriteLine($"Quiet reading: {read} ms, a launch would have waited {free} ms.");
+        if (free > read / 2 && free > 250) throw new InvalidOperationException("The quiet reading holds launches up.");
+        if ((string)Field("_status").GetValue(dock)! != "") throw new InvalidOperationException("An old load error stayed.");
+        if (!ReferenceEquals(before, dock.Catalog)) throw new InvalidOperationException("An unchanged catalog was replaced.");
+        Field("_catalogRead").SetValue(dock, -100_000L);
+        app.Windows.OfType<DockWindow>().Single().DismissPanel();
+        await Task.Delay(400);
+        dock.ShowLibrary();
+        _ = (Task)typeof(DockWorkspace).GetMethod("LoadCatalog", hidden)!.Invoke(dock, [false])!;
+        await Until(() => !Loading() && !ReferenceEquals(before, dock.Catalog), "A refresh during the quiet reading was lost.", 15000);
+        app.Windows.OfType<DockWindow>().Single().DismissPanel();
 
         static (int Ready, int All) Icons(AppLibrary library)
         {

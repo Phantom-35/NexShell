@@ -52,7 +52,7 @@ internal static class StartTests
         foreach (var (name, target, extra) in new[]
         {
             ("Geek Uninstaller", @"C:\Geek\geek.exe", false), ("Studio Uninstaller", @"C:\Studio\uninstall.exe", true),
-            ("Studio Uninstaller", @"C:\Studio\unins000.exe", true), ("Uninstaller", @"C:\Studio\remove.exe", true), ("Uninstall Studio", @"C:\Studio\remove.exe", true)
+            ("Studio Uninstaller", @"C:\Studio\unins000.exe", true), ("Studio Uninstaller", @"C:\Studio\uninst.exe", true), ("Uninstaller", @"C:\Studio\remove.exe", true), ("Uninstall Studio", @"C:\Studio\remove.exe", true)
         })
             Check(StartCatalog.IsExtra(App("x", name, target)) == extra, $"{name} {target}");
         Check(App("x", "Tool", @"C:\A\a.exe") with { Aliases = ["b"] } is var first && first.Same(first with { Aliases = ["b"] }) &&

@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.30.3 · Zuverlässigere App-Liste · Beta
+
+- Apps starten direkt nach dem Öffnen von Start ohne Warten. Das Suchen nach neuen Programmen läuft jetzt getrennt davon. [Startmenü](docs/INTELLIGENT_LAUNCHER.md)
+- „Aktualisieren“ in Start wirkt immer, auch während NexShell gerade nach neuen Programmen sucht.
+- Eine alte Fehlermeldung über nicht geladene Apps verschwindet, sobald das Lesen wieder klappt.
+- Deinstallierer mit der Datei `uninst.exe` stehen nicht mehr zwischen den Programmen.
+
 ## 0.30.2 · Fehlersuche und aufgeräumte Schnelleinstellungen · Beta
 
 - Aufgaben gehen nicht mehr verloren, wenn Erinnerungen ausgeschaltet sind. Vorher konnte die erste neue Aufgabe nach einem Neustart die gespeicherte Liste überschreiben. [Produktivität](docs/PRODUCTIVITY.md)

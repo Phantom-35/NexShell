@@ -1,5 +1,7 @@
 # Projektstatus
 
+**26. Dezember 2026 · Zuverlässigere App-Liste für 0.30.3.** Eine Durchsicht der Änderungen von 0.30.2 fand vier Fehler rund um das stille Neulesen und Deinstallierer. Alle sind behoben, [Changelog](../CHANGELOG.md). Geprüft mit `--desktop-start` und den Kerntests.
+
 **26. Dezember 2026 · 0.30.2 Beta 1 veröffentlicht.** Aus `fc86adc`, Windows-CI bestanden. Der veröffentlichte 0.30.1-Updater fand die Beta, akzeptierte ihre Signatur und lud alle 67.176.957 Bytes. Die Installation über das Update ist nicht geprüft. [Release](https://github.com/Phantom-35/NexShell/releases/tag/0.30.2-beta.1)
 
 **26. Dezember 2026 · Fehlersuche für 0.30.2.** Durchsicht aller Ansichten und des neuen Codes seit 0.29.0. Schwerster Fund: Bei ausgeschalteten Erinnerungen konnte die erste neue Aufgabe nach einem Neustart alle gespeicherten überschreiben. [Changelog](../CHANGELOG.md) nennt alle Korrekturen. Die Aufgabenfälle prüft `--desktop-day`. Das stille Neulesen des App-Katalogs ist nur im Code und über den Vergleich im Kerntest belegt, nicht mit einer echten Installation. Nicht geprüft: Anzeige-Skalierung 125 und 150 %.

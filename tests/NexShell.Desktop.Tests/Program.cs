@@ -77,6 +77,12 @@ internal static class Program
             VerifySettings(application, destination);
             return 0;
         }
+        // A mistyped check must not pass as the basic one.
+        if (args.Length > 0)
+        {
+            Console.Error.WriteLine("Unknown check or missing folder: " + string.Join(' ', args));
+            return 2;
+        }
         VerifyTiles();
         StatusSymbolSheet.Check();
         LayoutAudit.CheckItself();
