@@ -71,7 +71,7 @@ internal sealed class MenuPanel : OverlayWindow
         _surface.Padding = _utilities is null ? new Thickness(5) : default;
         _chrome.Pieces = _utilities is { } separate ? () => separate.Pieces : null;
         _chrome.Apply(_surface, new SurfaceStyle { Material = SurfaceMaterial.Glass, Opacity = settings.Customization.Dock.Surface.Opacity,
-            Radius = _utilities is null ? 12 : 26, BorderWidth = 1, Shadow = 0 }, _utilities is null ? GlassDensity.Launcher : GlassDensity.Controls);
+            Radius = _utilities is null ? 12 : 28, BorderWidth = 1, Shadow = 0 }, _utilities is null ? GlassDensity.Launcher : GlassDensity.Controls);
         _shade.Visibility = _utilities is null && !SystemParameters.HighContrast ? Visibility.Visible : Visibility.Collapsed;
         // On a white window the light rim alone would leave the sheet without an edge.
         if (_utilities is null && TryFindResource("Text") is SolidColorBrush { Color: { R: < 128 } } && !SystemParameters.HighContrast)
@@ -98,7 +98,7 @@ internal sealed class MenuPanel : OverlayWindow
             double room = (bounds.Height - top) / scale - 24;
             _surface.Margin = default;
             _surface.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
-            var size = _utilities is null ? _surface.DesiredSize : new Size(350, 580);
+            var size = _utilities is null ? _surface.DesiredSize : new Size(368, 604);
             // The menu starts under its entry and never leaves the display.
             int free = Math.Max(0, bounds.Width - (int)Math.Ceiling((size.Width + 16 + around) * scale));
             int shift = place.Right ? 0 : Math.Clamp(place.Left - (int)Math.Round(8 * scale), 0, free);

@@ -20,7 +20,7 @@ internal sealed class DockUtilities : UserControl, IDisposable
 {
     /// <summary>Space right of the groups in which the scroll bar floats.</summary>
     private const double Gutter = 14;
-    private const double Gap = 10, TileHeight = 62, TileRadius = 22, SheetRadius = 26;
+    private const double Gap = 10, TileHeight = 62, TileRadius = 16, SheetRadius = 28, Pad = 12;
     /// <summary>Monitors that answered a brightness request, so the slider is there at once next time.</summary>
     private static readonly HashSet<string> Dimmable = [];
 
@@ -30,15 +30,13 @@ internal sealed class DockUtilities : UserControl, IDisposable
     private readonly Action<SystemPage> _openSystem;
     private readonly Action _openSettings;
     private readonly double _motion;
-    /// <summary>The whole panel. Tiles stand at its bottom, right above the Dock. Everything around them stays
+    /// <summary>The room the panel may use. The panel stands at its bottom, right above the Dock. The rest stays
     /// see-through, so opening a page never resizes the window.</summary>
     private readonly Grid _stage = new();
-    private readonly Viewbox _homeFit = new() { VerticalAlignment = VerticalAlignment.Bottom, StretchDirection = StretchDirection.DownOnly };
+    private readonly Viewbox _homeFit = new() { VerticalAlignment = VerticalAlignment.Top, StretchDirection = StretchDirection.DownOnly, Margin = new Thickness(Pad) };
     private readonly Grid _home = new();
-    private readonly List<Border> _tiles = [];
-    private readonly Dictionary<Page, Border> _origins = [];
-    /// <summary>One tile that grew into a page.</summary>
-    private readonly Border _sheet = Piece(SheetRadius);
+    /// <summary>The one glass panel behind the tiles and the pages. It changes its height, the content fades over.</summary>
+    private readonly Border _sheet = new() { CornerRadius = new CornerRadius(SheetRadius), BorderThickness = new Thickness(1) };
     private readonly Grid _frame = new() { HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(14, 13, 14, 13) };
     private readonly StackPanel _content = new() { VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 0, Gutter, 0) };
     private readonly ScrollViewer _scroll;
@@ -46,7 +44,7 @@ internal sealed class DockUtilities : UserControl, IDisposable
     private readonly TextBlock _notice = GlassParts.Text("", 12, wrap: true);
     private readonly Border _noticeRow;
     private readonly TextBlock _homeNotice = GlassParts.Text("", 12, wrap: true);
-    private readonly Border _homeNoticeTile = Piece(TileRadius);
+    private readonly Border _homeNoticeTile = Tile();
     private Page _current = Page.Home;
     private MediaItem? _media;
     private Action? _paintMedia, _paintFocus;
@@ -77,27 +75,25 @@ internal sealed class DockUtilities : UserControl, IDisposable
     private bool _disposed;
 
     /// <summary>The panel hangs below the menu bar instead of standing on the Dock.</summary>
-    internal bool Hanging { get => _hanging; init { _hanging = value; if (value) _homeFit.VerticalAlignment = VerticalAlignment.Top; } }
-    private readonly bool _hanging;
+    internal bool Hanging { get; init; }
 
     internal event Action<MediaAction>? MediaRequested;
     internal event Action? FocusRequested;
 
-    /// <summary>The glass shapes that are on screen right now. Live glass follows WPF a few frames late. While the
-    /// page moves, its closed body carries the shape and only the resting tiles keep their glass.</summary>
-    internal IEnumerable<Border> Pieces =>
-        _sheet.Visibility == Visibility.Visible && !_covered ? [_sheet] : _tiles.Where(tile => tile.IsVisible);
+    /// <summary>The glass shape that is on screen right now. Live glass follows WPF a few frames late, so a closed
+    /// body carries the shape while the panel changes its height.</summary>
+    internal IEnumerable<Border> Pieces => _covered ? [] : [_sheet];
     internal Border Sheet => _sheet;
     private bool _covered;
     private readonly Border _solid = new() { CornerRadius = new CornerRadius(SheetRadius - 1), Opacity = 0 };
     private const double Cover = 60;
 
-    private static Border Piece(double radius)
+    // A lighter field on the panel. Only the panel itself is glass.
+    private static Border Tile()
     {
-        var piece = new Border { CornerRadius = new CornerRadius(radius), BorderThickness = new Thickness(1) };
-        piece.SetResourceReference(BackgroundProperty, "PieceFill");
-        piece.SetResourceReference(BorderBrushProperty, "PieceEdge");
-        return piece;
+        var tile = new Border { CornerRadius = new CornerRadius(TileRadius) };
+        tile.SetResourceReference(BackgroundProperty, "ControlTile");
+        return tile;
     }
 
     public DockUtilities(Display display, OutputAudio outputAudio, Action<SystemPage> openSystem, Action openSettings, double motion)
@@ -137,15 +133,18 @@ internal sealed class DockUtilities : UserControl, IDisposable
             Padding = new Thickness(12, 12, 12, 2), Visibility = Visibility.Collapsed };
         Grid.SetRow(_noticeRow, 2);
         _frame.Children.Add(_noticeRow);
+        _sheet.SetResourceReference(BackgroundProperty, "PieceFill");
+        _sheet.SetResourceReference(BorderBrushProperty, "PieceEdge");
         _solid.SetResourceReference(BackgroundProperty, "PieceSolid");
         var layers = new Grid();
         layers.Children.Add(_solid);
+        layers.Children.Add(_homeFit);
         layers.Children.Add(_frame);
         _sheet.Child = layers;
         _sheet.ClipToBounds = true;
         _sheet.HorizontalAlignment = HorizontalAlignment.Left;
         _sheet.VerticalAlignment = VerticalAlignment.Top;
-        _sheet.Visibility = Visibility.Collapsed;
+        (_frame.Visibility, _frame.Opacity, _frame.IsEnabled) = (Visibility.Hidden, 0, false);
         _homeNoticeTile.Child = GlassParts.Line(GlassParts.Icon("PartInfo", 18), _homeNotice);
         _homeNoticeTile.Padding = new Thickness(14, 11, 14, 11);
         _homeNoticeTile.Margin = new Thickness(0, 0, 0, Gap);
@@ -153,15 +152,15 @@ internal sealed class DockUtilities : UserControl, IDisposable
         AutomationProperties.SetLiveSetting(_homeNotice, AutomationLiveSetting.Polite);
         for (int i = 0; i < 7; i++) _home.ColumnDefinitions.Add(new() { Width = i % 2 == 0 ? new GridLength(1, GridUnitType.Star) : new GridLength(Gap) });
         _homeFit.Child = _home;
-        _stage.Children.Add(_homeFit);
         _stage.Children.Add(_sheet);
         Content = _stage;
+        _home.SizeChanged += (_, _) => QueueFit();
         _content.SizeChanged += (_, _) => QueueFit();
         _noticeRow.SizeChanged += (_, _) => QueueFit();
         _noticeRow.IsVisibleChanged += (_, _) => QueueFit();
         _stage.SizeChanged += (_, _) =>
         {
-            _home.Width = _stage.ActualWidth;
+            _home.Width = Math.Max(1, _stage.ActualWidth - 2 * Pad - 2);
             Fit(animate: false);
         };
         try { _audio = outputAudio.Attach(() => Post(() => RefreshAudio(true)), () => Post(() => RefreshAudio(false))); }
@@ -179,14 +178,13 @@ internal sealed class DockUtilities : UserControl, IDisposable
         _page = request;
         var token = request.Token;
         bool focused = IsKeyboardFocusWithin;
-        var previous = _current;
         _current = page;
         Message("");
         if (page == Page.Home)
         {
             Home(token);
             PaintRadios();
-            Shrink(previous);
+            Turn(_homeFit, _frame);
             if (focused) _home.MoveFocus(new(FocusNavigationDirection.First));
             return;
         }
@@ -212,7 +210,7 @@ internal sealed class DockUtilities : UserControl, IDisposable
         }
         PaintRadios();
         _scroll.ScrollToTop();
-        Grow(page);
+        Turn(_frame, _homeFit);
         if (focused) _back.Focus();
     }
 
@@ -226,59 +224,21 @@ internal sealed class DockUtilities : UserControl, IDisposable
         _sheet.Height = Math.Max(1, frame.Height);
     }
 
-    // The tile a page belongs to grows in place, so it stays clear where the page came from.
-    private void Grow(Page page)
+    // The panel stays and changes its height, while the overview and the page fade over.
+    private void Turn(FrameworkElement next, FrameworkElement last)
     {
-        if (!_stage.IsLoaded) return;
-        var from = _origins.TryGetValue(page, out var tile) ? Bounds(tile) : Rect.Empty;
-        _sheet.Visibility = Visibility.Visible;
-        _homeFit.IsHitTestVisible = false;
-        _homeFit.IsEnabled = false;
-        _frame.Width = Math.Max(1, _stage.ActualWidth - _frame.Margin.Left - _frame.Margin.Right - 2);
-        _sheet.UpdateLayout();
+        (next.IsHitTestVisible, next.IsEnabled, last.IsHitTestVisible, last.IsEnabled) = (true, true, false, false);
+        next.Visibility = Visibility.Visible;
         _target = Rect.Empty;
-        _sheet.BeginAnimation(OpacityProperty, null);
-        if (!from.IsEmpty) Hold(from);
-        _covered = _motion > 0 && !from.IsEmpty;
-        Fit(animate: !from.IsEmpty);
-        Fade(_homeFit, 0, PageMotion * .7, finished: () => { if (_current != Page.Home) _homeFit.Visibility = Visibility.Hidden; });
-        Fade(_frame, 1, PageMotion, from: 0);
-    }
-
-    private void Shrink(Page page)
-    {
-        _homeFit.Visibility = Visibility.Visible;
-        _homeFit.IsHitTestVisible = true;
-        _homeFit.IsEnabled = true;
-        if (!_stage.IsLoaded || _sheet.Visibility != Visibility.Visible) return;
-        _home.UpdateLayout();
-        _target = Rect.Empty;
-        int current = ++_movement;
-        _covered = true;
-        Fade(_homeFit, 1, PageMotion * .5);
-        Fade(_frame, 0, PageMotion * .5);
-        if (_motion <= 0 || !_origins.TryGetValue(page, out var tile)) 
+        if (_stage.IsLoaded)
         {
-            _covered = false;
-            _sheet.Visibility = Visibility.Collapsed;
-            return;
+            _sheet.UpdateLayout();
+            Fit();
         }
-        Fade(_solid, 1, Cover);
-        Move(Bounds(tile), () =>
-        {
-            if (current != _movement) return;
-            // The tile below already has its glass.
-            Fade(_sheet, 0, Cover * 1.5, finished: () =>
-            {
-                if (current != _movement) return;
-                (_covered, _sheet.Opacity, _solid.Opacity) = (false, 1, 0);
-                _sheet.Visibility = Visibility.Collapsed;
-            });
-        });
+        double motion = _stage.IsLoaded ? PageMotion : 0;
+        Fade(last, 0, motion * .5, finished: () => { if (!last.IsEnabled) last.Visibility = Visibility.Hidden; });
+        Fade(next, 1, motion);
     }
-
-    private Rect Bounds(FrameworkElement element) =>
-        element.TransformToAncestor(_stage).TransformBounds(new Rect(0, 0, element.ActualWidth, element.ActualHeight));
 
     private static void Fade(UIElement element, double to, double milliseconds, double? from = null, Action? finished = null)
     {
@@ -316,17 +276,23 @@ internal sealed class DockUtilities : UserControl, IDisposable
     // Moves the page to the height its content needs. Its lower edge stays above the Dock.
     private void Fit(bool animate = true)
     {
-        if (_disposed || _current == Page.Home || _sheet.Visibility != Visibility.Visible || _stage.ActualHeight < 1) return;
-        double natural = _frame.Margin.Top + _header.DesiredSize.Height + _content.DesiredSize.Height +
+        if (_disposed || _stage.ActualHeight < 1) return;
+        bool home = _current == Page.Home;
+        if (home) _home.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+        double natural = home ? _home.DesiredSize.Height + 2 * Pad + 2 : _frame.Margin.Top + _header.DesiredSize.Height + _content.DesiredSize.Height +
             _noticeRow.DesiredSize.Height + _frame.Margin.Bottom + 2;
         double height = Math.Min(natural, _stage.ActualHeight);
-        if (!_target.IsEmpty && _loading && height < _target.Height) return;
-        var target = new Rect(0, _hanging ? 0 : _stage.ActualHeight - height, _stage.ActualWidth, height);
+        if (!_target.IsEmpty && !home && _loading && height < _target.Height) return;
+        var target = new Rect(0, Hanging ? 0 : _stage.ActualHeight - height, _stage.ActualWidth, height);
         if (!_target.IsEmpty && Math.Abs(target.Height - _target.Height) < .5 && Math.Abs(target.Width - _target.Width) < .5 && animate) return;
         _target = target;
         _movement++;
-        _frame.Width = Math.Max(1, target.Width - _frame.Margin.Left - _frame.Margin.Right - 2);
-        _frame.Height = Math.Max(1, height - _frame.Margin.Top - _frame.Margin.Bottom - 2);
+        if (home) _homeFit.Height = Math.Max(1, height - 2 * Pad - 2);
+        else
+        {
+            _frame.Width = Math.Max(1, target.Width - _frame.Margin.Left - _frame.Margin.Right - 2);
+            _frame.Height = Math.Max(1, height - _frame.Margin.Top - _frame.Margin.Bottom - 2);
+        }
         if (!animate || _motion <= 0)
         {
             _covered = false;
@@ -364,14 +330,11 @@ internal sealed class DockUtilities : UserControl, IDisposable
     {
         _home.Children.Clear();
         _home.RowDefinitions.Clear();
-        _tiles.Clear();
-        _origins.Clear();
-        _tiles.Add(_homeNoticeTile);
         Put(_homeNoticeTile, Row(GridLength.Auto), 0, 4);
 
         int first = Row(TileHeight), second = Row(TileHeight, Gap), third = Row(TileHeight, Gap);
-        Add(Connection("WLAN", "IconWifi", Page.Wifi, RadioKind.WiFi), first, 0, 2, Page.Wifi);
-        Add(Connection("Bluetooth", "IconBluetooth", Page.Bluetooth, RadioKind.Bluetooth), second, 0, 2, Page.Bluetooth);
+        Add(Connection("WLAN", "IconWifi", Page.Wifi, RadioKind.WiFi), first, 0, 2);
+        Add(Connection("Bluetooth", "IconBluetooth", Page.Bluetooth, RadioKind.Bluetooth), second, 0, 2);
         Grid.SetRowSpan(Add(Music(), first, 2, 2), second - first + 1);
         Add(FocusSwitch(), third, 0, 2);
         var battery = SystemPower.Read();
@@ -383,7 +346,7 @@ internal sealed class DockUtilities : UserControl, IDisposable
         var brightness = new StackPanel();
         Put(brightness, Row(GridLength.Auto), 0, 4);
         _ = Brightness(token, details: false, brightness);
-        Add(Volume(), Row(GridLength.Auto), 0, 4, Page.Audio).Margin = new Thickness(0, Gap, 0, 0);
+        Add(Volume(), Row(GridLength.Auto), 0, 4).Margin = new Thickness(0, Gap, 0, 0);
 
         int last = Row(TileHeight, Gap);
         Shortcut(last, 0, "Flugzeugmodus", "Flugmodus", "IconPlane", Page.Airplane);
@@ -407,13 +370,11 @@ internal sealed class DockUtilities : UserControl, IDisposable
             _home.Children.Add(element);
         }
 
-        Border Add(UIElement content, int row, int column, int span, Page? page = null)
+        Border Add(UIElement content, int row, int column, int span)
         {
-            var tile = Piece(TileRadius);
+            var tile = Tile();
             tile.Child = content;
             Put(tile, row, column, span);
-            _tiles.Add(tile);
-            if (page is { } key) _origins[key] = tile;
             return tile;
         }
 
@@ -430,7 +391,7 @@ internal sealed class DockUtilities : UserControl, IDisposable
             button.Content = body;
             button.ToolTip = status.Length > 0 ? $"{Ui.Text(label)} · {status}" : Ui.Text(label);
             if (status.Length > 0) AutomationProperties.SetItemStatus(button, status);
-            Add(button, row, column, 1, page);
+            Add(button, row, column, 1);
         }
     }
 
@@ -1083,11 +1044,10 @@ internal sealed class DockUtilities : UserControl, IDisposable
         if (details) level = new GlassParts.Group { Margin = spaced }.Add(lane);
         else
         {
-            var tile = Piece(TileRadius);
+            var tile = Tile();
             lane.Margin = new Thickness(6, 3, 6, 5);
             tile.Child = lane;
             tile.Margin = new Thickness(0, Gap, 0, 0);
-            _tiles.Add(tile);
             level = tile;
         }
         if (Dimmable.Contains(target.Id)) host.Children.Add(level);

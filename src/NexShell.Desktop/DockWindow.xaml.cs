@@ -350,9 +350,9 @@ public partial class DockWindow : OverlayWindow
         bool library = _libraryPanel is not null;
         bool utilities = _utilities is not null;
         InlinePanel.MaxWidth = Math.Min(library ? 652 : 420, Math.Max(100, available - 16));
-        InlinePanel.MaxHeight = Math.Max(100, Math.Min(library ? 680 : utilities ? 580 : 320, _display.WorkArea.Height / (dpiScale * scale) - 115));
-        int width = library ? 636 : utilities ? 350 : _windowGroup is not null || _devicePanel is not null ? 340 : 0;
-        int height = library ? 656 : utilities ? 580 : _windowGroupData is { } group
+        InlinePanel.MaxHeight = Math.Max(100, Math.Min(library ? 680 : utilities ? 604 : 320, _display.WorkArea.Height / (dpiScale * scale) - 115));
+        int width = library ? 636 : utilities ? 368 : _windowGroup is not null || _devicePanel is not null ? 340 : 0;
+        int height = library ? 656 : utilities ? 604 : _windowGroupData is { } group
             ? 60 + 40 * Math.Max(1, group.Windows.Length) + (_windowActions ? 8 + 36 * WindowActionCount(group) : 0) : 0;
         InlinePanel.Width = width > 0 ? Math.Min(width, InlinePanel.MaxWidth) : double.NaN;
         InlinePanel.Height = height > 0 ? Math.Min(height, InlinePanel.MaxHeight) : double.NaN;
@@ -1125,7 +1125,7 @@ public partial class DockWindow : OverlayWindow
     private SurfaceStyle InlineMaterial => new()
     {
         Material = SurfaceMaterial.Glass, Opacity = _settings.Customization.Dock.Surface.Opacity,
-        Radius = 26, BorderWidth = 1
+        Radius = 28, BorderWidth = 1
     };
 
     private void CloseInline(bool reposition = true)

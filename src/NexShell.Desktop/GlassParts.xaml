@@ -78,9 +78,9 @@
             <Setter.Value>
                 <ControlTemplate TargetType="Button">
                     <Grid x:Name="Body" Background="Transparent">
-                        <Border Style="{StaticResource PartShade}" CornerRadius="21" />
+                        <Border Style="{StaticResource PartShade}" CornerRadius="16" />
                         <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="Center" />
-                        <Border Style="{StaticResource PartFocus}" CornerRadius="21" />
+                        <Border Style="{StaticResource PartFocus}" CornerRadius="16" />
                     </Grid>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsEnabled" Value="False">
