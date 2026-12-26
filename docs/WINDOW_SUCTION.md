@@ -52,7 +52,7 @@ Für die Dauer der Bewegung schaltet NexShell die Windows-Animation dieses einen
 | Die Ebene verschwand, bevor das Dock sein Bild zeigte: rund 60 ms Lücke. | Das wandernde Bild bleibt stehen, bis das Dock seine Kachel gemeldet hat, höchstens 180 ms. |
 | Das Dock wurde schlagartig breiter. | Neue Kacheln öffnen ihren Platz in 240 ms, entfernte schließen ihn ebenso. Das Fenster folgt seinem Ziel. |
 
-**Grenze:** Jede Änderung eines Streifens kostet rund 0,03 ms, nacheinander. 240 Streifen passten auf dem Prüfrechner in jedes Bild, 400 nicht mehr. Die frühere Grenze von 110 galt vor dem festen Takt. NexShell misst die Zeit und passt die Zahl an. Zuschneiden über eine Fensterregion wirkt auf DWM-Vorschauen nicht. Am schmalen Hals bleiben dadurch in einzelnen Bildern Stufen von bis zu 4 Punkten am Rand. `--desktop-arrival` erwischt sie nicht in jedem Lauf und meldet sie dann als Fehler (gemessen am 26. Dezember 2026, unverändert seit 0.29.0).
+**Grenze:** Jede Änderung eines Streifens kostet rund 0,03 ms, nacheinander. 240 Streifen passten auf dem Prüfrechner in jedes Bild, 400 nicht mehr. Die frühere Grenze von 110 galt vor dem festen Takt. NexShell misst die Zeit und passt die Zahl an. Zuschneiden über eine Fensterregion wirkt auf DWM-Vorschauen nicht. Am schmalen Hals bleiben dadurch in einzelnen Bildern Stufen von bis zu 4 Punkten am Rand. `--desktop-arrival` erwischt sie nicht in jedem Lauf und meldet sie dann als Fehler (gemessen am 26. Dezember 2026, unverändert seit 0.30.0).
 
 Verworfen: Bildschirmaufnahme (Datenschutz), Code in fremden Programmen (Sicherheitsregel). Neu bewerten, wenn Windows eine öffentliche Verformung von Live-Bildern anbietet.
 
