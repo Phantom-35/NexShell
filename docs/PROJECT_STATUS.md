@@ -1,5 +1,7 @@
 # Projektstatus
 
+**26. Dezember 2026 · 0.30.1 Beta 1 veröffentlicht.** Aus `258fbc7`, Windows-CI bestanden. Der veröffentlichte 0.30.0-Updater fand die Beta, akzeptierte ihre Signatur und lud alle 67.179.325 Bytes. Die Installation über das Update ist nicht geprüft. [Release](https://github.com/Phantom-35/NexShell/releases/tag/0.30.1-beta.1)
+
 **26. Dezember 2026 · Island am Bildschirmrand, keine Musik im Dock, für 0.30.1.** Bens Foto von einem Laptop zeigte die Island mit Spalt oben und Überstand unter der Menüleiste. `--desktop-menubar` prüft jetzt Lage und Unterkante bei 80 bis 125 % Island-Größe und den Verbrauch bei laufender Musik. Gemessen auf Windows-Build 26300 bei 96 DPI: in Ruhe höchstens 1,3 %, mit Musik rund 7 % eines Kerns. Nicht geprüft: höhere Skalierung am Laptop.
 
 **26. Dezember 2026 · 0.30.0 Beta 1 veröffentlicht.** Aus `3dffebf`, Windows-CI bestanden. Der veröffentlichte 0.29.0-Updater fand die Beta, akzeptierte ihre Signatur und lud alle 67.182.710 Bytes. Die Installation über das Update ist nicht geprüft. [Release](https://github.com/Phantom-35/NexShell/releases/tag/0.30.0-beta.1)
