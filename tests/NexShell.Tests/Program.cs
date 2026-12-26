@@ -91,6 +91,8 @@ using NexShell.Core;
     ("Phone share reads the own Tailscale identity and leaves other shares alone", PhoneTests.Tunnel),
     ("Phone share admits only the own account over HTTPS and still requires pairing", PhoneTests.Shared),
     ("Phone in the home network seals every message and refuses foreign keys, replays and changes", PhoneTests.Sealed),
+    ("Phone trackpad adds up parts of a pixel and never leaves a button down", PhoneTests.Pointer),
+    ("Phone trackpad channel is sealed, ordered, single-use and releases on every ending", PhoneTests.PadChannel),
     ("Phone Windows commands have fixed actions and finite, bounded arguments", PhoneTests.Commands),
     ("Real Kestrel TLS handles paired upload, download, host/origin checks and disconnect", PhoneTests.Https),
     ("Gaming options normalize and only opt-in activates an application", GamingTests.Options),
@@ -98,6 +100,9 @@ using NexShell.Core;
     ("PresentMon rows isolate process, track swapchain, and reject malformed values", GamingTests.Rows),
     ("Frame averages and slowest percentile require sufficient samples", GamingTests.Frames),
     ("Bounded histories, benchmark summary, and warning hysteresis", GamingTests.Session),
+    ("Start joins doubled programs, groups its folders and leaves documents out", StartTests.Catalog),
+    ("Start filters rely on what Windows knows", StartTests.Groups),
+    ("Kept program pictures survive restarts, limits and damage", StartTests.Icons),
     ("Window buttons cover only a known strip and fit every display", CaptionTests.Run),
     ("Gaming alerts preserve higher-priority requests and file drops", GamingTests.Priority),
     ("Existing settings migration suppresses first-launch onboarding", BetaSettings),
@@ -541,13 +546,6 @@ static void LauncherSearch()
     Equal(-1, LauncherModel.SearchScore("Windows Notepad", "zzzzzz"));
     Equal(new PixelRect(-1920, 0, 1920, 34), OverlayPlacement.Calculate(new(-1920, 0, 1920, 34), 1920, 34, 96, OverlayEdge.Top, 0, OverlayAlignment.Stretch));
     Equal(false, new AppSettings().MenuBar);
-    Equal(AppGroup.Work, AppGroups.Of("Microsoft Word", null));
-    Equal(AppGroup.Work, AppGroups.Of("Visual Studio Code", null));
-    Equal(AppGroup.Games, AppGroups.Of("Irgendein Spiel", @"D:\Steam\steamapps\common\Spiel\spiel.exe"));
-    Equal(AppGroup.Media, AppGroups.Of("Spotify", null));
-    Equal(AppGroup.Internet, AppGroups.Of("Microsoft Edge", null));
-    Equal(AppGroup.System, AppGroups.Of("Unbekanntes Werkzeug", Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "werkzeug.exe")));
-    Equal(null, AppGroups.Of("Passwords", null));
 }
 
 static void LauncherRanking()
@@ -1310,16 +1308,8 @@ static void IslandInteraction()
     Equal(true, IslandLayout.IsExpanded(false, false, true, true));
     Equal(true, IslandLayout.IsExpanded(false, true, false, false));
     Equal(false, IslandLayout.IsExpanded(true, false, false, false));
-    Equal(true, IslandLayout.For(ProductivityModule.Notes, 430).BodyHeight > IslandLayout.For(ProductivityModule.Shelf, 430).BodyHeight);
-    foreach (var module in new[] { ProductivityModule.Notes, ProductivityModule.Tasks })
-    {
-        var overview = IslandLayout.For(module, 430);
-        var editor = IslandLayout.For(module, 430, editing: true);
-        Equal(true, editor.Width > overview.Width && editor.BodyHeight > overview.BodyHeight);
-    }
-    Equal(IslandLayout.For(ProductivityModule.Clipboard, 430), IslandLayout.For(ProductivityModule.Clipboard, 430, editing: true));
-    Equal(560, IslandLayout.WidgetWidth(WidgetView.WorldClock, 560));
-    Equal(true, IslandLayout.WidgetWidth(WidgetView.WorldClock, 430) < IslandLayout.WidgetWidth(WidgetView.Weather, 430));
+    Equal(500, IslandLayout.Width(444));
+    Equal(true, IslandLayout.Width(560) > IslandLayout.Width(422));
 }
 
 static void DockLens()
@@ -1356,10 +1346,13 @@ static void DockLens()
 static void SuctionShape()
 {
     PixelRect window = new(200, 100, 1000, 600), dock = new(900, 1000, 48, 29);
-    Span<SuctionStrip> strips = stackalloc SuctionStrip[58];
+    var model = new SuctionModel();
+    Span<SuctionStrip> room = stackalloc SuctionStrip[100];
+    foreach (double phase in new[] { 0, .5 })
     for (int step = 0; step <= 40; step++)
     {
-        SuctionModel.Slice(window, dock, step / 40d, strips);
+        var (_, travel) = model.Pose(window, dock, step / 40d);
+        var strips = room[..model.Slice(room, phase)];
         Equal(0d, strips[0].SourceTop);
         Equal(1d, strips[^1].SourceBottom);
         for (int i = 1; i < strips.Length; i++)
@@ -1367,19 +1360,23 @@ static void SuctionShape()
             Equal(strips[i - 1].SourceBottom, strips[i].SourceTop);
             Equal(strips[i - 1].Area.Y + strips[i - 1].Area.Height, strips[i].Area.Y);
             Equal(true, strips[i].SourceBottom >= strips[i].SourceTop && strips[i].Area.Width >= 1);
+            // The bend stays small enough that the steps at the sides do not show.
+            Equal(true, Math.Abs(strips[i].Area.X - strips[i - 1].Area.X) <= Math.Max(1, travel / 99) * 1.6 + 1);
         }
     }
-    SuctionModel.Slice(window, dock, 0, strips);
-    Equal(true, strips.ToArray().All(strip => strip.Area.X == 200 && strip.Area.Width == 1000));
-    Equal(700, strips[^1].Area.Y + strips[^1].Area.Height);
-    SuctionModel.Slice(window, dock, 1, strips);
-    Equal(true, strips.ToArray().All(strip => strip.Area.X == 900 && strip.Area.Width == 48));
-    Equal(1000, strips[0].Area.Y);
+    model.Pose(window, dock, 0);
+    Equal(1, model.Slice(room));
+    Equal(new PixelRect(200, 100, 1000, 600), room[0].Area);
+    // At its end the picture is exactly as large as the tile, however many slices there could be.
+    model.Pose(window, dock, 1);
+    Equal(1, model.Slice(room));
+    Equal(dock, room[0].Area);
     // An own piece keeps its place inside the window.
-    SuctionModel.Slice(window, dock, 0, strips[..5], .8, 0, 1, .05);
-    Equal(1000, strips[0].Area.X);
-    Equal(200, strips[0].Area.Width);
-    Equal(130, strips[4].Area.Y + strips[4].Area.Height);
+    model.Pose(window, dock, 0);
+    int count = model.Slice(room[..5], 0, false, .8, 0, 1, .05);
+    Equal(1000, room[0].Area.X);
+    Equal(200, room[0].Area.Width);
+    Equal(130, room[count - 1].Area.Y + room[count - 1].Area.Height);
 }
 
 static void SlimDockMigration() => WithStore((folder, store) =>
@@ -1696,7 +1693,6 @@ static void WidgetNotch()
     Equal<NotchNotice?>(null, notch.Present(8001, true).Notice);
     Equal(media, notch.Present(8001, true).Media);
     Equal(true, IslandLayout.IsExpanded(false, false, true, true));
-    Equal(true, IslandLayout.WidgetWidth(WidgetView.Weather, 422) > IslandLayout.WidgetWidth(WidgetView.Focus, 422));
 }
 
 static void Expect<T>(Action action) where T : Exception

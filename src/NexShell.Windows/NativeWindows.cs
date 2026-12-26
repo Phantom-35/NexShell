@@ -132,6 +132,13 @@ public static class NativeWindows
         _ = DwmSetWindowAttribute(window, 20, ref value, sizeof(int));
     }
 
+    /// <summary>Hides an own window from everybody while Windows goes on composing it. DWMWA_CLOAK.</summary>
+    public static void Cloak(nint window)
+    {
+        int value = 1;
+        System.Runtime.InteropServices.Marshal.ThrowExceptionForHR(DwmSetWindowAttribute(window, 13, ref value, sizeof(int)));
+    }
+
     public static void PreferRoundedCorners(nint window)
     {
         int rounded = 2;

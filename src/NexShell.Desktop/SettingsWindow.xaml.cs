@@ -31,7 +31,6 @@ public partial class SettingsWindow : Window
 
     internal event Action<AppSettings>? Changed;
     internal event Action<string>? OpenProgram;
-    internal event Action? OpenLibrary;
     internal event Action? ClearLauncherLearning;
     internal void ShowLauncherPreferences()
     {
@@ -132,11 +131,10 @@ public partial class SettingsWindow : Window
             if (!ReferenceEquals(catalog, _catalog) || !_value.Pins.SequenceEqual(settings.Pins, StringComparer.OrdinalIgnoreCase))
             {
                 var selected = Pins.SelectedItem as Pin;
-                var names = catalog.ToDictionary(app => app.Key, app => app.Name, StringComparer.OrdinalIgnoreCase);
-                var entries = settings.Pins.Select(pin => new Pin(pin, names.GetValueOrDefault(pin) ?? DockModel.Label(pin))).ToArray();
+                _catalog = catalog;
+                var entries = settings.Pins.Select(pin => new Pin(pin, AppName(pin))).ToArray();
                 Pins.ItemsSource = entries;
                 Pins.SelectedItem = entries.FirstOrDefault(pin => pin.Path == selected?.Path);
-                _catalog = catalog;
             }
             _value = settings;
             UpdateCustomization(settings, displays);
@@ -212,8 +210,6 @@ public partial class SettingsWindow : Window
                 DockPreviews = ShowPreviews.IsChecked == true
             });
     }
-
-    private void OpenLibrary_Click(object sender, RoutedEventArgs e) => OpenLibrary?.Invoke();
 
     private void NotchOptionsChanged(object sender, RoutedEventArgs e)
     {

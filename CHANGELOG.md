@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.30.0 · Neue Island, Startmenü ohne Doppelte, schärferes Dock · Beta
+
+- Die Island ist von Grund auf neu aufgebaut. Oben stehen feste Tabs: Heute, Musik, Planen, Notizen, Ablage, Uhr, Handy und System. Verwandte Seiten liegen nebeneinander, jede Seite ist gleich breit, nichts springt mehr seitlich. [Aufbau der Island](docs/ISLAND_REWORK.md)
+- Alle Unterseiten sind neu gestaltet, ohne Kästen in Kästen: Wetter mit Stunden und Tagen, Kalender nach Tagen, Timer als Ring, Notizen mit großem Editor, Leistung mit klickbaren Werten.
+- Aufgaben speichern sofort und verstehen „Freitag 15 Uhr“. Ein Klick in der Zwischenablage kopiert, Dateien lassen sich aus der Ablage ziehen. Löschen fragt an Ort und Stelle nach.
+- Fehler behoben: Der Pfeil oben rechts schließt die Island jetzt immer. Vorher hielt er sie manchmal offen.
+- Startmenü: Jede App steht nur noch einmal da. Zusammengehörige Apps wie Git liegen in einem Ordner, Hilfen und Deinstallierer findet nur die Suche. [Startmenü](docs/INTELLIGENT_LAUNCHER.md)
+- Neue Filter Programme, Spiele und Windows-Tools. Apps lassen sich per Rechtsklick ausblenden und wieder anzeigen.
+- App-Symbole werden gespeichert und stehen beim Öffnen sofort da.
+- Einstellungen: Apps hinzufügen zeigt eine eigene Liste mit Plus und Haken. Das Startmenü öffnet sich dabei nicht mehr, und keine App startet. [Einstellungen](docs/SETTINGS_REDESIGN.md)
+- Trackpad am Handy: deutlich weniger Verzögerung, kein Ruckeln bei schnellen Bewegungen. Tippen klickt, zwei Finger scrollen oder klicken rechts, zweimal tippen und halten zieht. [Phone Connect](docs/PHONE_CONNECT.md)
+- Minimieren: Das Fenster wird geglättet verkleinert und landet genau in seiner Kachel neben dem Papierkorb. Vorher kam es zu groß an und sprang. Wartende Kacheln verschwinden nicht mehr kurz. [Einsaugeffekt](docs/WINDOW_SUCTION.md)
+- Minimierte Fenster zeigen beim Überfahren dieselbe Vorschau wie laufende Apps.
+- Neues Namensschild über den Dock-Symbolen, mittig und mit kleiner Spitze. [Smart Dock](docs/SMART_DOCK.md)
+
 ## 0.29.0 · Phone Connect im eigenen WLAN · Beta
 
 - Fehler behoben: Klicks kamen in WhatsApp und anderen Programmen nicht an. Über dem Dock lag eine unsichtbare Glasfläche, die Klicks abfing. Sie lässt jetzt jeden Klick durch. [Material](docs/LIQUID_GLASS_RENDERER.md#klicks)

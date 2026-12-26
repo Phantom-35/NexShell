@@ -8,8 +8,13 @@ using NexShell.Core;
 namespace NexShell.Desktop;
 
 /// <summary>Sets a mode up inside the Island: apps, playlist and the few system changes, saved as they are chosen.</summary>
-internal sealed class ModePanel : UserControl
+internal sealed class ModePanel : UserControl, IIslandPage
 {
+    private readonly Action _back;
+    public string? Detail => Heading;
+    public UIElement? Actions => null;
+    public void Up() => _back();
+
     private static readonly string[] GameApps = ["Discord", "Steam", "Epic Games Launcher", "OBS Studio", "TeamSpeak", "Battle.net", "EA", "Ubisoft Connect", "Xbox"];
     private static readonly string[] WorkApps = ["Obsidian", "Notion", "Visual Studio Code", "Word", "OneNote", "Outlook", "Claude", "ChatGPT", "Google Chrome", "Firefox"];
     private readonly IModes _modes;
@@ -24,30 +29,32 @@ internal sealed class ModePanel : UserControl
     public string Heading => ModeWorkspace.Name(_profile);
     public string Icon => ModeText.Icon(_profile.Kind);
 
-    public ModePanel(IModes modes, ModeProfile profile, Action<Guid> start, Action openSettings)
+    public ModePanel(IModes modes, ModeProfile profile, Action<Guid> start, Action openSettings, Action back)
     {
         _modes = modes;
+        _back = back;
+        KeyDown += (_, e) => { if (e.Key == Key.Escape) { e.Handled = true; back(); } };
         _profile = profile.Configured ? profile : Suggest(profile);
-        Content = new ScrollViewer { Content = _body, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Focusable = false };
 
-        _body.Children.Add(Section("Apps öffnen", IslandParts.Button(null, Ui.Text("Andere Apps"), openSettings)));
+        _body.Children.Add(Section("Apps öffnen", IslandParts.Chip(null, Ui.Text("Andere Apps"), openSettings)));
         _body.Children.Add(_apps);
         BuildApps();
 
         _body.Children.Add(Section("Musik starten"));
         var music = IslandParts.Group(_body);
-        var row = new DockPanel { MinHeight = 40, Margin = new Thickness(8, 0, 0, 0) };
-        var paste = IslandParts.Button(null, Ui.Text("Link einfügen"), PastePlaylist);
+        var row = new DockPanel { MinHeight = 40, Margin = new Thickness(0) };
+        var paste = IslandParts.Chip(null, Ui.Text("Link einfügen"), PastePlaylist);
         _clear = IslandParts.IconButton(null, Ui.Text("Playlist entfernen"), IslandParts.Icon("IconClose"), () => SetPlaylist(null, null));
         foreach (var button in new[] { _clear, paste })
         {
             button.VerticalAlignment = VerticalAlignment.Center;
+            button.Margin = new Thickness(8, 0, 0, 0);
             DockPanel.SetDock(button, Dock.Right);
             row.Children.Add(button);
         }
         row.Children.Add(_playlist);
         music.Children.Add(row);
-        _hint.Margin = new Thickness(8, 0, 8, 8);
+        _hint.Margin = new Thickness(0, 0, 0, 8);
         AutomationProperties.SetLiveSetting(_hint, AutomationLiveSetting.Polite);
         music.Children.Add(_hint);
         PaintPlaylist();
@@ -66,11 +73,16 @@ internal sealed class ModePanel : UserControl
         var go = IslandParts.Primary(Ui.Text(modes.Current?.Profile.Id == profile.Id ? "Fertig" : "Speichern und starten"),
             () => { Save(_profile with { Ready = true }); start(_profile.Id); });
         go.Height = 44;
-        go.Margin = new Thickness(0, 16, 0, 4);
-        _body.Children.Add(go);
+        go.Margin = new Thickness(IslandParts.Inset, 8, IslandParts.Inset, 18);
+        // The list may scroll, the way to start never does.
+        DockPanel.SetDock(go, Dock.Bottom);
+        var page = new DockPanel();
+        page.Children.Add(go);
+        page.Children.Add(new ScrollViewer { Content = _body, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Focusable = false });
+        Content = page;
     }
 
-    public int MeasuredHeight(int width) => IslandParts.Height(_body, width, 160, 560);
+    public int MeasuredHeight(int width) => IslandParts.Height(_body, width, 160, 430) + 70;
 
     private ModeProfile Suggest(ModeProfile profile)
     {
@@ -228,7 +240,7 @@ internal sealed class ModePanel : UserControl
         var text = ModeText.Label(14);
         text.Text = Ui.Text(label);
         var row = IslandParts.Row(null, text, trailing);
-        row.Margin = new Thickness(8, 0, 8, 0);
+        row.Margin = new Thickness(0);
         trailing.VerticalAlignment = VerticalAlignment.Center;
         if (toggle is not null)
         {

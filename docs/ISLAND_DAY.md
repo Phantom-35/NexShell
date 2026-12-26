@@ -1,6 +1,6 @@
 # Island im Alltag
 
-**Stand 26. Dezember 2026, ab 0.27.0.** Auslöser war Bens Auftrag, die Island „wirklich im Alltag sinnvoll nutzen“ zu können. Bis 0.26.0 war sie in der Menüleiste ein leerer Streifen, öffnete sich mit einer zweiten großen Uhr, und Wetter und Termine erschienen erst nach dem Öffnen ihrer Ansicht.
+**Stand 26. Dezember 2026, ab 0.27.0.** Auslöser war Bens Auftrag, die Island „wirklich im Alltag sinnvoll nutzen“ zu können. Seit 0.30.0 ist das der Tab **Heute** im neuen [Aufbau der Island](ISLAND_REWORK.md). Bis 0.26.0 war sie in der Menüleiste ein leerer Streifen, öffnete sich mit einer zweiten großen Uhr, und Wetter und Termine erschienen erst nach dem Öffnen ihrer Ansicht.
 
 ## In Ruhe
 
@@ -14,12 +14,12 @@ Die Island zeigt genau eine Sache. Was weiter oben steht, gewinnt:
 | 4 | Wetter mit Temperatur | Ort gewählt, Daten jünger als zwei Stunden |
 | 5 | Datum, in der Menüleiste ein leerer schmaler Streifen | sonst |
 
-Pausierte Musik verlässt die Island nach drei Minuten. Geöffnet steht sie als Zeile bereit und führt zurück zum Player.
+Pausierte Musik verlässt die Island nach drei Minuten. Geöffnet ist sie seit 0.30.0 über den Tab **Musik** erreichbar.
 
 ## Geöffnet
 
 - Oben steht das Wetter von heute. Ohne Menüleiste bleibt dort die große Uhr.
-- Darunter stehen bis zu drei Zeilen: Überfälliges, Termine und Aufgaben von heute und morgen, dann Aufgaben ohne Datum. Der Kreis hakt eine Aufgabe direkt ab. Neben dem Player steht nur die nächste Zeile.
+- Darunter stehen bis zu vier Zeilen: Überfälliges, Termine und Aufgaben von heute und morgen, dann Aufgaben ohne Datum. Der Kreis hakt eine Aufgabe direkt ab.
 - Die Eingabezeile versteht eine Aufgabe, eine Aufgabe mit Datum und einen Timer. Rechts steht vor dem Absenden, was daraus wird.
 - Fehlt Wetter oder Kalender, lädt je eine Zeile zum Einrichten ein. Das Kreuz blendet sie dauerhaft aus.
 

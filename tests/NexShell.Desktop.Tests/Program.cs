@@ -4,6 +4,8 @@ using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Automation.Peers;
 using System.Windows.Automation.Provider;
+using System.Windows.Input;
+using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Threading;
 using NexShell.Core;
@@ -27,6 +29,7 @@ internal static class Program
             return DesktopPreviewProbe.WhoGetsClicks(n[0], n[1], n[2], n[3], n[4]);
         }
         if (args is ["--preview-fixture"]) return DesktopPreviewProbe.Fixture();
+        if (args is ["--page-fixture"]) return DesktopPreviewProbe.PageFixture();
         if (args is ["--launch-fixture"]) return DesktopPreviewProbe.Fixture(delay: true);
         var application = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
         application.Resources.MergedDictionaries.Add(new ResourceDictionary
@@ -38,6 +41,7 @@ internal static class Program
         Assert(Ui.Text("Arbeitsprofile") == "Activity profiles", "Mode profile resources must load in English.");
         Ui.Apply(application.Resources, UiLanguage.System);
         if (args is ["--desktop-simplification"]) return DesktopPreviewProbe.RunSimplification(application);
+        if (args is ["--desktop-start", var startProfile]) return DesktopPreviewProbe.RunStart(application, startProfile);
         if (args is ["--desktop-preview"]) return DesktopPreviewProbe.Run(application);
         if (args is ["--desktop-launch"]) return DesktopPreviewProbe.RunLaunch(application);
         if (args is ["--desktop-glass"]) return DesktopPreviewProbe.RunGlass(application);
@@ -61,9 +65,12 @@ internal static class Program
         if (args is ["--desktop-window-buttons-dock"]) return DesktopPreviewProbe.RunWindowButtonsDock(application);
         if (args is ["--desktop-window-buttons-live"]) return DesktopPreviewProbe.RunWindowButtonsLive(application);
         if (args is ["--desktop-suction", ..]) return DesktopPreviewProbe.RunSuction(application, args.ElementAtOrDefault(1));
+        if (args is ["--desktop-arrival", ..]) return DesktopPreviewProbe.RunArrival(application, args.ElementAtOrDefault(1));
+        if (args is ["--desktop-dock-label", ..]) return DesktopPreviewProbe.RunDockLabel(application, args.ElementAtOrDefault(1));
         if (args is ["--desktop-window-buttons", ..]) return DesktopPreviewProbe.RunWindowButtons(application, args.ElementAtOrDefault(1));
         if (args is ["--desktop-focus"]) return DesktopPreviewProbe.RunFocus(application);
         if (args is ["--desktop-island-return"]) return DesktopPreviewProbe.RunIslandReturn(application);
+        if (args is ["--desktop-island-pages"]) return DesktopPreviewProbe.RunIslandPages(application);
         if (args is ["--desktop-capture", var captureDirectory, ..]) return DesktopPreviewProbe.RunCapture(application, captureDirectory, args.ElementAtOrDefault(2) ?? "all");
         if (args is ["--desktop-settings", var destination])
         {
@@ -93,7 +100,8 @@ internal static class Program
             var display = new Display("qa-primary", "NexShell QA 1", true, new PixelRect(0, 0, 1920, 1040));
             Display[] displays = [display, new("qa-secondary", "NexShell QA 2", false, new PixelRect(1920, 0, 1600, 860))];
             var settings = new AppSettings { WelcomeDismissed = true, Pins = ["app:QA.1"] };
-            InstalledApp[] catalog = [new("app:QA.1", "Explorer", null), new("app:QA.2", "Terminal", null)];
+            InstalledApp[] catalog = [new("app:QA.1", "QA Work", null), new("app:QA.2", "Terminal", null), new("app:QA.3", "Manual", null) { Target = @"C:\QA\manual.pdf" },
+                new("app:Microsoft.Windows.Explorer", "Explorer", null)];
             void Load() => window.Update(settings, displays, display, display, settings.Theme == AppearanceMode.Dark, catalog);
             window.Changed += value => { settings = value; Load(); };
             Load();
@@ -113,13 +121,35 @@ internal static class Program
             Route("Nach Updates", "Nach Updates suchen", 8, "GeneralUpdates");
             Route("App für Start auswählen", "App für Start auswählen", 2, "DockApps");
             var startPins = (ContentControl)window.FindName("StartPinsHost");
-            Controls(startPins).OfType<ComboBox>().Single().SelectedIndex = 0;
-            Controls(startPins).OfType<Button>().Single(button => NameOf(button) == "An Start anheften").RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
-            Assert(settings.StartPins.SequenceEqual(new[] { "app:QA.1" }) && settings.Pins.SequenceEqual(new[] { "app:QA.1" }),
-                "The Start editor updates only the Start list.");
-            Controls(startPins).OfType<ListBox>().Single().SelectedIndex = 0;
+            bool started = false;
+            window.OpenProgram += _ => started = true;
+            var startSearch = Controls(startPins).OfType<TextBox>().Single();
+            Choose(startSearch, "QA Work");
+            Choose(startSearch, "Terminal");
+            Assert(settings.StartPins.SequenceEqual(new[] { "app:QA.1", "app:QA.2" }) && settings.Pins.SequenceEqual(new[] { "app:QA.1" }),
+                "The Start editor adds one program after another and leaves the Dock alone.");
+            Choose(startSearch, "Terminal");
+            var dockSearch = Controls((ContentControl)window.FindName("DockPickerHost")).OfType<TextBox>().Single();
+            Choose(dockSearch, "Terminal");
+            Assert(settings.StartPins.SequenceEqual(new[] { "app:QA.1" }) && settings.Pins.SequenceEqual(new[] { "app:QA.1", "app:QA.2" }), "The same click takes a program out again.");
+            Choose(dockSearch, "Terminal");
+            Assert(settings.Pins.Length == 1 && !started, "Choosing never starts a program.");
+            foreach (var (box, count) in new[] { (startSearch, 3), (dockSearch, 2) })
+            {
+                box.Text = "";
+                Assert(((ListBox)((Panel)((Panel)box.Parent).Parent).Children[1]).Items.Count == count, "Only Start offers the File Explorer, no picker offers documents.");
+            }
+            Controls(startPins).OfType<ListBox>().Single(list => NameOf(list) == "An Start angeheftete Apps").SelectedIndex = 0;
             Controls(startPins).OfType<Button>().Single(button => NameOf(button) == "Von Start lösen").RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
             Assert(settings.StartPins.Length == 0 && settings.Pins.Length == 1, "Removing a Start pin cannot remove its Dock pin.");
+
+            // Return in the search field takes the first match, the same way a click on its row does.
+            void Choose(TextBox field, string text)
+            {
+                field.Text = text;
+                using var source = new HwndSource(new HwndSourceParameters("NexShell QA keys") { Width = 1, Height = 1, WindowStyle = 0 });
+                field.RaiseEvent(new KeyEventArgs(Keyboard.PrimaryDevice, source, 0, Key.Enter) { RoutedEvent = Keyboard.PreviewKeyDownEvent });
+            }
 
             if (screenshots is not null)
             {
@@ -137,6 +167,24 @@ internal static class Program
                 foreach (var expander in pages.SelectMany(page => Controls(page).OfType<Expander>())) expander.IsExpanded = true;
                 CaptureAll("dark-expanded", Enumerable.Range(1, names.Length - 1));
                 foreach (var expander in pages.SelectMany(page => Controls(page).OfType<Expander>())) expander.IsExpanded = false;
+                // The picker with real pictures and a longer list.
+                using (var shell = new ShellApps())
+                {
+                    var icons = new DockIcons(shell);
+                    var few = (catalog, settings);
+                    window.AppIcon = icons.Small;
+                    catalog = DesktopPreviewProbe.CaptureCatalog();
+                    foreach (var mode in new[] { AppearanceMode.Dark, AppearanceMode.Light })
+                    {
+                        Repaint(settings with { Theme = mode, Pins = [.. catalog.Take(3).Select(app => app.Key)] });
+                        Route("Apps zum Dock hinzufügen", "Apps zum Dock hinzufügen", 2, "DockApps");
+                        Pump(1200);
+                        Capture("picker-" + mode.ToString().ToLowerInvariant());
+                    }
+                    foreach (var expander in pages.SelectMany(page => Controls(page).OfType<Expander>())) expander.IsExpanded = false;
+                    catalog = few.catalog;
+                    Repaint(few.settings);
+                }
                 Route("FPS source", "FPS-Datenquelle", 5, "ModesGaming");
                 Capture("search-target-dark");
                 search.Text = "dock";

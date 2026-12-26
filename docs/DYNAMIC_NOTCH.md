@@ -1,5 +1,7 @@
 # Dynamic Notch · Entwicklungsbericht Phase 3
 
+**Seit 0.30.0** hat die geöffnete Island feste Tabs, eine Breite und flache Listen. Ältere Angaben zu Schnellaktionen, Modulverzeichnis und Symbolleiste gelten nicht mehr. [Aufbau der Island](ISLAND_REWORK.md)
+
 **Überarbeitung vom 25. Dezember 2026, unveröffentlicht.** Die Island hat ein eigenes Materialrezept ([IslandMaterial](../src/NexShell.Desktop/IslandMaterial.cs)), Dock und andere Flächen behalten das gemeinsame Glas. Kompakt zeigt sie Cover und Balken, einen Ring für den Fokus-Timer oder das Symbol des laufenden Modus. Die Balken laufen nur bei bestätigter Wiedergabe. Sie sind eine ruhige Welle und messen keinen Ton.
 
 Uhr und Cover wandern beim Öffnen (400 ms) und Schließen (280 ms) zwischen beiden Formen mit ([IslandMotion](../src/NexShell.Desktop/IslandMotion.cs)). Das Live-Glas liegt in einem eigenen nativen Fenster und folgt einer bewegten Form einige Bilder später. Deshalb schließt sich der Glaskörper für die Dauer der Bewegung und wird danach in 220 ms wieder klar. Beobachtet auf Windows-Build 26300 bei 60 Hz. Neu bewerten, wenn Form und Glas in einem gemeinsamen Compositor-Baum liegen. Andere Bildraten sind offen.

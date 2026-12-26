@@ -69,6 +69,8 @@ public sealed record AppSettings
     public bool StartInBackground { get; init; }
     public string[] Pins { get; init; } = [];
     public string[] StartPins { get; init; } = [];
+    /// <summary>Programs that left the grid of NexShell Start. Searching still finds them.</summary>
+    public string[] HiddenApps { get; init; } = [];
 
     public static bool IsExecutablePath(string? path)
     {
@@ -108,6 +110,7 @@ public sealed record AppSettings
             .DistinctBy(profile => profile.Name, StringComparer.OrdinalIgnoreCase).Take(MaxProfiles).ToArray(),
         Shortcuts = (Shortcuts ?? []).Where(shortcut => shortcut?.Valid == true).DistinctBy(shortcut => shortcut.Action).ToArray(),
         Pins = NormalizePins(Pins),
-        StartPins = NormalizePins(StartPins)
+        StartPins = NormalizePins(StartPins),
+        HiddenApps = StartCatalog.NormalizeHidden(HiddenApps)
     };
 }

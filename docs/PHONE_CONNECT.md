@@ -50,10 +50,28 @@ Die Vorgabe für einzelne Dateien liegt bei 128 MiB und ist zwischen 8 und 256 M
 | Funktion | Implementierter Pfad |
 | --- | --- |
 | Medien | Bestehende ausgewählte GSMTC-Sitzung. Titel, Interpret, Album, Quelle, Play/Pause, Vor/Zurück und unterstütztes Seeking. JPEG- und PNG-Cover im Arbeitsspeicher. |
-| Trackpad | Relative Bewegung, Links/Rechts/Doppelklick und Scrollen. Touch-Bewegungen werden gebündelt. Die Empfindlichkeit ist mobil einstellbar. |
+| Trackpad | Gesten wie am MacBook: ein Finger bewegt, Tippen klickt, mit zwei Fingern tippen ist der Rechtsklick, zwei Finger scrollen in beide Richtungen mit Nachlauf, zweimal tippen und halten zieht. Drei Finger nach oben öffnen die Aufgabenansicht, quer wechseln sie den virtuellen Desktop. Langsame Bewegung ist fein, schnelle weit, das Tempo ist am Handy einstellbar. |
 | Präsentation | Eine lokal ausgewählte, bereits laufende Microsoft-PowerPoint-Bildschirmpräsentation im Vordergrund. Vor, zurück und beenden. Im Folieneditor startet der Nutzer die Präsentation am PC. Für diese Auswahl bei Bedarf die automatische Island-Ausblendung bei Vollbild im Settings Center vorübergehend ausschalten. |
 
 Der Windows-Eingabeadapter benötigt die entsperrte lokale Konsolensitzung, den Standard-Eingabedesktop und passende Windows-Integrität. PowerPoint-Befehle prüfen jedes Mal Prozess, Fensterklasse, Vordergrund sowie Modifikatortasten. Die Freigabe für Maus oder Folien hält einen kompakten Verbindungsindikator auch während der normalen Vollbilderkennung sichtbar. Datei-Drops, Notizeditor und bestehende Systemhinweise behalten ihre Priorität. Im exklusiven oder geschützten Desktop gelten die Grenzen von Windows. [SendInput](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-sendinput) · [PowerPoint-Tastenkürzel](https://support.microsoft.com/en-us/accessibility/powerpoint/use-keyboard-shortcuts-to-deliver-powerpoint-presentations)
+
+## Trackpad · Entscheidung vom 26. Dezember 2026
+
+Ben: „Phone Connect, das mit dem Trackpad funktioniert auch nicht so gut.“
+
+**Ursachen im Stand 0.29.0.** Die Seite schickte höchstens eine Anfrage, wartete dafür 34 ms und dann die Antwort ab. Was sich währenddessen bewegte, blieb bis zur nächsten Berührung liegen oder ging verloren, weil jedes Paket bei 120 Pixeln abgeschnitten wurde. Der PC rundete jedes Paket auf ganze Pixel, Windows legte seine eigene Beschleunigung darüber, und jede Bewegung wartete auf den Oberflächen-Thread. Tippen klickte nicht.
+
+**Jetzt.** Das Trackpad hält einen WebSocket (`/pad`) offen und schickt einmal je Bild, was sich angesammelt hat, mit fortlaufender Nummer. Sind acht Nachrichten unbestätigt, wird weiter zusammengefasst statt angestellt. Der PC sammelt Bruchteile von Pixeln und Scrollschritten auf, setzt den Zeiger pixelgenau ohne die Windows-Beschleunigung und arbeitet am Oberflächen-Thread vorbei. Eine gehaltene Maustaste lässt er los, wenn 1,5 s nichts kommt, die Verbindung endet, ein anderes Gerätefenster sie ablöst oder das Recht wegfällt. Kommt kein WebSocket zustande, sendet die Seite wie bisher einzelne Anfragen, nacheinander und zusammengefasst.
+
+**Messung** (headless Edge mit echten Touch-Ereignissen, Windows 11, ein Proxy verzögert jede Richtung, Empfänger statt Maus; Median vom Fingerschritt bis zum PC, inklusive Bildtakt des Browsers; Wisch mit 60 Schritten in 1 s; Paketverlust ist nicht nachgebildet):
+
+| Verzögerung je Richtung | 3 ms | 15 ms | 50 ms |
+| --- | --- | --- | --- |
+| 0.29.0: Median · Aktualisierungen · Verlust beim schnellen Wisch | 53 ms · 16 · 43 % | 57 ms · 12 · 43 % | 118 ms · 7 · 83 % |
+| Einzelne Anfragen, zusammengefasst | 44 ms · 50 · 0 % | 61 ms · 47 · 0 % | 129 ms · 16 · 0 % |
+| WebSocket (gewählt) | 31 ms · 59 · 0 % | 42 ms · 59 · 0 % | 78 ms · 59 · 0 % |
+
+**Verworfen:** nur einzelne Anfragen verbessern (im langsamen WLAN bleiben 16 Schritte je Sekunde), zwei Anfragen gleichzeitig (Reihenfolge über zwei Verbindungen offen, weiterhin an die Antwortzeit gebunden), eine lange Anfrage mit Streaming (Safari kann das nicht), WebRTC (zweiter Netzweg samt eigener Regeln). Neu bewerten, wenn ein echtes iPhone oder Android-Handy anders misst. Diese Abnahme ist offen. `getCoalescedEvents` wird genutzt, ist im WLAN-Modus ohne HTTPS aber nicht vorhanden. Probe: `--desktop-phone-home`.
 
 ## Architekturentscheidung vom 2. Dezember 2026
 

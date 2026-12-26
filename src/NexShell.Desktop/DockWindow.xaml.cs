@@ -82,7 +82,10 @@ public partial class DockWindow : OverlayWindow
     private string? _hoverKey;
     private Button? _hoverButton;
     private DockPreviewHost? _preview;
-    private string? _previewKey;
+    private Resting? _hoverRest;
+    private Button? _labelTile;
+    private Button? _previewTile;
+    private Func<TrackedWindow[]> _previewWindows = () => [];
     private const int PreviewHoverMilliseconds = 600;
     private bool _previewUnavailable;
     private TrackedWindow[] _previewSources = [];
@@ -91,7 +94,6 @@ public partial class DockWindow : OverlayWindow
     private bool _previewPointerDown;
     private readonly DispatcherTimer _previewPulse = new(DispatcherPriority.Input) { Interval = TimeSpan.FromMilliseconds(40) };
     private readonly OverlayChrome _inlineChrome = new();
-    private readonly OverlayChrome _hintChrome = new();
     private readonly OverlayChrome _chrome = new() { Moves = true };
     private readonly OverlayChrome _statusChrome = new() { Moves = true };
     private const int Rim = 4, StatusGap = 10;
@@ -140,7 +142,6 @@ public partial class DockWindow : OverlayWindow
         _chrome.TrackBackdrop(Surface, this);
         _statusChrome.TrackBackdrop(StatusSurface, this);
         _inlineChrome.TrackBackdrop(InlinePanel, this);
-        _hintChrome.TrackBackdrop(HoverLabel, this);
         Surface.MouseRightButtonUp += (_, e) =>
         {
             if (e.Handled || _searchButton is not { } anchor) return;
@@ -244,7 +245,6 @@ public partial class DockWindow : OverlayWindow
         _chrome.Apply(Surface, dock.Surface);
         _statusChrome.Apply(StatusSurface, dock.Surface);
         SyncMinimized(entries);
-        _hintChrome.Apply(HoverLabel, dock.Surface with { Radius = 15, Shadow = 0 }, GlassDensity.Hint);
         _inlineChrome.Apply(InlinePanel, InlineMaterial, InlineDensity);
         if (_collapse.Interval.TotalMilliseconds != dock.CollapseDelay)
             _collapse.Interval = TimeSpan.FromMilliseconds(dock.CollapseDelay);
@@ -307,7 +307,6 @@ public partial class DockWindow : OverlayWindow
         StopLaunches();
         _chrome.Dispose();
         _statusChrome.Dispose();
-        _hintChrome.Dispose();
         StopLens(reset: true);
         PaintMinimized();
         _collapse.Stop();
@@ -316,7 +315,7 @@ public partial class DockWindow : OverlayWindow
         CloseInline(reposition: false);
         _inlineChrome.Dispose();
         StopPreview();
-        ClearLabel();
+        ClearLabel(now: true);
         Hide();
     }
 
@@ -340,7 +339,7 @@ public partial class DockWindow : OverlayWindow
         if (small)
         {
             CloseInline(reposition: false);
-            ClearLabel();
+            ClearLabel(now: true);
         }
         var align = layout.Alignment switch
         {
@@ -364,9 +363,7 @@ public partial class DockWindow : OverlayWindow
         // Items that just arrived deep inside the Dock have to reach the measured size of the whole frame.
         DockFrame.UpdateLayout();
         Row.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
-        HoverLabel.Visibility = small || _inlineOpen || leaving ? Visibility.Collapsed
-            : CanShowLabel ? Visibility.Visible : Visibility.Hidden;
-        if (!small) HoverLabel.MaxWidth = Math.Max(40, Math.Min(360, Row.DesiredSize.Width - 16));
+        if (_inlineOpen || leaving) HoverLabel.Leave(now: true);
         AnchorPanel();
         DockFrame.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
         var size = DockFrame.DesiredSize;
@@ -476,7 +473,7 @@ public partial class DockWindow : OverlayWindow
         var desiredKeys = shown.Select(entry => entry.Key).ToHashSet(StringComparer.OrdinalIgnoreCase);
         foreach (var key in _tiles.Keys.Where(key => !desiredKeys.Contains(key)).ToArray())
         {
-            if (_hoverKey == key) { StopPreview(); ClearLabel(); }
+            if (_hoverKey == key) { StopPreview(); ClearLabel(now: true); }
             _tiles.Remove(key);
             _lens.RemoveAll(item => item.Key == key);
         }
@@ -799,6 +796,8 @@ public partial class DockWindow : OverlayWindow
         _growth = DockMagnification.Growth(pitch, strength);
         ApplyGrowth();
         PaintMinimized();
+        PlaceLabel();
+        if (WindowSuction.Moving) Placed?.Invoke();
         if (_lensPower == target && (!_lensHasPointer || _lensCentre == _lensPointer)) StopLens(reset: false);
 
         double Move(double x) => DockMagnification.Offset(x, _lensCentre, width, pitch, strength);
@@ -856,12 +855,7 @@ public partial class DockWindow : OverlayWindow
                 InlinePanel.Margin = new Thickness(Left(anchor, InlinePanel.DesiredSize.Width - 16, width), 4, 0, 2);
             }
         }
-        if (_hoverButton is { IsVisible: true } hovered && CanShowLabel)
-        {
-            HoverLabel.Margin = new Thickness(0, 2, 0, 0);
-            HoverLabel.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
-            HoverLabel.Margin = new Thickness(Left(hovered, HoverLabel.DesiredSize.Width, width), 2, 0, 0);
-        }
+        PlaceLabel();
 
         double Left(FrameworkElement anchor, double size, double room)
         {
@@ -875,6 +869,37 @@ public partial class DockWindow : OverlayWindow
             }
             return Math.Round(Math.Clamp(centre - size / 2, 8, Math.Max(8, room - size - 8)));
         }
+    }
+
+    // Centred above the picture as large as it gets, so the distance is the same for every tile.
+    private void PlaceLabel()
+    {
+        if (HoverLabel.Visibility != Visibility.Visible || _labelTile is not { IsVisible: true, Content: FrameworkElement picture } tile ||
+            !LabelLayer.IsAncestorOf(HoverLabel) || PresentationSource.FromVisual(tile) is null) return;
+        HoverLabel.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+        double width = HoverLabel.DesiredSize.Width;
+        // The window is wider than the Dock. A name at one of its ends may use that room and stays in the middle.
+        double first = Stage.TranslatePoint(new Point(), LabelLayer).X + 6, last = Stage.TranslatePoint(new Point(Stage.ActualWidth, 0), LabelLayer).X - 6;
+        double centre = picture.TranslatePoint(new Point(picture.ActualWidth / 2, 0), LabelLayer).X;
+        double top;
+        if (Items.IsAncestorOf(tile))
+        {
+            var slot = LayoutInformation.GetLayoutSlot(tile);
+            double middle = slot.X + slot.Width / 2, pitch = _layout.Width + _layout.Gap;
+            double grown = _animate ? DockMagnification.Scale(slot.Left, slot.Right, middle, Items.ActualWidth, pitch, _settings.Customization.Dock.HoverZoom / 100d) - 1 : 0;
+            // Programs stand a little higher than the other tiles because of their dot. The final size counts, so that
+            // the name does not climb with the picture.
+            var lifted = picture is Grid { Children: [Grid area, Border] } ? area : picture;
+            double rest = (lifted.ActualHeight - _layout.Icon) / 2, foot = lifted.RenderTransformOrigin.Y * lifted.ActualHeight;
+            top = foot - (foot - rest) * (1 + grown);
+            for (Visual part = lifted; part != tile && VisualTreeHelper.GetParent(part) is Visual parent; part = parent) top += VisualTreeHelper.GetOffset(part).Y;
+            top = tile.TranslatePoint(new Point(0, top), LabelLayer).Y;
+        }
+        else top = StatusSurface.TranslatePoint(new Point(), LabelLayer).Y;
+        double left = Math.Clamp(centre - width / 2, first, Math.Max(first, last - width));
+        Canvas.SetLeft(HoverLabel, _layout.Snap(left));
+        Canvas.SetTop(HoverLabel, _layout.Snap(top - 5 - DockLabel.Body - DockLabel.Tip));
+        HoverLabel.Point(centre - _layout.Snap(left));
     }
 
     private void StopLens(bool reset)
@@ -1206,7 +1231,7 @@ public partial class DockWindow : OverlayWindow
     {
         OpeningPanel?.Invoke();
         StopPreview();
-        ClearLabel();
+        ClearLabel(now: true);
         _collapse.Stop();
         _panelAnchor = anchor;
         anchor.SetResourceReference(Control.ForegroundProperty, "Accent");
@@ -1276,18 +1301,21 @@ public partial class DockWindow : OverlayWindow
         }
     }
 
-    private void WatchLabel(Button button, string? app = null)
+    private void WatchLabel(Button button, string? app = null, Resting? rest = null)
     {
         button.MouseEnter += (_, _) =>
         {
             if (_inlineOpen || _dragging) return;
             _hoverButton = button;
             _hoverKey = app;
-            if (_settings.DockPreviews && app is not null && FindEntry(app)?.Windows.Length > 0)
+            _hoverRest = rest;
+            if (_settings.DockPreviews && HoverWindows.Length > 0)
             {
-                if (_previewKey != app) StopPreview();
+                // From one preview to the next the way is short, as on the Windows taskbar.
+                bool open = _preview is not null;
+                if (_previewTile != button) StopPreview();
                 _previewUnavailable = false;
-                _previewDeadline = NativeWindows.ElapsedMilliseconds + PreviewHoverMilliseconds;
+                _previewDeadline = NativeWindows.ElapsedMilliseconds + (open ? 90 : PreviewHoverMilliseconds);
                 _previewPulse.Start();
             }
             else StopPreview();
@@ -1299,21 +1327,31 @@ public partial class DockWindow : OverlayWindow
         };
     }
 
+    /// <summary>The windows of the tile below the pointer: all of a program, or the one that rests behind the line.</summary>
+    private TrackedWindow[] HoverWindows => _hoverRest is { } rest ? _resting.Contains(rest) ? [rest.Window] : []
+        : _hoverKey is { } key ? FindEntry(key)?.Windows ?? [] : [];
+
+    private DockEntry? HoverEntry => _hoverRest is { } rest
+        ? _entries.FirstOrDefault(entry => entry.Windows.Any(window => window.Handle == rest.Window.Handle && window.ProcessId == rest.Window.ProcessId))
+        : _hoverKey is { } key ? FindEntry(key) : null;
+
     private bool CanShowLabel => _hoverButton is not null && _preview is null &&
-        (!_settings.DockPreviews || _previewUnavailable || _hoverKey is not { } key || FindEntry(key)?.Windows.Length is not > 0);
+        (!_settings.DockPreviews || _previewUnavailable || HoverWindows.Length == 0);
 
     private void RefreshLabel()
     {
         if (_hoverButton is null || InlinePanel.Visibility == Visibility.Visible || _dragging) return;
-        var entry = _hoverKey is { } key ? FindEntry(key) : null;
         if (!CanShowLabel)
         {
-            HoverLabel.Visibility = Visibility.Hidden;
+            HoverLabel.Leave(now: true);
             return;
         }
-        HoverText.Text = entry?.Name ?? (AutomationProperties.GetHelpText(_hoverButton) is { Length: > 0 } status ? status : AutomationProperties.GetName(_hoverButton));
-        AnchorPanel();
-        HoverLabel.Visibility = Visibility.Visible;
+        var entry = _hoverKey is { } key ? FindEntry(key) : null;
+        string text = entry?.Name ?? (AutomationProperties.GetHelpText(_hoverButton) is { Length: > 0 } status ? status : AutomationProperties.GetName(_hoverButton));
+        if (text.Length == 0) { HoverLabel.Leave(now: true); return; }
+        _labelTile = _hoverButton;
+        HoverLabel.Show(text, _animate ? Theme.Motion(_settings, 120) : 0);
+        PlaceLabel();
     }
 
     private void UpdatePreview()
@@ -1322,37 +1360,39 @@ public partial class DockWindow : OverlayWindow
         long now = NativeWindows.ElapsedMilliseconds;
         if (_preview is not null)
         {
-            bool inside = _preview.PointerInside || _hoverKey == _previewKey && _hoverButton?.IsMouseOver == true;
-            bool sourceChanged = _previewKey is not { } current || FindEntry(current) is not { } entry ||
-                !_previewSources.Select(PreviewIdentity).SequenceEqual(entry.Windows.Select(PreviewIdentity));
+            bool onTile = _hoverButton is { IsMouseOver: true } && _hoverButton == _previewTile;
+            bool inside = _preview.PointerInside || onTile;
+            var current = _previewWindows();
+            bool sourceChanged = !_previewSources.Select(PreviewIdentity).SequenceEqual(current.Select(PreviewIdentity));
             if (inside) _previewDeadline = now + 275;
             if (NativeWindows.EscapeDown || NativeWindows.ForegroundWindow != _previewForeground ||
                 down && !_previewPointerDown && !inside || now >= _previewDeadline || sourceChanged)
             {
                 StopPreview();
                 RefreshLabel();
-                if (sourceChanged && _hoverButton?.IsMouseOver == true && _hoverKey is { } hovered && FindEntry(hovered)?.Windows.Length > 0)
+                if (sourceChanged && onTile && HoverWindows.Length > 0)
                 {
                     _previewDeadline = now + PreviewHoverMilliseconds;
                     _previewPulse.Start();
                 }
             }
+            else _preview.Retitle(current);
             _previewPointerDown = down;
             return;
         }
 
         if (_suspended || _dragging || !_settings.DockPreviews || _inlineOpen ||
-            _hoverButton is not { IsMouseOver: true } button || _hoverKey is not { } key ||
-            _display is not { } display || FindEntry(key) is not { Windows.Length: > 0 } candidate)
+            _hoverButton is not { IsMouseOver: true } button || _display is not { } display ||
+            HoverWindows is not { Length: > 0 } windows || HoverEntry is not { } candidate)
         {
             StopPreview();
             return;
         }
-        if (now < _previewDeadline || down) return;
+        if (now < _previewDeadline || down || windows.Any(window => WindowSuction.Busy(window.Handle))) return;
 
         _previewForeground = NativeWindows.ForegroundWindow;
         _previewPointerDown = down;
-        var sources = candidate.Windows.OrderByDescending(window => window.Active).ThenBy(window => window.Minimized).ToArray();
+        var sources = windows.OrderByDescending(window => window.Active).ThenBy(window => window.Minimized).ToArray();
         _preview = DockPreviewHost.Open(this, button, Surface, display, sources, _icons, candidate,
             source =>
             {
@@ -1370,15 +1410,18 @@ public partial class DockWindow : OverlayWindow
             RefreshLabel();
             return;
         }
-        _previewKey = key;
-        _previewSources = candidate.Windows;
-        HoverLabel.Visibility = Visibility.Hidden;
+        _previewTile = button;
+        _previewSources = windows;
+        var (rest, app) = (_hoverRest, _hoverKey);
+        _previewWindows = () => rest is not null ? _resting.Contains(rest) ? [rest.Window] : [] : app is not null ? FindEntry(app)?.Windows ?? [] : [];
+        HoverLabel.Leave(now: true);
         _collapse.Stop();
         _previewDeadline = now + 275;
     }
 
-    private static (nint Handle, uint ProcessId, bool Minimized, string Title) PreviewIdentity(TrackedWindow source) =>
-        (source.Handle, source.ProcessId, source.Minimized, source.Title);
+    // Many programs change their title all the time. That is no reason to close the preview.
+    private static (nint Handle, uint ProcessId, bool Minimized) PreviewIdentity(TrackedWindow source) =>
+        (source.Handle, source.ProcessId, source.Minimized);
 
     private void StopPreview()
     {
@@ -1386,17 +1429,18 @@ public partial class DockWindow : OverlayWindow
         if (_preview is null) return;
         _preview.Dispose();
         _preview = null;
-        _previewKey = null;
+        _previewTile = null;
         _previewSources = [];
+        _previewWindows = () => [];
         QueueCollapse();
     }
 
-    private void ClearLabel()
+    private void ClearLabel(bool now = false)
     {
         _hoverButton = null;
         _hoverKey = null;
-        if (HoverLabel.Visibility != Visibility.Visible) return;
-        HoverLabel.Visibility = Visibility.Hidden;
+        _hoverRest = null;
+        HoverLabel.Leave(now);
     }
 
     private static Button InlineButton(string label, Action click, object? content = null, bool localized = false)
@@ -1426,7 +1470,7 @@ public partial class DockWindow : OverlayWindow
             _dragging = true;
             StopPreview();
             CloseInline(reposition: false);
-            ClearLabel();
+            ClearLabel(now: true);
             button.ReleaseMouseCapture();
             try { DragDrop.DoDragDrop(button, new DataObject(PinFormat, pin), DragDropEffects.Move); }
             finally
@@ -1474,15 +1518,17 @@ public partial class DockWindow : OverlayWindow
     protected override void OnClosed(EventArgs e)
     {
         _suspended = true;
-        foreach (var item in _resting) item.Picture?.Dispose();
+        foreach (var item in _resting) item.Release();
         _resting.Clear();
+        CompositionTarget.Rendering -= FadeRest;
+        _restSheet?.Dispose();
+        _restSheet = null;
         _statusChrome.Dispose();
         if (_status is not null) _status.Changed -= PaintStatus;
         _status = null;
         StopLaunches();
         StopLens(reset: true);
         _chrome.Dispose();
-        _hintChrome.Dispose();
         _reveal.Stop();
         _collapse.Stop();
         _clock.Stop();

@@ -180,7 +180,6 @@ internal sealed class NotchWorkspace : IDisposable
         window.QuickMicrophone += _privacy.ToggleMic;
         window.QuickGameMode += () => Modes?.Toggle(ModeKind.Gaming);
         window.QuickTimer += () => Modes?.Toggle(ModeKind.Focus);
-        window.QuickNewNote += () => OpenProductivity(ProductivityModule.Notes, create: true);
         window.PhoneRequested += OpenPhone;
         window.GamingRequested += OpenGaming;
         window.PrivacyRequested += OpenPrivacy;
@@ -714,10 +713,13 @@ internal sealed class NotchWorkspace : IDisposable
             return;
         if (_window?.HasModule == true)
         {
+            _hovered = _pinned = false;
             _window.RequestModuleClose(navigate: false);
             return;
         }
-        _pinned = !_pinned;
+        // Open for whatever reason, this closes it. It never pins what only the pointer holds open.
+        _pinned = !_state.Expanded;
+        if (!_pinned) _hovered = false;
         Render();
         if (keyboard && _pinned) _window?.FocusEntry();
     }
@@ -726,6 +728,12 @@ internal sealed class NotchWorkspace : IDisposable
     {
         if (Enabled && !_state.Hidden && !_state.FileDrag && !(_window?.PhoneOpen == true && _phone.Pairing) && _widgets.Options.Shows(view))
             _window?.ShowWidget(_widgets, _productivity, view, keyboard);
+        else return;
+        // The overview is the first page of the Island itself.
+        if (view != WidgetView.Overview) return;
+        _pinned = true;
+        Render();
+        if (keyboard) _window?.FocusEntry();
     }
 
     public void OpenProductivity(ProductivityModule module, bool create = false, bool keyboard = true)

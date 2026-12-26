@@ -227,6 +227,9 @@ public partial class SettingsWindow
         Pick(shape, "Material", Choices((SurfaceMaterial.Glass, "Liquid Glass"), (SurfaceMaterial.Solid, "Einfarbig"), (SurfaceMaterial.Tinted, "Getönt")),
             s => s.Customization.Dock.Surface.Material, (s, v) => WithDock(s, s.Customization.Dock with { Surface = s.Customization.Dock.Surface with { Material = v } }));
 
+        var pins = AppPicker(Rows(DockPickerHost), "Apps zum Dock hinzufügen", AppSettings.MaxPins, keys => Submit(_value with { Pins = keys }));
+        _readers.Add(settings => pins(settings.Pins));
+
         var launcher = Card(Host(LauncherPreferencesHost), "NexShell Start", "Vorschläge können lokal aus App-Wechseln lernen. NexShell speichert keine Fenstertitel oder Suchtexte.");
         Check(launcher, "App-Vorschläge personalisieren", s => s.LauncherLearning, (s, v) => s with { LauncherLearning = v });
         ActionButton(launcher, "Nutzungsdaten und Ausschlüsse löschen", () => ClearLauncherLearning?.Invoke(), "SettingsDestructive");

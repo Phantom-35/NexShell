@@ -26,6 +26,13 @@ internal static partial class DesktopPreviewProbe
         var saves = Directory.CreateDirectory(Path.Combine(profile, "phone")).FullName;
         if (pictures is not null) Directory.CreateDirectory(pictures);
         PhoneWorkspace.LoopbackName = name;
+        var pointer = new List<(long At, string Action, double X, double Y)>();
+        PhoneWorkspace.TestPointer = command =>
+        {
+            lock (pointer) pointer.Add((Stopwatch.GetTimestamp(), command.Action!, command.X, command.Y));
+            return true;
+        };
+        WlanDelay? wlan = null;
         Process? edge = null;
         try
         {
@@ -36,11 +43,12 @@ internal static partial class DesktopPreviewProbe
             await Until(() => phone.Offer is not null || phone is { Starting: false, Running: false }, "Pairing did not start.");
             if (phone.PairUri is not { } link || !link.StartsWith("http://" + name, StringComparison.Ordinal)) throw new InvalidOperationException("Pairing failed: " + phone.Status);
 
+            wlan = new WlanDelay(new Uri(link).Port);
             string program = new[] { Environment.SpecialFolder.ProgramFilesX86, Environment.SpecialFolder.ProgramFiles }
                 .Select(folder => Path.Combine(Environment.GetFolderPath(folder), "Microsoft", "Edge", "Application", "msedge.exe")).First(File.Exists);
             var start = new ProcessStartInfo(program) { UseShellExecute = false };
             foreach (var argument in new[] { "--headless=new", "--remote-debugging-port=0", "--no-first-run", "--no-proxy-server", "--lang=de", "--window-size=390,844",
-                "--user-data-dir=" + Path.Combine(profile, "edge"), $"--host-resolver-rules=MAP {name} 127.0.0.1", "about:blank" }) start.ArgumentList.Add(argument);
+                "--user-data-dir=" + Path.Combine(profile, "edge"), $"--host-resolver-rules=MAP {name}:{wlan.Target} 127.0.0.1:{wlan.Port}", "about:blank" }) start.ArgumentList.Add(argument);
             edge = Process.Start(start)!;
             string portFile = Path.Combine(profile, "edge", "DevToolsActivePort");
             await Until(() => { try { return File.Exists(portFile) && File.ReadAllLines(portFile).Length > 1; } catch (IOException) { return false; } }, "Edge did not start.", 15000);
@@ -119,6 +127,8 @@ internal static partial class DesktopPreviewProbe
             if (!File.ReadAllBytes(Path.Combine(saves, "vom PC.bin")).SequenceEqual(content)) throw new InvalidOperationException("The download was changed.");
             Console.WriteLine("PASS a file from the PC reaches the phone unchanged.");
 
+            await Trackpad(Tell, Page, Wait, Picture, pointer, wlan);
+
             await Page("location.reload()");
             await Task.Delay(500);
             await Wait("document.readyState==='complete' && !document.getElementById('session').hidden", "Reloading ended the session.");
@@ -133,6 +143,8 @@ internal static partial class DesktopPreviewProbe
         finally
         {
             PhoneWorkspace.LoopbackName = null;
+            PhoneWorkspace.TestPointer = null;
+            wlan?.Dispose();
             if (edge is not null) { try { edge.Kill(true); edge.WaitForExit(3000); } catch (InvalidOperationException) { } edge.Dispose(); }
         }
     }

@@ -6,6 +6,8 @@ aliases:
 
 # Integrated Widgets · Phase 6
 
+**Seit 0.30.0** gibt es keine eigene Widget-Übersicht mehr. Wetter gehört zu **Heute**, Kalender zu **Planen**, Timer und Weltuhr zu **Uhr**. [Aufbau der Island](ISLAND_REWORK.md)
+
 **Seit 0.27.0** laden Wetter und Kalender mit gewählter Quelle im Hintergrund, der Kalender nimmt auch eine iCal-Adresse, und der Timer kann einen Namen tragen. Wo Angaben unten älter sind, gilt [Island im Alltag](ISLAND_DAY.md).
 
 Seit 0.13.0 integriert die Standardansicht vorhandene Wetter- und Kalenderdaten. Das Arbeitsprofil kann einen optionalen Timer starten und eine offene Aufgabe hervorheben. Der bestehende eigenständige Timer und seine Persistenz bleiben zugänglich. [Adaptive Island](PRODUCT_ACCEPTANCE_0.13.0.md)

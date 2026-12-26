@@ -221,12 +221,31 @@ internal static partial class DesktopPreviewProbe
                 await Task.Delay(300);
                 await Shot($"start-home-{theme}", dock, panel, surface);
 
+                // Both ways of closing have to leave the grid as it was.
+                var results = (ListBox)launcher.FindName("Results");
+                int lines = results.Items.Count;
+                if (Descendants<Button>(results).FirstOrDefault(button => AutomationProperties.GetName(button).StartsWith("Diagnose", StringComparison.Ordinal)) is { } folder)
+                {
+                    // One run with the movement and one without it.
+                    FluidScroll.Animate = theme == "light";
+                    Click(folder);
+                    await Shot($"start-folder-{theme}", dock, panel, surface);
+                    if (results.Items.Count != lines + 1) throw new InvalidOperationException("The folder did not open below its line.");
+                    launcher.DismissFlyout();
+                    await Task.Delay(300);
+                    if (results.Items.Count != lines) throw new InvalidOperationException("Escape did not close the folder.");
+                    FluidScroll.Animate = false;
+                }
+                else Skip($"start-folder-{theme}", "folder not found");
+
+                launcher.Update(catalog, entries, startPins, icons, "", [catalog[^1].Key]);
                 if (((Panel)launcher.FindName("Groups")).Children.OfType<ToggleButton>().LastOrDefault() is { } chip)
                 {
                     chip.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
                     await Shot($"start-group-{theme}", dock, panel, surface);
                     ((ToggleButton)launcher.FindName("EveryApp")).RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
                 }
+                launcher.Update(catalog, entries, startPins, icons, "");
 
                 if (launcher.FindName("Query") is TextBox query)
                 {
@@ -425,15 +444,7 @@ internal static partial class DesktopPreviewProbe
                 presentation = presentation with { Media = null };
                 PresentIsland();
 
-                if (island.FindName("MoreLink") is Button more)
-                {
-                    Click(more);
-                    await IslandShot($"island-menu-{theme}");
-                    Click(more);
-                }
-                else Skip($"island-menu-{theme}", "menu button not found");
-
-                foreach (var view in Enum.GetValues<WidgetView>().Where(widgets.Options.Shows))
+                foreach (var view in Enum.GetValues<WidgetView>().Where(view => view != WidgetView.Overview && widgets.Options.Shows(view)))
                     await Module($"island-{view.ToString().ToLowerInvariant()}-{theme}",
                         () => island.ShowWidget(widgets, productivity, view, keyboard: false));
                 foreach (var module in Enum.GetValues<ProductivityModule>())
@@ -441,8 +452,17 @@ internal static partial class DesktopPreviewProbe
                     Seed();
                     await Module($"island-{module.ToString().ToLowerInvariant()}-{theme}",
                         () => island.ShowModule(productivity, module, create: false));
+                    if (module is not (ProductivityModule.Tasks or ProductivityModule.Notes)) continue;
+                    await Module($"island-{module.ToString().ToLowerInvariant()}-open-{theme}", () =>
+                    {
+                        island.ShowModule(productivity, module, create: false);
+                        PresentIsland();
+                        island.UpdateLayout();
+                        Click(Descendants<IslandRow>(island).First().Surface);
+                    });
                 }
                 gaming.Update(new() { Monitor = true }, island: true);
+                for (int i = 0; gaming.Latest?.Cpu.Usage is null && i < 60; i++) await Task.Delay(50);
                 await Module($"island-gaming-{theme}", () => island.ShowGaming(gaming));
                 gaming.Update(new(), island: true);
                 await Module($"island-privacy-{theme}", () => island.ShowPrivacy(privacy));
@@ -494,6 +514,9 @@ internal static partial class DesktopPreviewProbe
                 var now = DateTimeOffset.Now;
                 productivity.SaveNote(QuickNote.New(now) with { Title = "Einkauf", Text = "Kaffee, Hafermilch, Brot" });
                 productivity.SaveNote(QuickNote.New(now) with { Title = "Ideen", Text = "Glas etwas klarer, Abstände prüfen." });
+                productivity.AddFiles([Environment.GetFolderPath(Environment.SpecialFolder.Windows) + @"\win.ini", Environment.SystemDirectory]);
+                typeof(ProductivityWorkspace).GetMethod("ReplaceClipboard", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(productivity,
+                    [new[] { "Musterstraße 12, 12345 Musterstadt", "https://example.com/bericht" }.Select(text => new ClipboardItem(Guid.NewGuid(), now, false, text, null)).ToArray()]);
                 foreach (var title in new[] { "Entwurf ansehen", "Paket abholen", "Sicherung prüfen" })
                     productivity.SaveTask(new QuickTask(Guid.NewGuid(), title, "", now, title == "Paket abholen",
                         TaskPriority.Normal, null, null, null, false));
@@ -569,7 +592,7 @@ internal static partial class DesktopPreviewProbe
             buttons.FirstOrDefault(button => AutomationProperties.GetName(button).Contains(label, StringComparison.Ordinal));
     }
 
-    private static InstalledApp[] CaptureCatalog()
+    internal static InstalledApp[] CaptureCatalog()
     {
         string system = Environment.GetFolderPath(Environment.SpecialFolder.System);
         string windows = Environment.GetFolderPath(Environment.SpecialFolder.Windows);
@@ -591,7 +614,13 @@ internal static partial class DesktopPreviewProbe
             ("Windows-Sicherung", Path.Combine(system, "sdclt.exe")), ("Anzeigeskalierung", Path.Combine(system, "DpiScaling.exe"))
         ];
         return programs.Where(program => File.Exists(program.Path))
-            .Select(program => new InstalledApp(program.Path, program.Name, program.Path)).ToArray();
+            .Select((program, index) => new InstalledApp(program.Path, program.Name, program.Path)
+            {
+                // Two folders as Windows has them, and programs of every kind for the filter.
+                Folder = index is >= 13 and < 19 ? StartCatalog.ToolsFolder : index is >= 19 and < 22 ? "Diagnose" : null,
+                FolderName = index is >= 13 and < 19 ? StartCatalog.ToolsFolder : index is >= 19 and < 22 ? "Diagnose" : "",
+                Target = index is >= 13 and < 19 ? program.Path : null, Game = index is 9 or 25
+            }).ToArray();
     }
 
     private static Rect ScreenBounds(FrameworkElement element) => new(element.PointToScreen(new Point()),

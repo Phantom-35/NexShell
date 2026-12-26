@@ -17,7 +17,7 @@ internal sealed class DockPreviewHost : IDisposable
     private readonly OverlayChrome _chrome = new();
     private readonly Grid _grid = new();
     private readonly List<WindowThumbnail> _links = [];
-    private readonly List<(TrackedWindow Window, Button Image)> _tiles = [];
+    private readonly List<(TrackedWindow Window, Button Image, SoftText Title)> _tiles = [];
     private nint _handle;
     private bool _disposed;
 
@@ -131,7 +131,13 @@ internal sealed class DockPreviewHost : IDisposable
         var well = new Border { Child = image, CornerRadius = new CornerRadius(8) };
         well.SetResourceReference(Border.BackgroundProperty, "Raised");
         tile.Children.Add(well);
-        _tiles.Add((source, image));
+        _tiles.Add((source, image, title));
+    }
+
+    public void Retitle(IReadOnlyList<TrackedWindow> windows)
+    {
+        foreach (var (source, _, title) in _tiles)
+            if (windows.FirstOrDefault(window => window.Handle == source.Handle) is { } current && title.Text != current.Title) title.Text = current.Title;
     }
 
     private static Button ActionButton(string name, Action action)
@@ -145,13 +151,13 @@ internal sealed class DockPreviewHost : IDisposable
     private void RenderThumbnails()
     {
         var matrix = HwndSource.FromHwnd(_handle)?.CompositionTarget?.TransformToDevice ?? Matrix.Identity;
-        foreach (var (source, image) in _tiles)
+        foreach (var (source, image, _) in _tiles)
         {
             var origin = matrix.Transform(image.TranslatePoint(new Point(), _grid));
             var inset = matrix.Transform(_grid.TranslatePoint(new Point(), (UIElement)_window.Content));
             var rect = new PixelRect((int)Math.Ceiling(origin.X + inset.X + 3), (int)Math.Ceiling(origin.Y + inset.Y + 3),
                 (int)Math.Floor(image.ActualWidth * matrix.M11 - 6), (int)Math.Floor(image.ActualHeight * matrix.M22 - 6));
-            if (WindowThumbnail.Show(_handle, source, rect) is not { } link) continue;
+            if (WindowThumbnail.Show(_handle, source, rect, (int)Math.Round(4 * matrix.M11)) is not { } link) continue;
             _links.Add(link);
             image.Content = null;
             AutomationProperties.SetItemStatus(image, Ui.Text("Live-Vorschau"));

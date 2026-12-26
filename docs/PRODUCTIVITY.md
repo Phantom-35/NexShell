@@ -5,6 +5,8 @@ aliases:
 
 # Productivity · Phase 5
 
+**Seit 0.30.0** speichern Aufgaben sofort, die Eingabezeile legt sie mit Datum an, und ein Klick auf einen Eintrag der Zwischenablage kopiert ihn. Dateien lassen sich aus der Liste ziehen, ein Klick zeigt ihren Ordner. Filter und Fortschrittsanzeige entfallen, Erledigtes liegt eingeklappt am Ende. [Aufbau der Island](ISLAND_REWORK.md)
+
 0.10.5 zeigt die Dateiablage als Kachelbereich, öffnet Quick Notes im breiten Editor und bietet direkte Aufgabenabschlüsse in der Liste. [Interaktion und Abnahme](INTERACTION_STABILITY.md)
 
 NexShell 0.5.0 ergänzt die Dynamic Notch um Dateiablage, einen optionalen Zwischenablageverlauf, Notizen und Aufgaben. Die erweiterte Notch zeigt Schaltflächen für aktivierte Module. Sie öffnen ein gemeinsames Tastatur- und Mausfenster am Zielbildschirm der Notch. Dieses Fenster übernimmt den Fokus beim ausdrücklichen Öffnen. Dateidrops, Hinweise und Erinnerungen übernehmen keinen Fokus. Mit Esc oder über das Fensterkreuz geht es zurück zum vorherigen Fenster. Mediensteuerung und Systemanzeigen bleiben Teil der Notch.

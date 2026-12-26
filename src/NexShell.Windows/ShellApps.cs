@@ -25,6 +25,7 @@ public sealed class ShellApps : IDisposable
     public Task<InstalledApp[]> DiscoverAsync() => Run(() => InFolder(folder =>
     {
         var apps = new List<InstalledApp>();
+        var links = StartShortcuts.ReadAsync();
         object collection = ((dynamic)folder).Items();
         try
         {
@@ -46,7 +47,16 @@ public sealed class ShellApps : IDisposable
                     if (!DockModel.IsCatalogKey(key))
                         continue;
                     string? target = app.ExtendedProperty("System.Link.TargetParsingPath") as string;
-                    apps.Add(new(key, name, AppSettings.IsExecutablePath(target) ? target : null));
+                    string? package = app.ExtendedProperty("System.AppUserModel.PackageInstallPath") as string;
+                    bool packaged = !string.IsNullOrEmpty(package);
+                    apps.Add(new(key, name, AppSettings.IsExecutablePath(target) ? target : null)
+                    {
+                        Target = string.IsNullOrEmpty(target) || packaged ? null : target,
+                        Arguments = app.ExtendedProperty("System.Link.Arguments") as string,
+                        // The install folder carries the version of the package. Games of the Microsoft Store bring this file along.
+                        Game = packaged && File.Exists(Path.Combine(package!, "MicrosoftGame.config")),
+                        Stamp = packaged ? Path.GetFileName(package!) : AppSettings.IsExecutablePath(target) ? StartShortcuts.Stamp(new FileInfo(target!)) : ""
+                    });
                 }
                 catch (COMException) { }
                 finally { Release(item); }
@@ -54,7 +64,7 @@ public sealed class ShellApps : IDisposable
         }
         finally { Release(collection); }
 
-        return apps.DistinctBy(app => app.Key, StringComparer.OrdinalIgnoreCase)
+        return StartCatalog.Merge(StartCatalog.Place(apps.DistinctBy(app => app.Key, StringComparer.OrdinalIgnoreCase), links.GetAwaiter().GetResult()))
             .OrderBy(app => app.Name, StringComparer.CurrentCultureIgnoreCase).ToArray();
     }));
 
@@ -132,7 +142,8 @@ public sealed class ShellApps : IDisposable
         using var launch = Process.Start(new ProcessStartInfo(uri) { UseShellExecute = true });
     }
 
-    private Task<T> Run<T>(Func<T> work)
+    /// <summary>Drawing that needs a single-threaded apartment shares this thread and stays off the interface.</summary>
+    public Task<T> Run<T>(Func<T> work)
     {
         var completion = new TaskCompletionSource<T>(TaskCreationOptions.RunContinuationsAsynchronously);
         _jobs.Add(() =>

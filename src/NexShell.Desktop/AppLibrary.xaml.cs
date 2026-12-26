@@ -15,9 +15,21 @@ public partial class AppLibrary : UserControl
     {
         /// <summary>Carries other content: the sections above the grid or one line of it.</summary>
         public bool Frame => CatalogHeader || Cells is not null;
-        public string Hint => Reason is null ? Name : Name + " · " + Reason;
-        public string Detail => string.Join(" · ", new[] { Pin is not null ? Ui.Text("Angeheftet") : null, Windows > 0 ? Ui.Format("{0} Fenster", Windows) : null }
-            .OfType<string>());
+        public AppGroup Group { get; init; }
+        /// <summary>Documents, uninstallers and hidden programs: only a search shows them.</summary>
+        public bool Quiet { get; init; }
+        /// <summary>Tells programs of the same name apart.</summary>
+        public string? Place { get; init; }
+        /// <summary>Set for a folder tile.</summary>
+        public Row[]? Contents { get; init; }
+        public string? FolderId { get; init; }
+        /// <summary>The open folder below its line.</summary>
+        public bool Band { get; init; }
+        public string Hint => Contents is { } apps ? Ui.Format("{0} · {1} Apps", Name, apps.Length) : Reason is null ? Name : Name + " · " + Reason;
+        public string Detail => string.Join(" · ", new[] { Place, Group == AppGroup.Hidden ? Ui.Text("Ausgeblendet") : null,
+            Pin is not null ? Ui.Text("Angeheftet") : null, Windows > 0 ? Ui.Format("{0} Fenster", Windows) : null }.OfType<string>());
+        public bool Same(Row other) => this with { Contents = null } == other with { Contents = null } &&
+            (Contents is null ? other.Contents is null : other.Contents is { } theirs && Contents.SequenceEqual(theirs));
         public override string ToString() => Name;
     }
 
@@ -29,7 +41,10 @@ public partial class AppLibrary : UserControl
     /// <summary>Has to match the columns of the grid in the markup.</summary>
     private const int Columns = 6;
     private AppGroup? _group;
-    private Dictionary<string, AppGroup?> _groups = new(StringComparer.OrdinalIgnoreCase);
+    private InstalledApp[] _catalog = [];
+    private string[] _hidden = [];
+    private StartItem[] _arranged = [];
+    private Dictionary<string, (AppGroup Group, bool Quiet)> _kinds = new(StringComparer.OrdinalIgnoreCase);
     private bool _dockOverflow;
     private int _languageRevision;
     private Dictionary<string, TrackedWindow[]> _windows = new(StringComparer.OrdinalIgnoreCase);
@@ -55,6 +70,7 @@ public partial class AppLibrary : UserControl
     internal event Action? AccountSettings;
     internal event Action? PreferencesRequested;
     internal event Action<string>? ExcludeRequested;
+    internal event Action<string[], bool>? HideRequested;
     internal event Action<TrackedWindow, bool>? WindowAction;
 
     private static readonly Row CatalogHeader = new("", "", null, null, false, 0, CatalogHeader: true);
@@ -104,8 +120,8 @@ public partial class AppLibrary : UserControl
     internal void RemoveSuggestion(string key)
     {
         _suggestions = _suggestions.Where(row => row.Key != key).ToArray();
-        PaintSuggestions();
         ClearContext();
+        Filter();
     }
 
     private void HeaderSlotLoaded(object sender, RoutedEventArgs e) => AttachHeader((Border)sender);
@@ -139,24 +155,46 @@ public partial class AppLibrary : UserControl
         bool home = !Searching && !Filtered;
         if (PinnedApps.ItemsSource is not Row[] old || !old.SequenceEqual(_pinned)) PinnedApps.ItemsSource = _pinned;
         PinnedSection.Visibility = home && _pinned.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
-        var recommendations = _suggestions.Take(Columns).ToArray();
+        var recommendations = Recommended();
         if (Suggestions.ItemsSource is not Row[] shown || !shown.SequenceEqual(recommendations))
             Suggestions.ItemsSource = recommendations;
         SuggestionTitle.Text = Ui.Text("Empfohlen");
-        SuggestionSection.Visibility = home && _suggestions.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+        SuggestionSection.Visibility = home && recommendations.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
     }
 
-    internal void Update(InstalledApp[] catalog, DockEntry[] entries, string[] startPins, DockIcons icons, string status)
+    // What is pinned already stands above.
+    private Row[] Recommended() => _suggestions.Where(row => !_pinned.Any(pin => pin.Key == row.Key)).Take(Columns).ToArray();
+
+    internal void Update(InstalledApp[] catalog, DockEntry[] entries, string[] startPins, DockIcons icons, string status, string[]? hidden = null)
     {
         _icons = icons;
+        hidden ??= [];
+        bool arranged = !ReferenceEquals(catalog, _catalog) || !hidden.SequenceEqual(_hidden);
+        if (arranged)
+        {
+            (_catalog, _hidden) = (catalog, hidden);
+            _arranged = StartCatalog.Arrange(catalog, hidden);
+            _kinds = catalog.ToDictionary(app => app.Key, app => hidden.Any(app.Answers) ? (AppGroup.Hidden, true)
+                : (AppGroups.Of(app), StartCatalog.IsExtra(app)), StringComparer.OrdinalIgnoreCase);
+        }
         var index = entries.ToDictionary(entry => entry.Key, StringComparer.OrdinalIgnoreCase);
         _windows = entries.Where(entry => entry.Windows.Length > 0)
             .ToDictionary(entry => entry.Key, entry => entry.Windows, StringComparer.OrdinalIgnoreCase);
         var catalogKeys = catalog.Select(app => app.Key).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        // A pin may still name another identity of the same program.
+        startPins = startPins.Select(key => catalogKeys.Contains(key) ? key : StringComparer.OrdinalIgnoreCase.Equals(key, StartCatalog.ExplorerKey) ? LocalProgram.Explorer
+            : catalog.FirstOrDefault(app => app.Answers(key))?.Key ?? key).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
         var startKeys = startPins.ToHashSet(StringComparer.OrdinalIgnoreCase);
+        Row Mark(Row row, InstalledApp app)
+        {
+            var (group, quiet) = _kinds[app.Key];
+            return row with { Group = group, Quiet = quiet };
+        }
         Row ForStart(DockEntry entry) => FromEntry(entry) with { Pin = startKeys.Contains(entry.Key) ? entry.Key : null };
-        var installed = catalog.Select(app => index.TryGetValue(app.Key, out var item)
-                ? ForStart(item) : new Row(app.Key, app.Name, app.Executable, startKeys.Contains(app.Key) ? app.Key : null, true, 0))
+        // NexShell adds the File Explorer under its own key.
+        var installed = catalog.Where(app => !StringComparer.OrdinalIgnoreCase.Equals(app.Key, StartCatalog.ExplorerKey))
+            .Select(app => Mark(index.TryGetValue(app.Key, out var item)
+                ? ForStart(item) : new Row(app.Key, app.Name, app.Executable, startKeys.Contains(app.Key) ? app.Key : null, true, 0), app))
             .Concat(entries.Where(entry => !catalogKeys.Contains(entry.Key) && (entry.Pin is not null || entry.Key == LocalProgram.Explorer))
                 .Select(ForStart)).DistinctBy(row => row.Key, StringComparer.OrdinalIgnoreCase).ToArray();
         var installedByKey = installed.ToDictionary(row => row.Key, StringComparer.OrdinalIgnoreCase);
@@ -170,7 +208,7 @@ public partial class AppLibrary : UserControl
             _loadStatus = status;
             Message(status);
         }
-        bool changed = !_ready || languageChanged || _dockOverflow && !dockPinned.SequenceEqual(_dockPinned) || !(PinnedOnly.IsChecked == true ? pinned.SequenceEqual(_pinned)
+        bool changed = !_ready || languageChanged || arranged || _dockOverflow && !dockPinned.SequenceEqual(_dockPinned) || !(PinnedOnly.IsChecked == true ? pinned.SequenceEqual(_pinned)
             : RunningOnly.IsChecked == true ? running.SequenceEqual(_running) : installed.SequenceEqual(_installed));
         _languageRevision = Ui.Revision;
         _ready = true;
@@ -197,6 +235,7 @@ public partial class AppLibrary : UserControl
         RunningOnly.IsChecked = false;
         Query.Clear();
         ClearGroup();
+        CloseFolder(animate: false);
         Filter(resetScroll: true);
         Query.Focus();
         Query.SelectAll();
@@ -228,54 +267,191 @@ public partial class AppLibrary : UserControl
     {
         var current = Results.SelectedItem as Row;
         var pinSource = _dockOverflow ? _dockPinned : _pinned;
-        bool search = !string.IsNullOrWhiteSpace(Query.Text);
-        // Typing searches everything, whatever group is open.
-        var source = search && !_dockOverflow ? _installed.Concat(_pinned).Concat(_running).DistinctBy(row => row.Key, StringComparer.OrdinalIgnoreCase)
-            : PinnedOnly.IsChecked == true
-            ? RunningOnly.IsChecked == true ? pinSource.Where(row => row.Windows > 0) : pinSource
-            : RunningOnly.IsChecked == true ? _running
-            : _group is { } group ? _installed.Where(row => _groups.GetValueOrDefault(row.Key) == group) : _installed;
-        var matches = source.Select(row => (Row: row, Score: search ? LauncherModel.SearchScore(row.Name, Query.Text, row.Executable) : 0))
-            .Where(item => item.Score >= 0).OrderByDescending(item => item.Score)
-            .ThenByDescending(item => search && item.Row.Pin is not null)
-            .ThenBy(item => PinnedOnly.IsChecked == true && !search ? "" : item.Row.Name, StringComparer.CurrentCultureIgnoreCase)
-            .Select(item => item.Row).ToArray();
-        if (search && matches.Length > 0) matches[0] = matches[0] with { Best = true };
-        var rows = search ? matches : matches.Chunk(Columns).Select(cells => new Row("", "", null, null, false, 0, Cells: cells)).ToArray();
-        bool filtered = Filtered;
-        ListTitle.Text = Ui.Text(search ? "Suchergebnisse" : "Alle Apps");
-        ListTitle.Visibility = search || !filtered && (_pinned.Length > 0 || _suggestions.Length > 0) ? Visibility.Visible : Visibility.Collapsed;
+        bool search = Searching, filtered = Filtered;
+        Row[] shown;
+        if (search)
+        {
+            // Typing searches everything, whatever group is open.
+            var source = _dockOverflow ? pinSource : _installed.Concat(_pinned).Concat(_running).DistinctBy(row => row.Key, StringComparer.OrdinalIgnoreCase);
+            shown = source.Select(row => (Row: row, Score: LauncherModel.SearchScore(row.Name, Query.Text, row.Executable)))
+                .Where(item => item.Score >= 0).OrderBy(item => item.Row.Quiet).ThenByDescending(item => item.Score)
+                .ThenByDescending(item => item.Row.Pin is not null)
+                .ThenBy(item => item.Row.Name, StringComparer.CurrentCultureIgnoreCase).Select(item => item.Row).ToArray();
+            var places = _catalog.ToDictionary(app => app.Key, app => app.FolderName, StringComparer.OrdinalIgnoreCase);
+            var twins = shown.GroupBy(row => row.Name, StringComparer.CurrentCultureIgnoreCase).Where(group => group.Count() > 1).Select(group => group.Key)
+                .ToHashSet(StringComparer.CurrentCultureIgnoreCase);
+            shown = shown.Select(row => twins.Contains(row.Name) && places.GetValueOrDefault(row.Key) is { Length: > 0 } place
+                ? row with { Place = place == StartCatalog.ToolsFolder ? Ui.Text("Windows-Tools") : place } : row).ToArray();
+            if (shown.Length > 0) shown[0] = shown[0] with { Best = true };
+        }
+        else if (PinnedOnly.IsChecked == true) shown = pinSource;
+        else if (RunningOnly.IsChecked == true) shown = ByName(_running);
+        else if (_group is { } group and not AppGroup.Programs) shown = ByName(_installed.Where(row => row.Group == group && (!row.Quiet || group == AppGroup.Hidden)));
+        else shown = Tiles();
+        ListTitle.Text = Ui.Text(search ? "Suchergebnisse" : "Weitere Apps");
+        ListTitle.Visibility = search || !filtered && (_pinned.Length > 0 || Recommended().Length > 0) ? Visibility.Visible : Visibility.Collapsed;
         ShowTarget();
         EveryApp.IsChecked = !filtered;
+        PinnedOnly.Visibility = _dockOverflow ? Visibility.Visible : Visibility.Collapsed;
         foreach (var chip in Groups.Children.OfType<System.Windows.Controls.Primitives.ToggleButton>()) chip.IsChecked = Equals(chip.Tag, _group);
         EmptyText.Text = search ? Ui.Format("Keine App passt zu „{0}“.", Query.Text.Trim())
             : Ui.Text(RunningOnly.IsChecked == true ? "Gerade läuft keine passende App." : "Noch keine App angeheftet.");
-        EmptyState.Visibility = matches.Length == 0 && (search || filtered) ? Visibility.Visible : Visibility.Collapsed;
+        EmptyState.Visibility = shown.Length == 0 && (search || filtered) ? Visibility.Visible : Visibility.Collapsed;
         if (resetScroll) FluidScroll.Reset(Results, toTop: true);
         // The same programs keep their tiles. Building them again is the slowest part of opening Start.
-        if (Results.ItemsSource is null || _shownSearch != search || !_shownRows.SequenceEqual(matches))
+        if (Results.ItemsSource is null || _shownSearch != search || shown.Length != _shownRows.Length || !shown.Zip(_shownRows).All(pair => pair.First.Same(pair.Second)))
         {
-            (_shownRows, _shownSearch) = (matches, search);
-            Results.ItemsSource = new[] { CatalogHeader }.Concat(rows).ToArray();
+            string? reopen = search ? null : _openFolder?.FolderId;
+            _openFolder = _band = null;
+            (_shownRows, _shownSearch) = (shown, search);
+            _lines = new(new[] { CatalogHeader }.Concat(search ? shown
+                : shown.Chunk(Columns).Select(cells => new Row("", "", null, null, false, 0, Cells: cells))));
+            Results.ItemsSource = _lines;
+            if (reopen is not null && shown.FirstOrDefault(row => row.FolderId == reopen) is { } folder) ShowFolder(folder, animate: false);
         }
-        Results.SelectedItem = !search ? null : resetScroll ? matches.FirstOrDefault() :
-            matches.FirstOrDefault(row => row.Key == current?.Key) ?? matches.FirstOrDefault();
+        Results.SelectedItem = !search ? null : resetScroll ? shown.FirstOrDefault() :
+            shown.FirstOrDefault(row => row.Key == current?.Key) ?? shown.FirstOrDefault();
         Message(_loadStatus ?? "");
         PaintSuggestions();
+
+        static Row[] ByName(IEnumerable<Row> rows) => rows.OrderBy(row => row.Name, StringComparer.CurrentCultureIgnoreCase).ToArray();
     }
+
+    /// <summary>Programs and folders from A to Z. At rest every program appears once: above, or here.</summary>
+    private Row[] Tiles()
+    {
+        var rows = _installed.ToDictionary(row => row.Key, StringComparer.OrdinalIgnoreCase);
+        bool home = _group is null;
+        var above = home ? _pinned.Concat(Recommended()).Select(row => row.Key).ToHashSet(StringComparer.OrdinalIgnoreCase) : [];
+        bool Fits(Row row) => !above.Contains(row.Key) && (home || row.Group == _group);
+        var known = _catalog.Select(app => app.Key).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        // A program beside a folder of the same name would look like the same thing twice.
+        var names = _arranged.Where(item => item.App is not null).Select(item => item.Name).ToHashSet(StringComparer.CurrentCultureIgnoreCase);
+        return _arranged.Select(item =>
+            {
+                if (item.App is { } app) return rows.GetValueOrDefault(app.Key) is { } row && Fits(row) ? row : null;
+                var contents = item.Folder!.Apps.Select(member => rows.GetValueOrDefault(member.Key)).OfType<Row>().Where(row => home || row.Group == _group).ToArray();
+                return contents.Length == 0 ? null : contents.Length == 1 ? Fits(contents[0]) ? contents[0] : null : new Row("", names.Contains(item.Folder.Name) ? Ui.Format("{0} Tools", item.Folder.Name) : FolderName(item.Folder), null, null, false, 0)
+                    { Contents = contents, FolderId = item.Folder.Id, Group = AppGroup.Programs };
+            }).OfType<Row>()
+            // Programs without an entry in Windows: the File Explorer and files pinned by hand.
+            .Concat(_installed.Where(row => !known.Contains(row.Key) && Fits(row)))
+            .OrderBy(row => row.Name, StringComparer.CurrentCultureIgnoreCase).ToArray();
+    }
+
+    private static string FolderName(StartFolder folder) => folder.Id == StartCatalog.ToolsFolder ? Ui.Text("Windows-Tools") : folder.Name;
 
     private Row[] _shownRows = [];
     private bool _shownSearch;
+    private System.Collections.ObjectModel.ObservableCollection<Row> _lines = [];
+    private Row? _openFolder, _band;
+
+    // A folder opens right below its own line, so the place of everything else stays clear.
+    private void ShowFolder(Row folder, bool animate)
+    {
+        if (folder.Contents is not { } contents) return;
+        bool closing = _openFolder is { } open && open.FolderId == folder.FolderId;
+        int before = _openFolder is null ? -1 : LineOf(_openFolder), line = LineOf(folder);
+        // Moving on within the same line only exchanges the contents.
+        CloseFolder(animate && (closing || before != line));
+        if (closing || line < 0) return;
+        _openFolder = folder;
+        _band = new Row("", folder.Name, null, null, false, 0, Cells: contents) { Band = true, FolderId = folder.FolderId };
+        _lines.Insert(LineOf(folder) + 1, _band);
+        PaintFolders();
+        Results.UpdateLayout();
+        if (Results.ItemContainerGenerator.ContainerFromItem(_band) is not ListBoxItem)
+        {
+            // Below the visible part the line does not exist yet.
+            Results.ScrollIntoView(_band);
+            Results.UpdateLayout();
+        }
+        if (Results.ItemContainerGenerator.ContainerFromItem(_band) is not ListBoxItem container || FluidScroll.Viewer(Results) is not { } viewer) return;
+        var band = _band;
+        double height = container.ActualHeight, from = viewer.VerticalOffset, shift = Hidden(viewer, container, height);
+        if (!animate || !Moves || before == line)
+        {
+            if (shift > 0) FluidScroll.To(viewer, from + shift);
+            return;
+        }
+        // The list follows while the folder grows, as one movement.
+        var grow = Motion.Curve(0, height, 240);
+        if (shift > 0)
+            grow.CurrentTimeInvalidated += (_, _) =>
+            {
+                if (_band == band) viewer.ScrollToVerticalOffset(from + shift * Math.Clamp(container.ActualHeight / height, 0, 1));
+            };
+        grow.Completed += (_, _) =>
+        {
+            if (_band == band && shift > 0) viewer.ScrollToVerticalOffset(from + shift);
+        };
+        container.BeginAnimation(HeightProperty, grow);
+        container.BeginAnimation(OpacityProperty, Motion.Curve(0, 1, 260));
+    }
+
+    // How far the list has to move for the whole folder. Its own tile must not leave at the top.
+    private static double Hidden(ScrollViewer viewer, ListBoxItem band, double height)
+    {
+        if (!viewer.IsAncestorOf(band)) return 0;
+        double top = band.TranslatePoint(new Point(), viewer).Y;
+        // The lower edge of the list fades out.
+        return Math.Max(0, Math.Min(top + height + 28 - viewer.ViewportHeight, top - 104));
+    }
+
+    private int LineOf(Row folder) => _lines.ToList().FindIndex(row => !row.Band && row.Cells?.Any(cell => cell.FolderId is not null && cell.FolderId == folder.FolderId) == true);
+
+    private static bool Moves => FluidScroll.Animate && SystemParameters.ClientAreaAnimation && !SystemParameters.HighContrast;
+
+    private bool CloseFolder(bool animate)
+    {
+        if (_band is not { } band) return false;
+        (_openFolder, _band) = (null, null);
+        PaintFolders();
+        if (!animate || !Moves || Results.ItemContainerGenerator.ContainerFromItem(band) is not ListBoxItem container)
+        {
+            _lines.Remove(band);
+            return true;
+        }
+        container.IsHitTestVisible = false;
+        var shrink = new System.Windows.Media.Animation.DoubleAnimation(container.ActualHeight, 0, TimeSpan.FromMilliseconds(170))
+            { EasingFunction = new System.Windows.Media.Animation.CubicEase { EasingMode = System.Windows.Media.Animation.EasingMode.EaseInOut } };
+        var lines = _lines;
+        shrink.Completed += (_, _) =>
+        {
+            lines.Remove(band);
+            // The list uses the container again for another line.
+            container.BeginAnimation(HeightProperty, null);
+            container.BeginAnimation(OpacityProperty, null);
+            container.ClearValue(IsHitTestVisibleProperty);
+        };
+        container.BeginAnimation(HeightProperty, shrink);
+        container.BeginAnimation(OpacityProperty, new System.Windows.Media.Animation.DoubleAnimation(0, TimeSpan.FromMilliseconds(120)));
+        return true;
+    }
+
+    private void PaintFolders()
+    {
+        foreach (var face in Faces(Results)) face.Open = _openFolder is { } open && face.DataContext is Row row && row.FolderId == open.FolderId;
+
+        static IEnumerable<FolderFace> Faces(DependencyObject root)
+        {
+            for (int i = 0; i < VisualTreeHelper.GetChildrenCount(root); i++)
+            {
+                var child = VisualTreeHelper.GetChild(root, i);
+                if (child is FolderFace face) yield return face;
+                else foreach (var inner in Faces(child)) yield return inner;
+            }
+        }
+    }
 
     // At rest the arrow keys have a target that is not shown, so Enter must not launch it.
     private bool Searching => !string.IsNullOrWhiteSpace(Query.Text);
     private bool Filtered => RunningOnly.IsChecked == true || PinnedOnly.IsChecked == true || _group is not null;
 
-    // Only groups with something in them, in a fixed order.
+    // Only filters with something in them, in a fixed order.
     private void PaintGroups()
     {
-        _groups = _installed.ToDictionary(row => row.Key, row => AppGroups.Of(row.Name, row.Executable), StringComparer.OrdinalIgnoreCase);
-        var present = Enum.GetValues<AppGroup>().Where(group => _groups.Values.Count(value => value == group) > 1).ToArray();
+        var present = Enum.GetValues<AppGroup>().Where(group => _installed.Any(row => row.Group == group && (!row.Quiet || group == AppGroup.Hidden))).ToArray();
         if (_group is { } current && !present.Contains(current)) _group = null;
         if (!Groups.Children.OfType<System.Windows.Controls.Primitives.ToggleButton>().Select(chip => (AppGroup)chip.Tag).SequenceEqual(present))
         {
@@ -296,7 +472,7 @@ public partial class AppLibrary : UserControl
         {
             string name = Ui.Text((AppGroup)chip.Tag switch
             {
-                AppGroup.Work => "Arbeit", AppGroup.Games => "Spiele", AppGroup.Media => "Medien", AppGroup.Internet => "Internet", _ => "System"
+                AppGroup.Programs => "Programme", AppGroup.Games => "Spiele", AppGroup.Tools => "Windows-Tools", _ => "Ausgeblendet"
             });
             chip.Content = new SoftText { Style = null, Text = name };
             AutomationProperties.SetName(chip, name);
@@ -364,7 +540,8 @@ public partial class AppLibrary : UserControl
     private void CellClicked(object sender, RoutedEventArgs e)
     {
         if (sender is not Button { DataContext: Row row }) return;
-        if (!Open(row)) Message("Diese App ist im aktuellen Windows-Katalog nicht verfügbar.");
+        if (row.Contents is not null) ShowFolder(row, animate: true);
+        else if (!Open(row)) Message("Diese App ist im aktuellen Windows-Katalog nicht verfügbar.");
     }
 
     private void PinnedContext(object sender, MouseButtonEventArgs e)
@@ -530,7 +707,7 @@ public partial class AppLibrary : UserControl
 
     internal bool DismissFlyout()
     {
-        if (_menuAnchor is not { } anchor) return false;
+        if (_menuAnchor is not { } anchor) return !Searching && CloseFolder(animate: true);
         CloseSessionMenu();
         anchor.Focus();
         return true;
@@ -561,6 +738,12 @@ public partial class AppLibrary : UserControl
     {
         CloseSessionMenu();
         _context = row;
+        if (row.Contents is { } contents)
+        {
+            AddMenuRow("Ordner ausblenden", "IconHide", () => Hide(row.Name, contents.Select(app => app.Key).ToArray(), hide: true));
+            OpenFlyout(anchor, HorizontalAlignment.Left, nearRow: true);
+            return;
+        }
         if (row.CanLaunch)
             AddMenuRow("App starten", "IconApp", () => { DismissFlyout(); LaunchProgram?.Invoke(row.Key); });
         void PinAction(bool pinned, string add, string remove, Action<string>? toggle) =>
@@ -578,8 +761,20 @@ public partial class AppLibrary : UserControl
             PinAction(dockPinned, "Im Dock anheften", "Vom Dock lösen", key => ToggleDockPin?.Invoke(dockPin ?? key));
         if (_canExclude && row.Reason is not null)
             AddMenuRow((string)FindResource("Ui.HideLauncherSuggestion"), "IconHide", () => { DismissFlyout(); ExcludeRequested?.Invoke(row.Key); });
+        // A pin is the opposite wish. It has to go first.
+        else if (row.Group == AppGroup.Hidden)
+            AddMenuRow("Wieder anzeigen", "IconPlus", () => Hide(row.Name, _hidden.Where(key => _catalog.First(app => app.Key == row.Key).Answers(key)).ToArray(), hide: false));
+        else if (!startPinned && !row.Quiet && _kinds.ContainsKey(row.Key))
+            AddMenuRow("App ausblenden", "IconHide", () => Hide(row.Name, [row.Key], hide: true));
         if (SessionContent.Children.Count > 0) OpenFlyout(anchor,
             anchor is ListBoxItem ? HorizontalAlignment.Right : HorizontalAlignment.Left, nearRow: true);
+    }
+
+    private void Hide(string name, string[] keys, bool hide)
+    {
+        CloseSessionMenu();
+        HideRequested?.Invoke(keys, hide);
+        Message(Ui.Format(hide ? "{0} ist ausgeblendet." : "{0} ist wieder da.", name));
     }
 
     private void ClearContext()
@@ -622,12 +817,13 @@ public partial class AppLibrary : UserControl
             if (section.IsVisible)
                 for (int first = 0; first < section.Items.Count; first += Columns)
                     lines.Add((section, null, first, Math.Min(Columns, section.Items.Count - first)));
-        lines.AddRange(Results.Items.OfType<Row>().Where(row => row.Cells is not null)
-            .Select(row => ((ItemsControl?)null, (Row?)row, 0, row.Cells!.Length)));
+        foreach (var row in Results.Items.OfType<Row>().Where(row => row.Cells is not null))
+            for (int first = 0; first < row.Cells!.Length; first += Columns)
+                lines.Add((null, row, first, Math.Min(Columns, row.Cells.Length - first)));
         if (ItemsControl.ItemsControlFromItemContainer(VisualTreeHelper.GetParent(cell)) is not { } owner) return;
         int index = owner.Items.IndexOf(cell.DataContext);
-        int line = lines.FindIndex(item => item.Section is { } section
-            ? section == owner && index >= item.First && index < item.First + item.Count : ReferenceEquals(item.Line, owner.DataContext));
+        int line = lines.FindIndex(item => (item.Section is { } section ? section == owner : ReferenceEquals(item.Line, owner.DataContext))
+            && index >= item.First && index < item.First + item.Count);
         if (line < 0) return;
         int column = index - lines[line].First;
         if (key == Key.Up && line == 0) { Query.Focus(); return; }
@@ -760,17 +956,44 @@ public partial class AppLibrary : UserControl
 
     private async Task FillIcon(Image image)
     {
-        if (!image.IsLoaded || _icons is null)
-            return;
-        image.Source = null;
+        if (!image.IsLoaded || _icons is null) return;
         var fallback = (image.Parent as Grid)?.Children.OfType<System.Windows.Shapes.Path>().FirstOrDefault();
-        if (fallback is not null) fallback.Visibility = Visibility.Visible;
-        if (image.DataContext is Row { Frame: false } row && (row.CanLaunch || row.Executable is not null)
-            && await _icons.Get(row.CanLaunch ? row.Key : row.Executable!, row.Executable) is { } icon
-            && ReferenceEquals(image.DataContext, row))
+        if (image.DataContext is not Row { Frame: false, Contents: null } row || !row.CanLaunch && row.Executable is null)
         {
-            image.Source = icon;
+            image.Source = null;
+            if (fallback is not null) fallback.Visibility = image.DataContext is Row { Frame: false, Contents: null } ? Visibility.Visible : Visibility.Hidden;
+            return;
+        }
+        var picture = _icons.Small(row.CanLaunch ? row.Key : row.Executable!, row.Executable);
+        bool late = !picture.IsCompleted;
+        // The place stays empty for the moment. A stand-in that is exchanged at once only flickers.
+        if (late)
+        {
+            image.Source = null;
             if (fallback is not null) fallback.Visibility = Visibility.Hidden;
         }
+        var icon = await picture;
+        if (!ReferenceEquals(image.DataContext, row)) return;
+        image.Source = icon;
+        if (fallback is not null) fallback.Visibility = icon is null ? Visibility.Visible : Visibility.Hidden;
+        if (late && Moves) image.BeginAnimation(OpacityProperty, Motion.Curve(0, 1, 140));
+    }
+
+    private void FolderReady(object sender, RoutedEventArgs e) => _ = FillFolder((FolderFace)sender);
+    private void FolderDataChanged(object sender, DependencyPropertyChangedEventArgs e) => _ = FillFolder((FolderFace)sender);
+
+    private async Task FillFolder(FolderFace face)
+    {
+        if (!face.IsLoaded || _icons is null) return;
+        if (face.DataContext is not Row { Contents: { } contents } row)
+        {
+            face.Icons = null;
+            return;
+        }
+        face.Open = _openFolder is { } open && open.FolderId == row.FolderId;
+        var pictures = contents.Take(FolderFace.Places).Select(app => _icons.Small(app.Key, app.Executable)).ToArray();
+        if (!pictures.All(picture => picture.IsCompleted)) face.Icons = [];
+        var icons = await Task.WhenAll(pictures);
+        if (ReferenceEquals(face.DataContext, row)) face.Icons = icons;
     }
 }

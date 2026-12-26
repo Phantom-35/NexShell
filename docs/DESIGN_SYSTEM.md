@@ -38,6 +38,8 @@ Notch und Dock teilen eine ruhige, kompakte Formensprache. Die Notch hebt einen 
 
 Settings arbeiten mit flachen Abschnitten, leichten Trennlinien, kompakten Zeilen und gut erkennbarem Tastaturfokus. Runde Aktionen und Schalter reagieren auf Hover, Klick und den aktiven Zustand. Überschriften und Status direkt an der Einstellung übernehmen die Gliederung.
 
+**Seit 0.30.0** gelten für alle Island-Seiten feste Tabs, eine Breite und gemeinsame Bausteine. [Aufbau der Island](ISLAND_REWORK.md)
+
 Eine gemeinsame Symbolleiste führt von jeder erweiterten Island-Ansicht direkt zu Medien, Produktivität und den einzelnen Widgets. Echte Editoraufgaben erhalten mehr Raum. Die Dock-Zone bündelt App-Suche, Fensterbedienung und allgemeine System-Schnellsteuerung. Geräteverwaltung bleibt bei Windows. [UX-Polish-Bericht](UX_POLISH.md)
 
 ## 0.5.1 · Graphit und Silber

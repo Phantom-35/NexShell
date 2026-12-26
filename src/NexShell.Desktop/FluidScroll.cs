@@ -84,14 +84,28 @@ internal static class FluidScroll
         if (progress >= 1) Stop();
     }
 
+    /// <summary>Moves to a place the way the wheel does.</summary>
+    public static void To(ScrollViewer viewer, double offset)
+    {
+        Stop();
+        offset = Math.Clamp(offset, 0, viewer.ScrollableHeight);
+        if (!Animate || !SystemParameters.ClientAreaAnimation || SystemParameters.HighContrast) { viewer.ScrollToVerticalOffset(offset); return; }
+        _moving = viewer;
+        viewer.Unloaded += ViewerUnloaded;
+        (_from, _to, _direction, _started) = (viewer.VerticalOffset, offset, 0, Stopwatch.GetTimestamp());
+        CompositionTarget.Rendering += Step;
+    }
+
     public static void Reset(ItemsControl list, bool toTop)
     {
         Stop();
-        if (toTop)
-        {
-            list.ApplyTemplate();
-            Find(list)?.ScrollToTop();
-        }
+        if (toTop) Viewer(list)?.ScrollToTop();
+    }
+
+    public static ScrollViewer? Viewer(ItemsControl list)
+    {
+        list.ApplyTemplate();
+        return Find(list);
 
         static ScrollViewer? Find(DependencyObject root)
         {

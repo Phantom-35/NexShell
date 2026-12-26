@@ -40,7 +40,7 @@ internal sealed class ModeWorkspace : IModes, IDisposable
     public IReadOnlyList<ModeProfile> Profiles => _settings.Modes;
     public InstalledApp[] Catalog
     {
-        get { _dock.EnsureCatalog(); return _dock.Catalog; }
+        get { _dock.EnsureCatalog(); return _dock.Programs; }
     }
     public IReadOnlyList<string> PinnedApps => _settings.Pins;
     public event Action? Changed;

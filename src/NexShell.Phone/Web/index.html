@@ -2,11 +2,12 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
   <meta name="color-scheme" content="light dark">
   <title>NexShell · Phone Connect</title>
   <link rel="stylesheet" href="/app.css">
   <script defer src="/seal.js"></script>
+  <script defer src="/pad.js"></script>
   <script defer src="/app.js"></script>
 </head>
 <body>
@@ -34,15 +35,21 @@
         <ul id="transfers"></ul>
       </section>
       <section id="trackpad" hidden>
-        <h1 data-text="trackpad">Trackpad</h1>
-        <div id="touchArea" data-text="touch" tabindex="0">Drag to move · two fingers to scroll</div>
-        <div class="actions">
-          <button type="button" data-action="left" data-text="left">Left click</button>
-          <button type="button" data-action="right" data-text="right">Right click</button>
-          <button type="button" data-action="double" data-text="double">Double-click</button>
+        <div id="touchArea" tabindex="0" aria-label="Trackpad">
+          <dl id="hint">
+            <dt data-text="hintMove">One finger</dt><dd data-text="hintMoveDoes">Move the pointer</dd>
+            <dt data-text="hintTap">Tap</dt><dd data-text="hintTapDoes">Click</dd>
+            <dt data-text="hintTwo">Two-finger tap</dt><dd data-text="hintTwoDoes">Right-click</dd>
+            <dt data-text="hintScroll">Two fingers</dt><dd data-text="hintScrollDoes">Scroll</dd>
+            <dt data-text="hintDrag">Tap twice, hold</dt><dd data-text="hintDragDoes">Drag</dd>
+            <dt data-text="hintThree">Three fingers</dt><dd data-text="hintThreeDoes">Up: overview · across: desktops</dd>
+          </dl>
+          <p id="padState" data-text="reconnecting" role="status" hidden>Reconnecting …</p>
         </div>
-        <label for="sensitivity" data-text="sensitivity">Sensitivity</label>
-        <input id="sensitivity" type="range" min="0.5" max="2" value="1" step="0.1">
+        <div class="speed">
+          <label for="sensitivity" data-text="speed">Speed</label>
+          <input id="sensitivity" type="range" min="0.5" max="2" value="1" step="0.1">
+        </div>
       </section>
       <section id="media" hidden>
         <h1 data-text="media">Media</h1>

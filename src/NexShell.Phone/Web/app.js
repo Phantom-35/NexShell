@@ -3,8 +3,9 @@ const words = {
   en: {
     pairTitle:"Connect to PC",pairHelp:"Your PC shows the same code. Confirm it there.",
     device:"Device name",request:"Request access",files:"Files",trackpad:"Trackpad",media:"Media",slides:"Slides",connection:"Connection",
-    pick:"Choose files",cancel:"Cancel",touch:"Drag to move · two fingers to scroll",
-    left:"Left click",right:"Right click",double:"Double-click",sensitivity:"Sensitivity",previous:"Previous",next:"Next",
+    pick:"Choose files",cancel:"Cancel",speed:"Speed",reconnecting:"Reconnecting …",
+    hintMove:"One finger",hintMoveDoes:"Move the pointer",hintTap:"Tap",hintTapDoes:"Click",hintTwo:"Two-finger tap",hintTwoDoes:"Right-click",
+    hintScroll:"Two fingers",hintScrollDoes:"Scroll",hintDrag:"Tap twice, hold",hintDragDoes:"Drag",hintThree:"Three fingers",hintThreeDoes:"Up: overview · across: desktops",previous:"Previous",next:"Next",
     play:"Play",pause:"Pause",slidesHelp:"Keep the selected PowerPoint slide show in the foreground on the PC.",
     backSlide:"Previous slide",nextSlide:"Next slide",end:"End slide show",disconnect:"Disconnect",waiting:"Compare this code on your PC.",
     denied:"Pairing ended. Generate a new QR code on the PC.",scan:"Open Phone Connect on your PC to generate a QR code.",
@@ -17,8 +18,9 @@ const words = {
   de: {
     pairTitle:"Mit PC verbinden",pairHelp:"Dein PC zeigt denselben Code. Bestätige ihn dort.",
     device:"Gerätename",request:"Verbindung anfragen",files:"Dateien",trackpad:"Trackpad",media:"Medien",slides:"Folien",connection:"Verbindung",
-    pick:"Dateien auswählen",cancel:"Abbrechen",touch:"Ziehen zum Bewegen · mit zwei Fingern scrollen",
-    left:"Linksklick",right:"Rechtsklick",double:"Doppelklick",sensitivity:"Empfindlichkeit",previous:"Zurück",next:"Weiter",
+    pick:"Dateien auswählen",cancel:"Abbrechen",speed:"Tempo",reconnecting:"Verbinde neu …",
+    hintMove:"Ein Finger",hintMoveDoes:"Zeiger bewegen",hintTap:"Tippen",hintTapDoes:"Klicken",hintTwo:"Mit zwei tippen",hintTwoDoes:"Rechtsklick",
+    hintScroll:"Zwei Finger",hintScrollDoes:"Scrollen",hintDrag:"Zweimal, halten",hintDragDoes:"Ziehen",hintThree:"Drei Finger",hintThreeDoes:"Hoch: Übersicht · quer: Desktops",previous:"Zurück",next:"Weiter",
     play:"Wiedergabe",pause:"Pause",slidesHelp:"Lass die ausgewählte PowerPoint-Bildschirmpräsentation auf dem PC im Vordergrund.",
     backSlide:"Vorherige Folie",nextSlide:"Nächste Folie",end:"Präsentation beenden",disconnect:"Verbindung trennen",waiting:"Vergleiche diesen Code mit dem PC.",
     denied:"Die Kopplung ist beendet. Erzeuge am PC einen neuen QR-Code.",scan:"Öffne Phone Connect am PC, um einen QR-Code zu erzeugen.",
@@ -47,6 +49,8 @@ const sections = { files: 3, trackpad: 8, media: 4, slides: 16, connection: 0 };
 function message(key) {
   statusKey = key;
   $("status").textContent = key ? t(key) : "";
+  // On the trackpad only problems deserve a line.
+  $("status").classList.toggle("quiet", !key || key === "connected");
 }
 function translate() {
   document.documentElement.lang = language;
@@ -90,6 +94,7 @@ async function request(path, data, wait) {
 async function json(path, data) { return (await request(path, data)).json(); }
 
 function pairView(text) {
+  showPad(false);
   if (text === "expired" || text === "denied") sessionStorage.removeItem("nexshell");
   clearTimeout(timer);
   device = null;
@@ -149,6 +154,7 @@ function render() {
     }));
   }
   for (const name of Object.keys(sections)) $(name).hidden = name !== tab;
+  showPad(tab === "trackpad");
   $("uploadPanel").hidden = (device.permissions & 1) === 0;
   $("permissionList").textContent = [device.name, items.filter(name => name !== "connection").map(t).join(" · ") || t("none")].join(" · ");
   if ($("fileHint").textContent === "") $("fileHint").textContent = t("empty");
@@ -269,39 +275,34 @@ async function send(name, action, x = 0, y = 0, noisy = true) {
   try { await request("/api/" + name, { action, x, y }); }
   catch { if (noisy) message("failed"); }
 }
-for (const name of ["trackpad","slides","media"])
+for (const name of ["slides","media"])
   $(name).querySelectorAll("[data-action]").forEach(node => { node.onclick = () => send(name, node.dataset.action); });
-const fingers = new Map();
-const surface = $("touchArea");
-let dx = 0, dy = 0, wheel = 0, scheduled = false;
-surface.onpointerdown = event => {
-  surface.setPointerCapture(event.pointerId);
-  fingers.set(event.pointerId, [event.clientX, event.clientY]);
-};
-surface.onpointermove = event => {
-  const point = fingers.get(event.pointerId);
-  if (!point) return;
-  if (fingers.size === 1) {
-    dx += (event.clientX - point[0]) * Number($("sensitivity").value);
-    dy += (event.clientY - point[1]) * Number($("sensitivity").value);
-  } else wheel += (point[1] - event.clientY) / 18;
-  fingers.set(event.pointerId, [event.clientX, event.clientY]);
-  if (!scheduled) {
-    scheduled = true;
-    setTimeout(async () => {
-      const x = Math.max(-120, Math.min(120, dx)), y = Math.max(-120, Math.min(120, dy));
-      const scroll = Math.max(-3, Math.min(3, wheel));
-      dx = dy = wheel = 0;
-      if (scroll) await send("trackpad", "scroll", 0, scroll, false);
-      else if (x || y) await send("trackpad", "move", x, y, false);
-      scheduled = false;
-    }, 34);
-  }
-};
-surface.onpointerup = surface.onpointercancel = surface.onlostpointercapture = event => {
-  fingers.delete(event.pointerId);
-  if (event.type !== "pointerup") dx = dy = wheel = 0;
-};
+
+const remember = (name, value) => { try { localStorage.setItem("nexshell." + name, value); } catch { } };
+const recall = name => { try { return localStorage.getItem("nexshell." + name); } catch { return null; } };
+const link = padLink({ secret, session: () => session,
+  post: item => request("/api/trackpad", { action: item.action, x: item.x, y: item.y }),
+  lost: gone => { $("padState").hidden = !gone; } });
+const pad = padGestures($("touchArea"), {
+  push: (action, x, y) => { if (device && allowed("trackpad")) link.push(action, x, y); },
+  speed: () => Number($("sensitivity").value),
+  used: () => { $("hint").hidden = true; remember("padSeen", "1"); }
+});
+$("sensitivity").value = recall("speed") || "1";
+$("sensitivity").onchange = () => remember("speed", $("sensitivity").value);
+$("hint").hidden = recall("padSeen") === "1";
+function showPad(shown) {
+  document.body.classList.toggle("pad", shown);
+  if (shown && !document.hidden) link.open();
+  else { pad.abort(); link.close(); }
+}
+// A phone that locks its screen or switches the app lets go of everything.
+document.addEventListener("visibilitychange", () => {
+  showPad(document.body.classList.contains("pad"));
+  if (!document.hidden && device) refresh();
+});
+window.addEventListener("pagehide", () => { pad.abort(); link.close(); });
+window.addEventListener("blur", () => pad.abort());
 $("seek").onchange = () => send("media","seek",Number($("seek").value));
 async function readMedia() {
   if (busy) return;

@@ -13,6 +13,8 @@ public static class ShellActions
     public static bool OpenNotifications() => Press(Win, 'N');
     public static bool OpenTaskView() => Press(Win, 0x09);
     public static bool ShowDesktop() => Press(Win, 'D');
+    public static bool NextDesktop() => Press(Win, 0x11, 0x27);
+    public static bool PreviousDesktop() => Press(Win, 0x11, 0x25);
 
     /// <summary>Win+B focuses the overflow button even while the taskbar is hidden. Enter opens the icons.</summary>
     public static async Task<bool> OpenTray()
@@ -49,7 +51,7 @@ public static class ShellActions
     }
 
     private static Input Stroke(ushort key, uint flags) =>
-        new() { Type = 1, Key = key, Flags = flags | (key == Win ? 1u : 0) };
+        new() { Type = 1, Key = key, Flags = flags | (key is Win or 0x25 or 0x27 ? 1u : 0) };
 
     [StructLayout(LayoutKind.Explicit, Size = 40)]
     private struct Input
