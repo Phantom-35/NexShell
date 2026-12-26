@@ -5,7 +5,7 @@ public enum AccentTone { Jade, Blue, Lilac, Coral, Amber, Neutral }
 
 public sealed record AppSettings
 {
-    public const int CurrentVersion = 15;
+    public const int CurrentVersion = 16;
     public const int MinScale = 80;
     public const int MaxScale = 140;
     public const int MaxPins = 32;

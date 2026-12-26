@@ -173,6 +173,6 @@ public sealed record Shortcut(ShortcutAction Action, ShortcutModifiers Modifiers
         new(ShortcutAction.Dock, ShortcutModifiers.Control | ShortcutModifiers.Alt | ShortcutModifiers.Shift, 'D'),
         new(ShortcutAction.Search, ShortcutModifiers.Control | ShortcutModifiers.Alt | ShortcutModifiers.Shift, 'F'),
         new(ShortcutAction.Settings, ShortcutModifiers.Control | ShortcutModifiers.Alt | ShortcutModifiers.Shift, 'S'),
-        new(ShortcutAction.Microphone, ShortcutModifiers.Control | ShortcutModifiers.Alt, 'M')
+        new(ShortcutAction.Microphone, ShortcutModifiers.Control | ShortcutModifiers.Alt | ShortcutModifiers.Shift, 'M')
     ];
 }

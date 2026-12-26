@@ -22,7 +22,7 @@ public partial class DockWindow : OverlayWindow
         public string? IconKey { get; set; }
     }
     private readonly record struct Metrics(int Icon, int Gap, int Padding, bool System, bool Clock, bool Overflow,
-        bool TaskView, bool Tray, bool Devices, bool Desktop, bool Seconds)
+        bool TaskView, bool Tray, bool Devices, bool Desktop, bool Seconds, bool Media)
     {
         // Tiles nearly touch, so the Dock is only as long as its programs need.
         public int Width => Math.Max(26, Icon + 4);
@@ -247,8 +247,8 @@ public partial class DockWindow : OverlayWindow
             _collapse.Interval = TimeSpan.FromMilliseconds(dock.CollapseDelay);
         var candidates = entries.Where(entry => dock.ShowRunning || entry.Pin is not null || entry.Key == LocalProgram.Explorer).ToArray();
         var metrics = new Metrics(dock.IconSize, dock.ItemSpacing, dock.Padding, dock.ShowSystem, dock.ShowClock, false,
-            dock.ShowTaskView, dock.ShowTray && ReplacesTaskbar, dock.ShowDevices && _devices.Length > 0, dock.ShowDesktop, dock.ShowSeconds);
-        int extras = (metrics.TaskView ? 1 : 0) + (_playing is not null ? 1 : 0);
+            dock.ShowTaskView, dock.ShowTray && ReplacesTaskbar, dock.ShowDevices && _devices.Length > 0, dock.ShowDesktop, dock.ShowSeconds, _playing is not null);
+        int extras = (metrics.TaskView ? 1 : 0) + (metrics.Media ? 1 : 0);
         double width = display.WorkArea.Width / ScreenScale / (settings.DockScale / 100d);
         int visible = DockCapacity.Fit(width, candidates.Length, metrics.Width + metrics.Gap,
             StatusWidth(metrics)

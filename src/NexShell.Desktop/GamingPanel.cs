@@ -105,7 +105,8 @@ internal sealed class GamingPanel : UserControl, IDisposable
         _capture.ToolTip = _capture.Text;
         foreach (var (button, metric) in _metricButtons)
             IslandParts.Select(button, metric == _metric);
-        _details.Text = $"{Numeric(_work.Fps, " FPS")}     ·     {Numeric(_work.FrameMilliseconds, " ms")}     ·     1% Low {Numeric(frames?.LowOnePercent)}";
+        _details.Text = Known(Numeric(_work.Fps, " FPS"), Numeric(_work.FrameMilliseconds, " ms"), "1% Low " + Numeric(frames?.LowOnePercent));
+        _details.Visibility = _details.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
         var history = _work.History;
         var values = _metric switch
         {
@@ -128,13 +129,17 @@ internal sealed class GamingPanel : UserControl, IDisposable
             null => "Frametime",
             _ => _metric.ToString()!.ToUpperInvariant()
         };
-        _graphTitle.Text = $"{metricLabel}    0 – {max:0.#} {unit}";
+        bool measured = values.Any(value => value is not null);
+        _graphTitle.Text = measured ? $"{metricLabel}    0 – {max:0.#} {unit}" : Ui.Format("{0}: noch keine Messwerte", metricLabel);
+        _plot.Visibility = measured ? Visibility.Visible : Visibility.Collapsed;
         _plot.Set(values, max);
 
-        _memory.Text = $"CPU {Percent(latest?.Cpu.Usage)}    ·    GPU {Percent(gpu?.Busy)}    ·    RAM {Bytes(latest?.Ram?.Used)} / {Bytes(latest?.Ram?.Total)}\n"
-            + $"VRAM {Bytes(gpu?.DedicatedUsage)} / {Bytes(gpu?.DedicatedTotal)}    ·    {Ui.Text("Temperatur")} {Numeric(gpu?.Temperature, " °C")}";
+        string graphics = Known($"VRAM {Bytes(gpu?.DedicatedUsage)} / {Bytes(gpu?.DedicatedTotal)}", $"{Ui.Text("Temperatur")} {Numeric(gpu?.Temperature, " °C")}");
+        _memory.Text = (Known($"CPU {Percent(latest?.Cpu.Usage)}", $"GPU {Percent(gpu?.Busy)}", $"RAM {Bytes(latest?.Ram?.Used)} / {Bytes(latest?.Ram?.Total)}")
+            + (graphics.Length > 0 ? "\n" + graphics : "")).Trim();
+        _memory.Visibility = _memory.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
         _sensor.Text = gpu is null ? Ui.Text("Keine GPU-Messquelle verfügbar") :
-            $"{gpu.Name}    ·    3D {Percent(gpu.ThreeD)}    ·    {Ui.Text("Gemeinsam")} {Bytes(gpu.SharedUsage)}";
+            Known(gpu.Name, $"3D {Percent(gpu.ThreeD)}", $"{Ui.Text("Gemeinsam")} {Bytes(gpu.SharedUsage)}");
         _preferred.IsEnabled = _work.Target is not null;
         _preferred.Content = Ui.Text(_work.Target is { } target && _work.Options.Preferred.Contains(target.Name, StringComparer.OrdinalIgnoreCase)
             ? "Nicht mehr als Spiel merken" : "Als Spiel merken");
@@ -199,6 +204,9 @@ internal sealed class GamingPanel : UserControl, IDisposable
         PreferredHeight = height;
         if (notify) LayoutChanged?.Invoke();
     }
+
+    // Only what was measured is shown, never a row of dashes.
+    private static string Known(params string[] parts) => string.Join("    ·    ", parts.Where(part => !part.Contains('—')));
 
     internal static string Percent(double? value) => Numeric(value, " %");
     internal static string Bytes(ulong? bytes) => bytes is ulong b ? $"{b / 1073741824d:N1} GiB" : "—";

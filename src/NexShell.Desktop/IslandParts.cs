@@ -119,12 +119,11 @@ internal static class IslandParts
         return path;
     }
 
-    /// <summary>Marks the current choice by weight as well as colour.</summary>
+    /// <summary>Marks the current choice like a segment: a lighter field under the text.</summary>
     public static void Select(Button button, bool selected)
     {
-        if (selected) button.SetResourceReference(Control.ForegroundProperty, "Accent");
-        else button.ClearValue(Control.ForegroundProperty);
-        button.FontWeight = selected ? FontWeights.SemiBold : FontWeights.Normal;
+        if (selected) button.SetResourceReference(Control.BackgroundProperty, "Hover");
+        else button.ClearValue(Control.BackgroundProperty);
         AutomationProperties.SetItemStatus(button, selected ? Ui.Text("aktiv") : "");
     }
 

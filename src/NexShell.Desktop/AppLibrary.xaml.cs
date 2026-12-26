@@ -231,11 +231,13 @@ public partial class AppLibrary : UserControl
     {
         var current = Results.SelectedItem as Row;
         var pinSource = _dockOverflow ? _dockPinned : _pinned;
-        var source = PinnedOnly.IsChecked == true
+        bool search = !string.IsNullOrWhiteSpace(Query.Text);
+        // Typing searches everything, whatever group is open.
+        var source = search && !_dockOverflow ? _installed.Concat(_pinned).Concat(_running).DistinctBy(row => row.Key, StringComparer.OrdinalIgnoreCase)
+            : PinnedOnly.IsChecked == true
             ? RunningOnly.IsChecked == true ? pinSource.Where(row => row.Windows > 0) : pinSource
             : RunningOnly.IsChecked == true ? _running
             : _group is { } group ? _installed.Where(row => _groups.GetValueOrDefault(row.Key) == group) : _installed;
-        bool search = !string.IsNullOrWhiteSpace(Query.Text);
         var matches = source.Select(row => (Row: row, Score: search ? LauncherModel.SearchScore(row.Name, Query.Text, row.Executable) : 0))
             .Where(item => item.Score >= 0).OrderByDescending(item => item.Score)
             .ThenByDescending(item => search && item.Row.Pin is not null)
@@ -415,7 +417,7 @@ public partial class AppLibrary : UserControl
         CloseSessionMenu();
         if (toggling) return;
         SessionAction[] items = account ? [SessionAction.Lock, SessionAction.SignOut] :
-            [SessionAction.Sleep, SessionAction.Hibernate, SessionAction.ShutDown, SessionAction.Restart];
+            [SessionAction.Sleep, SessionAction.Hibernate, SessionAction.Restart, SessionAction.ShutDown];
         foreach (var item in items.Where(_available))
             AddMenuRow(Label(item), item switch
             {
@@ -425,13 +427,33 @@ public partial class AppLibrary : UserControl
                 SessionAction.SignOut => "IconSignOut",
                 SessionAction.Restart => "IconRefresh",
                 _ => "IconPower"
-            }, () => _ = Execute(item));
+            }, () => { if (item is SessionAction.Restart or SessionAction.ShutDown or SessionAction.SignOut) AskFirst(item, anchor); else _ = Execute(item); });
         if (account) AddMenuRow("Kontoeinstellungen öffnen", "IconSettings", () =>
         {
             CloseSessionMenu();
             AccountSettings?.Invoke();
         });
         OpenFlyout(anchor, account ? HorizontalAlignment.Left : HorizontalAlignment.Right);
+    }
+
+    // Everything that closes programs asks first, like the menu of the bar does.
+    private void AskFirst(SessionAction action, FrameworkElement anchor)
+    {
+        CloseSessionMenu();
+        SessionContent.Children.Add(new SoftText { FontSize = 13, FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap, Margin = new(10, 6, 10, 2),
+            Text = Ui.Text(action switch
+            {
+                SessionAction.Restart => "PC jetzt neu starten?", SessionAction.ShutDown => "PC jetzt herunterfahren?", _ => "Jetzt abmelden?"
+            }) });
+        var note = new SoftText { FontSize = 12, TextWrapping = TextWrapping.Wrap, Margin = new(10, 0, 10, 8), Text = Ui.Text("Alle Programme werden geschlossen.") };
+        note.SetResourceReference(TextBlock.ForegroundProperty, "Muted");
+        SessionContent.Children.Add(note);
+        AddMenuRow(Label(action), action == SessionAction.Restart ? "IconRefresh" : action == SessionAction.SignOut ? "IconSignOut" : "IconPower", () => _ = Execute(action));
+        AddMenuRow("Abbrechen", "IconClose", () => DismissFlyout());
+        // The key that opened the question must not answer it while it is still held.
+        foreach (var button in SessionContent.Children.OfType<Button>())
+            button.PreviewKeyDown += (_, e) => { if (e.Key == Key.Enter && e.IsRepeat) e.Handled = true; };
+        OpenFlyout(anchor, SessionView.HorizontalAlignment);
     }
 
     private void AddMenuRow(string title, string glyph, Action run)
@@ -473,7 +495,7 @@ public partial class AppLibrary : UserControl
         SessionView.Visibility = Visibility.Visible;
         if (FluidScroll.Animate && Equals(FindResource("InterfaceMotion"), "animate"))
             SessionView.BeginAnimation(OpacityProperty, Motion.Curve(.6, 1, 105));
-        (SessionContent.Children[0] as Button)?.Focus();
+        SessionContent.Children.OfType<Button>().FirstOrDefault()?.Focus();
     }
 
     private async Task Execute(SessionAction action)
@@ -679,6 +701,12 @@ public partial class AppLibrary : UserControl
 
     private bool Open(Row row)
     {
+        // A running program comes to the front. Another copy stays available through its menu.
+        if (RunningOnly.IsChecked != true && row.CanLaunch && _windows.TryGetValue(row.Key, out var open) && open.Length > 0)
+        {
+            WindowAction?.Invoke(open.OrderByDescending(window => window.Active).ThenBy(window => window.Minimized).First(), false);
+            return true;
+        }
         if ((RunningOnly.IsChecked == true || !row.CanLaunch) && _windows.TryGetValue(row.Key, out var windows))
         {
             if (windows.Length == 1)

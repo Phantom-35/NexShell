@@ -62,6 +62,7 @@ internal sealed class DockUtilities : UserControl, IDisposable
     private ConnectedBluetooth? _bluetooth;
     private Action? _audioRefresh;
     private EventHandler? _applyBrightness;
+    private Action? _flushBrightness;
     private CancellationTokenSource? _page;
     private CancellationTokenSource? _wifiRequest;
     private GlassParts.Group? _wirelessList;
@@ -242,8 +243,9 @@ internal sealed class DockUtilities : UserControl, IDisposable
 
     private static void Fade(UIElement element, double to, double milliseconds, double? from = null, Action? finished = null)
     {
-        element.BeginAnimation(OpacityProperty, null);
+        // Read first: without its animation the element would report the value it was heading for.
         double start = from ?? element.Opacity;
+        element.BeginAnimation(OpacityProperty, null);
         element.Opacity = to;
         if (milliseconds <= 0) { finished?.Invoke(); return; }
         var change = Motion.Curve(start, to, milliseconds);
@@ -635,7 +637,8 @@ internal sealed class DockUtilities : UserControl, IDisposable
                 _ => _radiosRead ? Ui.Text("Nicht verfügbar") : ""
             };
             Control target = _radioSwitches.TryGetValue(kind, out var toggle) ? toggle : _radioButtons[kind];
-            target.IsEnabled = !_changingRadio && state is RadioState.On or RadioState.Off;
+            // A change in progress ignores further presses. Disabling the switch would throw the keyboard focus away.
+            target.IsEnabled = state is RadioState.On or RadioState.Off;
             target.ToolTip = $"{label} · {status}";
             ToolTipService.SetShowOnDisabled(target, true);
             AutomationProperties.SetName(target, label);
@@ -649,6 +652,7 @@ internal sealed class DockUtilities : UserControl, IDisposable
             var button = (Button)target;
             button.SetResourceReference(ForegroundProperty, state == RadioState.On ? "ControlTileText" : "Text");
             button.SetResourceReference(BackgroundProperty, state == RadioState.On ? "ControlTileOn" : "Raised");
+            GlassParts.Filled(button, state == RadioState.On);
             _radioCaptions[kind].Text = state == RadioState.On && !_changingRadio ? _connections.GetValueOrDefault(kind) ?? brief : brief;
         }
     }
@@ -659,7 +663,7 @@ internal sealed class DockUtilities : UserControl, IDisposable
         try { active = NetworkInformation.GetInternetConnectionProfile(); }
         catch (Exception ex) when (AccessError(ex)) { }
         RadioRow("WLAN", "IconWifi", RadioKind.WiFi, active is null ? null
-            : active.IsWlanConnectionProfile ? "WLAN-Verbindung aktiv" : "Anderer Netzwerkadapter aktiv");
+            : active.IsWlanConnectionProfile ? "WLAN-Verbindung aktiv" : "Über Kabel verbunden");
 
         var refresh = GlassParts.Round(Ui.Text("Liste aktualisieren"), "IconRefresh", () => _ = ReadWifi(true), 32, 14);
         refresh.SetResourceReference(BackgroundProperty, "ControlTile");
@@ -705,6 +709,7 @@ internal sealed class DockUtilities : UserControl, IDisposable
         var request = CancellationTokenSource.CreateLinkedTokenSource(_page.Token);
         _wifiRequest = request;
         var token = request.Token;
+        bool held = target.IsKeyboardFocusWithin;
         if (_wirelessNetworks) Message(change is null ? "Netzwerke werden gelesen …" : "Windows verarbeitet die Verbindungsanfrage …");
         else WifiState("Netzwerke werden gelesen …", busy: true);
         try
@@ -757,6 +762,9 @@ internal sealed class DockUtilities : UserControl, IDisposable
         {
             if (ReferenceEquals(_wifiRequest, request)) _wifiRequest = null;
             request.Dispose();
+            // The button that was pressed is gone. The keyboard stays in the list instead of starting over.
+            if (held && !_disposed && ReferenceEquals(target, _wirelessList) && !IsKeyboardFocusWithin && Window.GetWindow(this)?.IsActive == true)
+                _ = Dispatcher.BeginInvoke(DispatcherPriority.Input, () => target.MoveFocus(new TraversalRequest(FocusNavigationDirection.First)));
         }
     }
 
@@ -1086,6 +1094,12 @@ internal sealed class DockUtilities : UserControl, IDisposable
             host.Children.Add(level);
         }
         bool busy = false;
+        _flushBrightness = () => _ = Last();
+        async Task Last()
+        {
+            try { await state.Set((int)Math.Round(slider.Value), CancellationToken.None); }
+            catch (Exception ex) when (AccessError(ex)) { System.Diagnostics.Trace.TraceWarning("NexShell brightness write failed: {0}", ex.GetType().Name); }
+        }
         slider.ValueChanged += (_, _) => { if (!busy && !token.IsCancellationRequested) { _brightnessDelay.Stop(); _brightnessDelay.Start(); } };
         _applyBrightness = async (_, _) =>
         {
@@ -1095,7 +1109,7 @@ internal sealed class DockUtilities : UserControl, IDisposable
             int value = (int)Math.Round(slider.Value);
             try
             {
-                bool changed = await state.Set(value, token);
+                bool changed = await state.Set(value, CancellationToken.None);
                 if (!token.IsCancellationRequested)
                 {
                     var current = changed ? await MonitorBrightness.Read(target, token) : null;
@@ -1246,6 +1260,9 @@ internal sealed class DockUtilities : UserControl, IDisposable
         _audioRefresh = _audioCatalog = _accessibilityRefresh = _paintMedia = _paintFocus = null;
         _bluetooth?.Dispose();
         _bluetooth = null;
+        // Leaving right after the last step still sends it.
+        if (_brightnessDelay.IsEnabled) _flushBrightness?.Invoke();
+        _flushBrightness = null;
         _brightnessDelay.Stop();
         if (_applyBrightness is not null) _brightnessDelay.Tick -= _applyBrightness;
         _applyBrightness = null;

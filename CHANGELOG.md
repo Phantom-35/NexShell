@@ -1,5 +1,34 @@
 # Changelog
 
+## 0.24.0 · Großer Durchgang durch alle Ecken · Beta
+
+**Aussehen**
+
+- Ein Blau überall: Auswahl, Fortschritt, Fokusrahmen und Regler. Ausgeschaltete Schalter haben auf jedem Glas einen weißen Knopf auf grauer Bahn.
+- Auswahlreihen in der Island sind Segmente statt unterstrichener Wörter. „Zurück“ ist überall derselbe Winkel.
+- Weniger Leere und Doppeltes: kein zweiter Titel unter dem ersten, keine Reihen aus Strichen ohne Messwerte, keine Knöpfe ohne Wirkung bei Wetter und Kalender.
+- Einstellungen: Seiten springen beim Wechsel nicht mehr zur Seite, die Symbole der schmalen Seitenleiste sind nicht mehr abgeschnitten, ein Schalter statt zwei für Animationen.
+
+**Bedienung**
+
+- Menüs: Links und Rechts wechseln zum Nachbarmenü, Buchstaben springen zur passenden Zeile, lange Listen lassen sich scrollen. Eine gehaltene Eingabetaste beantwortet keine Rückfrage mehr. [Menüleiste](docs/MENU_BAR.md)
+- Start: Herunterfahren und Neustart fragen nach, laufende Programme kommen nach vorn, die Suche findet immer alle Programme. [NexShell Start](docs/INTELLIGENT_LAUNCHER.md)
+- Modi überstehen Sperren und Standby. [Modi](docs/MODES.md)
+- Die Update-Suche findet Betas ohne Zusatzschalter. [Updates](docs/UPDATE_SYSTEM.md)
+- Mikrofon umschalten liegt jetzt auf Strg+Alt+Umschalt+M. Vorher blockierte es auf deutschen Tastaturen das µ.
+
+**Fehler behoben**
+
+- Das Dock erschien über einem Vollbildvideo, sobald ein anderer Bildschirm den Fokus bekam.
+- Das Einsaugen zielte bei mehreren Docks auf den falschen Bildschirm.
+- Die Wiedergabetaste im Dock erschien und verschwand nicht mit der Musik. Der Papierkorb zeigt seinen Füllstand sofort.
+- Ein Vollbildfenster sprang beim Ziehen vom Zeiger weg oder landete nach dem Abziehen eines Bildschirms im Nichts.
+- „Bis zum Dock füllen“ aus dem Vollbild, Ziehen aus dem grünen Punkt und Fensterpunkte an sehr kleinen Fenstern.
+- Ein Modul, das aus der Einrichtung eines Modus geöffnet wurde, zeigte dessen Titel und Größe.
+- Ungespeicherte Profiländerungen und zugeordnete Aufgaben gingen verloren.
+- Schnelle Helligkeitsänderungen gingen verloren.
+- Weitere kleine Fehler bei Schatten, Fokus, Uhrkorrektur, beschädigter Timer-Datei und Autostart.
+
 ## 0.23.0 · Neue Schrift und ein klares Blau · Beta
 
 - Inter ersetzt Instrument Sans in allen Oberflächen. Große Uhren und Titel verwenden den engeren Schnitt Inter Display. [Designsystem](docs/DESIGN_SYSTEM.md)

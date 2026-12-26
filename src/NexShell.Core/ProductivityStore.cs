@@ -70,6 +70,18 @@ public sealed class ProductivityStore<T>(string file, int maximumBytes, Func<T[]
         }
     }
 
+    /// <summary>Keeps an unreadable file under another name, so that the next write starts afresh.</summary>
+    public bool SetAside()
+    {
+        try
+        {
+            CheckLocalContainer();
+            File.Move(file, file + ".unreadable", overwrite: true);
+            return true;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return false; }
+    }
+
     public void Delete()
     {
         CheckLocalContainer();

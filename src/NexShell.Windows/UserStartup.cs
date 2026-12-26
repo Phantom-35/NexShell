@@ -24,7 +24,17 @@ public static class UserStartup
     public static bool IsEnabled()
     {
         using var key = Registry.CurrentUser.OpenSubKey(RunKey);
-        return key?.GetValue(Entry) is string value && StringComparer.OrdinalIgnoreCase.Equals(value, Command);
+        return key?.GetValue(Entry) is string value && StringComparer.OrdinalIgnoreCase.Equals(value, Command) && !Blocked;
+    }
+
+    /// <summary>The user turned the entry off in Task Manager or in the Windows settings. NexShell only reads this choice.</summary>
+    public static bool Blocked
+    {
+        get
+        {
+            using var key = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run");
+            return key?.GetValue(Entry) is byte[] { Length: > 0 } state && (state[0] & 1) != 0;
+        }
     }
 
     public static void SetEnabled(bool enabled)

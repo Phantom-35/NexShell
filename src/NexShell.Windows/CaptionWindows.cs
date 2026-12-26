@@ -174,11 +174,12 @@ public sealed class CaptionWindows : IDisposable
     /// Moves the window with the pointer. The grip is measured from the upper right corner, so a maximized window
     /// that shrinks first still hangs at the pointer.
     /// </summary>
-    public static void DragTo(nint window, int right, int top)
+    public static void DragTo(nint window, int pointer, double share, int top)
     {
         if (IsZoomed(window) || !GetWindowRect(window, out var outer) ||
             DwmGetWindowAttribute(window, 9, out Rect frame, Marshal.SizeOf<Rect>()) < 0) return;
-        SetWindowPos(window, 0, outer.Left + right - frame.Right, outer.Top + top - frame.Top, 0, 0, 0x4015);
+        int left = pointer - (int)Math.Round(share * (frame.Right - frame.Left));
+        SetWindowPos(window, 0, outer.Left + left - frame.Left, outer.Top + top - frame.Top, 0, 0, 0x4015);
     }
 
     public static void BeginDrag(nint window)
@@ -263,6 +264,15 @@ public sealed class CaptionWindows : IDisposable
         if (!Filling.TryRemove(window, out var kept)) return;
         SetEdge(window, true);
         var area = kept.Before;
+        // Its display may be gone by now. Then the window goes to the middle of the one it is on.
+        var info = new MonitorInfo { Size = Marshal.SizeOf<MonitorInfo>() };
+        if (MonitorFromRect(new Rect { Left = area.X, Top = area.Y, Right = area.X + area.Width, Bottom = area.Y + area.Height }, 0) == 0 &&
+            GetMonitorInfoW(MonitorFromWindow(window, 2), ref info))
+        {
+            var room = ToPixels(info.Work);
+            int width = Math.Min(area.Width, room.Width), height = Math.Min(area.Height, room.Height);
+            area = new(room.X + (room.Width - width) / 2, room.Y + (room.Height - height) / 2, width, height);
+        }
         SetWindowPos(window, 0, area.X, area.Y, area.Width, area.Height, 0x4014);
         if (kept.Maximized && !dragging) ShowWindowAsync(window, 3);
     }
@@ -328,6 +338,7 @@ public sealed class CaptionWindows : IDisposable
     [DllImport("user32.dll")] private static extern uint GetDpiForWindow(nint window);
     [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(nint window, out uint pid);
     [DllImport("user32.dll")] private static extern nint MonitorFromWindow(nint window, uint flags);
+    [DllImport("user32.dll")] private static extern nint MonitorFromRect(in Rect area, uint flags);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern bool GetMonitorInfoW(nint monitor, ref MonitorInfo info);
     [DllImport("user32.dll")] private static extern long GetWindowLongPtrW(nint window, int index);
     [DllImport("user32.dll")] private static extern nint SetWindowLongPtrW(nint window, int index, nint value);

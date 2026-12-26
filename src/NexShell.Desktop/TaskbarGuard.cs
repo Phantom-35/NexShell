@@ -64,6 +64,7 @@ internal static class TaskbarGuard
         using var emergency = new EventWaitHandle(false, EventResetMode.ManualReset, EmergencyStop);
         emergency.Reset();
         if (!RestoreJournal()) return 4;
+        ReleaseEndedSessions();
         using var setupGuard = new Mutex(false, "NexShell.Taskbar.SetupGuard");
 
         var windows = new ExplorerVisibility();
@@ -134,7 +135,7 @@ internal static class TaskbarGuard
         void Reserve()
         {
             nextReservation = NativeWindows.ElapsedMilliseconds + 600;
-            var wanted = DockSpace.Read((uint)parent.Id).Where(item => item.Height is 0 or >= 24 and <= 260)
+            var wanted = DockSpace.Read((uint)parent.Id).Where(item => item.Height is 0 or >= 24 && item.Height <= Math.Max(260, item.Monitor.Height / 4))
                 .GroupBy(item => item.Monitor).ToDictionary(group => group.Key, group => group.Max(item => item.Height));
             foreach (var (monitor, bar) in bars.ToArray())
             {
@@ -218,6 +219,31 @@ internal static class TaskbarGuard
             System.Diagnostics.Trace.TraceWarning("NexShell taskbar recovery unavailable ({0:X8})", ex.HResult);
         }
         return false;
+    }
+
+    // Sign-out can end the guard before the taskbar is back. The next sign-in has another number, and the auto-hide
+    // of the old one would look like the choice of the user from then on.
+    private static void ReleaseEndedSessions()
+    {
+        try
+        {
+            var folder = new DirectoryInfo(Path.GetDirectoryName(Journal)!);
+            if (!folder.Exists || !SafeDirectory(folder)) return;
+            var running = Process.GetProcesses().Select(process => { using (process) return process.SessionId; }).ToHashSet();
+            foreach (var file in folder.EnumerateFiles("taskbar-*.json").Take(16))
+            {
+                if (!int.TryParse(Path.GetFileNameWithoutExtension(file.Name)[8..], out int session) || running.Contains(session) ||
+                    file.Length is <= 0 or > 8192 || file.Attributes.HasFlag(FileAttributes.ReparsePoint)) continue;
+                using var json = JsonDocument.Parse(File.ReadAllText(file.FullName));
+                if (json.RootElement.ValueKind == JsonValueKind.Object && json.RootElement.TryGetProperty(nameof(RecoveryRecord.RestoreAutoHideOff), out var off) &&
+                    off.ValueKind == JsonValueKind.True && WindowsTaskbar.AutoHide != false && !WindowsTaskbar.SetAutoHide(false)) continue;
+                file.Delete();
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or InvalidOperationException)
+        {
+            System.Diagnostics.Trace.TraceWarning("NexShell old taskbar state unavailable ({0:X8})", ex.HResult);
+        }
     }
 
     private static bool SafeDirectory(DirectoryInfo directory) =>

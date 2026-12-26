@@ -31,7 +31,7 @@ internal sealed class Theme(ResourceDictionary resources)
             AccentTone.Coral => ("#9D3A39", "#FFB2A6"),
             AccentTone.Amber => ("#7C4E0C", "#FFD190"),
             AccentTone.Jade => ("#13604C", "#80EDC6"),
-            _ => ("#3B4D69", "#CFD9EC")
+            _ => ("#0A64E4", "#6EA8FF")
         };
         var canvas = Parse(customCanvas ?? (dark ? "#101115" : "#F1F2F6"));
         var surface = customCanvas is not null ? Mix(canvas, dark ? Colors.White : Colors.Black, 0.06)
@@ -104,7 +104,8 @@ internal sealed class Theme(ResourceDictionary resources)
         Set("SettingsDanger", WithContrast(Parse(dark ? "#FF8A80" : "#B3261E"), settingsField, 4.5), SystemColors.WindowTextColor);
         // The miniature desktops share one drawn scene; it rests a little darker beside dark pages.
         Set("SettingsStageShade", Color.FromArgb(dark ? (byte)72 : (byte)0, 6, 12, 20), SystemColors.WindowColor);
-        Set("SwitchThumb", Readable(raised), SystemColors.WindowTextColor);
+        // A switch that is off: white knob on grey, on glass as well as on plain surfaces.
+        Set("SwitchTrack", dark ? Color.FromArgb(62, 255, 255, 255) : Color.FromArgb(46, 0, 0, 0), SystemColors.WindowColor);
         resources["AtmosphereVisibility"] = highContrast ? Visibility.Collapsed : Visibility.Visible;
 
         void Set(string key, Color value, Color highContrastValue) => resources[key] = Brush(highContrast ? highContrastValue : value);

@@ -57,6 +57,7 @@ public partial class SettingsWindow : Window
         InterfaceIcon.Set(NotchPrevious, "IconPrevious", 12);
         InterfaceIcon.Set(NotchPlayPause, "IconPlay", 12);
         InterfaceIcon.Set(NotchNext, "IconNext", 12);
+        foreach (var key in new[] { NotchPrevious, NotchPlayPause, NotchNext }) InterfaceIcon.Fill(key);
         PrepareSettingsPages();
         VersionLabel.Text = $"NexShell {typeof(App).Assembly.GetName().Version?.ToString(3)}";
         Closed += (_, _) =>
@@ -116,7 +117,7 @@ public partial class SettingsWindow : Window
             NotchEnabled.IsChecked = settings.ShowNotch;
             NotchPreview.IsEnabled = settings.ShowNotch && active is not null;
             DockEnabled.IsChecked = settings.ShowDock;
-            ReduceMotion.IsChecked = settings.ReduceMotion;
+            ReduceMotion.IsChecked = settings.ReduceMotion || !settings.Customization.Animations;
             NotchScale.Value = settings.NotchScale;
             IslandSampleScale.ScaleX = IslandSampleScale.ScaleY = settings.NotchScale / 100d;
             _sampleChrome.Apply(IslandMaterialSample, settings.Customization.Notch.EffectiveSurface, GlassDensity.Compact);
@@ -224,7 +225,8 @@ public partial class SettingsWindow : Window
     }
 
     private void Motion_Changed(object sender, RoutedEventArgs e) =>
-        Submit(_value with { ReduceMotion = ReduceMotion.IsChecked == true });
+        // One switch for one question. The older second value follows it, so nothing stays off out of sight.
+        Submit(_value with { ReduceMotion = ReduceMotion.IsChecked == true, Customization = _value.Customization with { Animations = ReduceMotion.IsChecked != true } });
 
     private void DockBehavior_Changed(object sender, RoutedEventArgs e)
     {
@@ -326,7 +328,7 @@ public partial class SettingsWindow : Window
     private void Accent_Changed(object sender, SelectionChangedEventArgs e)
     {
         if (AccentPicker.SelectedValue is AccentTone value)
-            Submit(_value with { Accent = value });
+            Submit(_value with { Accent = value, Customization = _value.Customization with { AccentSource = AccentSource.Palette } });
     }
 
     private void Display_Changed(object sender, SelectionChangedEventArgs e)

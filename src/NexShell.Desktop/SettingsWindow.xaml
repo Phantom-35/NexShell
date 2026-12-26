@@ -84,7 +84,7 @@
                 <Setter.Value>
                     <ControlTemplate TargetType="ListBoxItem">
                         <Border x:Name="Tab" CornerRadius="9" MinHeight="{TemplateBinding MinHeight}" Background="Transparent" BorderBrush="Transparent" BorderThickness="1">
-                            <DockPanel Margin="8,4">
+                            <DockPanel Margin="6,4">
                                 <Border x:Name="Tile" DockPanel.Dock="Left" Width="26" Height="26" CornerRadius="7" Background="{TemplateBinding Background}">
                                     <Path x:Name="Glyph" Data="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}" Width="14" Height="14" Stretch="Uniform" Stroke="White" StrokeThickness="1.5" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"/>
                                 </Border>
@@ -708,7 +708,7 @@
                 </Button>
                 <local:SoftText x:Name="VersionLabel" FontSize="{DynamicResource SecondaryTextSize}" Foreground="{DynamicResource Text}" Opacity=".8" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" Margin="9,0,0,0" Visibility="{DynamicResource SettingsNavText}"/>
             </DockPanel>
-            <ListBox x:Name="Navigation" SelectionChanged="Navigation_Changed" ItemContainerStyle="{StaticResource SettingsTab}" AutomationProperties.Name="{DynamicResource Ui.SettingsPages}" BorderThickness="0" Padding="0" Background="Transparent" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+            <ListBox x:Name="Navigation" PreviewMouseLeftButtonUp="Navigation_Clicked" SelectionChanged="Navigation_Changed" ItemContainerStyle="{StaticResource SettingsTab}" AutomationProperties.Name="{DynamicResource Ui.SettingsPages}" BorderThickness="0" Padding="0" Background="Transparent" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
                 <ListBoxItem x:Name="Nav0" Background="#0E8585" Content="{DynamicResource Ui.Overview}" Tag="{StaticResource IconOverview}" ToolTip="{DynamicResource Ui.Overview}" AutomationProperties.Name="{DynamicResource Ui.Overview}"/>
                 <ListBoxItem x:Name="Nav1" Background="#4A4A4E" Content="Dynamic Island" Tag="{StaticResource IconNotch}" ToolTip="Dynamic Island" AutomationProperties.Name="Dynamic Island"/>
                 <ListBoxItem x:Name="Nav2" Background="#D6336C" Content="Smart Dock" Tag="{StaticResource IconDock}" ToolTip="Smart Dock" AutomationProperties.Name="Smart Dock"/>
@@ -727,7 +727,7 @@
                 <Border x:Name="Status" DockPanel.Dock="Bottom" MaxWidth="780" Margin="24,8,24,14" Padding="14,10" CornerRadius="14" Background="{DynamicResource SettingsField}" BorderBrush="{DynamicResource SettingsEdge}" BorderThickness="1" Visibility="Collapsed">
                     <local:SoftText x:Name="StatusText" Foreground="{DynamicResource Warning}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
                 </Border>
-                <ScrollViewer x:Name="PageScroll" Focusable="False" PanningMode="VerticalOnly" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Margin="0,16,2,12">
+                <ScrollViewer x:Name="PageScroll" Focusable="False" PanningMode="VerticalOnly" VerticalScrollBarVisibility="Visible" HorizontalScrollBarVisibility="Disabled" Margin="0,16,2,12">
                 <Grid x:Name="SettingsPageBody" Margin="24,2,22,14" MaxWidth="780">
                     <StackPanel x:Name="OverviewPage">
                         <local:SettingsSection x:Name="Welcome" Header="{DynamicResource Ui.BetaWelcome}" Visibility="Collapsed">

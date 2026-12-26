@@ -536,6 +536,14 @@ public partial class ProductivityPanel : UserControl, IDisposable
     private void NewNote()
     {
         _keyboard();
+        // An empty note is used first instead of piling up another one.
+        if (_work.Notes.FirstOrDefault(item => string.IsNullOrWhiteSpace(item.Title) && string.IsNullOrWhiteSpace(item.Text)) is { } blank)
+        {
+            _note = blank;
+            _focusNewNote = true;
+            RefreshRows();
+            return;
+        }
         if (_work.Notes.Length >= QuickNote.Limit)
         {
             Feedback.Text = Ui.Text("Das Limit für Notizen wurde erreicht.");

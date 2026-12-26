@@ -229,6 +229,13 @@ public partial class SettingsWindow
             foreach (var entry in SearchTargets(child, context)) yield return entry;
     }
 
+    // The chosen page is chosen already, so a click on it only ends the search.
+    private void Navigation_Clicked(object sender, System.Windows.Input.MouseButtonEventArgs e)
+    {
+        if (SearchPage.IsVisible && e.OriginalSource is DependencyObject source &&
+            ItemsControl.ContainerFromElement(Navigation, source) is ListBoxItem { IsSelected: true }) SettingsSearch.Clear();
+    }
+
     private void FindSettings()
     {
         if (_clearingSearch || SearchResults is null) return;

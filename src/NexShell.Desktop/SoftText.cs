@@ -81,7 +81,8 @@ public class SoftText : TextBlock
             if (group.Transform is { } own) place = Matrix.Multiply(own.Value, place);
             foreach (var part in group.Children) Collect(part, outline, place);
         }
-        else if (drawing is GlyphRunDrawing { GlyphRun: { } run })
+        // The dots of a trimmed line ignore the effect and stay visible. Drawing them again would double them.
+        else if (drawing is GlyphRunDrawing { GlyphRun: { } run, ForegroundBrush: SolidColorBrush { Color.A: 0 } })
         {
             var shape = run.BuildGeometry();
             if (!place.IsIdentity)

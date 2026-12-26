@@ -47,15 +47,18 @@ public partial class DockWindow
             if (known is null)
             {
                 if (_resting.Count >= MaxMinimized) continue;
-                known = CreateResting(window, entries.First(entry => entry.Windows.Contains(window)));
+                known = CreateResting(window);
                 _resting.Add(known);
+                // Only now, because a cached icon is there at once and looks for its tile.
+                var owner = entries.First(entry => entry.Windows.Contains(window));
+                if (_icons is { } icons && (owner.CanLaunch ? owner.Key : owner.Executable) is { } key) _ = LoadIcon(known, icons.Get(key, owner.Executable));
             }
             known.Window = window;
             AutomationProperties.SetName(known.Button, window.Title);
         }
     }
 
-    private Resting CreateResting(TrackedWindow window, DockEntry entry)
+    private Resting CreateResting(TrackedWindow window)
     {
         var artwork = CreateGlyph("IconApp");
         var area = new Grid { IsHitTestVisible = false };
@@ -77,7 +80,6 @@ public partial class DockWindow
             ]);
         };
         WatchLabel(button);
-        if (_icons is { } icons && (entry.CanLaunch ? entry.Key : entry.Executable) is { } key) _ = LoadIcon(result, icons.Get(key, entry.Executable));
         return result;
     }
 

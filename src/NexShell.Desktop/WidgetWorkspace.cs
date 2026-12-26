@@ -108,7 +108,7 @@ internal sealed class WidgetWorkspace : IDisposable
         {
             _restored = true;
             var saved = _timerFile.Read();
-            _timerWritable = saved.Status == DataLoadStatus.Ready;
+            _timerWritable = saved.Status == DataLoadStatus.Ready || _timerFile.SetAside();
             if (saved.Items.FirstOrDefault() is { } snapshot)
                 _focus.Restore(snapshot, NativeWindows.ElapsedMilliseconds, DateTimeOffset.UtcNow);
         }
@@ -317,7 +317,8 @@ internal sealed class WidgetWorkspace : IDisposable
 
     public void RefreshTime()
     {
-        _nextCalendar = DateTimeOffset.MinValue;
+        // The clock may have run ahead. Limits from that time would block for just as long.
+        _nextCalendar = _nextWeather = _nextSearch = DateTimeOffset.MinValue;
         Tick();
         DataChanged?.Invoke();
     }

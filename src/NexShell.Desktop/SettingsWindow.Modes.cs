@@ -98,7 +98,7 @@ public partial class SettingsWindow
             }
             if (ProfileTasks?.Invoke() is { } tasks && !ReferenceEquals(taskCatalog, tasks))
             {
-                var selectedTask = (task.SelectedItem as Choice<Guid?>)?.Value;
+                var selectedTask = task.SelectedItem is Choice<Guid?> before ? before.Value : displayed?.TaskId;
                 taskCatalog = tasks;
                 task.ItemsSource = tasks.Where(item => !item.Done).Select(item => new Choice<Guid?>(item.Id, item.Title))
                     .Prepend(new(null, Ui.Text("Keine Aufgabe"))).ToArray();
@@ -129,7 +129,11 @@ public partial class SettingsWindow
             if (chooser.SelectedItem is not Choice<Guid> selected ||
                 _value.Modes.FirstOrDefault(item => item.Id == selected.Value) is not { } profile ||
                 ReferenceEquals(displayed, profile)) return;
+            // Every settings change brings new but equal profiles. Only a real difference may replace what is being edited.
+            bool same = displayed is not null && displayed.Apps.SequenceEqual(profile.Apps) &&
+                displayed with { Apps = profile.Apps, PlaylistName = profile.PlaylistName } == profile;
             displayed = profile;
+            if (same) return;
             summary.Hint = string.Join(" · ", new[] {
                 Ui.Text(profile.Kind == ModeKind.Gaming ? "Zocken" : "Fokus"),
                 profile.Quiet ? Ui.Text("NexShell-Routinehinweise reduziert") : null,
@@ -187,10 +191,12 @@ public partial class SettingsWindow
             }
             var edited = profile with
             {
-                Name = name.Text.Trim(), Kind = kind.SelectedValue is ModeKind mode ? mode : profile.Kind,
+                // The own name of a built-in mode is not stored, so it follows the language.
+                Name = name.Text.Trim() is var typed && !Custom(profile.Id) && typed == ModeWorkspace.Name(profile with { Name = "" }) ? "" : typed, Kind = kind.SelectedValue is ModeKind mode ? mode : profile.Kind,
                 Quiet = quiet.IsChecked == true, TidyWindows = tidy.IsChecked == true, HideDock = hideDock.IsChecked == true,
                 CloseApps = closeApps.IsChecked == true, StartWithGame = withGame.IsChecked == true, Ready = true,
-                PlaylistName = ModeProfile.ParsePlaylist(playlist.Text) == profile.SpotifyPlaylist ? profile.PlaylistName : null, Timer = timer.IsChecked == true, TaskId = (task.SelectedItem as Choice<Guid?>)?.Value,
+                PlaylistName = ModeProfile.ParsePlaylist(playlist.Text) == profile.SpotifyPlaylist ? profile.PlaylistName : null, Timer = timer.IsChecked == true, // A finished or not yet loaded task is not in the list and stays as it was.
+                TaskId = task.SelectedItem is Choice<Guid?> pickedTask ? pickedTask.Value : profile.TaskId,
                 SpotifyPlaylist = ModeProfile.ParsePlaylist(playlist.Text), ResumeSpotify = resume.IsChecked == true, Apps = chosen.ToArray()
             };
             Submit(_value with { Modes = _value.Modes.Select(value => value.Id == edited.Id ? edited : value).ToArray() });

@@ -1105,7 +1105,7 @@ public partial class NotchWindow : OverlayWindow
             current.RequestLeave(() => { DismissModule(); ShowPhone(work, productivity, settings); });
             return;
         }
-        if (_widgetPanel is not null || GamingOpen || PrivacyOpen) DismissModule();
+        if (_widgetPanel is not null || GamingOpen || PrivacyOpen || ModeOpen) DismissModule();
         _showSources = false;
         _returnToLinks = _showModuleLinks;
         _showModuleLinks = false;
@@ -1220,7 +1220,7 @@ public partial class NotchWindow : OverlayWindow
 
     internal void ShowWidget(WidgetWorkspace work, ProductivityWorkspace productivity, WidgetView view, bool keyboard)
     {
-        if (PhoneOpen || GamingOpen || PrivacyOpen) DismissModule();
+        if (PhoneOpen || GamingOpen || PrivacyOpen || ModeOpen) DismissModule();
         if (_panel is { } current)
         {
             current.RequestLeave(() =>
@@ -1256,7 +1256,7 @@ public partial class NotchWindow : OverlayWindow
     {
         if (_panel is null) _returnToLinks = _showModuleLinks;
         _showModuleLinks = false;
-        if (_widgetPanel is not null || PhoneOpen || GamingOpen || PrivacyOpen) DismissModule();
+        if (_widgetPanel is not null || PhoneOpen || GamingOpen || PrivacyOpen || ModeOpen) DismissModule();
         if (_panel is null)
         {
             _panel = new ProductivityPanel(work, () => SetKeyboardMode(true));
