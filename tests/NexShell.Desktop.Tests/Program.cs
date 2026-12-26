@@ -1,4 +1,5 @@
 using System.Windows;
+using System.Windows.Media.Imaging;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Automation.Peers;
@@ -58,6 +59,7 @@ internal static class Program
             VerifySettings(application, destination);
             return 0;
         }
+        VerifyTiles();
         VerifySwitch(application);
         VerifyLauncher(application);
         VerifySettings(application);
@@ -254,6 +256,38 @@ internal static class Program
             Console.WriteLine("PASS nine native settings destinations, bilingual subsection routing, recovery, separate Start pins and Windows icon sizes.");
         }
         finally { window.Close(); }
+    }
+
+    // Every program stands on the same tile, whatever shape its own icon has.
+    private static void VerifyTiles()
+    {
+        BitmapSource Icon(Action<DrawingContext> paint)
+        {
+            var visual = new DrawingVisual();
+            using (var draw = visual.RenderOpen()) paint(draw);
+            var image = new RenderTargetBitmap(256, 256, 96, 96, PixelFormats.Pbgra32);
+            image.Render(visual);
+            return image;
+        }
+        var square = Icon(draw => draw.DrawRoundedRectangle(Brushes.OrangeRed, null, new Rect(8, 8, 240, 240), 40, 40));
+        var disc = Icon(draw => draw.DrawEllipse(Brushes.SeaGreen, null, new Point(128, 128), 120, 120));
+        var white = Icon(draw => draw.DrawEllipse(null, new Pen(Brushes.White, 30), new Point(128, 128), 90, 90));
+        var folder = Icon(draw => draw.DrawRectangle(Brushes.Gold, null, new Rect(10, 40, 236, 170)));
+        Assert(AppTile.Look(square) is { Full: true } && AppTile.Look(disc) is { Full: false, Round: true } &&
+            AppTile.Look(white) is { Full: false, Bright: true } && AppTile.Look(folder) is { Full: false, Bright: false }, "An icon shape was not recognized.");
+        foreach (var icon in new[] { square, disc, white, folder })
+        {
+            var tile = AppTile.Create(icon);
+            var pixels = new byte[AppTile.Size * AppTile.Size * 4];
+            tile.CopyPixels(pixels, AppTile.Size * 4, 0);
+            byte Alpha(int x, int y) => pixels[(y * AppTile.Size + x) * 4 + 3];
+            int edge = AppTile.Size / 20 + 4, middle = AppTile.Size / 2;
+            Assert(Alpha(edge, middle) == 255 && Alpha(middle, edge) == 255 && Alpha(AppTile.Size - edge, middle) == 255 && Alpha(edge, edge) < 128 && Alpha(1, 1) == 0,
+                "A tile has not the common outline.");
+        }
+        var empty = Icon(_ => { });
+        Assert(ReferenceEquals(AppTile.Create(empty), empty), "An empty icon must stay as it is.");
+        Console.WriteLine("PASS every icon shape gets the same tile.");
     }
 
     private static void VerifySwitch(Application application)

@@ -307,6 +307,11 @@ internal sealed class DockWorkspace(string profile, OutputAudio outputAudio, Act
     {
         if (_disposed)
             return;
+        if (Icons.Even != _settings.Customization.Dock.EvenIcons)
+        {
+            Icons.Even = _settings.Customization.Dock.EvenIcons;
+            reloadIcons = true;
+        }
         var targets = _display is { } main && (_settings.ShowDock || _library is not null)
             ? new[] { main }.Concat(_settings.ShowDock
                 ? _displays.Where(display => !StringComparer.OrdinalIgnoreCase.Equals(main.Id, display.Id)

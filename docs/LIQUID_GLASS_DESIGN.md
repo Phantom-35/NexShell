@@ -1,5 +1,7 @@
 # Liquid Glass · Gestaltungsvorgabe
 
+**26. Dezember 2026 · helleres dunkles Glas für 0.25.0, Bens Rückmeldung „noch nicht so nativ Apple“.** Über einem dunklen, unruhigen Foto wirkte das Glas wie Rauch. Der Helligkeitsbereich beginnt jetzt bei .13 statt .10 und endet unverändert bei .44, der Kontrast der Schrift bleibt also gleich. Die Sättigung in der Fläche steigt von 1,2 auf 1,4. Das Randlicht läuft von einer Ecke zur gegenüberliegenden, weil eine gleichmäßige Linie wie ein gezeichneter Rahmen aussieht. Geprüft über einem dunklen Testmotiv: `--desktop-capture <Ordner> warm`.
+
 **25. Dezember 2026 · in Arbeit auf `design/liquid-glass`.** Auslöser ist Bens Rückmeldung: Das Dock ist gut, das Glas und die Unterseiten von Start, Schnellsteuerung und Einstellungen wirken hingeklatscht.
 
 ## Material

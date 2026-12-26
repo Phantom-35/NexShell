@@ -38,7 +38,7 @@ internal sealed class LiveBackdrop(Border surface, Window owner, Action<bool> ch
     // glass edge. Windows rejects any transform of a backdrop brush, so the rim
     // cannot bend the scene geometrically.
     private static readonly (float Inset, float Glow, float Saturation)[] Profile =
-        [(0, .11f, 1.5f), (1, .05f, 1.4f), (2.5f, .02f, 1.3f), (5, 0, 1.2f)];
+        [(0, .11f, 1.7f), (1, .05f, 1.6f), (2.5f, .02f, 1.5f), (5, 0, 1.4f)];
 
     /// <summary>Second blur of the shared glass in layout units. The Island calms its scene through its own range.</summary>
     private const float Calm = 26;

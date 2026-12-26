@@ -291,6 +291,8 @@ public partial class SettingsWindow
         var content = Card(Host(DockBehaviorHost), "Inhalte und Bewegung");
         Check(content, "Laufende Apps zusätzlich zu Pins anzeigen", s => s.Customization.Dock.ShowRunning,
             (s, v) => WithDock(s, s.Customization.Dock with { ShowRunning = v }));
+        Check(content, "Symbole auf einheitlichen Kacheln", s => s.Customization.Dock.EvenIcons,
+            (s, v) => WithDock(s, s.Customization.Dock with { EvenIcons = v }));
         Pick(content, "Aktivitätsindikator", Choices((DockIndicator.Bar, "Balken"), (DockIndicator.Dot, "Punkt")),
             s => s.Customization.Dock.Indicator, (s, v) => WithDock(s, s.Customization.Dock with { Indicator = v }));
         Number(content, "Größe des Aktivitätsindikators", 2, 6, 1, " px", s => s.Customization.Dock.IndicatorSize,

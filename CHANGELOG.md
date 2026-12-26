@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.25.0 · Einheitliche Symbole und helleres Glas · Beta
+
+- Alle Programme stehen in Dock, Start und Suche auf derselben abgerundeten Kachel. Volle Symbole füllen sie aus, andere bekommen eine helle Platte, weiße Zeichen eine dunkle. Abschaltbar unter Smart Dock. [Einsaugeffekt und Dock](docs/WINDOW_SUCTION.md)
+- Fehler behoben: Beim Darüberfahren schnitt das Dock Start, Papierkorb und andere Symbole ab, sobald seine Größe nicht genau 100 % war.
+- Dunkles Glas ist heller und farbiger statt rauchig. Der Rand fängt Licht an zwei Ecken, statt überall gleich zu leuchten. [Liquid Glass](docs/LIQUID_GLASS_DESIGN.md)
+- Minimierte Fenster im Dock haben eine feine helle Kante und wirken nicht mehr wie schwarze Löcher.
+
 ## 0.24.0 · Großer Durchgang durch alle Ecken · Beta
 
 **Aussehen**
