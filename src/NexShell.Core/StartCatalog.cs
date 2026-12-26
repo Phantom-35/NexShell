@@ -27,7 +27,7 @@ public static class StartCatalog
     private static readonly HashSet<string> ToolFolders = new(["Administrative Tools", "Accessories", "System Tools", "Maintenance", "Windows PowerShell"], Keys);
     private static readonly HashSet<string> ProgramTypes = new([".exe", ".com", ".bat", ".cmd", ".ps1", ".vbs", ".msc", ".cpl", ".scr", ".jar",
         ".lnk", ".appref-ms", ".application", ".py", ".pyw"], Keys);
-    private static readonly string[] Removers = ["uninstall", "deinstall", "unins0", "msiexec /x"];
+    private static readonly string[] Removers = ["uninst", "deinst", "unins0", "msiexec /x"];
 
     /// <summary>Finds the shortcut behind each entry, which tells its folder and when its picture may have changed.</summary>
     public static InstalledApp[] Place(IEnumerable<InstalledApp> apps, IReadOnlyList<StartLink> links)

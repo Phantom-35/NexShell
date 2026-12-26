@@ -564,25 +564,39 @@ internal sealed class DockWorkspace(string profile, OutputAudio outputAudio, Act
         else if (Environment.TickCount64 - _catalogRead > 60_000) _ = LoadCatalog(quiet: true);
     }
     private long _catalogRead;
+    private bool _loadAgain;
 
     /// <param name="quiet">Says nothing and changes nothing unless the programs differ.</param>
     private async Task LoadCatalog(bool quiet = false)
     {
-        if (_loading || _disposed)
+        if (_disposed)
             return;
-        _loading = true;
         if (!quiet)
         {
             _status = "Windows-Apps werden geladen …";
             _library?.Message(_status);
         }
+        if (_loading)
+        {
+            // Refreshing has already thrown the pictures away, so it must run in any case.
+            _loadAgain |= !quiet;
+            return;
+        }
+        _loading = true;
         try
         {
-            var apps = await Shell.DiscoverAsync();
+            // Programs start and icons are drawn on the shared thread. Looking for changes must not hold them up.
+            using var apart = quiet ? new ShellApps() : null;
+            var apps = await (apart ?? Shell).DiscoverAsync();
             if (_disposed)
                 return;
             _catalogRead = Environment.TickCount64;
-            if (quiet && (apps.Length == 0 || apps.Length == Catalog.Length && apps.Zip(Catalog).All(pair => pair.First.Same(pair.Second)))) return;
+            if (quiet && (apps.Length == 0 || apps.Length == Catalog.Length && apps.Zip(Catalog).All(pair => pair.First.Same(pair.Second))))
+            {
+                // An earlier refresh may have failed. This reading worked.
+                if (apps.Length > 0 && !_loadAgain && _status.Length > 0) { _status = ""; Render(); }
+                return;
+            }
             Catalog = apps;
             Programs = StartCatalog.Programs(apps);
             _loaded = true;
@@ -602,7 +616,15 @@ internal sealed class DockWorkspace(string profile, OutputAudio outputAudio, Act
             _library?.Message(_status);
             report(_status, ex);
         }
-        finally { _loading = false; }
+        finally
+        {
+            _loading = false;
+            if (_loadAgain && !_disposed)
+            {
+                _loadAgain = false;
+                _ = LoadCatalog();
+            }
+        }
     }
 
     public async Task Launch(string key)
