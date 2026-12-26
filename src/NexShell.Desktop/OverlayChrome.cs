@@ -43,13 +43,13 @@ internal sealed class OverlayChrome : IDisposable
             return;
         // The highlight leans toward the pointer and always lights two opposite edges.
         double x = Math.Clamp(pointer.X / surface.ActualWidth, 0, 1);
-        Aim(reflection, Body is null ? x : .35 + .3 * x);
+        Aim(reflection, Body is null ? .25 * x : .35 + .3 * x);
     }
 
     public void ResetLight()
     {
         if (_reflection is { } reflection)
-            Aim(reflection, Body is null ? .22 : .46);
+            Aim(reflection, Body is null ? 0 : .46);
     }
 
     private static void Aim(LinearGradientBrush reflection, double x)
@@ -103,16 +103,18 @@ internal sealed class OverlayChrome : IDisposable
         surface.BorderBrush = Theme.Brush(!highContrast && style.Border is { } border ? Theme.Parse(border) : defaultBorder);
         if (renderGlass && style.Border is null)
         {
-            byte strong = lightGlass ? (byte)235 : (byte)150;
-            byte quiet = lightGlass ? (byte)90 : (byte)30;
+            // Light catches two opposite corners and fades along the sides. An even line would look like a drawn frame.
+            byte strong = lightGlass ? (byte)255 : (byte)185;
+            byte quiet = lightGlass ? (byte)80 : (byte)34;
             _reflection = new LinearGradientBrush
             {
                 GradientStops =
                 [
                     new(Color.FromArgb(strong, 255, 255, 255), 0),
-                    new(Color.FromArgb(quiet, 255, 255, 255), .38),
-                    new(Color.FromArgb(quiet, 255, 255, 255), .66),
-                    new(Color.FromArgb((byte)(strong * .7), 255, 255, 255), 1)
+                    new(Color.FromArgb((byte)((strong + quiet) / 2), 255, 255, 255), .2),
+                    new(Color.FromArgb(quiet, 255, 255, 255), .5),
+                    new(Color.FromArgb((byte)((strong + quiet) / 3), 255, 255, 255), .82),
+                    new(Color.FromArgb((byte)(strong * .75), 255, 255, 255), 1)
                 ]
             };
             if (Body is not null) _reflection = Body.Edge(lightGlass);

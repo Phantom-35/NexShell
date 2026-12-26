@@ -20,7 +20,7 @@
             <StackPanel x:Name="Row" Orientation="Horizontal" HorizontalAlignment="Center">
             <Border x:Name="Surface" Background="{DynamicResource Overlay}" BorderBrush="{DynamicResource Outline}" BorderThickness="1"
                     CornerRadius="19" Padding="9,8" Height="65">
-                <StackPanel x:Name="Items" Orientation="Horizontal" VerticalAlignment="Center" Background="Transparent" />
+                <local:OpenRow x:Name="Items" Orientation="Horizontal" VerticalAlignment="Center" Background="Transparent" />
             </Border>
             <Border x:Name="StatusSurface" Background="{DynamicResource Overlay}" BorderBrush="{DynamicResource Outline}" BorderThickness="1" CornerRadius="19" />
             </StackPanel>

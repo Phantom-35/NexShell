@@ -6,7 +6,7 @@ public static class AdaptiveGlass
 {
     // The compositor maps black and white behind the glass into this range.
     // Color stays visible while the luminance leaves room for legible text.
-    public static (double Gain, double Lift) Luminance(bool light) => light ? (.27, .69) : (.34, .10);
+    public static (double Gain, double Lift) Luminance(bool light) => light ? (.27, .69) : (.31, .13);
 
     public static double BackdropTint(GlassDensity density, int preference, bool light)
     {

@@ -14,6 +14,12 @@ using WpfPath = System.Windows.Shapes.Path;
 
 namespace NexShell.Desktop;
 
+/// <summary>A row whose pictures may leave it. Tiles that move aside must never be cut at the resting width.</summary>
+public sealed class OpenRow : StackPanel
+{
+    protected override Geometry? GetLayoutClip(Size layoutSlotSize) => null;
+}
+
 public partial class DockWindow : OverlayWindow
 {
     private sealed record Tile(Button Button, Border Indicator, Grid Artwork)
@@ -22,11 +28,15 @@ public partial class DockWindow : OverlayWindow
         public string? IconKey { get; set; }
     }
     private readonly record struct Metrics(int Icon, int Gap, int Padding, bool System, bool Clock, bool Overflow,
-        bool TaskView, bool Tray, bool Devices, bool Desktop, bool Seconds, bool Media)
+        bool TaskView, bool Tray, bool Devices, bool Desktop, bool Seconds, bool Media, double Pixel)
     {
         // Tiles nearly touch, so the Dock is only as long as its programs need.
-        public int Width => Math.Max(26, Icon + 4);
-        public int Height => Math.Max(30, Icon + 10);
+        public double Width => Snap(Math.Max(26, Icon + 4));
+        public double Height => Snap(Math.Max(30, Icon + 10));
+
+        // Layout rounds every size to whole pixels. A tile that wants more than its rounded place is cut at its edge
+        // as soon as the magnification moves the picture, so all sizes are whole pixels from the start.
+        public double Snap(double size) => Pixel > 0 ? Math.Round(size / Pixel) * Pixel : size;
     }
     private const string PinFormat = "NexShell.SmartDock.Pin";
     private readonly Dictionary<string, Tile> _tiles = new(StringComparer.OrdinalIgnoreCase);
@@ -247,14 +257,14 @@ public partial class DockWindow : OverlayWindow
             _collapse.Interval = TimeSpan.FromMilliseconds(dock.CollapseDelay);
         var candidates = entries.Where(entry => dock.ShowRunning || entry.Pin is not null || entry.Key == LocalProgram.Explorer).ToArray();
         var metrics = new Metrics(dock.IconSize, dock.ItemSpacing, dock.Padding, dock.ShowSystem, dock.ShowClock, false,
-            dock.ShowTaskView, dock.ShowTray && ReplacesTaskbar, dock.ShowDevices && _devices.Length > 0, dock.ShowDesktop, dock.ShowSeconds, _playing is not null);
+            dock.ShowTaskView, dock.ShowTray && ReplacesTaskbar, dock.ShowDevices && _devices.Length > 0, dock.ShowDesktop, dock.ShowSeconds, _playing is not null, 1 / Math.Max(.1, ScreenScale * settings.DockScale / 100d));
         int extras = (metrics.TaskView ? 1 : 0) + (metrics.Media ? 1 : 0);
         double width = display.WorkArea.Width / ScreenScale / (settings.DockScale / 100d);
-        int visible = DockCapacity.Fit(width, candidates.Length, metrics.Width + metrics.Gap,
-            StatusWidth(metrics)
+        int visible = DockCapacity.Fit(width, candidates.Length, (int)Math.Ceiling(metrics.Width) + metrics.Gap,
+            (int)Math.Ceiling(StatusWidth(metrics)
             + (extras + 1 + _resting.Count) * (metrics.Width + metrics.Gap) + (dock.ShowDesktop ? 18 : 0)
             + metrics.Padding * 2 + metrics.Width + metrics.Gap + 22 + StatusGap
-            + OverlayChrome.Margin(dock.Surface) * 2 + dock.Surface.BorderWidth * 2 + MotionReserve(dock) * 2 + 20);
+            + OverlayChrome.Margin(dock.Surface) * 2 + dock.Surface.BorderWidth * 2 + MotionReserve(dock) * 2 + 20));
         metrics = metrics with { Overflow = visible < candidates.Length };
         var shown = candidates.Take(visible).ToArray();
         if (reloadIcons || _languageRevision != Ui.Revision || _layout != metrics || !RestShown || !_shown.Select(e => (e.Key, e.Name, e.Pin)).SequenceEqual(shown.Select(e => (e.Key, e.Name, e.Pin))))
@@ -615,7 +625,8 @@ public partial class DockWindow : OverlayWindow
     {
         button.Width = _layout.Width;
         button.Height = _layout.Height;
-        button.Margin = new Thickness(_layout.Gap / 2d, 0, _layout.Gap / 2d, 0);
+        double gap = _layout.Snap(_layout.Gap / 2d);
+        button.Margin = new Thickness(gap, 0, gap, 0);
     }
 
     private async Task SetIcon(Tile tile, Task<ImageSource?> iconTask, int revision)
@@ -733,7 +744,7 @@ public partial class DockWindow : OverlayWindow
     // The bar grows with its tiles. Margin and padding change by the same whole pixels, so nothing else moves.
     private void ApplyGrowth()
     {
-        double pixel = 1 / Math.Max(.1, ScreenScale * _settings.DockScale / 100d);
+        double pixel = _layout.Pixel > 0 ? _layout.Pixel : 1;
         double left = Math.Round(_growLeft / pixel) * pixel, right = Math.Round(_growRight / pixel) * pixel;
         var layout = _settings.Customization.Dock;
         int shadow = OverlayChrome.Margin(layout.Surface), edge = shadow + MotionReserve(layout);

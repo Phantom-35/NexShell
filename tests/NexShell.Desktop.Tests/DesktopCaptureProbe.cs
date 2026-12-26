@@ -20,7 +20,7 @@ using NexShell.Windows;
 internal static partial class DesktopPreviewProbe
 {
     private const int CaptureMargin = 40;
-    private static readonly string[] CaptureGroups = ["all", "start", "control", "island", "dock"];
+    private static readonly string[] CaptureGroups = ["all", "start", "control", "island", "dock", "warm"];
 
     public static int RunCapture(Application app, string destination, string group)
     {
@@ -65,11 +65,12 @@ internal static partial class DesktopPreviewProbe
                     : [])).ToArray();
             string[] startPins = catalog.Skip(3).Take(8).Select(program => program.Key).ToArray();
 
+            var scene = new CaptureWallpaper { Warm = group == "warm" };
             var behind = new Window
             {
                 Title = "NexShell QA — synthetic wallpaper", WindowStyle = WindowStyle.None, ResizeMode = ResizeMode.NoResize,
                 ShowInTaskbar = false, Topmost = true, WindowStartupLocation = WindowStartupLocation.Manual,
-                Left = 0, Top = 0, Content = new CaptureWallpaper()
+                Left = 0, Top = 0, Content = scene
             };
             var dock = new DockWindow(new OutputAudio());
             var island = new NotchWindow();
@@ -107,6 +108,7 @@ internal static partial class DesktopPreviewProbe
                     new Theme(app.Resources).Apply(settings, mode == AppearanceMode.Dark, "#0078D4");
                     if (group is "all" or "dock" or "start" or "control") await DockViews(theme);
                     if (group is "all" or "island") await IslandViews(theme);
+                    if (group is "all" or "warm") await WarmViews(theme);
                 }
             }
             finally
@@ -128,6 +130,46 @@ internal static partial class DesktopPreviewProbe
                 if (group is "all" or "start") await StartViews(theme, surface, panel, items);
                 if (group is "all" or "control") await ControlViews(theme, surface, panel, items);
                 dock.DismissPanel();
+            }
+
+            // A busy dark photo is the hardest ground for glass. The pointer rests on both ends of a Dock that is
+            // not at its original size, where the tiles that move aside once were cut off.
+            async Task WarmViews(string theme)
+            {
+                scene.Warm = true;
+                scene.InvalidateVisual();
+                var row = (FrameworkElement)dock.FindName("Row");
+                var line = (Panel)dock.FindName("Items");
+                foreach (int scale in new[] { 105, 100, 130 })
+                {
+                    dock.Update(display, settings with { DockScale = scale }, entries, animate: true, fullscreen: false, icons, reloadIcons: false);
+                    await Task.Delay(400);
+                    if (scale == 105) await Shot($"warm-dock-{theme}", dock, row);
+                    foreach (int index in new[] { 0, 2, line.Children.Count - 1 })
+                    {
+                        var tile = (FrameworkElement)line.Children[index];
+                        var spot = tile.PointToScreen(new Point(tile.ActualWidth / 2, tile.ActualHeight / 2));
+                        SetCursorPos((int)spot.X, (int)spot.Y);
+                        await Task.Delay(450);
+                        if (LayoutInformation.GetLayoutClip(line) is not null || line.Children.OfType<Button>().Any(child => LayoutInformation.GetLayoutClip(child) is not null)) throw new InvalidOperationException($"The Dock cuts its tiles at {scale} %.");
+                        var bar = ScreenBounds((FrameworkElement)dock.FindName("Surface"));
+                        foreach (FrameworkElement child in line.Children)
+                            if (child is Button { Content: FrameworkElement picture } && child.IsVisible && ScreenBounds(picture) is var place &&
+                                (place.Left < bar.Left || place.Right > bar.Right)) throw new InvalidOperationException($"A tile leaves the Dock at {scale} %.");
+                        if (scale == 105) await Shot($"warm-hover{index}-{theme}", dock, row);
+                    }
+                    SetCursorPos(2, GetSystemMetrics(1) / 2);
+                    await Task.Delay(300);
+                }
+                if (group == "warm")
+                {
+                    dock.Update(display, settings, entries, animate: false, fullscreen: false, icons, reloadIcons: false);
+                    await StartViews(theme, row, (Border)dock.FindName("InlinePanel"), (Panel)dock.FindName("Row"));
+                    await ControlViews(theme, row, (Border)dock.FindName("InlinePanel"), (Panel)dock.FindName("Row"));
+                    dock.DismissPanel();
+                }
+                scene.Warm = group == "warm";
+                scene.InvalidateVisual();
             }
 
             // The replacement Dock with every status item, at the sizes people really set.
@@ -566,9 +608,21 @@ internal static partial class DesktopPreviewProbe
     // text, so that blur, tint and contrast can be judged without any picture from the user.
     private sealed class CaptureWallpaper : FrameworkElement
     {
+        public bool Warm { get; set; }
+
         protected override void OnRender(DrawingContext draw)
         {
             double w = ActualWidth, h = ActualHeight;
+            if (Warm)
+            {
+                draw.DrawRectangle(Gradient("#2B2527", "#1A1617"), null, new Rect(0, 0, w, h));
+                var random = new Random(7);
+                string[] tones = ["#8A3E16", "#B4521B", "#3A3032", "#5B2C18", "#201B1D", "#C46A2C"];
+                for (int i = 0; i < 260; i++)
+                    draw.DrawEllipse(Fill(tones[random.Next(tones.Length)]), null, new Point(random.NextDouble() * w, random.NextDouble() * h),
+                        20 + random.NextDouble() * 90, 10 + random.NextDouble() * 34);
+                return;
+            }
             draw.DrawRectangle(Gradient("#1451B8", "#8FD0F5"), null, new Rect(0, 0, w, h));
             draw.DrawEllipse(Fill("#FFC34D"), null, new Point(w * .70, h * .30), h * .15, h * .15);
             draw.DrawEllipse(Fill("#FBFCFE"), null, new Point(w * .30, h * .09), w * .13, h * .055);

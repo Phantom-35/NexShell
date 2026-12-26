@@ -22,6 +22,19 @@ internal sealed class DockIcons(ShellApps shell)
         return task;
     }
 
+    /// <summary>All programs on the same rounded tile. A change empties the store.</summary>
+    public bool Even
+    {
+        get => _even;
+        set
+        {
+            if (_even == value) return;
+            _even = value;
+            Clear();
+        }
+    }
+    private bool _even = true;
+
     public void Clear()
     {
         _images.Clear();
@@ -42,7 +55,8 @@ internal sealed class DockIcons(ShellApps shell)
             icon.StreamSource = png;
             icon.EndInit();
             icon.Freeze();
-            return WithoutFrame(icon);
+            var plain = WithoutFrame(icon);
+            return _even ? AppTile.Create(plain) : plain;
         }
         catch (Exception ex) when (ex is IOException or NotSupportedException or InvalidOperationException or ArgumentException)
         {

@@ -4,6 +4,10 @@
 
 ## Dock
 
+**Entscheidung, 26. Dezember 2026, für 0.25.0.** Alle Programmsymbole stehen auf derselben abgerundeten Kachel. Grund: Bens Vorgabe „genau wie bei Apple“, seit macOS 26 bekommt dort jedes Symbol diese Form. Alternative: gemischte Formen wie bisher, erreichbar über **Symbole auf einheitlichen Kacheln**. Neu bewerten, wenn Ben Programme schlechter wiedererkennt. `AppTile.cs` erkennt volle Symbole an ihrer Deckung und zeichnet alles lokal.
+
+Alle Maße im Dock sind ganze Bildpunkte. Bei 105 % rundete das Layout eine Kachel von 44 auf 43,8 und schnitt ihr Bild am Platzrand ab, sobald die Vergrößerung es verschob. Die Prüfung `warm` fährt deshalb bei 100, 105 und 130 % über beide Enden.
+
 | Teil | Aufbau |
 | --- | --- |
 | Raster | Symbol 40, Kachel Symbol + 4, Abstand 4. Vorher füllten die Symbole nur 57 % ihres Platzes. |

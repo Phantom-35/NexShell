@@ -71,6 +71,8 @@ public sealed record DockLayout
     public bool ShowTaskView { get; init; }
     public bool ShowDesktop { get; init; }
     public bool ShowAttention { get; init; } = true;
+    /// <summary>Every program icon stands on the same rounded tile.</summary>
+    public bool EvenIcons { get; init; } = true;
     /// <summary>Every Dock lists only the windows on its own display.</summary>
     public bool OwnWindowsOnly { get; init; }
     public int HoverZoom { get; init; } = 46;

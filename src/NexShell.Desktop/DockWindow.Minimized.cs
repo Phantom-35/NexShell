@@ -18,6 +18,7 @@ public partial class DockWindow
         public Grid Artwork { get; } = artwork;
         public WindowThumbnail? Picture { get; set; }
         public bool Tried { get; set; }
+        public Border? Rim { get; set; }
     }
 
     private readonly List<Resting> _resting = [];
@@ -86,7 +87,7 @@ public partial class DockWindow
     // Only visible when Windows has no picture of the window.
     private async Task LoadIcon(Resting item, Task<ImageSource?> task)
     {
-        if (await task is not { } source || !_resting.Contains(item)) return;
+        if (await task is not { } source || !_resting.Contains(item) || item.Rim is not null) return;
         item.Artwork.Children.Clear();
         item.Artwork.Children.Add(new Image { Source = source, Width = _layout.Icon, Height = _layout.Icon });
     }
@@ -120,16 +121,27 @@ public partial class DockWindow
         foreach (var item in _resting)
         {
             bool flying = WindowSuction.Busy(item.Window.Handle);
-            item.Artwork.Opacity = flying || item.Picture is not null ? 0 : 1;
+            item.Artwork.Opacity = flying ? 0 : 1;
             if (flying) { item.Picture?.Hide(); continue; }
             if (item.Picture is null && !item.Tried)
             {
                 item.Tried = true;
                 item.Picture = WindowThumbnail.Rest(OverlayHandle, item.Window);
-                if (item.Picture is not null) item.Artwork.Opacity = 0;
+                if (item.Picture is { } picture) Frame(item, picture);
             }
             if (item.Picture is null || Place(item.Artwork) is not { } area) continue;
             item.Picture.Move(area);
+        }
+
+        // A dark window on dark glass would look like a hole. A fine light line gives it an edge.
+        void Frame(Resting item, WindowThumbnail picture)
+        {
+            double ratio = Math.Min(_layout.Icon / (double)Math.Max(1, picture.Width), _layout.Icon / (double)Math.Max(1, picture.Height));
+            item.Rim = new Border { Width = Math.Round(picture.Width * ratio) + 2, Height = Math.Round(picture.Height * ratio) + 2, CornerRadius = new CornerRadius(2.5),
+                HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, BorderThickness = new Thickness(1),
+                BorderBrush = Theme.Brush(Color.FromArgb(120, 255, 255, 255)) };
+            item.Artwork.Children.Clear();
+            item.Artwork.Children.Add(item.Rim);
         }
 
         PixelRect? Place(FrameworkElement artwork)

@@ -22,8 +22,8 @@ internal sealed class DockArt(bool trash) : FrameworkElement
     private static void Start(DrawingContext context)
     {
         var tile = new Rect(2, 2, 36, 36);
-        context.DrawRoundedRectangle(Fade("#FF4A4D55", "#FF25272C"), null, tile, 8.6, 8.6);
-        context.DrawRoundedRectangle(null, new Pen(Fade("#70FFFFFF", "#14FFFFFF"), .8), new Rect(2.4, 2.4, 35.2, 35.2), 8.2, 8.2);
+        context.DrawGeometry(Fade("#FF4A4D55", "#FF202227"), null, AppTile.Outline(tile));
+        context.DrawGeometry(null, new Pen(Fade("#78FFFFFF", "#12FFFFFF"), .4), AppTile.Outline(new Rect(2.2, 2.2, 35.6, 35.6)));
         Brush[] inks = [Solid("#FFF4F5F7"), Solid("#FFF4F5F7"), Solid("#FFF4F5F7"), Solid("#FF7DB4FF")];
         for (int i = 0; i < 4; i++)
             context.DrawRoundedRectangle(inks[i], null, new Rect(10.6 + i % 2 * 10.4, 10.6 + i / 2 * 10.4, 8.4, 8.4), 2.5, 2.5);
