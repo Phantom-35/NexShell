@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.27.0 · Eine Island für den Alltag · unveröffentlicht
+## 0.27.0 · Eine Island für den Alltag · Beta
 
 - Die Island zeigt in Ruhe, was gerade zählt: den nächsten Termin, heute fällige Aufgaben oder das Wetter. In der Menüleiste war sie bisher leer. [Island im Alltag](docs/ISLAND_DAY.md)
 - Geöffnet steht dort der Tag: Wetter, Termine und Aufgaben, die sich direkt abhaken lassen. Eine zweite große Uhr neben der Menüleiste entfällt.
