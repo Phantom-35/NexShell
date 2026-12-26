@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.28.1 · Hinweise ohne Überlappen · Beta
+
+- Fehler behoben: Beim Ändern der Lautstärke lag das Wort „Systemlautstärke“ über dem Pegelbalken. Jeder Hinweis in der Island ist jetzt so breit wie sein Inhalt, lange Namen enden mit Punkten. [Dynamic Island](docs/DYNAMIC_NOTCH.md)
+- Die Island bleibt ruhig stehen, während sich die Lautstärke ändert, auch bei 100 % und stumm.
+- Fehler behoben: Verschwand ein Hinweis, blieb kurz ein größerer Glasrand hinter der Island stehen.
+- Fehler behoben: Beim Öffnen lag die untere Symbolreihe kurz über den Modus-Kacheln, beim Schließen die Uhr über altem Text.
+- Der Text eines Hinweises steht sofort an seinem Platz und blendet ein, statt beim Aufgehen zu wandern und abgekürzt zu werden.
+
 ## 0.28.0 · Flüssig, scharf und aufgeräumt · Beta
 
 - Einsaugen läuft im Takt des Bildschirms, mit feineren Kanten. Das Fenster zerreißt nicht mehr, und am Ziel gibt es keine Lücke mehr, bevor das kleine Bild im Dock erscheint. Das Dock macht weich Platz. [Einsaugeffekt](docs/WINDOW_SUCTION.md)

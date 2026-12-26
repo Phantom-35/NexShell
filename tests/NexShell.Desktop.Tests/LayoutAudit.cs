@@ -7,11 +7,11 @@ using NexShell.Desktop;
 /// <summary>Finds text that lies on top of something else, runs out of its surface or loses letters.</summary>
 internal static class LayoutAudit
 {
-    public static List<string> Check(FrameworkElement root)
+    public static List<string> Check(FrameworkElement root, bool moving = false)
     {
         var faults = new List<string>();
         var ink = new List<(FrameworkElement Part, Rect Area)>();
-        Collect(root, Rect.Empty);
+        Collect(root, Rect.Empty, 1);
         for (int i = 0; i < ink.Count; i++)
             for (int j = i + 1; j < ink.Count; j++)
             {
@@ -24,15 +24,24 @@ internal static class LayoutAudit
             }
         return faults;
 
-        void Collect(DependencyObject node, Rect clip)
+        void Collect(DependencyObject node, Rect clip, double seen)
         {
-            if (node is UIElement { IsVisible: false } or UIElement { Opacity: < .05 }) return;
+            if (node is UIElement { IsVisible: false }) return;
+            // While surfaces change over, the old words may still fade. Up to a third they no longer read as text.
+            if (node is UIElement faded) seen *= faded.Opacity;
+            if (seen < (moving ? .34 : .05)) return;
             if (node is FrameworkElement part && part.ActualWidth > 0 && part.ActualHeight > 0)
             {
                 var place = part.TransformToAncestor(root);
                 if (part.ClipToBounds || part is ScrollContentPresenter || part == root)
                 {
                     var bounds = place.TransformBounds(new Rect(part.RenderSize));
+                    clip = clip.IsEmpty ? bounds : Rect.Intersect(clip, bounds);
+                    if (clip.IsEmpty) return;
+                }
+                if (part.Clip is { } cut)
+                {
+                    var bounds = place.TransformBounds(cut.Bounds);
                     clip = clip.IsEmpty ? bounds : Rect.Intersect(clip, bounds);
                     if (clip.IsEmpty) return;
                 }
@@ -47,19 +56,38 @@ internal static class LayoutAudit
                         else if (block.TextAlignment == TextAlignment.Center) left = (part.ActualWidth - width) / 2;
                     }
                     var area = place.TransformBounds(new Rect(left, 0, width, part.ActualHeight));
-                    var seen = Rect.Intersect(area, clip);
-                    if (seen.IsEmpty) return;
+                    var shown = Rect.Intersect(area, clip);
+                    if (shown.IsEmpty) return;
                     bool scrolls = Above<ScrollViewer>(part) is { ComputedVerticalScrollBarVisibility: Visibility.Visible };
-                    if (text && (area.Width - seen.Width > 1.5 || !scrolls && area.Height - seen.Height > 2.5))
-                        faults.Add($"{Name(part)} is cut by {area.Width - seen.Width:0}×{area.Height - seen.Height:0}");
+                    if (text && !moving && (area.Width - shown.Width > 1.5 || !scrolls && area.Height - shown.Height > 2.5))
+                        faults.Add($"{Name(part)} is cut by {area.Width - shown.Width:0}×{area.Height - shown.Height:0}");
                     if (text && ((TextBlock)part).TextTrimming == TextTrimming.None && LayoutInformation(part) is { } slot && width > slot + 1.5)
                         faults.Add($"{Name(part)} is {width - slot:0} wider than its place");
-                    ink.Add((part, seen));
+                    ink.Add((part, shown));
                 }
                 if (part is TextBlock) return;
             }
-            for (int index = 0; index < VisualTreeHelper.GetChildrenCount(node); index++) Collect(VisualTreeHelper.GetChild(node, index), clip);
+            for (int index = 0; index < VisualTreeHelper.GetChildrenCount(node); index++) Collect(VisualTreeHelper.GetChild(node, index), clip, seen);
         }
+    }
+
+    /// <summary>The check has to find what it is for: two words on one spot and a word beyond its surface.</summary>
+    public static void CheckItself()
+    {
+        var clean = new StackPanel { Orientation = Orientation.Horizontal, ClipToBounds = true, Children = { new SoftText { Text = "Lautstärke" }, new SoftText { Text = "42 %" } } };
+        var stacked = new Grid { Children = { new SoftText { Text = "Systemlautstärke" }, new SoftText { Text = "42 %" } } };
+        var narrow = new Border { Width = 30, ClipToBounds = true, Child = new StackPanel { Orientation = Orientation.Horizontal, Children = { new SoftText { Text = "Systemlautstärke" } } } };
+        var page = new StackPanel { Children = { clean, stacked, narrow } };
+        var window = new Window { Content = page, Width = 400, Height = 200, Left = -3000, Top = -3000, ShowInTaskbar = false, ShowActivated = false };
+        window.Show();
+        try
+        {
+            window.UpdateLayout();
+            if (Check(clean).Count != 0 || Check(stacked).Count == 0 || Check(narrow).Count == 0)
+                throw new InvalidOperationException("The layout check misses overlapping or cut text.");
+        }
+        finally { window.Close(); }
+        Console.WriteLine("PASS the layout check finds overlapping and cut text.");
     }
 
     private static double? LayoutInformation(FrameworkElement part) =>

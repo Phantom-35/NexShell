@@ -131,6 +131,8 @@ public sealed class IslandStage : Panel
     {
         foreach (UIElement child in InternalChildren)
             child.Arrange(new Rect(new Point(Math.Round((final.Width - child.DesiredSize.Width) / 2), 0), child.DesiredSize));
+        // Only the lower edge cuts: the actions below never lie across the content, while clock and cover may still fly in from above.
+        Clip = new RectangleGeometry(new Rect(-1000, -1000, final.Width + 2000, final.Height + 1000));
         return final;
     }
 }

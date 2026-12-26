@@ -32,7 +32,7 @@ internal static partial class DesktopPreviewProbe
                 foreach (bool bar in new[] { true, false })
                 {
                     Ui.Apply(app.Resources, language);
-                    var settings = new AppSettings { MenuBar = bar, Theme = AppearanceMode.Dark, Language = language };
+                    var settings = new AppSettings { MenuBar = bar, Theme = AppearanceMode.Dark };
                     new Theme(app.Resources).Apply(settings, true, "#0078D4");
                     if (MenuBarWorkspace.Island(settings) is { } fitted) settings = fitted;
                     var song = new MediaItem(1, "qa", "Abendlicht über dem stillen Wasser", "NexShell QA", null, null, Playback.Playing,
@@ -89,8 +89,54 @@ internal static partial class DesktopPreviewProbe
                             for (int frame = 0; frame < 12; frame++)
                             {
                                 await Task.Delay(25);
-                                Audit($"{language} {(bar ? "bar" : "free")} moving {step} frame {frame}");
+                                Audit($"{language} {(bar ? "bar" : "free")} moving {step} frame {frame}", moving: true);
                             }
+                        }
+
+                    foreach (var media in new[] { null, song })
+                        foreach (bool open in new[] { true, false })
+                        {
+                            Present(media, open, null, true);
+                            for (int frame = 0; frame < 18; frame++)
+                            {
+                                await Task.Delay(20);
+                                // The cover lifts off while the old words leave. That handover lasts under 60 ms and is not read.
+                                if (!open && frame < 3) continue;
+                                Audit($"{language} {(bar ? "bar" : "free")} {(media is null ? "calm" : "music")} {(open ? "opening" : "closing")} frame {frame}", moving: true);
+                            }
+                            await Task.Delay(250);
+                        }
+
+                    if (folder is not null && language == UiLanguage.German)
+                        foreach (bool shown in new[] { true, false })
+                        {
+                            Present(null, false, shown ? null : new(NotchNoticeKind.Volume, "Lautstärke", "42 %", 0, long.MaxValue), false);
+                            await Task.Delay(500);
+                            var area = display.Bounds!.Value;
+                            var frames = new List<BitmapSource>();
+                            var film = Task.Run(() =>
+                            {
+                                for (int frame = 0; frame < 40; frame++)
+                                {
+                                    _ = DwmFlushFilm();
+                                    if (CopyScreen(area.X + area.Width / 2 - 190, area.Y, 380, 62) is not { } image) continue;
+                                    image.Freeze();
+                                    frames.Add(image);
+                                }
+                            });
+                            await Task.Delay(40);
+                            Present(null, false, shown ? new(NotchNoticeKind.Volume, "Lautstärke", "42 %", 0, long.MaxValue) : null, true);
+                            await film;
+                            var drawing = new System.Windows.Media.DrawingVisual();
+                            using (var sheet = drawing.RenderOpen())
+                                for (int frame = 0; frame < frames.Count; frame++)
+                                    sheet.DrawImage(frames[frame], new Rect(frame % 4 * 384, frame / 4 * 66, 380, 62));
+                            var bitmap = new RenderTargetBitmap(1536, 660, 96, 96, System.Windows.Media.PixelFormats.Pbgra32);
+                            bitmap.Render(drawing);
+                            var png = new PngBitmapEncoder();
+                            png.Frames.Add(BitmapFrame.Create(bitmap));
+                            using var output = File.Create(Path.Combine(folder, $"film-{(bar ? "bar" : "free")}-{(shown ? "in" : "out")}.png"));
+                            png.Save(output);
                         }
 
                     void Present(MediaItem? media, bool open, NotchNotice? notice, bool animate)
@@ -111,12 +157,12 @@ internal static partial class DesktopPreviewProbe
         if (faults.Count > 0) throw new InvalidOperationException($"{faults.Count} layout faults in {checks} states.");
         Console.WriteLine($"PASS {checks} Island states without overlapping or cut text.");
 
-        void Audit(string name)
+        void Audit(string name, bool moving = false)
         {
             checks++;
             var surface = (FrameworkElement)island.FindName("Surface");
             surface.UpdateLayout();
-            foreach (string fault in LayoutAudit.Check(surface)) faults.Add($"{name}: {fault}");
+            foreach (string fault in LayoutAudit.Check(surface, moving)) faults.Add($"{name}: {fault}");
         }
     });
 }

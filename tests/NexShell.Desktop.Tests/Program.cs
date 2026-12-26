@@ -65,6 +65,7 @@ internal static class Program
         }
         VerifyTiles();
         StatusSymbolSheet.Check();
+        LayoutAudit.CheckItself();
         VerifySwitch(application);
         VerifyLauncher(application);
         VerifySettings(application);

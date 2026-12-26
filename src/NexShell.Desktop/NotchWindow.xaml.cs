@@ -334,6 +334,7 @@ public partial class NotchWindow : OverlayWindow
     private double _radius = 30;
     private bool _navigation;
     private (IslandActivity, object?, bool, bool) _content;
+    private NotchNoticeKind? _message;
 
     private void FitCorners()
     {
@@ -352,8 +353,15 @@ public partial class NotchWindow : OverlayWindow
         var content = (_activity, ModuleHost.Content, _showModuleLinks, _showSources);
         bool changed = _content != content;
         _content = content;
+        var message = _view.Notice?.Kind;
+        bool spoke = _message != message;
+        _message = message;
         if (!morph)
         {
+            // A message comes and goes with its own width. Its words appear once the shape has room for them.
+            if (spoke && _animate && IsVisible && !_view.Expanded)
+                foreach (FrameworkElement part in new FrameworkElement[] { HeaderCover, CompactTime, HeaderTitle, HeaderValue, NoticeLevel, CompactDate, Glance, CompactMode, PlayingBars, FocusSlot, GamingValues })
+                    if (part.Visibility == Visibility.Visible) IslandMotion.Reveal(part, Theme.Motion(_settings, 70), Theme.Motion(_settings, 150), 0);
             if (!changed || !_animate || !IsVisible || !_view.Expanded) return;
             double change = Theme.Motion(_settings, 220);
             IslandMotion.Reveal(ModuleHost.IsVisible ? ModuleHost : _showModuleLinks ? ModuleDirectory : _showSources ? SourcesPanel : NotchContent, 40, change, 8);
@@ -371,7 +379,7 @@ public partial class NotchWindow : OverlayWindow
         if (artFlies) IslandMotion.Fly(art, cover!.Value, open ? Envelope : Surface, open, travel, spring);
         else if (art.IsVisible) IslandMotion.Reveal(art, wait, fade, 0);
         foreach (FrameworkElement part in new FrameworkElement[] { HeaderTitle, HeaderValue, CompactDate, Glance, CompactMode, PlayingBars, FocusSlot, GamingValues })
-            if (part.IsVisible) IslandMotion.Reveal(part, wait, fade, 0);
+            if (part.IsVisible) IslandMotion.Reveal(part, open ? wait : Theme.Motion(_settings, 150), fade, 0); // The clock lands first.
         if (!open)
         {
             // Their compact counterparts have taken over; a fading second copy would read as a ghost.
@@ -728,6 +736,7 @@ public partial class NotchWindow : OverlayWindow
     // In the menu bar the Island is as wide as what it shows. A fixed width looked like a stretched strip.
     private int HeaderWidth(int least = 150, int most = 330)
     {
+        Toggle.Width = double.NaN;
         Toggle.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
         double wanted = Toggle.DesiredSize.Width;
         Toggle.InvalidateMeasure();
@@ -741,7 +750,7 @@ public partial class NotchWindow : OverlayWindow
         // Pending visibility changes must be processed, or a switched activity keeps the previous height.
         Details.UpdateLayout();
         Details.Measure(new Size(Details.Width, double.PositiveInfinity));
-        var next = (_view.Expanded ? viewport.Width : _view.Notice is not null ? HeaderWidth(Math.Min(200, layout.ExpandedWidth - 12), layout.ExpandedWidth - 12)
+        var next = (_view.Expanded ? viewport.Width : _view.Notice is not null ? HeaderWidth(Math.Min(150, layout.ExpandedWidth - 12), layout.ExpandedWidth - 12)
             : _blank ? 132
             : _gamingCompact ? Math.Min(layout.ExpandedWidth - 12, Math.Max(layout.CompactWidth, _privacyStatus ? 373 : 314))
             : _settings.MenuBar && (_privacyStatus || Glance.Visibility == Visibility.Visible || _view.Media is not null && _settings.NotchCompactMedia) ? HeaderWidth()
@@ -749,11 +758,16 @@ public partial class NotchWindow : OverlayWindow
             !_view.Expanded ? layout.CompactHeight : layout.CompactHeight + (int)NavigationHeight + 10 +
                 (_view.FileDrag ? 87 : _showModuleLinks ? 0 : HasModule ? viewport.BodyHeight :
                     (int)Math.Ceiling(Details.DesiredSize.Height)), _view.Expanded);
+        // The small header is laid out for its final width at once and stays centered. Otherwise the words shorten to dots
+        // and slide along while the shape grows around them.
+        Toggle.HorizontalAlignment = next.Item3 ? HorizontalAlignment.Stretch : HorizontalAlignment.Center;
+        Toggle.Width = next.Item3 ? double.NaN : Math.Max(0, next.Item1 - Surface.BorderThickness.Left - Surface.BorderThickness.Right);
         if (_shape == next && !motionChanged)
             return;
 
         int version = ++_animationVersion;
         bool morph = _shape.Expanded != next.Item3;
+        bool shrinks = next.Item1 < _shape.Width || next.Item2 < _shape.Height;
         _shape = next;
         double milliseconds = IsVisible && _animate ? Theme.Motion(_settings, !morph ? IslandMotion.Change : _view.Expanded ? IslandMotion.Open : IslandMotion.Close) : 0;
         var spring = morph && _view.Expanded ? IslandSpring.Open : IslandSpring.Close;
@@ -770,7 +784,7 @@ public partial class NotchWindow : OverlayWindow
             if (IsVisible)
                 Dispatcher.BeginInvoke(() => { if (IsVisible && version == _animationVersion) ModuleLayoutChanged?.Invoke(); });
         });
-        Settle(milliseconds);
+        Settle(milliseconds, shrinks);
         var rotate = (RotateTransform)Chevron.RenderTransform;
         if (rotate.IsFrozen)
         {
@@ -784,8 +798,8 @@ public partial class NotchWindow : OverlayWindow
             rotate.BeginAnimation(RotateTransform.AngleProperty, Transition(oldAngle, rotate.Angle, milliseconds));
 
         // Opening content reveals itself piece by piece; closing content leaves before the shape does.
-        Animate(NavigationStrip, OpacityProperty, _view.Expanded ? 1 : 0, _view.Expanded ? 0 : milliseconds * .4);
-        Animate(Details, OpacityProperty, _view.Expanded ? 1 : 0, _view.Expanded ? 0 : milliseconds * .4, () =>
+        Animate(NavigationStrip, OpacityProperty, _view.Expanded ? 1 : 0, _view.Expanded ? 0 : milliseconds * .2);
+        Animate(Details, OpacityProperty, _view.Expanded ? 1 : 0, _view.Expanded ? 0 : milliseconds * .2, () =>
         {
             if (version == _animationVersion && !_view.Expanded)
                 Details.Visibility = Visibility.Collapsed;
@@ -794,14 +808,15 @@ public partial class NotchWindow : OverlayWindow
 
     // The live glass belongs to another window and trails a moving shape by a few frames. The body closes
     // for the journey and clears up again once both agree.
-    private void Settle(double milliseconds)
+    private void Settle(double milliseconds, bool shrinks)
     {
         MotionBody.BeginAnimation(OpacityProperty, null);
         if (milliseconds <= 0 || SystemParameters.HighContrast ||
             _settings.Customization.Notch.EffectiveSurface.Material != SurfaceMaterial.Glass) return;
         MotionBody.Background = GlassBody.Island.Solid(IslandPalette.IsLight(Surface));
         var hold = new DoubleAnimationUsingKeyFrames { FillBehavior = FillBehavior.Stop };
-        hold.KeyFrames.Add(new LinearDoubleKeyFrame(1, TimeSpan.FromMilliseconds(40)));
+        // A shrinking shape closes at once, or the glass is seen running ahead inside it.
+        hold.KeyFrames.Add(new LinearDoubleKeyFrame(1, TimeSpan.FromMilliseconds(shrinks ? 0 : 40)));
         hold.KeyFrames.Add(new LinearDoubleKeyFrame(1, TimeSpan.FromMilliseconds(milliseconds + 80)));
         hold.KeyFrames.Add(new EasingDoubleKeyFrame(0, TimeSpan.FromMilliseconds(milliseconds + 80 + Theme.Motion(_settings, 220)),
             new CubicEase { EasingMode = EasingMode.EaseOut }));
