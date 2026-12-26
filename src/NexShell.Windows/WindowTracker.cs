@@ -27,6 +27,9 @@ public sealed class WindowTracker : IDisposable
     public event Action? GeometryChanged;
     public bool HasHooks => _hooks.All(hook => hook != 0);
 
+    /// <summary>The one window of this program that belongs into the Dock. Its events are not reported, so its owner asks for a new reading.</summary>
+    public nint Own { get; set; }
+
     public WindowTracker(bool foregroundOnly = false)
     {
         _foregroundOnly = foregroundOnly;
@@ -87,7 +90,8 @@ public sealed class WindowTracker : IDisposable
             if (hwnd == shell || !IsWindowVisible(hwnd) || GetWindowTextLengthW(hwnd) == 0)
                 return true;
             GetWindowThreadProcessId(hwnd, out uint pid);
-            if (pid == (uint)Environment.ProcessId || pid == 0)
+            bool own = pid == (uint)Environment.ProcessId;
+            if (own && hwnd != Own || pid == 0)
                 return true;
 
             long style = GetWindowLongPtrW(hwnd, -20);
@@ -107,7 +111,7 @@ public sealed class WindowTracker : IDisposable
                 (path, appId) = ReadFrameContent(hwnd, pid);
             }
             string executableName = Path.GetFileNameWithoutExtension(path) ?? "";
-            if (SystemPrograms.Contains(executableName)
+            if (!own && SystemPrograms.Contains(executableName)
                 || executableName.Equals("explorer", StringComparison.OrdinalIgnoreCase) && type is not ("CabinetWClass" or "ExploreWClass"))
                 return true;
 

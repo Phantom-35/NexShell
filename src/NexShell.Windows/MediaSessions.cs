@@ -56,12 +56,40 @@ public sealed class MediaSessions(Action<Action> post) : IDisposable
             Synchronize(refreshExisting: true);
         }
         catch (OperationCanceledException) when (_closed) { }
-        catch (Exception ex) when (IsWindowsError(ex))
-        {
-            Unavailable?.Invoke(ex);
-            Publish();
-        }
+        catch (Exception ex) when (IsWindowsError(ex)) { Lose(ex); }
         finally { _initializing = false; }
+    }
+
+    private int _losses;
+    private bool _waiting;
+
+    // The Windows service behind this can restart. The old connection never works again, so a new one is made.
+    private async void Lose(Exception reason)
+    {
+        Release();
+        if (_losses++ == 0) Unavailable?.Invoke(reason);
+        Publish();
+        if (_waiting || _closed) return;
+        _waiting = true;
+        await Task.Delay(TimeSpan.FromSeconds(Math.Min(60, 5 * _losses)));
+        post(() =>
+        {
+            _waiting = false;
+            if (_manager is null) _ = RefreshAsync();
+        });
+    }
+
+    private void Release()
+    {
+        if (_manager is { } manager)
+        {
+            TryRemove(() => manager.SessionsChanged -= SessionsChanged);
+            TryRemove(() => manager.CurrentSessionChanged -= CurrentChanged);
+            _manager = null;
+        }
+        foreach (var entry in _entries.Values)
+            Detach(entry);
+        _entries.Clear();
     }
 
     private void SessionsChanged(NativeManager sender, SessionsChangedEventArgs args) =>
@@ -77,9 +105,10 @@ public sealed class MediaSessions(Action<Action> post) : IDisposable
         try { sessions = _manager.GetSessions(); }
         catch (Exception ex) when (IsWindowsError(ex))
         {
-            Unavailable?.Invoke(ex);
+            Lose(ex);
             return;
         }
+        _losses = 0;
 
         foreach (var removed in _entries.Keys.Where(item => !sessions.Contains(item)).ToArray())
         {
@@ -311,15 +340,7 @@ public sealed class MediaSessions(Action<Action> post) : IDisposable
             return;
         _closed = true;
         _lifetime.Cancel();
-        if (_manager is { } manager)
-        {
-            TryRemove(() => manager.SessionsChanged -= SessionsChanged);
-            TryRemove(() => manager.CurrentSessionChanged -= CurrentChanged);
-            _manager = null;
-        }
-        foreach (var entry in _entries.Values)
-            Detach(entry);
-        _entries.Clear();
+        Release();
         _lifetime.Dispose();
     }
 

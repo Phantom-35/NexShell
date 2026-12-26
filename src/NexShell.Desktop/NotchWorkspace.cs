@@ -441,7 +441,7 @@ internal sealed class NotchWorkspace : IDisposable
         else if (!_settings.NotchBattery)
             StopBattery();
 
-        if (_settings.NotchBluetooth && _bluetooth is null)
+        if (_settings.NotchBluetooth && _bluetooth is null && !_bluetoothWaits)
         {
             try
             {
@@ -629,6 +629,14 @@ internal sealed class NotchWorkspace : IDisposable
     {
         if (_bluetooth != service)
             return;
+        if (snapshot.Failed)
+        {
+            // A watcher that Windows ended never starts again. A new one takes its place once the radio had time to return.
+            StopBluetooth();
+            _ = RetryBluetooth();
+            Render();
+            return;
+        }
         var last = _devices;
         _devices = snapshot;
         if (last is { Ready: true } && snapshot.Ready)
@@ -641,6 +649,17 @@ internal sealed class NotchWorkspace : IDisposable
                 Notice(NotchNoticeKind.Bluetooth, "Bluetooth getrennt", ShortName(detached.Name));
         }
         Render();
+    }
+
+    private bool _bluetoothWaits;
+
+    private async Task RetryBluetooth()
+    {
+        if (_bluetoothWaits) return;
+        _bluetoothWaits = true;
+        await Task.Delay(30_000);
+        _bluetoothWaits = false;
+        if (Enabled && _bluetooth is null) ReconcileModules();
     }
 
     private static string ShortName(string value) => value.Length > 20 ? value[..19] + "…" : value;
@@ -841,7 +860,7 @@ internal sealed class NotchWorkspace : IDisposable
         bool visibilityChanged = UpdateHidden();
         if (visibilityChanged)
             _productivity.CanNotify(!_state.Hidden);
-        if (visibilityChanged || hadDockControls != DockHasSystemControls) Render();
+        if (_gaming.Active || visibilityChanged || hadDockControls != DockHasSystemControls) Render();
     }
 
     /// <summary>Shows the Island over a full-screen window while the pointer is at the upper edge.</summary>
@@ -854,11 +873,12 @@ internal sealed class NotchWorkspace : IDisposable
 
     private bool _peek;
 
+    private bool Covered => _fullscreen is { } area && _display is { } display && OverlayPlacement.ContainsCenter(area, display.WorkArea);
+
     private bool UpdateHidden()
     {
         bool allowGaming = _gaming.Active && _gaming.Options.Placement == GamingPlacement.VisibleOnTarget;
-        bool hidden = !_phone.InputArmed && !allowGaming && _settings.NotchHideFullscreen && !_peek && _fullscreen is { } area
-            && _display is { } display && OverlayPlacement.ContainsCenter(area, display.WorkArea);
+        bool hidden = !_phone.InputArmed && !allowGaming && _settings.NotchHideFullscreen && !_peek && Covered;
         if (hidden == _state.Hidden)
             return false;
         _state.Hidden = hidden;
@@ -894,6 +914,7 @@ internal sealed class NotchWorkspace : IDisposable
         try
         {
             bool dockControls = DockHasSystemControls;
+            _window.BarCovered = Covered;
             bool dockSharesDisplay = dockControls && _dockDisplay?.Id == _display.Id;
             _window.Update(_display, _settings, _animate, presentation, _state.Sessions, SourceName,
                 dockControls ? null : _volume, dockControls ? null : _battery,

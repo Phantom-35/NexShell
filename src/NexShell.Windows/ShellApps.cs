@@ -68,7 +68,7 @@ public sealed class ShellApps : IDisposable
             .OrderBy(app => app.Name, StringComparer.CurrentCultureIgnoreCase).ToArray();
     }));
 
-    public Task LaunchAsync(string key) => Run(() =>
+    public Task LaunchAsync(string key) => Alone(() =>
     {
         if (!DockModel.IsCatalogKey(key))
         {
@@ -143,6 +143,22 @@ public sealed class ShellApps : IDisposable
     }
 
     /// <summary>Drawing that needs a single-threaded apartment shares this thread and stays off the interface.</summary>
+    // An open question of Windows or a hanging program holds only its own launch, not the next one and not the icons.
+    private static Task<T> Alone<T>(Func<T> work)
+    {
+        var completion = new TaskCompletionSource<T>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var thread = new Thread(() =>
+        {
+            try { completion.SetResult(work()); }
+            catch (Exception ex) { completion.SetException(ex); }
+            // The shell may finish a launch on this thread after the call has returned.
+            Thread.Sleep(10_000);
+        }) { IsBackground = true, Name = "NexShell Launch STA" };
+        thread.SetApartmentState(ApartmentState.STA);
+        thread.Start();
+        return completion.Task;
+    }
+
     public Task<T> Run<T>(Func<T> work)
     {
         var completion = new TaskCompletionSource<T>(TaskCreationOptions.RunContinuationsAsynchronously);

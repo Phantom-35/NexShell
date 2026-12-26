@@ -32,3 +32,14 @@ NexShell verteilt keine RTSS-Binärdateien, Quelltexte, Header oder MSI-Komponen
 GameTarget verwendet die bestehenden Dock-Fensterereignisse. Bei aktivierter Automatik oder Zweitmonitor-Option gleicht die App einmal pro Sekunde ausschließlich das Vordergrundfenster ab, um ausbleibende Fensterereignisse auszugleichen. Dieser Abgleich enumeriert weder Fenster noch Prozesse und stoppt mit dem Gaming-Modus. PDH läuft mit einer gemeinsamen Abfrage im Hintergrund und nur bei sichtbarer Ansicht, aktiver Gaming-Island oder laufender Messung. Die UI aktualisiert Zahlen und begrenzte Ringpuffer unabhängig von den einzelnen Frame-Ereignissen. Frame-Helfer, PDH-Handles und Hintergrundarbeit enden bei Ausblenden ohne anderen Bedarf, Modulstopp oder Beenden. Es werden keine Sensorverläufe, Prozesslisten oder Frame-Daten in Logs, Profilen oder im Netz gespeichert.
 
 Entscheidung 2026-12-02. DXGI, PDH, Windows-Systemzeiten und bestehende optionale NVIDIA-Software decken die beobachtete Hardware ohne neue Treiber ab. WMI-Durchläufe je Sample, LibreHardwareMonitor mit möglichen privilegierten Quellen und eine eigene ETW-Swapchain-Rekonstruktion wurden wegen Aufwand, Sensorsemantik beziehungsweise Abnahmerisiko zurückgestellt. PresentMon verwendet eine freigegebene MIT-Konsolenfassung außerhalb der App. Neue Sensoren werden nur nach dokumentiertem Nutzungsweg, Genauigkeitsprüfung und Ressourcennachweis ergänzt. Keine Aussage über universelle Anti-Cheat-Kompatibilität. [Windows-Leistungszähler](https://learn.microsoft.com/en-us/windows/win32/perfctrs/about-performance-counters) · [DXGI-Budget](https://learn.microsoft.com/en-us/windows/win32/api/dxgi1_4/nf-dxgi1_4-idxgiadapter3-queryvideomemoryinfo) · [NVIDIA SMI](https://docs.nvidia.com/deploy/nvidia-smi/) · [PresentMon-Konsole](https://github.com/GameTechDev/PresentMon/blob/v2.6.0/README-ConsoleApplication.md) · [PresentMon-Lizenz](https://github.com/GameTechDev/PresentMon/blob/v2.6.0/LICENSE.txt)
+
+## Anzeige in der ruhenden Island
+
+**26. Dezember 2026 · 0.31.1.** Ben sah auf dem Laptop „FPS —“ abgeschnitten und „VRAM 78 %“ umgebrochen. Die Breite war fest, die Texte nicht.
+
+- Jeder Wert ist eine eigene Zelle aus Name und Zahl ohne Umbruch. Die Island ist so breit wie die sichtbaren Zellen. Reicht der Platz nicht, entfällt die rechte Zelle.
+- Unbekannte Werte entfallen. Ist noch nichts bekannt, steht dort der Name des Modus.
+- Mit Menüleiste fehlt die Uhr, weil sie schon rechts steht. Deckt ein Vollbildspiel die Leiste ab, erscheint sie in der Island.
+- Alternative: kleinere Schrift bei fester Breite. Das bricht beim nächsten langen Wert wieder.
+
+Geprüft mit `--desktop-menubar`: laufende Messwerte, hell und dunkel, mit und ohne verdeckte Leiste.

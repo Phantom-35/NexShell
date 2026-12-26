@@ -56,6 +56,10 @@ public partial class App : Application
         }
         try
         {
+            // A session that ended on an error hands over. It still holds the mutex and the taskbar for a moment.
+            int ended = Array.IndexOf(e.Args, After);
+            if (ended >= 0 && ended + 1 < e.Args.Length && int.TryParse(e.Args[ended + 1], out int previous)) WaitFor(previous);
+            _arguments = e.Args.Where((_, position) => ended < 0 || position != ended && position != ended + 1).ToArray();
             bool background = e.Args.Contains("--background", StringComparer.OrdinalIgnoreCase);
             if (Array.IndexOf(e.Args, "--preview-profile") is int index && index >= 0)
             {
@@ -76,6 +80,7 @@ public partial class App : Application
             _log.Write("Start.");
             if (!_preview) _ = Task.Run(UpdateDownload.CollectStale);
             DispatcherUnhandledException += OnUnhandled;
+            AppDomain.CurrentDomain.UnhandledException += OnLost;
             FrameworkElement.LanguageProperty.OverrideMetadata(typeof(FrameworkElement),
                 new FrameworkPropertyMetadata(XmlLanguage.GetLanguage(System.Globalization.CultureInfo.CurrentUICulture.IetfLanguageTag)));
             _store = new SettingsStore(_profile);
@@ -304,6 +309,7 @@ public partial class App : Application
             window.Closed += (_, _) =>
             {
                 _settingsWindow = null;
+                _dock?.ShowOwn(0);
                 _editingShortcut = false;
                 if (!_ending) UpdateShortcuts();
             };
@@ -313,6 +319,13 @@ public partial class App : Application
             UpdateShortcuts();
             ReportStatus();
             window.Show();
+            // Its own events reach nobody else, so the Dock hears from here when it moves to the front or leaves.
+            nint handle = new System.Windows.Interop.WindowInteropHelper(window).Handle;
+            void Tell(object? sender, EventArgs e) => _dock?.ShowOwn(handle);
+            window.Activated += Tell;
+            window.Deactivated += Tell;
+            window.StateChanged += Tell;
+            _dock?.ShowOwn(handle);
             RefreshTaskbarSession();
             window.PaintWindowButtons(_windowButtons?.Programs ?? []);
         }
@@ -485,11 +498,51 @@ public partial class App : Application
     {
         _log?.Write("Unerwarteter Anwendungsfehler.", e.Exception);
         e.Handled = true;
-        if (!_ending)
+        if (_ending) return;
+        var answer = _faults.Next(Environment.TickCount64, e.Exception is OutOfMemoryException);
+        if (answer == FaultAnswer.GoOn) return;
+        if (answer == FaultAnswer.Restart)
+        {
+            _restart = true;
+            ExitApplication(1);
+        }
+        else
         {
             MessageBox.Show(Ui.Text("NexShell wird nach einem unerwarteten Fehler beendet."), "NexShell", MessageBoxButton.OK, MessageBoxImage.Error);
             ExitApplication(1);
         }
+    }
+
+    private const string After = "--after";
+    private readonly FaultPolicy _faults = new(Environment.TickCount64);
+    private string[] _arguments = [];
+    private bool _restart;
+
+    // Nothing can stop the end of the process here. The next session starts by itself and waits for it.
+    private void OnLost(object sender, UnhandledExceptionEventArgs e)
+    {
+        _log?.Write("Unerwarteter Anwendungsfehler.", e.ExceptionObject as Exception);
+        if (!_ending && _faults.Next(Environment.TickCount64, fatal: true) == FaultAnswer.Restart) StartAgain();
+    }
+
+    private void StartAgain()
+    {
+        if (Environment.ProcessPath is not { } program) return;
+        var start = new System.Diagnostics.ProcessStartInfo(program) { UseShellExecute = false };
+        foreach (string argument in _arguments.Where(item => !item.Equals("--background", StringComparison.OrdinalIgnoreCase))
+            .Concat(["--background", After, Environment.ProcessId.ToString(System.Globalization.CultureInfo.InvariantCulture)])) start.ArgumentList.Add(argument);
+        try { using var next = System.Diagnostics.Process.Start(start); }
+        catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException) { _log?.Write("Neustart fehlgeschlagen.", ex); }
+    }
+
+    private static void WaitFor(int process)
+    {
+        try
+        {
+            using var previous = System.Diagnostics.Process.GetProcessById(process);
+            previous.WaitForExit(10_000);
+        }
+        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or System.ComponentModel.Win32Exception) { }
     }
 
     private void ExitApplication(int exitCode = 0)
@@ -523,6 +576,7 @@ public partial class App : Application
         DispatcherUnhandledException -= OnUnhandled;
         _log?.Write($"Beendet, Exitcode {e.ApplicationExitCode}.");
         _instance?.Dispose();
+        if (_restart) StartAgain();
         base.OnExit(e);
     }
 }

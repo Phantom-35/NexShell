@@ -15,10 +15,29 @@ internal sealed class DownloadWatch : IDisposable
         _finished = finished;
         _watcher = new FileSystemWatcher(folder) { NotifyFilter = NotifyFilters.FileName, IncludeSubdirectories = false };
         _watcher.Renamed += Renamed;
-        // After an overflow or an unplugged drive the next names still count; nothing is repeated.
-        _watcher.Error += (_, _) => { };
+        _watcher.Error += (_, e) => { if (e.GetException() is not InternalBufferOverflowException) Resume(); };
         _watcher.EnableRaisingEvents = true;
     }
+
+    // Windows ends the watch when the folder or its drive goes away. It begins anew once they are back.
+    private async void Resume()
+    {
+        while (!_disposed)
+        {
+            await Task.Delay(30_000).ConfigureAwait(false);
+            try
+            {
+                if (_disposed) return;
+                _watcher.EnableRaisingEvents = false;
+                _watcher.EnableRaisingEvents = true;
+                return;
+            }
+            catch (ObjectDisposedException) { return; }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException) { }
+        }
+    }
+
+    private volatile bool _disposed;
 
     public static DownloadWatch? Start(Action<string> finished, string? folder = null)
     {
@@ -47,7 +66,11 @@ internal sealed class DownloadWatch : IDisposable
         finally { Marshal.FreeCoTaskMem(text); }
     }
 
-    public void Dispose() => _watcher.Dispose();
+    public void Dispose()
+    {
+        _disposed = true;
+        _watcher.Dispose();
+    }
 
     [DllImport("shell32.dll")] private static extern int SHGetKnownFolderPath(in Guid folder, uint flags, nint token, out nint path);
 }

@@ -19,3 +19,25 @@ Die Dateiablage zeigt eine kurze leere Ansicht oder Kacheln in einer begrenzten 
 ## Updates
 
 Ab 0.10.5 kann die installierte Anwendung neuere Pakete mit verifizierter NexShell-Signatur nach Nutzeraktion starten. [Vertrauensmodell](UPDATE_SYSTEM.md) · [Prüfungen](TESTING.md)
+
+## Stabilität ab 0.31.1
+
+**26. Dezember 2026.** Durchsicht des Codes auf Zustände, aus denen NexShell nicht zurückfand.
+
+| Störung | Vorher | Jetzt |
+| --- | --- | --- |
+| Unerwarteter Fehler in der Oberfläche | NexShell endete | Bis zu zwei Fehler je Minute laufen weiter, danach Neustart. Tritt der Fehler in den ersten zwei Minuten auf, bleibt es beim Ende, damit keine Startschleife entsteht. |
+| Bildschirmwechsel während des Platzierens | Fehler bis zum Programmende | zweiter Versuch nach 900 ms |
+| Explorer startet neu | Platz der Menüleiste verloren | Platz wird neu angemeldet |
+| Leiste während eines Vollbildspiels | konnte wieder erscheinen | bleibt aus |
+| Mediendienst von Windows bricht ab | Musik fehlte bis zum Neustart | neue Verbindung nach 5 bis 60 s |
+| Bluetooth-Beobachtung endet | Geräte fehlten bis zum Neustart | neue Beobachtung nach 30 s |
+| FPS-Messung nach einer Stunde | endete still | beginnt neu |
+| Glas nach einem Grafikfehler | blieb aus | bis zu drei neue Versuche |
+| Download-Ordner kurz weg | keine Hinweise mehr | Beobachtung beginnt neu |
+| Programm liefert die Zwischenablage nicht | Oberfläche stand | Lesen läuft daneben |
+| Start eines Programms hängt | weitere Starts und Symbole warteten | jeder Start läuft für sich |
+
+Alternative zum Weiterlaufen: immer sofort neu starten. Das kostet bei einem harmlosen Einzelfehler Timer und offene Ansichten. Grenze: Der Zeitgeber, in dem ein Fehler auftritt, kann bis zum nächsten Start stehen bleiben.
+
+**Praktisch geprüft am PC:** Weiterlaufen nach einem Fehler, Neustart nach drei Fehlern und nach einem harten Absturz (Testbau mit verkürzter Wartezeit), Lesen der Zwischenablage, Programmstart, Dock, Menüleiste. **Nur im Code geprüft:** Neustart des Explorers, Abbruch von Medien- und Bluetooth-Dienst, Bildschirmwechsel, eine Stunde FPS-Messung, Grafikfehler, hängende Programme.

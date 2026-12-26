@@ -125,6 +125,18 @@ public class OverlayWindow : Window
         finally { _placing = false; }
     }
 
+    /// <summary>Displays come and go while Windows still rearranges them. A refused placement is tried once more when that is over.</summary>
+    protected async void Settle(Action place)
+    {
+        for (int attempt = 0; attempt < 2; attempt++)
+        {
+            if (IsClosing || Dispatcher.HasShutdownStarted) return;
+            try { place(); return; }
+            catch (System.ComponentModel.Win32Exception) { }
+            if (attempt == 0) await Task.Delay(900);
+        }
+    }
+
     private nint WindowMessage(nint hwnd, int message, nint wparam, nint lparam, ref bool handled)
     {
         const int MouseActivate = 0x0021;
@@ -135,12 +147,12 @@ public class OverlayWindow : Window
             return 3; // MA_NOACTIVATE keeps the mouse click while the current app keeps focus.
         }
         if (message == DpiChanged)
-            Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Loaded, () =>
+            Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Loaded, () => Settle(() =>
             {
                 ApplyScale();
                 Place();
                 if (IsVisible) OnEffectiveDpiChanged();
-            });
+            }));
         return 0;
     }
 

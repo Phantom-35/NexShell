@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.31.1 · Gaming-Anzeige und Stabilität · Beta
+
+- Im Gaming-Modus steht die ruhende Island sauber in einer Zeile. Nichts ist abgeschnitten oder umgebrochen, und fehlende Werte wie FPS ohne Messquelle nehmen keinen Platz weg. [Hardware-Monitoring](docs/HARDWARE_MONITORING.md#anzeige-in-der-ruhenden-island)
+- Offene NexShell-Einstellungen stehen als Symbol im Dock, solange sie offen sind. [Smart Dock](docs/SMART_DOCK.md#einstellungen-im-dock)
+- Ein einzelner unerwarteter Fehler beendet NexShell nicht mehr. Häufen sich Fehler, startet NexShell von selbst neu. [Stabilität](docs/INTERACTION_STABILITY.md#stabilität-ab-0311)
+- Menüleiste, Musik, Bluetooth, Download-Hinweise, Glas und FPS-Messung kommen nach Störungen von Windows selbst zurück.
+- Ein hängendes Programm hält weder die Zwischenablage noch den Start anderer Apps auf.
+
 ## 0.31.0 · Neue Übersicht in der Island · Beta
 
 - Der Tab „Heute“ ist neu gestaltet. Oben steht groß, wie warm es ist, daneben die nächsten fünf Stunden. Ohne Menüleiste steht dort die Uhr mit den nächsten drei Stunden. [Island im Alltag](docs/ISLAND_DAY.md)

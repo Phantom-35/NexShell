@@ -199,7 +199,7 @@ internal sealed class DockWorkspace(string profile, OutputAudio outputAudio, Act
         if (_tracker is null && required)
         {
             _tracksApps = apps;
-            _tracker = new WindowTracker(foregroundOnly: !apps);
+            _tracker = new WindowTracker(foregroundOnly: !apps) { Own = _ownWindow };
             _tracker.Changed += OnWindowEvent;
             WindowSuction.Started += Departed;
             WindowSuction.Finished += Arrived;
@@ -212,6 +212,19 @@ internal sealed class DockWorkspace(string profile, OutputAudio outputAudio, Act
         }
         else if (!required)
             ApplyFullscreen(null);
+    }
+
+    private nint _ownWindow;
+    internal nint OwnWindow => _ownWindow;
+
+    /// <summary>Shows the settings window like any other program while it is open. Windows does not report events of the own process.</summary>
+    internal void ShowOwn(nint window)
+    {
+        if (_disposed) return;
+        _ownWindow = window;
+        if (_tracker is not { } tracker) return;
+        tracker.Own = window;
+        OnWindowEvent();
     }
 
     private void OnWindowEvent()

@@ -32,6 +32,9 @@ public sealed class FrameCapture : IDisposable
         _run = Task.Run(() => Capture(path, pid, _stop.Token));
     }
 
+    /// <summary>Over without an error, because the tool measures for one hour at most.</summary>
+    public bool Finished => _run.IsCompleted && Error is null;
+
     private async Task Capture(string path, int pid, CancellationToken token)
     {
         var session = "NexShell-" + Guid.NewGuid().ToString("N");
