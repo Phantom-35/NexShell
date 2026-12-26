@@ -1,6 +1,6 @@
 # Menüleiste oben
 
-**26. Dezember 2026 · 0.22.0, unveröffentlicht.** Eine schmale Glasleiste am oberen Rand jedes Bildschirms. Sie ist ab Werk aus. Einschalten unter **Smart Dock → Menüleiste oben** oder im Tray-Menü.
+**26. Dezember 2026 · 0.22.0.** Eine schmale Glasleiste am oberen Rand jedes Bildschirms. Sie ist ab Werk aus. Einschalten unter **Smart Dock → Menüleiste oben** oder im Tray-Menü.
 
 ## Aufbau
 
