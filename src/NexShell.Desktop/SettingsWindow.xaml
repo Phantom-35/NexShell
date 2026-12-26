@@ -78,15 +78,15 @@
             <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
             <Setter Property="Foreground" Value="{DynamicResource Text}"/>
             <Setter Property="Cursor" Value="Hand"/>
-            <Setter Property="MinHeight" Value="38"/>
+            <Setter Property="MinHeight" Value="36"/>
             <Setter Property="Margin" Value="0,1"/>
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="ListBoxItem">
-                        <Border x:Name="Tab" CornerRadius="12" MinHeight="{TemplateBinding MinHeight}" Background="Transparent" BorderBrush="Transparent" BorderThickness="1">
+                        <Border x:Name="Tab" CornerRadius="9" MinHeight="{TemplateBinding MinHeight}" Background="Transparent" BorderBrush="Transparent" BorderThickness="1">
                             <DockPanel Margin="8,4">
-                                <Border x:Name="Tile" DockPanel.Dock="Left" Width="26" Height="26" CornerRadius="8" Background="{DynamicResource SettingsTile}">
-                                    <Path x:Name="Glyph" Data="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}" Width="14" Height="14" Stretch="Uniform" Stroke="{DynamicResource Text}" StrokeThickness="1.5" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"/>
+                                <Border x:Name="Tile" DockPanel.Dock="Left" Width="26" Height="26" CornerRadius="7" Background="{TemplateBinding Background}">
+                                    <Path x:Name="Glyph" Data="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}" Width="14" Height="14" Stretch="Uniform" Stroke="White" StrokeThickness="1.5" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"/>
                                 </Border>
                                 <TextBlock Text="{TemplateBinding Content}" Foreground="{TemplateBinding Foreground}" VerticalAlignment="Center" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" Margin="10,0,0,0" Visibility="{DynamicResource SettingsNavText}"/>
                             </DockPanel>
@@ -96,10 +96,8 @@
                                 <Setter TargetName="Tab" Property="Background" Value="{DynamicResource SettingsRowHover}"/>
                             </Trigger>
                             <Trigger Property="IsSelected" Value="True">
-                                <Setter Property="FontWeight" Value="SemiBold"/>
-                                <Setter TargetName="Tab" Property="Background" Value="{DynamicResource SettingsSelection}"/>
-                                <Setter TargetName="Tile" Property="Background" Value="{DynamicResource SettingsFill}"/>
-                                <Setter TargetName="Glyph" Property="Stroke" Value="{DynamicResource SettingsOnFill}"/>
+                                <Setter Property="Foreground" Value="{DynamicResource SettingsOnFill}"/>
+                                <Setter TargetName="Tab" Property="Background" Value="{DynamicResource SettingsFill}"/>
                             </Trigger>
                             <MultiDataTrigger>
                                 <MultiDataTrigger.Conditions>
@@ -710,15 +708,15 @@
                 <TextBlock x:Name="VersionLabel" FontSize="{DynamicResource SecondaryTextSize}" Foreground="{DynamicResource Text}" Opacity=".8" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" Margin="9,0,0,0" Visibility="{DynamicResource SettingsNavText}"/>
             </DockPanel>
             <ListBox x:Name="Navigation" SelectionChanged="Navigation_Changed" ItemContainerStyle="{StaticResource SettingsTab}" AutomationProperties.Name="{DynamicResource Ui.SettingsPages}" BorderThickness="0" Padding="0" Background="Transparent" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
-                <ListBoxItem x:Name="Nav0" Content="{DynamicResource Ui.Overview}" Tag="{StaticResource IconOverview}" ToolTip="{DynamicResource Ui.Overview}" AutomationProperties.Name="{DynamicResource Ui.Overview}"/>
-                <ListBoxItem x:Name="Nav1" Content="Dynamic Island" Tag="{StaticResource IconNotch}" ToolTip="Dynamic Island" AutomationProperties.Name="Dynamic Island"/>
-                <ListBoxItem x:Name="Nav2" Content="Smart Dock" Tag="{StaticResource IconDock}" ToolTip="Smart Dock" AutomationProperties.Name="Smart Dock"/>
-                <ListBoxItem x:Name="Nav7" Content="{DynamicResource Ui.Displays}" Tag="{StaticResource IconDisplay}" ToolTip="{DynamicResource Ui.Displays}" AutomationProperties.Name="{DynamicResource Ui.Displays}"/>
-                <ListBoxItem x:Name="Nav3" Content="{DynamicResource Ui.Design14}" Tag="{StaticResource IconAppearance}" ToolTip="{DynamicResource Ui.Design14}" AutomationProperties.Name="{DynamicResource Ui.Design14}"/>
-                <ListBoxItem x:Name="Nav4" Content="{DynamicResource Ui.Modes14}" Tag="{StaticResource IconProfiles}" ToolTip="{DynamicResource Ui.Modes14}" AutomationProperties.Name="{DynamicResource Ui.Modes14}"/>
-                <ListBoxItem x:Name="Nav5" Content="{DynamicResource Ui.Modules14}" Tag="{StaticResource IconLauncher}" ToolTip="{DynamicResource Ui.Modules14}" AutomationProperties.Name="{DynamicResource Ui.Modules14}"/>
-                <ListBoxItem x:Name="Nav8" Content="{DynamicResource Ui.Privacy654}" Tag="{StaticResource IconShield}" ToolTip="{DynamicResource Ui.Privacy654}" AutomationProperties.Name="{DynamicResource Ui.Privacy654}"/>
-                <ListBoxItem x:Name="Nav6" Content="{DynamicResource Ui.WidgetText89}" Tag="{StaticResource IconSettings}" ToolTip="{DynamicResource Ui.WidgetText89}" AutomationProperties.Name="{DynamicResource Ui.WidgetText89}"/>
+                <ListBoxItem x:Name="Nav0" Background="#0E8585" Content="{DynamicResource Ui.Overview}" Tag="{StaticResource IconOverview}" ToolTip="{DynamicResource Ui.Overview}" AutomationProperties.Name="{DynamicResource Ui.Overview}"/>
+                <ListBoxItem x:Name="Nav1" Background="#4A4A4E" Content="Dynamic Island" Tag="{StaticResource IconNotch}" ToolTip="Dynamic Island" AutomationProperties.Name="Dynamic Island"/>
+                <ListBoxItem x:Name="Nav2" Background="#D6336C" Content="Smart Dock" Tag="{StaticResource IconDock}" ToolTip="Smart Dock" AutomationProperties.Name="Smart Dock"/>
+                <ListBoxItem x:Name="Nav7" Background="#1A86A8" Content="{DynamicResource Ui.Displays}" Tag="{StaticResource IconDisplay}" ToolTip="{DynamicResource Ui.Displays}" AutomationProperties.Name="{DynamicResource Ui.Displays}"/>
+                <ListBoxItem x:Name="Nav3" Background="#A347CF" Content="{DynamicResource Ui.Design14}" Tag="{StaticResource IconAppearance}" ToolTip="{DynamicResource Ui.Design14}" AutomationProperties.Name="{DynamicResource Ui.Design14}"/>
+                <ListBoxItem x:Name="Nav4" Background="#D65A0B" Content="{DynamicResource Ui.Modes14}" Tag="{StaticResource IconProfiles}" ToolTip="{DynamicResource Ui.Modes14}" AutomationProperties.Name="{DynamicResource Ui.Modes14}"/>
+                <ListBoxItem x:Name="Nav5" Background="#228A40" Content="{DynamicResource Ui.Modules14}" Tag="{StaticResource IconLauncher}" ToolTip="{DynamicResource Ui.Modules14}" AutomationProperties.Name="{DynamicResource Ui.Modules14}"/>
+                <ListBoxItem x:Name="Nav8" Background="#D6303A" Content="{DynamicResource Ui.Privacy654}" Tag="{StaticResource IconShield}" ToolTip="{DynamicResource Ui.Privacy654}" AutomationProperties.Name="{DynamicResource Ui.Privacy654}"/>
+                <ListBoxItem x:Name="Nav6" Background="#6E6E73" Content="{DynamicResource Ui.WidgetText89}" Tag="{StaticResource IconSettings}" ToolTip="{DynamicResource Ui.WidgetText89}" AutomationProperties.Name="{DynamicResource Ui.WidgetText89}"/>
             </ListBox>
         </DockPanel>
         <Border Grid.Column="1" Margin="0,0,8,8" CornerRadius="14" Background="{DynamicResource SettingsCanvas}" BorderBrush="{DynamicResource SettingsEdge}" BorderThickness="1">

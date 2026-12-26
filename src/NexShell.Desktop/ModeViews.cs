@@ -125,8 +125,8 @@ internal sealed class ModeRunView : StackPanel
     {
         Margin = new Thickness(0, 0, 0, 4);
         var head = new Grid { Height = 86 };
-        _clock.Typography.NumeralAlignment = FontNumeralAlignment.Tabular;
-        _clock.Margin = new Thickness(-4, -12, 0, 0);
+        _clock.SetResourceReference(TextBlock.FontFamilyProperty, "DisplayFont");
+        _clock.Margin = new Thickness(-1, -12, 0, 0);
         _clock.HorizontalAlignment = HorizontalAlignment.Left;
         head.Children.Add(_clock);
         var side = new StackPanel { HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center };

@@ -539,6 +539,7 @@ internal sealed class WidgetPanel : UserControl, IDisposable
         _phase = _title;
         _timer = Text(_tools, "", 40, strong: true);
         _timer.Margin = new Thickness(0);
+        _timer.SetResourceReference(TextBlock.FontFamilyProperty, "DisplayFont");
         _timer.Typography.NumeralAlignment = FontNumeralAlignment.Tabular;
         _progress = new ProgressBar { Height = 4, Minimum = 0, Maximum = 1, Margin = new Thickness(0, 4, 0, 10), IsHitTestVisible = false };
         _progress.SetResourceReference(StyleProperty, "IslandWidgetProgress");

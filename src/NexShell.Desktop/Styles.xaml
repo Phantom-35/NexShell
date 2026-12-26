@@ -2,7 +2,7 @@
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                     xmlns:sys="clr-namespace:System;assembly=System.Runtime"
                     xmlns:local="clr-namespace:NexShell.Desktop">
-    <FontFamily x:Key="InterfaceFont">pack://application:,,,/NexShell;component/Assets/Fonts/#Instrument Sans, Segoe UI Variable Text, Segoe UI</FontFamily>
+    <FontFamily x:Key="InterfaceFont">pack://application:,,,/NexShell;component/Assets/Fonts/#Inter, Segoe UI Variable Text, Segoe UI</FontFamily>
     <sys:Double x:Key="SecondaryTextSize">13</sys:Double>
     <sys:Double x:Key="SectionTitleSize">16</sys:Double>
     <sys:Double x:Key="PageTitleSize">34</sys:Double>
@@ -15,7 +15,7 @@
     <CornerRadius x:Key="PanelRadius">26</CornerRadius>
     <CornerRadius x:Key="GroupRadius">16</CornerRadius>
     <CornerRadius x:Key="RowRadius">10</CornerRadius>
-    <FontFamily x:Key="DisplayFont">pack://application:,,,/NexShell;component/Assets/Fonts/#Instrument Sans, Segoe UI Variable Display, Segoe UI</FontFamily>
+    <FontFamily x:Key="DisplayFont">pack://application:,,,/NexShell;component/Assets/Fonts/#Inter Display, Segoe UI Variable Display, Segoe UI</FontFamily>
 
     <Geometry x:Key="IconLogo">M 3,16 L 3,3 17,16 17,3</Geometry>
     <Geometry x:Key="IconSearch">M 14.8,8.8 A 6,6 0 1 1 2.8,8.8 A 6,6 0 0 1 14.8,8.8 M 13.2,13.2 L 19.2,19.2</Geometry>

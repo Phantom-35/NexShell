@@ -34,7 +34,7 @@ internal static class CaptionColors
     public static readonly Brush Highlight = Solid("#FF0A64E4");
     public static readonly Brush DarkHover = Solid("#24FFFFFF"), LightHover = Solid("#14000000");
     public static readonly Brush Catch = Solid("#01000000");
-    public static readonly FontFamily Font = new(new Uri("pack://application:,,,/"), "/NexShell;component/Assets/Fonts/#Instrument Sans, Segoe UI Variable Text, Segoe UI");
+    public static readonly FontFamily Font = new(new Uri("pack://application:,,,/"), "/NexShell;component/Assets/Fonts/#Inter, Segoe UI Variable Text, Segoe UI");
 
     private static Pen Rim(string value)
     {

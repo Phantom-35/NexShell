@@ -552,6 +552,9 @@ internal sealed class DockUtilities : UserControl, IDisposable
         {
             var button = GlassParts.Round(Ui.Text(name), icon, () => MediaRequested?.Invoke(action), 38, size);
             button.Background = Brushes.Transparent;
+            var glyph = (Path)button.Content;
+            glyph.SetResourceReference(System.Windows.Shapes.Shape.FillProperty, "Text");
+            glyph.StrokeThickness = 1;
             controls.Children.Add(button);
             return button;
         }
@@ -978,7 +981,7 @@ internal sealed class DockUtilities : UserControl, IDisposable
             slider.IsEnabled = mute.IsEnabled = state is not null;
             // A drag keeps its precise position while Windows reports whole percents.
             if (state is not null && (int)Math.Round(slider.Value) != state.Percent) slider.Value = state.Percent;
-            slider.SetResourceReference(ForegroundProperty, state is null ? "DisabledText" : muted ? "Muted" : "Accent");
+            slider.SetResourceReference(ForegroundProperty, state is null ? "DisabledText" : muted ? "Muted" : "SliderFill");
             value.Text = state is null ? Ui.Text("Nicht verfügbar") : muted ? Ui.Text("Stumm") : state.Percent + " %";
             GlassParts.SetIcon(glyph, muted ? "IconVolumeOff" : "IconVolume");
             mute.ToolTip = Ui.Text(muted ? "Ton einschalten" : "Stumm");
@@ -1115,7 +1118,7 @@ internal sealed class DockUtilities : UserControl, IDisposable
         Dimmable.Add(target.Id);
         slider.Value = state.Percent;
         slider.IsEnabled = true;
-        slider.SetResourceReference(ForegroundProperty, "Accent");
+        slider.SetResourceReference(ForegroundProperty, "SliderFill");
         percent.Text = state.Percent + " %";
         if (level.Parent is null)
         {

@@ -131,8 +131,8 @@ internal static partial class DesktopPreviewProbe
                 var darkTheme = mode == AppearanceMode.Dark || mode == AppearanceMode.System && signals.IsDark;
                 if ((ink.Color.R > 127) != darkTheme || (fill.Color.R > 127) != darkTheme)
                     throw new InvalidOperationException($"Audio contrast has wrong polarity: {mode}.");
-                if (((SolidColorBrush)app.Resources["ControlTileOn"]).Color != Theme.Parse(signals.AccentColor))
-                    throw new InvalidOperationException("The Windows radio accent did not survive the theme change.");
+                if (((SolidColorBrush)app.Resources["ControlTileOn"]).Color != Theme.Parse("#0A64E4"))
+                    throw new InvalidOperationException("The blue of active controls did not survive the theme change.");
                 Console.WriteLine($"PASS audio typography, slider and Windows accent in {mode}.");
             }
             new Theme(app.Resources).Apply(settings, systemDark: true, "#CFD9EC");

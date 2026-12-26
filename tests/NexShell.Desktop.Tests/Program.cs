@@ -332,7 +332,11 @@ internal static class Program
             var fill = ((SolidColorBrush)application.Resources["ControlTileOn"]).Color;
             var on = ((SolidColorBrush)application.Resources["ControlTileText"]).Color;
             Assert((textColor.R > 127) == dark && (muted.R > 127) == dark, "Secondary glass text must preserve theme polarity.");
-            Assert(fill == Theme.Parse("#238CD9") && Theme.Contrast(fill, on) >= 4.5, "Funk controls use a readable Windows accent.");
+            Assert(fill == Theme.Parse("#0A64E4") && Theme.Contrast(fill, on) >= 4.5, "Active controls use the readable NexShell blue.");
+            theme.Apply(new AppSettings { Theme = AppearanceMode.System, Customization = new() { AccentSource = AccentSource.Windows } }, dark, "#238CD9");
+            fill = ((SolidColorBrush)application.Resources["ControlTileOn"]).Color;
+            on = ((SolidColorBrush)application.Resources["ControlTileText"]).Color;
+            Assert(fill != Theme.Parse("#0A64E4") && fill.B > fill.R && Theme.Contrast(fill, on) >= 4.5, "The chosen Windows accent replaces the blue and stays readable.");
         }
         Console.WriteLine("PASS direct power flyout, capability filtering, stable text actions, theme and Windows accent.");
     }
