@@ -74,6 +74,12 @@ Gespeicherte Werte der entfallenen Regler gelten weiter. **Alle Einstellungen zu
 | Lokal umgesetzt | Suche aus tatsächlichen Controls | Deutsche und englische Titel, Pfad, Synonyme und dynamisch verfügbare Aktionen liefern ein gemeinsames Ziel. Ein separater handgepflegter Textkatalog kann mit aktiven Controls auseinanderlaufen. Ranking anhand konkreter wiederkehrender Suchbegriffe nachprüfen. |
 | Lokal umgesetzt | Native Desktop-Bühne | Ein eingebettetes Motiv trägt die Übersicht und Island-Vorschau. Ein fensterfüllendes Motiv auf jeder Detailseite hätte die Kontrastarbeit und die visuelle Dichte erhöht. Varianten anhand nachgewiesener Erkennbarkeit oder Vorschauqualität bewerten. |
 
+## App-Auswahl vom 27. Dezember 2026
+
+**Apps hinzufügen** klappt direkt in der Seite auf: Suchfeld, Symbol, Name und ein Plus, das nach dem Klick zum Haken wird. Ein weiterer Klick entfernt die App wieder. Die Auswahl startet nie ein Programm und bleibt für mehrere Apps offen. Dock-Pins, Start-Pins und die Apps der Modi verwenden dasselbe Element (`SettingsWindow.AppPicker.cs`). Dokumente und Deinstallierer stehen nicht zur Wahl.
+
+Grund: Der bisherige Knopf am Dock öffnete NexShell Start, wo ein Klick die App startet. Start und Modi hatten dagegen lange Auswahllisten ohne Suche und Symbole. Alternative war ein Auswahlmodus in NexShell Start. Er hätte zwei Bedeutungen für denselben Klick geschaffen und die Einstellungen verdeckt. Neu bewerten, falls Kataloge mit mehreren hundert Programmen eine Gruppierung brauchen.
+
 ## Nachweise
 
 - Windows 11 Build 26300, Windows-x64-Release, null Fehler und Warnungen. 89 Kernprüfungen und drei WPF-Prüfgruppen bestanden. Die WPF-Prüfung deckt alle neun Seiten, zweisprachige Navigation zur FPS-Quelle, Taskleisten-Rückweg, Zwischenablage- und Updateziele sowie unabhängiges Anheften und Lösen der Start-Pins ab.

@@ -100,6 +100,9 @@ using NexShell.Core;
     ("PresentMon rows isolate process, track swapchain, and reject malformed values", GamingTests.Rows),
     ("Frame averages and slowest percentile require sufficient samples", GamingTests.Frames),
     ("Bounded histories, benchmark summary, and warning hysteresis", GamingTests.Session),
+    ("Start joins doubled programs, groups its folders and leaves documents out", StartTests.Catalog),
+    ("Start filters rely on what Windows knows", StartTests.Groups),
+    ("Kept program pictures survive restarts, limits and damage", StartTests.Icons),
     ("Window buttons cover only a known strip and fit every display", CaptionTests.Run),
     ("Gaming alerts preserve higher-priority requests and file drops", GamingTests.Priority),
     ("Existing settings migration suppresses first-launch onboarding", BetaSettings),
@@ -543,13 +546,6 @@ static void LauncherSearch()
     Equal(-1, LauncherModel.SearchScore("Windows Notepad", "zzzzzz"));
     Equal(new PixelRect(-1920, 0, 1920, 34), OverlayPlacement.Calculate(new(-1920, 0, 1920, 34), 1920, 34, 96, OverlayEdge.Top, 0, OverlayAlignment.Stretch));
     Equal(false, new AppSettings().MenuBar);
-    Equal(AppGroup.Work, AppGroups.Of("Microsoft Word", null));
-    Equal(AppGroup.Work, AppGroups.Of("Visual Studio Code", null));
-    Equal(AppGroup.Games, AppGroups.Of("Irgendein Spiel", @"D:\Steam\steamapps\common\Spiel\spiel.exe"));
-    Equal(AppGroup.Media, AppGroups.Of("Spotify", null));
-    Equal(AppGroup.Internet, AppGroups.Of("Microsoft Edge", null));
-    Equal(AppGroup.System, AppGroups.Of("Unbekanntes Werkzeug", Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "werkzeug.exe")));
-    Equal(null, AppGroups.Of("Passwords", null));
 }
 
 static void LauncherRanking()

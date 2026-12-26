@@ -153,6 +153,8 @@ begin
   DeleteFile(Profile + '\obs-auth.dat');
   DeleteFile(Profile + '\weather-cache.json');
   DeleteFile(Profile + '\focus.json');
+  DeleteFile(Profile + '\icons.cache');
+  DeleteFile(Profile + '\icons.cache.tmp');
   DeleteFile(Profile + '\nexshell.log');
   DeleteFile(Profile + '\nexshell.log.old');
   Productivity := Profile + '\productivity';

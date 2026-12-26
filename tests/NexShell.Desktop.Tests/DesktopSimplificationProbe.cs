@@ -120,10 +120,10 @@ internal static partial class DesktopPreviewProbe
             string second = Focused();
             Press(System.Windows.Input.Key.Down);
             string below = Focused();
-            if (firstApp.Length == 0 || firstOfAll != Ui.Text("Datei-Explorer") || second != "Test app 0000" || below != "Test app 0006")
+            if (firstApp.Length == 0 || firstOfAll != Ui.Text("Datei-Explorer") || second != "Test app 0000" || below != "Test app 0007")
                 throw new InvalidOperationException($"Arrow keys left the app grid: {firstApp} → {firstOfAll} → {second} → {below}.");
             for (int step = 0; step < 12; step++) Press(System.Windows.Input.Key.Down);
-            if (Focused() != "Test app 0078") throw new InvalidOperationException($"Arrow keys stopped at the visible edge: {Focused()}.");
+            if (Focused() != "Test app 0079") throw new InvalidOperationException($"Arrow keys stopped at the visible edge: {Focused()}.");
             Console.WriteLine("PASS arrow keys move through pins and the app grid beyond the visible lines.");
 
             var other = windows.FirstOrDefault(window => window != onTarget) ?? onTarget;

@@ -178,6 +178,7 @@
                     <Path Style="{StaticResource InterfaceGlyph}" Data="{StaticResource IconApp}" Width="34" Height="34" />
                     <Image Width="52" Height="52" RenderOptions.BitmapScalingMode="HighQuality"
                            Loaded="IconReady" DataContextChanged="IconDataChanged" />
+                    <local:FolderFace Loaded="FolderReady" DataContextChanged="FolderDataChanged" />
                 </Grid>
                 <local:SoftText Text="{Binding Name}" FontSize="12" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"
                            Margin="0,7,0,0" HorizontalAlignment="Center" />
@@ -364,6 +365,7 @@
                                 </Border>
                             </StackPanel>
                         </Grid>
+                        <Border x:Name="Shelf" CornerRadius="18" Visibility="Collapsed" Margin="0,2,0,10" Background="{DynamicResource ListHover}" />
                         <ItemsControl x:Name="Line" Visibility="Collapsed" Focusable="False" ItemsSource="{Binding Cells}"
                                       ItemsPanel="{StaticResource StartGrid}" ItemTemplate="{StaticResource StartAppCell}" />
                     </Grid>
@@ -384,6 +386,10 @@
                         <DataTrigger Binding="{Binding Frame}" Value="True">
                             <Setter TargetName="ApplicationRow" Property="Visibility" Value="Collapsed" />
                             <Setter TargetName="Line" Property="Visibility" Value="Visible" />
+                        </DataTrigger>
+                        <DataTrigger Binding="{Binding Band}" Value="True">
+                            <Setter TargetName="Shelf" Property="Visibility" Value="Visible" />
+                            <Setter TargetName="Line" Property="Margin" Value="0,8,0,16" />
                         </DataTrigger>
                         <DataTrigger Binding="{Binding CatalogHeader}" Value="True">
                             <Setter TargetName="CatalogHeaderSlot" Property="Visibility" Value="Visible" />

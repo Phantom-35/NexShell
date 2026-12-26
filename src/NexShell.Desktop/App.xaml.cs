@@ -224,7 +224,7 @@ public partial class App : Application
         // The Dock is on screen before the taskbar leaves.
         _taskbar?.Want(!_preview && _settings.ReplaceTaskbar && _settings.ShowDock && dock is not null);
         UpdateWindowButtons();
-        _notch?.Update(MenuBarWorkspace.Island(_settings), MenuBarWorkspace.Island(_settings, notch), dock, animate, _dock?.Fullscreen, _dock?.Catalog ?? []);
+        _notch?.Update(MenuBarWorkspace.Island(_settings), MenuBarWorkspace.Island(_settings, notch), dock, animate, _dock?.Fullscreen, _dock?.Programs ?? []);
         UpdateShortcuts();
         _settingsWindow?.Update(_settings, _displays, notch, dock, _theme.IsDark, _dock?.Catalog ?? []);
         ReportStatus();
@@ -274,7 +274,7 @@ public partial class App : Application
             window.UpdateActiveProfile(_modes?.Current);
             window.Changed += Change;
             window.OpenProgram += key => _ = _dock?.Launch(key);
-            window.OpenLibrary += () => _dock?.ShowLibrary();
+            window.NeedApps += () => _dock?.EnsureCatalog();
             window.ClearLauncherLearning += () => _dock?.ClearLearning();
             window.TaskbarRestore += RestoreTaskbar;
             window.EditShortcut += editing => { _editingShortcut = editing; UpdateShortcuts(); };

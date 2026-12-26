@@ -92,6 +92,8 @@ internal sealed class DockWorkspace(string profile, OutputAudio outputAudio, Act
     private bool _windowsDirty;
 
     public InstalledApp[] Catalog { get; private set; } = [];
+    /// <summary>The catalog without documents and uninstallers, for every list to choose from.</summary>
+    public InstalledApp[] Programs { get; private set; } = [];
     public event Action? CatalogChanged;
     public event Action<PixelRect?>? FullscreenChanged;
     public PixelRect? Fullscreen => _fullscreen;
@@ -107,8 +109,8 @@ internal sealed class DockWorkspace(string profile, OutputAudio outputAudio, Act
     public event Action<GameTarget?>? GameTargetChanged;
     private GameTarget? _gameTarget;
 
-    private DockIcons Icons => _icons ??= new DockIcons(Shell);
-    internal Task<System.Windows.Media.ImageSource?> GetIcon(string key, string? executable) => Icons.Get(key, executable);
+    private DockIcons Icons => _icons ??= new DockIcons(Shell, profile);
+    internal Task<System.Windows.Media.ImageSource?> GetIcon(string key, string? executable) => Icons.Small(key, executable);
     private ShellApps Shell => _shell ??= new ShellApps();
 
     public void Update(AppSettings settings, Display? display, bool notchOnDisplay, bool animate, IReadOnlyList<Display> displays)
@@ -378,7 +380,7 @@ internal sealed class DockWorkspace(string profile, OutputAudio outputAudio, Act
             }
         }
 
-        _library?.Update(Catalog, entries, _settings.StartPins, Icons, _status);
+        _library?.Update(Catalog, entries, _settings.StartPins, Icons, _status, _settings.HiddenApps);
         Rendered?.Invoke();
         QueueLandings();
         _trashWatch ??= new TrashWatch(() => _ = ReadTrash(now: true));
@@ -437,7 +439,9 @@ internal sealed class DockWorkspace(string profile, OutputAudio outputAudio, Act
     }
 
     private bool IsInstalled(string key) => StringComparer.OrdinalIgnoreCase.Equals(key, LocalProgram.Explorer) ||
-        Catalog.Any(app => StringComparer.OrdinalIgnoreCase.Equals(app.Key, key));
+        Find(key) is not null;
+
+    private InstalledApp? Find(string key) => Catalog.FirstOrDefault(app => app.Answers(key));
 
     public void ClearLearning()
     {
@@ -503,7 +507,9 @@ internal sealed class DockWorkspace(string profile, OutputAudio outputAudio, Act
         AppLibrary NewLibrary()
         {
             var library = new AppLibrary();
-            library.RefreshRequested += () => _ = LoadCatalog();
+            library.RefreshRequested += () => { Icons.Clear(); _ = LoadCatalog(); };
+            library.HideRequested += (keys, hide) => save(_settings with { HiddenApps = hide ? [.. _settings.HiddenApps, .. keys]
+                : _settings.HiddenApps.Except(keys, StringComparer.OrdinalIgnoreCase).ToArray() });
             library.LaunchProgram += key =>
             {
                 _libraryOwner?.DismissPanel();
@@ -529,7 +535,7 @@ internal sealed class DockWorkspace(string profile, OutputAudio outputAudio, Act
 
         void Offer()
         {
-            var candidates = Catalog.Prepend(new InstalledApp(LocalProgram.Explorer, Ui.Text("Datei-Explorer"), LocalProgram.Explorer));
+            var candidates = Programs.Where(app => !_settings.HiddenApps.Any(app.Answers)).Prepend(new InstalledApp(LocalProgram.Explorer, Ui.Text("Datei-Explorer"), LocalProgram.Explorer));
             _library.SetSuggestions(_learning.Recommend(candidates, _settings.StartPins),
                 _settings.LauncherLearning, _learning.CanExclude);
             if (_library is { } current && _libraryOwner?.PresentLibrary(current, overflow) != true)
@@ -559,11 +565,13 @@ internal sealed class DockWorkspace(string profile, OutputAudio outputAudio, Act
             if (_disposed)
                 return;
             Catalog = apps;
+            Programs = StartCatalog.Programs(apps);
             _loaded = true;
             _status = apps.Length == 0 ? "Windows hat keine Apps gemeldet." : "";
-            Icons.Clear();
+            Icons.Know(apps);
             CatalogChanged?.Invoke();
             Render(reloadIcons: true);
+            _ = Icons.Warm(Programs);
         }
         catch (Exception ex) when (!_disposed)
         {
@@ -582,7 +590,7 @@ internal sealed class DockWorkspace(string profile, OutputAudio outputAudio, Act
     {
         if (!_loaded && !_loading) await LoadCatalog();
         token.ThrowIfCancellationRequested();
-        var app = Catalog.FirstOrDefault(value => StringComparer.OrdinalIgnoreCase.Equals(value.Key, key));
+        var app = Find(key);
         bool existingPin = _settings.Pins.Contains(key, StringComparer.OrdinalIgnoreCase);
         string title = app?.Name ?? DockModel.Label(key);
         if (_disposed || app is null && (!existingPin || !AppSettings.IsExecutablePath(key)))
@@ -603,12 +611,12 @@ internal sealed class DockWorkspace(string profile, OutputAudio outputAudio, Act
     internal TrackedWindow? ActiveWindow => _windows.FirstOrDefault(window => window.Active);
 
     internal string AppName(string key) =>
-        Catalog.FirstOrDefault(app => StringComparer.OrdinalIgnoreCase.Equals(app.Key, key))?.Name ?? DockModel.Label(key);
+        Find(key)?.Name ?? DockModel.Label(key);
 
     private bool Belongs(TrackedWindow window, string key) =>
         window.AppId is { } id && StringComparer.OrdinalIgnoreCase.Equals(DockModel.CatalogKey(id), key) ||
         window.Executable is { } path && StringComparer.OrdinalIgnoreCase.Equals(path,
-            Catalog.FirstOrDefault(app => StringComparer.OrdinalIgnoreCase.Equals(app.Key, key))?.Executable ?? key);
+            Find(key)?.Executable ?? key);
 
     /// <summary>Minimizes other windows and returns exactly those, so ending the mode can bring them back.</summary>
     internal TrackedWindow[] MinimizeExcept(IReadOnlyList<string> keep)
@@ -642,7 +650,7 @@ internal sealed class DockWorkspace(string profile, OutputAudio outputAudio, Act
     {
         if (_disposed || _docks.Values.Any(dock => dock.IsLaunching(key)))
             return false;
-        if (DockModel.IsCatalogKey(key) && !Catalog.Any(app => StringComparer.OrdinalIgnoreCase.Equals(app.Key, key)))
+        if (DockModel.IsCatalogKey(key) && Find(key) is null)
         {
             ActionFailed("Diese App ist im aktuellen Windows-Katalog nicht verfügbar.", null);
             return false;

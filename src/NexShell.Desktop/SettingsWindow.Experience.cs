@@ -27,11 +27,18 @@ public partial class SettingsWindow
 
     private async Task PaintAppIcon(Image image)
     {
-        image.Source = null;
-        if (image.DataContext is not Pin pin || AppIcon is not { } read) return;
-        var executable = _catalog?.FirstOrDefault(candidate => candidate.Key == pin.Path)?.Executable;
-        var icon = await read(pin.Path, executable ?? (AppSettings.IsExecutablePath(pin.Path) ? pin.Path : null));
-        if (ReferenceEquals(image.DataContext, pin)) image.Source = icon;
+        string? path = image.DataContext switch { Pin pin => pin.Path, AppChoice choice => choice.Path, _ => null };
+        if (path is null || AppIcon is not { } read)
+        {
+            image.Source = null;
+            return;
+        }
+        var shown = image.DataContext;
+        var app = _catalog?.FirstOrDefault(candidate => candidate.Answers(path));
+        var picture = read(app?.Key ?? path, app?.Executable ?? (AppSettings.IsExecutablePath(path) ? path : null));
+        if (!picture.IsCompleted) image.Source = null;
+        var icon = await picture;
+        if (ReferenceEquals(image.DataContext, shown)) image.Source = icon;
     }
 
     private DockPanel AppRow(string key, string label)
