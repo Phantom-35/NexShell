@@ -36,6 +36,8 @@ public sealed class DockLabel : FrameworkElement
 
     internal string Text => _text.Text;
 
+    // Without this the text never learns the typeface of the window and falls back to the one of Windows.
+    protected override System.Collections.IEnumerator LogicalChildren { get { yield return _text; } }
     protected override int VisualChildrenCount => 1;
     protected override Visual GetVisualChild(int index) => _text;
 

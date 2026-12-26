@@ -86,6 +86,7 @@ internal static partial class DesktopPreviewProbe
                         if (!label.IsVisible) { faults.Add($"No name for {AutomationProperties.GetName(tile)}."); continue; }
                         if (standing && faded) faults.Add("The name fades between two tiles.");
                         var picture = Descendants<System.Windows.Controls.Image>(tile).FirstOrDefault() ?? (FrameworkElement)tile.Content;
+                        if (!Descendants<SoftText>(label).Single().FontFamily.Source.Contains("Inter", StringComparison.Ordinal)) faults.Add("The name is not in the typeface of NexShell.");
                         double wanted = picture.PointToScreen(new Point(picture.ActualWidth / 2, 0)).X;
                         var tip = label.PointToScreen(new Point(label.ActualWidth / 2, label.ActualHeight));
                         double top = picture.PointToScreen(new Point(0, (picture.ActualHeight - 40) / 2)).Y - tip.Y;
