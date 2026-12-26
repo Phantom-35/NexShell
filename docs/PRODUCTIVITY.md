@@ -62,3 +62,7 @@ Erinnerungszeitpunkte werden mit Zeitzonenoffset gespeichert. Bei einer doppelt 
 ## Phone Connect ab 0.7.0
 
 Bestätigte Uploads werden im lokalen Empfangsordner mit Windows-Zonenmarkierung gespeichert und als Referenz ins aktive File Shelf übernommen. Beim Senden wird eine ausdrücklich gewählte Shelf-Datei für genau eine Sitzung angeboten. Transfers, Auswahl und Entscheidungen bleiben in der Dynamic Island. [Phone Connect](PHONE_CONNECT.md)
+
+## Laden vor dem Schreiben (26. Dezember 2026, 0.30.2)
+
+Aufgaben und Notizen gelten erst als bereit, wenn ihre Datei gelesen ist. Vorher nimmt `ProductivityWorkspace` nichts an. Aufgaben lädt es, sobald das Modul an ist, auch ohne Erinnerungen, weil „Heute“ sie zeigt. Grund: Mit ausgeschalteten Erinnerungen schrieb die erste neue Aufgabe eine leere Liste über die alte. `AddTask` nennt bei einer Ablehnung den Grund, und die Eingabezeile behält den Text. Prüfung: `--desktop-day`.

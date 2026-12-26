@@ -15,6 +15,9 @@ public sealed record InstalledApp(string Key, string Name, string? Executable)
     /// <summary>Further app identities of the same program.</summary>
     public string[] Aliases { get; init; } = [];
 
+    /// <summary>Nothing about the program changed. The record alone compares the aliases by reference.</summary>
+    public bool Same(InstalledApp other) => Aliases.SequenceEqual(other.Aliases) && this with { Aliases = other.Aliases } == other;
+
     public bool Answers(string key) => StringComparer.OrdinalIgnoreCase.Equals(Key, key) || Aliases.Contains(key, StringComparer.OrdinalIgnoreCase);
 }
 public sealed record TrackedWindow(nint Handle, uint ProcessId, string Title, string? AppId,

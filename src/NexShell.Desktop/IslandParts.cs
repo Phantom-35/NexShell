@@ -449,7 +449,8 @@ internal sealed class QuickLine : Grid
     private readonly DispatcherTimer _confirm = new(DispatcherPriority.Background) { Interval = TimeSpan.FromSeconds(2.2) };
     private bool _tasks, _timer, _busy;
 
-    public event Action<QuickEntry>? Added;
+    /// <summary>Takes the entry. An answer is the reason why it was not saved.</summary>
+    public event Func<QuickEntry, string?>? Added;
     public event Action? KeyboardWanted, KeyboardDone;
     public bool Typing => _field.Box.IsKeyboardFocusWithin;
 
@@ -508,9 +509,11 @@ internal sealed class QuickLine : Grid
     {
         if (Read() is not { } entry) return;
         string done = Meaning(entry);
-        _field.Box.Clear();
+        string? refused = Added?.Invoke(entry);
+        // What could not be saved stays in the line.
+        if (refused is null) _field.Box.Clear();
+        _confirm.Stop();
         _confirm.Start();
-        _field.Answer = "✓ " + done;
-        Added?.Invoke(entry);
+        _field.Answer = refused is null ? "✓ " + done : Ui.Text(refused);
     }
 }

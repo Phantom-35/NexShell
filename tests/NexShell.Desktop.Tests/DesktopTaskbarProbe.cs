@@ -104,8 +104,17 @@ internal static partial class DesktopPreviewProbe
                 foreach (var dock in Docks(app))
                 {
                     var monitor = NativeWindows.MonitorBounds(dock.OverlayHandle);
-                    GetWindowRect(dock.OverlayHandle, out var area);
-                    int gap = monitor.Y + monitor.Height - area.Bottom;
+                    int gap = 0;
+                    var settle = Stopwatch.StartNew();
+                    // The Dock moves down right after Windows has given the space free.
+                    do
+                    {
+                        GetWindowRect(dock.OverlayHandle, out var area);
+                        gap = monitor.Y + monitor.Height - area.Bottom;
+                        if (gap is >= 0 and <= 12) break;
+                        await Task.Delay(30);
+                    } while (settle.ElapsedMilliseconds < 1000);
+                    Console.WriteLine($"  Dock at the edge after {settle.ElapsedMilliseconds} ms");
                     Must(gap is >= 0 and <= 12, $"The Dock is {gap} px away from the screen edge.");
                 }
                 Console.WriteLine($"  PASS docks sit at the edge, {normal} px reserved");

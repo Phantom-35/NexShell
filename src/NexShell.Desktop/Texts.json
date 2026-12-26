@@ -1,4 +1,9 @@
 [
+  {"German":"Aufgaben nicht lesbar","English":"Tasks unreadable","Key":""},
+  {"German":"Noch nicht bereit","English":"Not ready yet","Key":""},
+  {"German":"Liste ist voll","English":"List is full","Key":""},
+  {"German":"Nicht gespeichert","English":"Not saved","Key":""},
+  {"German":"Erledigte löschen","English":"Delete completed","Key":""},
   {"German":"Flugmodus in Windows öffnen","English":"Open airplane mode in Windows","Key":""},
   {"German":"Nachtmodus in Windows öffnen","English":"Open night light in Windows","Key":""},
   {"German":"Gerät hinzufügen","English":"Add device","Key":""},

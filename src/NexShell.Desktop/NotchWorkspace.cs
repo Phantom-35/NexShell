@@ -346,10 +346,11 @@ internal sealed class NotchWorkspace : IDisposable
         Render();
     }
 
-    private void Add(QuickEntry entry)
+    private string? Add(QuickEntry entry)
     {
-        if (entry.TimerSeconds is int seconds) _widgets.Start(FocusPhase.Timer, seconds, entry.Title);
-        else _productivity.SaveTask(new QuickTask(Guid.NewGuid(), entry.Title, "", DateTimeOffset.UtcNow, false, TaskPriority.Normal, entry.Due, entry.RemindAt, null, false));
+        if (entry.TimerSeconds is not int seconds) return _productivity.AddTask(new QuickTask(Guid.NewGuid(), entry.Title, "", DateTimeOffset.UtcNow, false, TaskPriority.Normal, entry.Due, entry.RemindAt, null, false));
+        _widgets.Start(FocusPhase.Timer, seconds, entry.Title);
+        return null;
     }
 
     private void OnDownload(string path)

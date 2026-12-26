@@ -33,7 +33,7 @@ internal sealed class WidgetPanel : UserControl, IDisposable, IIslandPage
     private (FocusPhase Phase, int Minutes) _choice;
     public WidgetView View { get; private set; }
     public event Action? ViewChanged;
-    public event Action<QuickEntry>? EntryAdded;
+    public event Func<QuickEntry, string?>? EntryAdded;
 
     public string? Detail => View == WidgetView.Weather ? _adding ? Ui.Text("Ort ändern") : City(_work.Options.Location?.Name) ?? Ui.Text("Wetter")
         : View == WidgetView.WorldClock && _adding ? Ui.Text("Stadt hinzufügen") : null;
@@ -122,7 +122,8 @@ internal sealed class WidgetPanel : UserControl, IDisposable, IIslandPage
     private object? _configured;
     private object? Configured => View switch
     {
-        WidgetView.Weather => _work.Options.Location, WidgetView.Calendar => _work.Options.HasCalendar, _ => null
+        WidgetView.Weather => _work.Options.Location, WidgetView.Calendar => _work.Options.HasCalendar,
+        WidgetView.WorldClock => _work.Options.Zones.Length < 8, _ => null
     };
 
     private void ChangedProductivity(ProductivityModule module)

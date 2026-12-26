@@ -20,7 +20,7 @@ internal sealed class DayPanel : StackPanel
 
     public event Action<DayRow>? Opened;
     public event Action<Guid>? Completed;
-    public event Action<QuickEntry>? Added;
+    public event Func<QuickEntry, string?>? Added;
     public event Action<WidgetView>? InviteOpened, InviteDismissed;
     public event Action? DownloadOpened, KeyboardWanted, KeyboardDone;
 

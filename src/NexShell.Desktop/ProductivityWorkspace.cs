@@ -85,7 +85,7 @@ internal sealed class ProductivityWorkspace : IDisposable
     public bool Ready(ProductivityModule module) => module switch
     {
         ProductivityModule.Shelf => !_shelf.Loading, ProductivityModule.Clipboard => !_history.Loading,
-        ProductivityModule.Notes => !_notes.Loading, _ => !_tasks.Loading
+        ProductivityModule.Notes => _notes.Ready, _ => _tasks.Ready
     };
     public bool Unavailable(ProductivityModule module) => module switch
     {
@@ -127,7 +127,7 @@ internal sealed class ProductivityWorkspace : IDisposable
         }
         UpdateClipboardListener();
         CheckClipboardExpiry();
-        if (Enabled(ProductivityModule.Tasks) && next.Reminders)
+        if (Enabled(ProductivityModule.Tasks))
             _tasks.Load();
         CheckReminders();
 
@@ -312,6 +312,25 @@ internal sealed class ProductivityWorkspace : IDisposable
         _noteSave.Stop();
         _ = _notes.Replace(Notes.Where(item => item.Id != id).ToArray());
         Changed?.Invoke(ProductivityModule.Notes);
+    }
+
+    /// <summary>Null when the task is saved, otherwise the reason why not.</summary>
+    public string? AddTask(QuickTask task)
+    {
+        if (Unavailable(ProductivityModule.Tasks)) return "Aufgaben nicht lesbar";
+        if (!Enabled(ProductivityModule.Tasks) || !Ready(ProductivityModule.Tasks)) return "Noch nicht bereit";
+        if (Tasks.Length >= QuickTask.Limit) return "Liste ist voll";
+        if (!task.Valid) return "Nicht gespeichert";
+        SaveTask(task);
+        return null;
+    }
+
+    public void ClearDoneTasks()
+    {
+        if (!Ready(ProductivityModule.Tasks)) return;
+        _ = _tasks.Replace(Tasks.Where(item => !item.Done).ToArray());
+        CheckReminders();
+        Changed?.Invoke(ProductivityModule.Tasks);
     }
 
     public void SaveTask(QuickTask task)

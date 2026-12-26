@@ -181,13 +181,18 @@ internal sealed class WidgetWorkspace : IDisposable
 
     public async Task<WeatherPlace[]?> Search(string query)
     {
-        if (!Wants(WidgetView.Weather) || _visible != WidgetView.Weather || DateTimeOffset.UtcNow < _nextSearch)
+        if (!Wants(WidgetView.Weather) || _visible != WidgetView.Weather)
             return null;
-        _nextSearch = DateTimeOffset.UtcNow.AddSeconds(2);
         Cancel(ref _searchRequest);
         var request = new CancellationTokenSource();
         _searchRequest = request;
-        try { return await Client.Search(true, query, Ui.German ? "de" : "en", request.Token); }
+        try
+        {
+            // The service gets at most one search every two seconds. A quick correction waits for its turn.
+            if (_nextSearch - DateTimeOffset.UtcNow is { Ticks: > 0 } wait) await Task.Delay(wait, request.Token);
+            _nextSearch = DateTimeOffset.UtcNow.AddSeconds(2);
+            return await Client.Search(true, query, Ui.German ? "de" : "en", request.Token);
+        }
         catch (OperationCanceledException) when (request.IsCancellationRequested) { return null; }
         finally
         {
