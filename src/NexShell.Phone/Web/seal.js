@@ -164,5 +164,19 @@ const Seal = (() => {
     }
     return { head, body: new Blob(parts) };
   }
-  return { message, answer: (key, buffer, request) => read(key, buffer, TO_PHONE, request) };
+  // The trackpad sends one small frame per step and cannot wait. Request is the value of its connection.
+  function single(key, head, request) {
+    const name = crypto.getRandomValues(new Uint8Array(NAME));
+    const frame = close(key, name, 0, new TextEncoder().encode(JSON.stringify(head)), true, TO_COMPUTER, request);
+    const whole = new Uint8Array(NAME + frame.length);
+    whole.set(name);
+    whole.set(frame, NAME);
+    return whole;
+  }
+  function received(key, buffer, request) {
+    const bytes = new Uint8Array(buffer), length = new DataView(buffer).getUint32(NAME, true);
+    const data = open(key, bytes.subarray(0, NAME), 0, bytes.subarray(NAME + 4), length, TO_PHONE, request);
+    return JSON.parse(new TextDecoder().decode(data));
+  }
+  return { message, single, received, answer: (key, buffer, request) => read(key, buffer, TO_PHONE, request) };
 })();

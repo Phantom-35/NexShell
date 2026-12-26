@@ -29,6 +29,32 @@ internal static class PhoneSeal
         request.CopyTo(bound[5..]);
     }
 
+    /// <summary>One whole message of a single frame, as the trackpad sends it. Null if it was not sealed for this use.</summary>
+    public static byte[]? Open(ChaCha20Poly1305 cipher, ReadOnlySpan<byte> message, byte direction, ReadOnlySpan<byte> request)
+    {
+        int size = message.Length - Name - 4 - Tag;
+        if (size < 0 || BinaryPrimitives.ReadUInt32LittleEndian(message[Name..]) != ((uint)size | Last)) return null;
+        Span<byte> nonce = stackalloc byte[12], bound = stackalloc byte[13];
+        Nonce(nonce, message[..Name], 0);
+        Bound(bound, (uint)size | Last, direction, request);
+        var open = new byte[size];
+        try { cipher.Decrypt(nonce, message.Slice(Name + 4, size), message[^Tag..], open, bound); }
+        catch (CryptographicException) { return null; }
+        return open;
+    }
+
+    public static byte[] Close(ChaCha20Poly1305 cipher, ReadOnlySpan<byte> open, byte direction, ReadOnlySpan<byte> request)
+    {
+        var message = new byte[Name + 4 + open.Length + Tag];
+        RandomNumberGenerator.Fill(message.AsSpan(0, Name));
+        BinaryPrimitives.WriteUInt32LittleEndian(message.AsSpan(Name), (uint)open.Length | Last);
+        Span<byte> nonce = stackalloc byte[12], bound = stackalloc byte[13];
+        Nonce(nonce, message.AsSpan(0, Name), 0);
+        Bound(bound, (uint)open.Length | Last, direction, request);
+        cipher.Encrypt(nonce, open, message.AsSpan(Name + 4, open.Length), message.AsSpan(Name + 4 + open.Length), bound);
+        return message;
+    }
+
     public sealed class Reader(Stream source, byte[] key, byte direction, byte[]? request = null) : ReadOnlyStream
     {
         private readonly ChaCha20Poly1305 _cipher = new(key);

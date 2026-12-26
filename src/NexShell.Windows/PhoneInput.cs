@@ -20,20 +20,68 @@ public static class PhoneInput
         finally { CloseDesktop(desktop); }
     }
 
+    // Where the held button went down.
+    private static Point _pressed;
+
     public static bool Pointer(string? action, double x, double y)
     {
         if (!SafeDesktop() || !double.IsFinite(x) || !double.IsFinite(y)) return false;
         // A granted pointer cannot confirm or grant its own rights through the NexShell UI.
-        if (OwnWindow(GetForegroundWindow()) || action != "move" &&
+        if (OwnWindow(GetForegroundWindow()) || action is "left" or "right" or "double" or "down" &&
             (!GetCursorPos(out var point) || OwnWindow(WindowFromPoint(point)))) return false;
+        if (action == "taskview") return ShellActions.OpenTaskView();
+        if (action == "nextdesk") return ShellActions.NextDesktop();
+        if (action == "prevdesk") return ShellActions.PreviousDesktop();
+        if (action == "down") GetCursorPos(out _pressed);
+        if (action == "move") return Math.Abs(x) <= 1000 && Math.Abs(y) <= 1000 && Move((int)Math.Round(x), (int)Math.Round(y));
+        // Someone who swapped the mouse buttons still expects a tap to be the main button.
+        bool swapped = GetSystemMetrics(23) != 0;
+        uint main = swapped ? 8u : 2u, other = swapped ? 2u : 8u;
         Input[] events = action switch
         {
-            "move" when Math.Abs(x) <= 120 && Math.Abs(y) <= 120 => [Mouse(1, (int)Math.Round(x), (int)Math.Round(y))],
-            "scroll" when Math.Abs(y) <= 3 => [Mouse(0x800, data: (int)Math.Round(120 * y))],
-            "left" => [Mouse(2), Mouse(4)], "right" => [Mouse(8), Mouse(16)],
-            "double" => [Mouse(2), Mouse(4), Mouse(2), Mouse(4)], _ => []
+            "scroll" when Math.Abs(x) <= 20 && Math.Abs(y) <= 20 => Wheel((int)Math.Round(120 * x), (int)Math.Round(120 * y)),
+            "down" => [Mouse(main)],
+            "left" => [Mouse(main), Mouse(main * 2)], "right" => [Mouse(other), Mouse(other * 2)],
+            "double" => [Mouse(main), Mouse(main * 2), Mouse(main), Mouse(main * 2)], _ => []
         };
         return events.Length != 0 && SendInput((uint)events.Length, events, Marshal.SizeOf<Input>()) == events.Length;
+    }
+
+    /// <summary>Lets go of the button that "down" pressed. Works without any right.</summary>
+    public static bool Release()
+    {
+        if (!SafeDesktop()) return false;
+        // A button released over NexShell would act there, unless another program still holds the drag.
+        var thread = new ThreadState { Size = Marshal.SizeOf<ThreadState>() };
+        if (GetCursorPos(out var point) && OwnWindow(WindowFromPoint(point))
+            && !(GetGUIThreadInfo(0, ref thread) && thread.Capture != 0 && !OwnWindow(thread.Capture)))
+            SetCursorPos(_pressed.X, _pressed.Y);
+        Input[] events = [Mouse(GetSystemMetrics(23) != 0 ? 16u : 4u)];
+        return SendInput(1, events, Marshal.SizeOf<Input>()) == 1;
+    }
+
+    // Exact pixels instead of relative movement: Windows would apply its own acceleration on top of the phone's.
+    private static bool Move(int x, int y)
+    {
+        if (!GetCursorPos(out var at)) return false;
+        int left = GetSystemMetrics(76), top = GetSystemMetrics(77), width = GetSystemMetrics(78), height = GetSystemMetrics(79);
+        if (width <= 0 || height <= 0) return false;
+        var target = new Point { X = Math.Clamp(at.X + x, left, left + width - 1), Y = Math.Clamp(at.Y + y, top, top + height - 1) };
+        static int Scale(int value, int size) => (int)((value * 65536L + size - 1) / size);
+        Input[] events = [Mouse(0x0001 | 0x4000 | 0x8000, Scale(target.X - left, width), Scale(target.Y - top, height))];
+        if (SendInput(1, events, Marshal.SizeOf<Input>()) != 1) return false;
+        // Screens of different heights leave gaps and rounding; a pixel off would add up over many steps.
+        if (GetCursorPos(out var reached) && (Math.Abs(reached.X - target.X) is > 0 and <= 2 || Math.Abs(reached.Y - target.Y) is > 0 and <= 2))
+            SetCursorPos(target.X, target.Y);
+        return true;
+    }
+
+    private static Input[] Wheel(int horizontal, int vertical)
+    {
+        var events = new List<Input>(2);
+        if (vertical != 0) events.Add(Mouse(0x0800, data: vertical));
+        if (horizontal != 0) events.Add(Mouse(0x1000, data: horizontal));
+        return [.. events];
     }
 
     public static (nint Handle, uint Process)? ActiveSlideShow()
@@ -104,5 +152,10 @@ public static class PhoneInput
     [DllImport("user32.dll")] private static extern bool GetCursorPos(out Point point);
     [DllImport("user32.dll")] private static extern nint WindowFromPoint(Point point);
     [DllImport("user32.dll")] private static extern short GetAsyncKeyState(int key);
+    [DllImport("user32.dll")] private static extern int GetSystemMetrics(int index);
+    [DllImport("user32.dll")] private static extern bool SetCursorPos(int x, int y);
+    [DllImport("user32.dll")] private static extern bool GetGUIThreadInfo(uint thread, ref ThreadState state);
+    [StructLayout(LayoutKind.Sequential)] private struct ThreadState
+    { public int Size, Flags; public nint Active, Focus, Capture, Menu, Moving, Caret; public int Left, Top, Right, Bottom; }
     [DllImport("user32.dll")] private static extern uint SendInput(uint count, Input[] events, int size);
 }

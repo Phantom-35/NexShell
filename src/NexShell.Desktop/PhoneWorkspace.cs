@@ -36,6 +36,8 @@ internal sealed class PhoneWorkspace : IPhoneControls, IDisposable
     private bool _home;
     // Tests stay on this PC, so that Windows never asks for its firewall.
     internal static string? LoopbackName;
+    // Tests receive pointer commands here, so that the real mouse stays where it is.
+    internal static Func<PhoneCommand, bool>? TestPointer;
 
     public PhoneOptions Options { get; private set; } = new();
     public bool Enabled { get; private set; }
@@ -507,17 +509,22 @@ internal sealed class PhoneWorkspace : IPhoneControls, IDisposable
     public Task<byte[]?> Cover(Func<bool> allowed) => OnDesktop(() => Task.FromResult(
         allowed() && PhoneInput.SafeDesktop() ? _notch()?.Selection.Item?.Cover : null), (byte[]?)null);
 
-    public Task<bool> Send(PhoneCommand command, PhonePermission permission, Func<bool> allowed) => OnDesktop(() =>
+    // The pointer does not wait for the interface thread. An animation there would make it stutter.
+    public Task<bool> Send(PhoneCommand command, PhonePermission permission, Func<bool> allowed) => permission == PhonePermission.Trackpad
+        ? Task.FromResult(Volatile.Read(ref _lanAllowed) != 0 && allowed()
+            && (TestPointer?.Invoke(command) ?? PhoneInput.Pointer(command.Action, command.X, command.Y)))
+        : OnDesktop(() =>
     {
         if (!allowed() || !PhoneInput.SafeDesktop()) return Task.FromResult(false);
         return permission switch
         {
             PhonePermission.Media => _notch()?.UsePhoneMedia(command) ?? Task.FromResult(false),
-            PhonePermission.Trackpad => Task.FromResult(PhoneInput.Pointer(command.Action, command.X, command.Y)),
             PhonePermission.Slides when _slides is { } target => Task.FromResult(PhoneInput.Slides(target, command.Action)),
             _ => Task.FromResult(false)
         };
     }, false);
+
+    public bool Release() => TestPointer?.Invoke(new("up")) ?? PhoneInput.Release();
 
     public void Dispose()
     {
