@@ -88,6 +88,8 @@ internal static partial class DesktopPreviewProbe
             double[] sorted;
             lock (times) sorted = times.Order().ToArray();
             Console.WriteLine($"{sorted.Length} frames, median {sorted[sorted.Length / 2]:F1} ms, 95 % {sorted[sorted.Length * 95 / 100]:F1} ms, worst {sorted[^1]:F1} ms");
+            // Windows that the user minimized have a tile as well.
+            int others = window.Landing()!.Tiles.Count;
             await Film("in", whole, 800, () => WindowSuction.Minimize(pages[0]), edges: true);
             await Film("out", whole, 800, () => WindowSuction.Restore(pages[0]), edges: true);
             await Film("land", low, 1100, () => WindowSuction.Minimize(pages[0]), lands: 1);
@@ -103,7 +105,7 @@ internal static partial class DesktopPreviewProbe
             await Film("leave", low, 1100, () => WindowSuction.Restore(pages[0]), lands: 1);
             await Film("both", low, 1600, () => { WindowSuction.Minimize(pages[0]); WindowSuction.Minimize(pages[2]); }, lands: 3);
             await Film("back", low, 2000, () => { foreach (nint page in pages) WindowSuction.Restore(page); }, lands: 0);
-            if (window.Landing()!.Tiles.Count > 0) faults.Add("A tile stays behind.");
+            if (window.Landing()!.Tiles.Count is int left && left != others) faults.Add($"{left} tiles instead of {others} stay in the Dock.");
             if (faults.Count > 0) throw new InvalidOperationException(string.Join(Environment.NewLine, faults));
             Console.WriteLine("PASS windows arrive in the Dock without a jump.");
         }
