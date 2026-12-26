@@ -184,7 +184,7 @@ internal sealed class ModeRunView : StackPanel
         bool countdown = widgets.TimerActive && !game;
         int seconds = run is null ? 0 : (int)Math.Min(int.MaxValue, (NativeWindows.ElapsedMilliseconds - run.Started) / 1000);
         _clock.Text = countdown ? WidgetPanel.Duration(widgets.TimerSeconds) : run is null ? DateTime.Now.ToString("t") : Elapsed(seconds);
-        _caption.Text = task ?? (countdown ? widgets.TimerPhase == FocusPhase.Focus ? "" : Ui.Text(WidgetPanel.PhaseName(widgets.TimerPhase)) :
+        _caption.Text = task ?? (countdown ? widgets.TimerPhase == FocusPhase.Focus ? "" : widgets.TimerName :
             game && gaming.ObservedGame?.Name is { } name ? System.IO.Path.GetFileNameWithoutExtension(name) : "");
         _numbers.Text = !game ? "" : string.Join("   ", new[]
         {

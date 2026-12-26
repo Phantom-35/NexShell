@@ -374,7 +374,7 @@ public partial class App : Application
     {
         switch (action)
         {
-            case ShortcutAction.Notch: _notch?.ToggleExpanded(); break;
+            case ShortcutAction.Notch: _notch?.ToggleExpanded(keyboard: true); break;
             case ShortcutAction.Dock: Change(_settings with { ShowDock = !_settings.ShowDock }); break;
             case ShortcutAction.Search: _dock?.ShowLibrary(); break;
             case ShortcutAction.Settings: OpenSettings(); break;

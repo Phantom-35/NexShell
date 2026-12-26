@@ -21,6 +21,8 @@ internal sealed class WidgetWorkspace : IDisposable
     private CancellationTokenSource? _calendarRequest;
     private CancellationTokenSource? _searchRequest;
     private HttpClient? _http;
+    private readonly CalendarSubscription _subscription;
+    private readonly HashSet<(string, DateTimeOffset)> _announced = [];
     private WidgetView? _visible;
     private bool _restored;
     private bool _open;
@@ -51,8 +53,13 @@ internal sealed class WidgetWorkspace : IDisposable
     public event Action? TimerChanged;
     public event Action<FocusPhase>? Finished;
 
-    public WidgetWorkspace(string profile, Action<WidgetOptions> save, Action<string, Exception?> report)
+    public event Action<AgendaEvent>? Upcoming;
+    public string? TimerLabel => _focus.Label;
+    public string TimerName => TimerLabel ?? Ui.Text(WidgetPanel.PhaseName(TimerPhase));
+
+    public WidgetWorkspace(string profile, Action<WidgetOptions> save, Action<string, Exception?> report, HttpMessageHandler? calendar = null)
     {
+        _subscription = new(profile, calendar);
         _save = save;
         _report = report;
         _timerFile = new(Path.Combine(profile, "focus.json"), 8192, items => items.Take(1).ToArray());
@@ -89,7 +96,7 @@ internal sealed class WidgetWorkspace : IDisposable
             _nextWeather = DateTimeOffset.MinValue;
             _failures = 0;
         }
-        if (!_open || !Options.Shows(WidgetView.Calendar) || old.CalendarPath != Options.CalendarPath)
+        if (!_open || !Options.Shows(WidgetView.Calendar) || old.CalendarPath != Options.CalendarPath || old.CalendarOnline != Options.CalendarOnline)
         {
             Cancel(ref _calendarRequest);
             Agenda = null;
@@ -128,7 +135,47 @@ internal sealed class WidgetWorkspace : IDisposable
     }
 
     private bool Wants(WidgetView widget) => _open && Options.Shows(widget)
-        && (_visible == widget || _visible == WidgetView.Overview);
+        && (_visible == widget || _visible == WidgetView.Overview || InDay(widget));
+
+    // The Island shows weather and appointments at rest, so a chosen source stays current without its view.
+    private bool InDay(WidgetView widget) => widget switch
+    {
+        WidgetView.Weather => Options.Location is not null, WidgetView.Calendar => Options.HasCalendar, _ => false
+    };
+
+    /// <summary>Reads the calendar once and keeps its address only if that worked.</summary>
+    public async Task<bool> Subscribe(string text)
+    {
+        if (CalendarAddress.Read(text) is not { } address) { CalendarMessage = "Das ist keine gültige Kalender-Adresse. Sie beginnt mit https:// oder webcal://."; DataChanged?.Invoke(); return false; }
+        Cancel(ref _calendarRequest);
+        using var request = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        try
+        {
+            var now = DateTimeOffset.Now;
+            string content = await _subscription.Load(address, request.Token);
+            await Task.Run(() => { WidgetCalendar.Parse(content, now, request.Token); _subscription.Save(address); }, request.Token);
+        }
+        catch (Exception ex) when (ex is not (OutOfMemoryException or StackOverflowException))
+        {
+            // The message of the exception may contain the secret address.
+            CalendarMessage = "Unter dieser Adresse antwortet kein lesbarer Kalender.";
+            DataChanged?.Invoke();
+            return false;
+        }
+        Agenda = null;
+        CalendarMessage = null;
+        _nextCalendar = DateTimeOffset.MinValue;
+        Set(Options with { CalendarOnline = true, CalendarPath = null });
+        Tick();
+        return true;
+    }
+
+    public void ForgetCalendar()
+    {
+        try { _subscription.Remove(); }
+        catch (Exception ex) when (Recoverable(ex)) { _report("Die Kalender-Adresse konnte nicht gelöscht werden.", null); return; }
+        Set(Options with { CalendarOnline = false, CalendarPath = null });
+    }
 
     public void Set(WidgetOptions options) => _save(options.Normalize());
 
@@ -226,17 +273,18 @@ internal sealed class WidgetWorkspace : IDisposable
         }
     }
 
-    private async Task CalendarAsync(string path)
+    private async Task CalendarAsync(string? path)
     {
         if (_calendarRequest is not null) return;
         var request = new CancellationTokenSource();
         _calendarRequest = request;
-        _nextCalendar = DateTimeOffset.UtcNow.AddMinutes(2);
+        _nextCalendar = DateTimeOffset.UtcNow.AddMinutes(path is null ? 15 : 2);
         try
         {
             var now = DateTimeOffset.Now;
             var agenda = await Task.Run(async () =>
             {
+                if (path is null) return WidgetCalendar.Parse(await _subscription.Load(request.Token), now, request.Token);
                 if (!ShelfFiles.LocalDrive(path)) throw new IOException("Calendar requires a local file.");
                 for (string? item = path; item is { Length: > 3 }; item = Path.GetDirectoryName(item))
                     if (File.GetAttributes(item).HasFlag(FileAttributes.ReparsePoint))
@@ -258,8 +306,10 @@ internal sealed class WidgetWorkspace : IDisposable
         catch (Exception ex) when (ex is not (OutOfMemoryException or StackOverflowException))
         {
             if (request.IsCancellationRequested) return;
-            Agenda = null;
-            CalendarMessage = "Kalenderdatei konnte nicht gelesen werden.";
+            // A calendar from the network keeps its last state while the connection is down.
+            if (path is not null) Agenda = null;
+            else _nextCalendar = DateTimeOffset.UtcNow.AddMinutes(3);
+            CalendarMessage = path is null ? "Der Kalender ist gerade nicht erreichbar." : "Kalenderdatei konnte nicht gelesen werden.";
         }
         finally
         {
@@ -272,11 +322,11 @@ internal sealed class WidgetWorkspace : IDisposable
     public static bool Recoverable(Exception ex) => ex is HttpRequestException or IOException or UnauthorizedAccessException
         or InvalidDataException or OperationCanceledException or JsonException or InvalidOperationException or ArgumentException or KeyNotFoundException;
 
-    public void Start(FocusPhase phase, int seconds)
+    public void Start(FocusPhase phase, int seconds, string? label = null)
     {
         if (!_open || !Options.Shows(WidgetView.Focus)) return;
         TimerRevision++;
-        _focus.Start(phase, seconds, NativeWindows.ElapsedMilliseconds);
+        _focus.Start(phase, seconds, NativeWindows.ElapsedMilliseconds, label);
         TimerAction();
     }
 
@@ -299,7 +349,7 @@ internal sealed class WidgetWorkspace : IDisposable
         TimerAction();
     }
 
-    public void Reset() => Start(TimerActive ? _focus.Phase : FocusPhase.Focus, TimerActive ? _focus.TotalSeconds : Options.Seconds(FocusPhase.Focus));
+    public void Reset() => Start(TimerActive ? _focus.Phase : FocusPhase.Focus, TimerActive ? _focus.TotalSeconds : Options.Seconds(FocusPhase.Focus), TimerLabel);
 
     private void TimerAction()
     {
@@ -329,9 +379,10 @@ internal sealed class WidgetWorkspace : IDisposable
         long tick = NativeWindows.ElapsedMilliseconds;
         if (Wants(WidgetView.Weather) && Options.Location is { } place && now >= _nextWeather)
             _ = WeatherAsync(place);
-        if (Wants(WidgetView.Calendar) && Options.CalendarPath is { } path && now >= _nextCalendar)
-            _ = CalendarAsync(path);
+        if (Wants(WidgetView.Calendar) && Options.HasCalendar && now >= _nextCalendar)
+            _ = CalendarAsync(Options.CalendarOnline ? null : Options.CalendarPath);
         if (!_open) { _pulse.Stop(); return; }
+        if (Agenda is { } agenda && IslandDay.Announce(agenda.Events, DateTimeOffset.Now, TimeSpan.FromMinutes(10), _announced) is { } soon) Upcoming?.Invoke(soon);
         if (_focus.Running && tick >= _nextFocusTick)
         {
             Complete(tick);
@@ -349,7 +400,7 @@ internal sealed class WidgetWorkspace : IDisposable
         }
         var interval = TimeSpan.FromMilliseconds(_focus.Running ? 250 : 30_000);
         if (_pulse.Interval != interval) _pulse.Interval = interval;
-        if (_focus.Running || _visible is not null) _pulse.Start();
+        if (_focus.Running || _visible is not null || Wants(WidgetView.Weather) || Wants(WidgetView.Calendar)) _pulse.Start();
         else _pulse.Stop();
     }
 
@@ -374,6 +425,7 @@ internal sealed class WidgetWorkspace : IDisposable
         Cancel(ref _calendarRequest);
         Cancel(ref _searchRequest);
         _http?.Dispose();
+        _subscription.Dispose();
         if (_restored) SaveTimer();
     }
 }

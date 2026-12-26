@@ -30,6 +30,7 @@ internal sealed class WidgetPanel : UserControl, IDisposable
     private StackPanel? _phaseButtons;
     private FrameworkElement? _header;
     private Button? _forget, _reload;
+    private StackPanel? _connect;
     private TextBox? _minutes;
     private Button? _end;
     private Button? _reset;
@@ -83,7 +84,7 @@ internal sealed class WidgetPanel : UserControl, IDisposable
 
     public static string PhaseName(FocusPhase phase) => phase switch
     {
-        FocusPhase.ShortBreak => "Kurze Pause", FocusPhase.LongBreak => "Lange Pause", _ => "Fokus"
+        FocusPhase.ShortBreak => "Kurze Pause", FocusPhase.LongBreak => "Lange Pause", FocusPhase.Timer => "Timer", _ => "Fokus"
     };
 
     public static string Duration(int seconds) => $"{seconds / 60:00}:{seconds % 60:00}";
@@ -104,6 +105,7 @@ internal sealed class WidgetPanel : UserControl, IDisposable
         _selectedPhase = _work.TimerPhase;
         _phaseButtons = null;
         _forget = _reload = null;
+        _connect = null;
         _minutes = null;
         _root.Children.Clear();
         _data.Children.Clear();
@@ -166,8 +168,9 @@ internal sealed class WidgetPanel : UserControl, IDisposable
         bool title = _title.Visibility == Visibility.Visible && _title.Text.Length > 0;
         _header.Visibility = title || _status.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
         if (_forget is not null) _forget.Visibility = View == WidgetView.Weather && _work.Options.Location is null ||
-            View == WidgetView.Calendar && _work.Options.CalendarPath is null ? Visibility.Collapsed : Visibility.Visible;
-        if (_reload is not null) _reload.Visibility = _work.Options.CalendarPath is null ? Visibility.Collapsed : Visibility.Visible;
+            View == WidgetView.Calendar && !_work.Options.HasCalendar ? Visibility.Collapsed : Visibility.Visible;
+        if (_reload is not null) _reload.Visibility = _work.Options.HasCalendar ? Visibility.Visible : Visibility.Collapsed;
+        if (_connect is not null) _connect.Visibility = _work.Options.HasCalendar ? Visibility.Collapsed : Visibility.Visible;
     }
 
     private void Resize()
@@ -215,7 +218,7 @@ internal sealed class WidgetPanel : UserControl, IDisposable
         WidgetView.Weather => _work.Weather is { } w && w.Matches(w.Place, DateTimeOffset.UtcNow) ? $"{Temperature(w.Celsius)} · {Ui.Text(WeatherName(w.Code))}" + (w.Stale(DateTimeOffset.UtcNow) ? " · " + Ui.Text("Veraltet") : "")
             : Ui.Text(_work.Options.Location is null ? "Stadt auswählen" : "Keine Wetterdaten"),
         WidgetView.Calendar => _work.Agenda?.Events.FirstOrDefault(e => e.End > DateTimeOffset.Now) is { } e ? $"{EventTime(e)} · {EventTitle(e)}"
-            : Ui.Text(_work.Options.CalendarPath is null ? "ICS-Datei auswählen" : "Keine anstehenden Termine"),
+            : Ui.Text(_work.Options.HasCalendar ? "Keine anstehenden Termine" : "Kalender verbinden"),
         WidgetView.WorldClock => string.Join("  ·  ", _work.Options.Zones.Take(2).Select(id =>
             WidgetClock.FindZone(id) is { } zone ? $"{ClockLabel(id, zone)} {ReadClock(zone).Format(_work.Options.ClockFormat, CultureInfo.CurrentCulture)}" : "—")),
         WidgetView.Focus => _work.TimerActive ? Duration(_work.TimerSeconds) : Ui.Format("{0} min", _work.Options.FocusMinutes),
@@ -321,7 +324,7 @@ internal sealed class WidgetPanel : UserControl, IDisposable
         var days = IslandParts.Group(_data);
         foreach (var day in report.Days)
         {
-            var row = IslandParts.Row(WeatherGeometry(day.Code), Label(day.Date.ToString("ddd, d MMM"), 13),
+            var row = IslandParts.Row(WeatherGeometry(day.Code), Label(day.Date.ToString(Ui.German ? "ddd, d. MMM" : "ddd, d MMM"), 13),
                 Label($"{Temperature(day.Low)} / {Temperature(day.High)}{(day.Rain is int rain ? $" · {rain} %" : "")}", 12, muted: true));
             row.Margin = new Thickness(10, 0, 10, 0);
             days.Children.Add(row);
@@ -372,7 +375,7 @@ internal sealed class WidgetPanel : UserControl, IDisposable
         SnowShape = IslandParts.Parse("M 11,2 V 20 M 3,6.5 L 19,15.5 M 19,6.5 L 3,15.5"),
         StormShape = IslandParts.Parse("M 12,2 L 5,12 H 10 L 9,20 17,9 H 12 Z");
 
-    private static System.Windows.Media.Geometry WeatherGeometry(int code) => code switch
+    internal static System.Windows.Media.Geometry WeatherGeometry(int code) => code switch
     {
         < 0 => CloudShape, 0 => IslandParts.Icon("IconAppearance"), <= 3 => CloudShape, <= 48 => FogShape,
         <= 67 => RainShape, <= 77 => SnowShape, <= 82 => RainShape, <= 86 => SnowShape, _ => StormShape
@@ -386,7 +389,7 @@ internal sealed class WidgetPanel : UserControl, IDisposable
         return icon;
     }
 
-    private static string WeatherName(int code) => code switch
+    internal static string WeatherName(int code) => code switch
     {
         < 0 => "Unbekannt", 0 => "Klar", 1 or 2 => "Teilweise bewölkt", 3 => "Bewölkt", <= 48 => "Nebel",
         <= 57 => "Nieselregen", <= 67 => "Regen", <= 77 => "Schnee", <= 82 => "Regenschauer", <= 86 => "Schneeschauer", _ => "Gewitter"
@@ -395,22 +398,46 @@ internal sealed class WidgetPanel : UserControl, IDisposable
     private void CalendarTools()
     {
         var group = IslandParts.Group(_tools);
+        _connect = new StackPanel();
+        group.Children.Add(_connect);
+        Text(_connect, Ui.Text("Kalender-Adresse"), 13, strong: true).Margin = new Thickness(10, 6, 10, 4);
+        var line = Horizontal(_connect);
+        var address = Input(line, "Kalender-Adresse", "", 330, CalendarAddress.Limit);
+        Button? join = null;
+        join = Button(line, "Verbinden", () => _ = Join());
+        address.KeyDown += (_, e) => { if (e.Key == Key.Enter && join.IsEnabled) { e.Handled = true; _ = Join(); } };
+        Text(_connect, Ui.Text("Füge die geheime iCal-Adresse deines Kalenders ein. Google Kalender: Einstellungen, dein Kalender, Privatadresse im iCal-Format. Outlook: Einstellungen, Freigegebene Kalender, Kalender veröffentlichen, ICS."), 12, muted: true)
+            .Margin = new Thickness(10, 2, 10, 4);
+
+        async Task Join()
+        {
+            if (address.Text.Trim().Length == 0) return;
+            join!.IsEnabled = false;
+            bool joined = await _work.Subscribe(address.Text);
+            if (_disposed) return;
+            join.IsEnabled = true;
+            if (joined) address.Clear();
+        }
+
         var row = Horizontal(group);
         Button(row, "ICS-Datei auswählen", () =>
         {
             var picker = new OpenFileDialog { Filter = "iCalendar (*.ics)|*.ics", CheckFileExists = true, Multiselect = false };
             if (picker.ShowDialog(Window.GetWindow(this)) == true)
-                _work.Set(_work.Options with { CalendarPath = picker.FileName });
+                {
+                _work.ForgetCalendar();
+                _work.Set(_work.Options with { CalendarPath = picker.FileName, CalendarOnline = false });
+            }
         });
         _reload = Button(row, "Neu laden", _work.RefreshCalendar);
-        _forget = Button(row, "Quelle entfernen", () => _work.Set(_work.Options with { CalendarPath = null }));
+        _forget = Button(row, "Quelle entfernen", _work.ForgetCalendar);
     }
 
     private void PaintCalendar()
     {
         var today = DateTime.Today;
         _title.Text = today.ToString("D");
-        _status.Text = _work.Options.CalendarPath is { } path ? Path.GetFileName(path) : "";
+        _status.Text = _work.Options.CalendarOnline ? Ui.Text("Verbunden") : _work.Options.CalendarPath is { } path ? Path.GetFileName(path) : "";
         if (_work.CalendarMessage is { } problem) Text(_data, Ui.Text(problem), 12, muted: true);
         var events = _work.Agenda?.Events ?? [];
         var tasks = _productivity.Enabled(ProductivityModule.Tasks) ? _productivity.Tasks
@@ -419,12 +446,11 @@ internal sealed class WidgetPanel : UserControl, IDisposable
             Title: EventTitle(item), Detail: EventTime(item), Location: item.Location, Icon: "IconCalendar"))
             .Concat(tasks.Select(task => (Day: task.Due!.Value.ToDateTime(TimeOnly.MinValue), Title: task.Title,
                 Detail: Ui.Text("Aufgabe"), Location: (string?)null, Icon: "IconTasks"))).OrderBy(row => row.Day).Take(100).ToArray();
-        if (agenda.Length == 0) Text(_data, Ui.Text(_work.Options.CalendarPath is null ? "Wähle eine lokale ICS-Datei für Termine."
-            : _work.Agenda is null && _work.CalendarMessage is null ? "Kalender wird geladen …" : "Keine anstehenden Termine"), 12, muted: true)
+        if (agenda.Length == 0 && _work.Options.HasCalendar) Text(_data, Ui.Text(_work.Agenda is null && _work.CalendarMessage is null ? "Kalender wird geladen …" : "Keine anstehenden Termine"), 12, muted: true)
             .Margin = new Thickness(0, 8, 0, 0);
         foreach (var day in agenda.GroupBy(row => row.Day))
         {
-            var caption = Text(_data, day.Key == today ? Ui.Text("Heute") : day.Key.ToString("ddd, d MMM"), 12, muted: true, strong: true);
+            var caption = Text(_data, day.Key == today ? Ui.Text("Heute") : day.Key.ToString(Ui.German ? "ddd, d. MMM" : "ddd, d MMM"), 12, muted: true, strong: true);
             caption.Margin = new Thickness(0, 8, 0, 4);
             var rows = IslandParts.Group(_data);
             foreach (var item in day)
@@ -598,8 +624,8 @@ internal sealed class WidgetPanel : UserControl, IDisposable
         if (View != WidgetView.Focus || _phase is null || _toggle is null || _progress is null) return;
         var phase = _work.TimerActive ? _work.TimerPhase : _selectedPhase;
         // The segments below name the phase already.
-        _phase.Text = Ui.Text(PhaseName(phase));
-        _phase.Visibility = _phaseButtons is null ? Visibility.Visible : Visibility.Collapsed;
+        _phase.Text = _work.TimerActive ? _work.TimerName : Ui.Text(PhaseName(phase));
+        _phase.Visibility = _phaseButtons is null || _work.TimerActive && _work.TimerLabel is not null ? Visibility.Visible : Visibility.Collapsed;
         _status.Text = _work.TimerActive && !_work.TimerRunning ? Ui.Text("Pausiert") : "";
         FoldHeader();
         bool valid = int.TryParse(_minutes?.Text, out int amount) && amount is >= 1 and <= 180;

@@ -43,10 +43,10 @@ public sealed record BatteryStatus(int? Percent, bool? PluggedIn, bool Charging,
     public bool Critical => PluggedIn == false && Percent is >= 0 and <= 10;
 }
 
-public enum NotchNoticeKind { Clipboard = -1, Performance, Microphone, Bluetooth, Power, Shelf, Focus, Reminder, Phone, Volume, LowBattery, CriticalBattery }
+public enum NotchNoticeKind { Clipboard = -1, Performance, Microphone, Bluetooth, Power, Shelf, Download, Focus, Reminder, Phone, Volume, LowBattery, CriticalBattery }
 public enum IslandActivity { Home, Media, Focus, Gaming }
 public sealed record NotchNotice(NotchNoticeKind Kind, string Label, string Detail, long Occurred, long Expires);
-public sealed record NotchPresentation(bool Expanded, bool Hidden, MediaItem? Media, NotchNotice? Notice, bool FileDrag = false, int ShelfCount = 0);
+public sealed record NotchPresentation(bool Expanded, bool Hidden, MediaItem? Media, NotchNotice? Notice, bool FileDrag = false, int ShelfCount = 0, bool MediaRests = false);
 
 public sealed class NotchState
 {
@@ -54,6 +54,10 @@ public sealed class NotchState
     private MediaSnapshot _media = new([], null);
     private long? _chosen;
     private bool _quietFocus;
+    private (long Id, string? Title, long Since)? _paused;
+
+    /// <summary>A paused player leaves the resting Island after this time. It stays reachable inside.</summary>
+    public const int PauseMilliseconds = 180_000;
 
     public bool Expanded { get; set; }
     public bool Hidden { get; set; }
@@ -71,7 +75,16 @@ public sealed class NotchState
     }
     public int ShelfCount { get; set; }
     public IReadOnlyList<MediaItem> Sessions => _media.Items;
-    public long? NextExpiry => _notices.Count == 0 ? null : _notices.Values.Min(notice => notice.Expires);
+    public long? NextExpiry
+    {
+        get
+        {
+            long? notice = _notices.Count == 0 ? null : _notices.Values.Min(item => item.Expires);
+            long? rest = _paused is { } paused && !_resting ? paused.Since + PauseMilliseconds : null;
+            return notice is null || rest < notice ? rest ?? notice : notice;
+        }
+    }
+    private bool _resting;
     public MediaItem? Selected => _media.Items.FirstOrDefault(item => item.Id == _chosen)
         ?? _media.Items.FirstOrDefault(item => item.Id == _media.Current)
         ?? _media.Items.FirstOrDefault(item => item.Status == Playback.Playing)
@@ -86,8 +99,9 @@ public sealed class NotchState
 
     public void Select(long? id)
     {
-        if (id is null || _media.Items.Any(item => item.Id == id))
-            _chosen = id;
+        if (id is not null && !_media.Items.Any(item => item.Id == id)) return;
+        _chosen = id;
+        _paused = null;
     }
 
     public void Notify(NotchNoticeKind kind, string label, string detail, long now, int durationMs)
@@ -102,6 +116,13 @@ public sealed class NotchState
             && critical.Expires > now)
             return;
         _notices[kind] = new(kind, label, detail, now, now + durationMs);
+    }
+
+    /// <summary>A notice that waits for attention leaves soon after the pointer has reached the Island.</summary>
+    public void Seen(long now)
+    {
+        foreach (var notice in _notices.Values.Where(item => item.Expires > now + 4000).ToArray())
+            _notices[notice.Kind] = notice with { Expires = now + 4000 };
     }
 
     public void Clear(NotchNoticeKind kind) => _notices.Remove(kind);
@@ -121,12 +142,15 @@ public sealed class NotchState
             .OrderByDescending(notice => notice.Kind).ThenByDescending(notice => notice.Occurred).FirstOrDefault();
 
         var media = Hidden ? null : Selected;
+        if (Selected is not { Status: Playback.Paused } still) _paused = null;
+        else if (_paused is not { } known || known.Id != still.Id || known.Title != still.Title) _paused = (still.Id, still.Title, now);
+        _resting = _paused is { } pause && now - pause.Since >= PauseMilliseconds;
         if (media is not null && !Expanded
-            && (QuietFocus || !showMediaAutomatically || media.Status is Playback.Unknown or Playback.Stopped))
+            && (_resting || QuietFocus || !showMediaAutomatically || media.Status is Playback.Unknown or Playback.Stopped))
             media = null;
-        return new((Expanded || FileDrag) && !Hidden, Hidden, media, noticeToShow, FileDrag && !Hidden, Hidden ? 0 : ShelfCount);
+        return new((Expanded || FileDrag) && !Hidden, Hidden, media, noticeToShow, FileDrag && !Hidden, Hidden ? 0 : ShelfCount, _resting);
     }
 
     private static bool RoutineInFocus(NotchNoticeKind kind) => kind is NotchNoticeKind.Clipboard or NotchNoticeKind.Bluetooth
-        or NotchNoticeKind.Power or NotchNoticeKind.Performance;
+        or NotchNoticeKind.Power or NotchNoticeKind.Performance or NotchNoticeKind.Download;
 }

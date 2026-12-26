@@ -44,6 +44,7 @@ public sealed record AppSettings
     public bool IslandQuickNote { get; init; } = true;
     public bool IslandQuickClipboard { get; init; } = true;
     public bool NotchHideFullscreen { get; init; } = true;
+    public bool NotchDownloads { get; init; } = true;
     public int NotchNoticeSeconds { get; init; } = 3;
     public AppearanceMode Theme { get; init; } = AppearanceMode.Dark;
     public AccentTone Accent { get; init; } = AccentTone.Neutral;

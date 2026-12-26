@@ -188,6 +188,10 @@
                             </StackPanel>
                             <Path x:Name="CompactMode" Grid.Column="8" Style="{StaticResource InterfaceGlyph}" Width="17" Height="17" StrokeThickness="1.8"
                                   Stroke="{DynamicResource Accent}" Margin="10,0,0,0" Visibility="Collapsed" />
+                            <StackPanel x:Name="Glance" Grid.Column="9" Orientation="Horizontal" VerticalAlignment="Center" HorizontalAlignment="Center" Margin="12,0,1,0" Visibility="Collapsed">
+                                <Path x:Name="GlanceGlyph" Style="{StaticResource InterfaceGlyph}" Width="16" Height="16" StrokeThickness="1.8" Stroke="{DynamicResource Muted}" VerticalAlignment="Center" />
+                                <local:SoftText x:Name="GlanceText" FontSize="14" Margin="8,0,0,0" MaxWidth="190" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Typography.NumeralAlignment="Tabular" />
+                            </StackPanel>
                             <local:SoftText x:Name="CompactDate" Grid.Column="9" FontSize="14" FontWeight="Normal" VerticalAlignment="Center"
                                        Foreground="{DynamicResource Muted}" Margin="12,0,1,0" Visibility="Collapsed" />
                             <local:IslandBars x:Name="PlayingBars" Grid.Column="10" Width="19" Height="17" Margin="12,0,2,0" Visibility="Collapsed"
@@ -280,26 +284,17 @@
                         <Grid x:Name="ClockPanel" Height="86">
                             <local:SoftText x:Name="ExpandedTime" FontFamily="{StaticResource DisplayFont}" FontSize="76" FontWeight="SemiBold" VerticalAlignment="Center" HorizontalAlignment="Left"
                                        Margin="-1,-12,0,0" TextWrapping="NoWrap" />
-                            <StackPanel x:Name="HomeAside" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
-                                <Button x:Name="HomeWeather" Style="{StaticResource TextAction}" Click="WidgetsClicked" Tag="Weather" FontSize="22" FontWeight="Normal" />
-                                <Button x:Name="HomeMedia" Style="{StaticResource DockIconButton}" Width="40" Height="40"
-                                        Click="ActivityMediaClicked" AutomationProperties.Name="{DynamicResource Ui.Media}">
-                                    <Path Style="{StaticResource InterfaceGlyph}" Data="{StaticResource IconMusic}" Width="20" Height="20" />
-                                </Button>
-                            </StackPanel>
-                        </Grid>
-                        <Border x:Name="HomeNext" Margin="-8,0,-8,4">
-                            <Button x:Name="HomeNextLink" Style="{StaticResource TextAction}" Padding="8,6" Click="HomeNextClicked" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
-                                <DockPanel>
-                                    <Border Width="4" CornerRadius="2" Background="{DynamicResource Accent}" Margin="0,2,12,2" />
-                                    <StackPanel>
-                                        <local:SoftText x:Name="HomeNextValue" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" FontSize="15" FontWeight="SemiBold" />
-                                        <local:SoftText x:Name="HomeNextHeading" Style="{StaticResource SecondaryText}" FontSize="12" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
+                            <Button x:Name="HomeWeather" Style="{StaticResource TextAction}" Click="WidgetsClicked" Tag="Weather" Padding="8,4" Margin="-8,0" VerticalAlignment="Center">
+                                <StackPanel Orientation="Horizontal">
+                                    <Path x:Name="WeatherGlyph" Style="{StaticResource InterfaceGlyph}" Width="30" Height="30" VerticalAlignment="Center" />
+                                    <local:SoftText x:Name="WeatherValue" FontFamily="{StaticResource DisplayFont}" FontSize="34" FontWeight="SemiBold" Margin="12,-2,0,0" VerticalAlignment="Center" />
+                                    <StackPanel x:Name="WeatherDetails" Margin="14,0,0,0" VerticalAlignment="Center">
+                                        <local:SoftText x:Name="WeatherText" FontSize="14" />
+                                        <local:SoftText x:Name="WeatherRange" FontSize="12" Foreground="{DynamicResource Muted}" />
                                     </StackPanel>
-                                </DockPanel>
+                                </StackPanel>
                             </Button>
-                        </Border>
-                        <UniformGrid x:Name="ModeTiles" Columns="2" Margin="-4,4,-4,0" Visibility="Collapsed" />
+                        </Grid>
                         <ContentControl x:Name="ModeActivityHost" Visibility="Collapsed" />
                         <StackPanel x:Name="MediaPanel" Visibility="Collapsed">
                             <Grid Height="120" Margin="0,4,0,0">
@@ -352,6 +347,8 @@
                                 </Button>
                             </Grid>
                         </StackPanel>
+                        <local:DayPanel x:Name="Day" Visibility="Collapsed" />
+                        <UniformGrid x:Name="ModeTiles" Columns="2" Margin="-4,4,-4,0" Visibility="Collapsed" />
                         <Border x:Name="SystemGroup" Margin="0,8,0,0" Style="{StaticResource GlassGroup}" Visibility="Collapsed">
                         <StackPanel Margin="8,0">
                         <Grid x:Name="VolumePanel" Height="40" Visibility="Collapsed">

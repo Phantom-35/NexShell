@@ -74,6 +74,11 @@ using NexShell.Core;
     ("Weather parses temperatures, forecast intervals and optional rain", WeatherForecast),
     ("Weather guards disabled operation and honours cancellation and network errors", WeatherNetworking),
     ("ICS merges recurrence overrides and exclusions with localized all-day dates", CalendarRecurrence),
+    ("Paused media leaves the resting Island after a while and returns with playback", PausedMediaRests),
+    ("One typed line becomes a timer, a dated task or a plain task", QuickEntries),
+    ("The day lists late, timed and open entries and the resting glance picks one", DayPlan),
+    ("A named timer keeps its label, survives a restart and starts no pause", NamedTimer),
+    ("Calendar addresses need HTTPS and keep years of old events out", CalendarSubscriptions),
     ("ICS validates input, bounds recurring events and accepts cancellation", CalendarLimits),
     ("World clock applies DST, date rollover and quarter-hour offsets", WorldClocks),
     ("Focus actions and delayed completion use monotonic deadlines exactly once", FocusTiming),
@@ -232,6 +237,142 @@ static void GameFolders()
     Equal(false, GameLibrary.IsGame(@"C:\Program Files\Google\Chrome\Application\chrome.exe"));
     Equal(true, GameLibrary.IsGame(@"C:\Spiele\mein.exe", ["MEIN.exe"]));
     Equal(false, GameLibrary.IsGame(null));
+}
+
+static void PausedMediaRests()
+{
+    var notch = new NotchState();
+    var playing = ExampleTrack(1, title: "Test");
+    var paused = playing with { Status = Playback.Paused };
+    notch.SetMedia(new([playing], 1));
+    Equal<long?>(null, notch.Present(0, true).MediaRests ? 1 : notch.NextExpiry);
+    notch.SetMedia(new([paused], 1));
+    Equal(paused, notch.Present(1000, true).Media);
+    Equal<long?>(1000 + NotchState.PauseMilliseconds, notch.NextExpiry);
+    var rest = notch.Present(1000 + NotchState.PauseMilliseconds, true);
+    Equal<MediaItem?>(null, rest.Media);
+    Equal(true, rest.MediaRests);
+    Equal<long?>(null, notch.NextExpiry);
+    notch.Expanded = true;
+    Equal(paused, notch.Present(400_000, true).Media);
+    notch.Expanded = false;
+    notch.SetMedia(new([playing], 1));
+    Equal(playing, notch.Present(500_000, true).Media);
+    notch.SetMedia(new([paused], 1));
+    Equal(paused, notch.Present(500_001, true).Media);
+    notch.Notify(NotchNoticeKind.Focus, "Pizza", "", 500_010, 60_000);
+    notch.Seen(501_000);
+    Equal<NotchNotice?>(null, notch.Present(505_001, true).Notice);
+}
+
+static void QuickEntries()
+{
+    // A Saturday, 14:00.
+    var local = new DateTime(2026, 12, 26, 14, 0, 0);
+    var now = new DateTimeOffset(local, TimeZoneInfo.Local.GetUtcOffset(local));
+    Timer("10 min Pizza", "Pizza", 600);
+    Timer("Timer 5 Minuten", "", 300);
+    Timer("Wäsche in 45 min", "Wäsche", 2700);
+    Timer("1,5 h Lernen", "Lernen", 5400);
+    Timer("90 sek Zähne putzen", "Zähne putzen", 90);
+    Task("Brot kaufen", "Brot kaufen", null, null);
+    Task("3 Eier kaufen", "3 Eier kaufen", null, null);
+    Task("10 Minis kaufen", "10 Minis kaufen", null, null);
+    Task("Karte für guten Morgen malen", "Karte für guten Morgen malen", null, null);
+    Task("morgen", "morgen", null, null);
+    Task("morgen 15 Uhr Zahnarzt", "Zahnarzt", new(2026, 12, 27), new(15, 0));
+    Task("Zahnarzt morgen um 15:30", "Zahnarzt", new(2026, 12, 27), new(15, 30));
+    Task("Müll rausbringen heute abend", "Müll rausbringen", new(2026, 12, 26), new(19, 0));
+    Task("Anrufen um 13 Uhr", "Anrufen", new(2026, 12, 27), new(13, 0));
+    Task("Anrufen um 18", "Anrufen", new(2026, 12, 26), new(18, 0));
+    Task("Freitag Bericht abgeben", "Bericht abgeben", new(2027, 1, 1), null);
+    Task("Samstag Einkaufen", "Einkaufen", new(2027, 1, 2), null);
+    Task("Steuer 15.1.", "Steuer", new(2027, 1, 15), null);
+    Task("Unfug 32.13.", "Unfug 32.13.", null, null);
+    Task("Pack tomorrow at 7 am", "Pack", new(2026, 12, 27), new(7, 0));
+    var longer = QuickEntry.Parse("5 Stunden Braten", now)!;
+    Equal<int?>(null, longer.TimerSeconds);
+    Equal(now.AddHours(5), longer.RemindAt!.Value);
+    Equal(now.AddMinutes(10), QuickEntry.Parse("10 min Pizza", now)!.AsReminder(now, "Timer").RemindAt!.Value);
+    Equal<QuickEntry?>(null, QuickEntry.Parse("   ", now));
+
+    void Timer(string text, string title, int seconds)
+    {
+        var entry = QuickEntry.Parse(text, now)!;
+        Equal(title, entry.Title);
+        Equal<int?>(seconds, entry.TimerSeconds);
+    }
+    void Task(string text, string title, DateOnly? due, TimeOnly? time)
+    {
+        var entry = QuickEntry.Parse(text, now)!;
+        Equal(title, entry.Title);
+        Equal(due, entry.Due);
+        Equal(time, entry.RemindAt is { } at ? TimeOnly.FromDateTime(at.LocalDateTime) : null);
+        Equal<int?>(null, entry.TimerSeconds);
+    }
+}
+
+static void DayPlan()
+{
+    var local = new DateTime(2026, 12, 26, 14, 0, 0);
+    var now = new DateTimeOffset(local, TimeZoneInfo.Local.GetUtcOffset(local));
+    var today = DateOnly.FromDateTime(local);
+    AgendaEvent[] events = [new("Training", now.AddMinutes(50), now.AddMinutes(90), false, null), new("Ferien", now.AddDays(-2), now.AddDays(3), true, null),
+        new("Vorbei", now.AddHours(-3), now.AddHours(-2), false, null), new("Später", now.AddDays(4), now.AddDays(4), false, null)];
+    QuickTask[] tasks = [Make("Offen"), Make("Gestern") with { Due = today.AddDays(-1) }, Make("Fertig") with { Done = true, Due = today },
+        Make("Anruf") with { Due = today, RemindAt = now.AddMinutes(20) }];
+    Equal("Gestern,Anruf,Training,Ferien,Offen", string.Join(",", IslandDay.Plan(events, tasks, now, 9).Select(row => row.Title)));
+    Equal(2, IslandDay.Plan(events, tasks, now, 2).Length);
+    Equal(GlanceKind.Reminder, IslandDay.Glance(events, tasks, null, now)!.Kind);
+    Equal("Training", IslandDay.Glance(events, [], null, now)!.Title);
+    Equal(1, IslandDay.Glance([], [tasks[0], tasks[1]], null, now)!.Number);
+    var weather = new WeatherReport(new("Ort", 1, 1), now, "Europe/Berlin", 6.6, 5, 1, null, 3, [], []);
+    Equal(7, IslandDay.Glance([], [tasks[0]], weather, now)!.Number);
+    Equal<IslandGlance?>(null, IslandDay.Glance([], [], weather, now.AddHours(3)));
+    var known = new HashSet<(string, DateTimeOffset)>();
+    Equal<AgendaEvent?>(null, IslandDay.Announce(events, now, TimeSpan.FromMinutes(10), known));
+    Equal("Training", IslandDay.Announce(events, now.AddMinutes(41), TimeSpan.FromMinutes(10), known)?.Title);
+    Equal<AgendaEvent?>(null, IslandDay.Announce(events, now.AddMinutes(42), TimeSpan.FromMinutes(10), known));
+
+    QuickTask Make(string title) => new(Guid.NewGuid(), title, "", now, false, TaskPriority.Normal, null, null, null, false);
+}
+
+static void NamedTimer()
+{
+    var utc = DateTimeOffset.UtcNow;
+    var timer = new FocusSession();
+    timer.Start(FocusPhase.Timer, 600, 0, "Pizza");
+    var next = new FocusSession();
+    next.Restore(timer.Capture(1000, utc), 0, utc);
+    Equal("Pizza", next.Label);
+    Equal<FocusPhase?>(FocusPhase.Timer, next.Advance(700_000, new() { AutoAdvance = true }));
+    Equal(false, next.Active);
+    Equal(0, next.Cycles);
+    next.Start(FocusPhase.Focus, 60, 0, "Pizza");
+    Equal<string?>(null, next.Label);
+}
+
+static void CalendarSubscriptions()
+{
+    Equal("https://calendar.example.com/private/basic.ics", CalendarAddress.Read(" webcal://calendar.example.com/private/basic.ics ")?.AbsoluteUri);
+    foreach (var bad in new[] { "http://calendar.example.com/a.ics", "file:///C:/a.ics", "https://user:pw@example.com/a.ics", "https://localhost/a.ics", "https://127.0.0.1/a.ics", "", "Kalender" })
+        Equal<Uri?>(null, CalendarAddress.Read(bad));
+    var now = new DateTimeOffset(2026, 3, 10, 12, 0, 0, TimeSpan.Zero);
+    var text = new System.Text.StringBuilder("BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//NexShell//Test//EN\r\n");
+    for (int i = 0; i < 4000; i++) Event($"old{i}", now.AddDays(-20 - i % 2000), "");
+    Event("birthday", new(1980, 3, 12, 9, 0, 0, TimeSpan.Zero), "RRULE:FREQ=YEARLY\r\n");
+    Event("daily", new(2015, 1, 1, 9, 0, 0, TimeSpan.Zero), "RRULE:FREQ=DAILY\r\n");
+    Event("weekly", new(2012, 1, 5, 9, 0, 0, TimeSpan.Zero), "RRULE:FREQ=WEEKLY\r\n");
+    text.Append("END:VCALENDAR\r\n");
+    var clock = System.Diagnostics.Stopwatch.StartNew();
+    var agenda = WidgetCalendar.Parse(text.ToString(), now);
+    Equal(true, clock.ElapsedMilliseconds < 8000);
+    Equal(1, agenda.Events.Count(item => item.Title == "birthday"));
+    Equal(true, agenda.Events.Count(item => item.Title == "daily") is 13 or 14);
+    Equal(2, agenda.Events.Count(item => item.Title == "weekly"));
+    Equal(0, agenda.Events.Count(item => item.Title.StartsWith("old")));
+
+    void Event(string name, DateTimeOffset start, string rule) => text.Append($"BEGIN:VEVENT\r\nUID:{name}\r\nDTSTAMP:20260101T000000Z\r\nDTSTART:{start.UtcDateTime:yyyyMMdd'T'HHmmss'Z'}\r\nDTEND:{start.UtcDateTime.AddHours(1):yyyyMMdd'T'HHmmss'Z'}\r\n{rule}SUMMARY:{name}\r\nEND:VEVENT\r\n");
 }
 
 static void IslandPriority()

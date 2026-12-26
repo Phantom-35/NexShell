@@ -126,6 +126,7 @@ public partial class SettingsWindow : Window
                 settings.NotchAutomaticMedia && settings.NotchCompactMedia ? true : null;
             RoutineNotices.IsChecked = Mixed(settings.NotchVolume, settings.NotchBrightness, settings.NotchBluetooth);
             NotchBattery.IsChecked = settings.NotchBattery;
+            NotchDownloads.IsChecked = settings.NotchDownloads;
             NotchAutoCollapse.IsChecked = settings.NotchAutoCollapse;
             NotchOpenOnHover.IsChecked = settings.NotchOpenOnHover;
             NotchHideFullscreen.IsChecked = settings.NotchHideFullscreen;
@@ -282,6 +283,7 @@ public partial class SettingsWindow : Window
         Submit(_value with
         {
             NotchBattery = NotchBattery.IsChecked == true,
+            NotchDownloads = NotchDownloads.IsChecked == true,
             NotchAutoCollapse = NotchAutoCollapse.IsChecked == true,
             NotchOpenOnHover = NotchOpenOnHover.IsChecked == true,
             NotchHideFullscreen = NotchHideFullscreen.IsChecked == true

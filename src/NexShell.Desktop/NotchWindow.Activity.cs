@@ -11,7 +11,6 @@ public partial class NotchWindow
 {
     private IslandActivity _activity;
     private bool _showPlayer;
-    private bool _nextIsCalendar;
     private IModes? _modes;
     private WidgetWorkspace? _activityWidgets;
     private ProductivityWorkspace? _activityProductivity;
@@ -24,19 +23,30 @@ public partial class NotchWindow
         _activityWidgets = widgets;
         _activityProductivity = productivity;
         if (!_view.Expanded) { _showPlayer = false; return; }
-        _activity = NotchState.Activity(modes?.Current?.Profile.Kind, gaming.Active, _view.Media?.Status, _showPlayer);
+        _activity = NotchState.Activity(modes?.Current?.Profile.Kind, gaming.Active, _view.MediaRests ? _view.Media is null ? null : Playback.Stopped : _view.Media?.Status, _showPlayer);
         bool home = _activity == IslandActivity.Home;
-        ClockPanel.Visibility = LinkVisibility(home);
         MediaPanel.Visibility = LinkVisibility(_activity == IslandActivity.Media);
-        HomeMedia.Visibility = LinkVisibility(home && _view.Media is not null);
-        var weather = widgets.Options.Shows(WidgetView.Weather) ? widgets.Weather : null;
-        HomeWeather.Visibility = LinkVisibility(home && weather is not null);
+        var weather = widgets.Options.Shows(WidgetView.Weather) && widgets.Weather is { } report && report.Matches(report.Place, DateTimeOffset.UtcNow) ? widgets.Weather : null;
+        // The menu bar shows the time already, so the weather takes the place of the large clock.
+        bool clock = !_settings.MenuBar;
+        ClockPanel.Visibility = LinkVisibility(home && (clock || weather is not null));
+        ClockPanel.Height = clock ? 86 : 60;
+        ExpandedTime.Visibility = LinkVisibility(clock);
+        HomeWeather.Visibility = LinkVisibility(weather is not null);
+        HomeWeather.HorizontalAlignment = clock ? HorizontalAlignment.Right : HorizontalAlignment.Left;
+        WeatherDetails.Visibility = LinkVisibility(!clock);
         if (weather is not null)
         {
-            HomeWeather.Content = $"{weather.Celsius:0} °C";
-            AutomationProperties.SetName(HomeWeather, Ui.Text("Wetter"));
+            WeatherGlyph.Data = WidgetPanel.WeatherGeometry(weather.Code);
+            WeatherGlyph.Width = WeatherGlyph.Height = clock ? 22 : 30;
+            WeatherValue.FontSize = clock ? 22 : 34;
+            WeatherValue.Text = $"{weather.Celsius:0}°";
+            WeatherText.Text = Ui.Text(WidgetPanel.WeatherName(weather.Code));
+            var today = weather.Days.FirstOrDefault(day => day.Date == DateOnly.FromDateTime(DateTime.Today));
+            WeatherRange.Text = today is null ? "" : $"{today.Low:0}° / {today.High:0}°" + (today.Rain is int rain and > 0 ? Ui.Format(" · Regen {0} %", rain) : "");
+            AutomationProperties.SetName(HomeWeather, $"{Ui.Text("Wetter")} · {weather.Celsius:0} °C · {WeatherText.Text}");
         }
-        PaintNext(home, widgets, productivity);
+        PaintDay(widgets, productivity);
         PaintModeTiles(home);
 
         bool showMode = _view.Expanded && !_view.FileDrag && !HasModule && !_showModuleLinks && !_showSources &&
@@ -61,27 +71,104 @@ public partial class NotchWindow
         PaintRun(gaming);
     }
 
-    private void PaintNext(bool home, WidgetWorkspace widgets, ProductivityWorkspace productivity)
+    private string? _download;
+    private long _downloadUntil;
+    internal event Action<QuickEntry>? EntryAdded;
+    internal event Action<Guid>? TaskCompleted;
+    internal event Action<WidgetView>? InviteDismissed;
+    internal event Action<string>? DownloadRequested;
+    internal bool Typing => Day.Typing;
+
+    internal void OfferDownload(string path)
     {
-        var next = widgets.Options.Shows(WidgetView.Calendar) ? widgets.Agenda?.Events.FirstOrDefault(item => item.End > DateTimeOffset.Now) : null;
-        var task = _settings.Productivity.Tasks ? productivity.Tasks.Where(item => !item.Done)
-            .OrderBy(item => item.Due ?? DateOnly.MaxValue).ThenByDescending(item => item.Priority).FirstOrDefault() : null;
-        _nextIsCalendar = next is not null;
-        HomeNext.Visibility = LinkVisibility(home && (next is not null || task is not null));
-        if (HomeNext.Visibility != Visibility.Visible) return;
-        string when = next is not null ? next.Start.ToLocalTime() is var start && start.Date == DateTime.Today ? $"{start:t}" : $"{start:g}"
-            : task!.Due is { } due ? due.ToString("d", System.Globalization.CultureInfo.CurrentCulture) : "";
-        string kind = Ui.Text(next is not null ? "Nächster Termin" : "Nächste Aufgabe");
-        HomeNextHeading.Text = when.Length > 0 ? $"{kind}, {when}" : kind;
-        HomeNextValue.Text = next?.Title ?? task!.Title;
-        AutomationProperties.SetName(HomeNextLink, $"{HomeNextHeading.Text} · {HomeNextValue.Text}");
+        _download = path;
+        _downloadUntil = Environment.TickCount64 + 600_000;
     }
 
-    private void HomeNextClicked(object sender, RoutedEventArgs e)
+    private void ConnectDay()
     {
-        if (_nextIsCalendar) WidgetRequested?.Invoke(WidgetView.Calendar);
-        else ProductivityRequested?.Invoke(ProductivityModule.Tasks);
+        Day.Opened += row =>
+        {
+            if (row.Kind == DayRowKind.Event) WidgetRequested?.Invoke(WidgetView.Calendar);
+            else ProductivityRequested?.Invoke(ProductivityModule.Tasks);
+        };
+        Day.Completed += id => TaskCompleted?.Invoke(id);
+        Day.Added += entry => EntryAdded?.Invoke(entry);
+        Day.InviteOpened += view => WidgetRequested?.Invoke(view);
+        Day.InviteDismissed += view => InviteDismissed?.Invoke(view);
+        Day.MediaOpened += () => ActivityMediaClicked(this, new RoutedEventArgs());
+        Day.DownloadOpened += () =>
+        {
+            if (_download is not { } path) return;
+            _download = null;
+            DownloadRequested?.Invoke(path);
+            ModuleLayoutChanged?.Invoke();
+        };
+        Day.KeyboardWanted += () => SetKeyboardMode(true);
+        Day.KeyboardDone += () =>
+        {
+            SetKeyboardMode(false);
+            OutsideDismissed?.Invoke(true);
+        };
+        // While somebody types the Island stays open; leaving the line hands it back to the pointer.
+        Day.IsKeyboardFocusWithinChanged += (_, _) => Dispatcher.BeginInvoke(() =>
+        {
+            if (!Day.Typing && !HasModule) SetKeyboardMode(false);
+            ModuleLayoutChanged?.Invoke();
+        });
     }
+
+    internal void FocusEntry()
+    {
+        if (!Day.IsVisible) return;
+        SetKeyboardMode(true);
+        Day.FocusEntry();
+    }
+
+    private void PaintDay(WidgetWorkspace widgets, ProductivityWorkspace productivity)
+    {
+        bool home = _activity == IslandActivity.Home, player = _activity == IslandActivity.Media;
+        Day.Visibility = LinkVisibility(home || player);
+        if (!home && !player) return;
+        bool tasks = _settings.Productivity.Tasks && productivity.Ready(ProductivityModule.Tasks), timer = widgets.Options.Shows(WidgetView.Focus);
+        bool calendar = widgets.Options.Shows(WidgetView.Calendar), weather = widgets.Options.Shows(WidgetView.Weather);
+        var rows = IslandDay.Plan(calendar ? widgets.Agenda?.Events ?? [] : [], tasks ? productivity.Tasks : [], DateTimeOffset.Now, home ? 3 : 1);
+        if (_download is not null && Environment.TickCount64 > _downloadUntil) _download = null;
+        // One invitation at a time, and never beside the music.
+        WidgetView? invite = !home ? null : weather && widgets.Options is { Location: null, WeatherInvite: true } ? WidgetView.Weather
+            : calendar && widgets.Options is { HasCalendar: false, CalendarInvite: true } ? WidgetView.Calendar : null;
+        Day.Paint(new(rows, _download is { } path ? System.IO.Path.GetFileName(path) : null,
+            home && _view.Media is { } media ? media.Title ?? _sourceName(media) : null, invite, tasks || timer, widgets.TimerActive, tasks, timer));
+    }
+
+    private IslandGlance? ReadGlance() => _activityWidgets is not { } widgets || _activityProductivity is not { } productivity ? null
+        : IslandDay.Glance(widgets.Options.Shows(WidgetView.Calendar) ? widgets.Agenda?.Events ?? [] : [],
+            _settings.Productivity.Tasks ? productivity.Tasks : [], widgets.Options.Shows(WidgetView.Weather) ? widgets.Weather : null, DateTimeOffset.Now);
+
+    private IslandGlance? _glance;
+
+    private void PaintGlance(bool visible)
+    {
+        _glance = ReadGlance();
+        Glance.Visibility = LinkVisibility(visible && _glance is not null);
+        if (Glance.Visibility != Visibility.Visible || _glance is not { } glance) return;
+        GlanceGlyph.Data = glance.Kind switch
+        {
+            GlanceKind.Weather => WidgetPanel.WeatherGeometry(glance.Code), GlanceKind.Event => IslandParts.Icon("IconCalendar"),
+            GlanceKind.Reminder => IslandParts.Icon("IconBell"), _ => IslandParts.Icon("IconTasks")
+        };
+        GlanceText.Text = glance.Kind switch
+        {
+            GlanceKind.Weather => $"{glance.Number}°", GlanceKind.Tasks => Ui.Format("{0} heute", glance.Number),
+            _ => $"{glance.When?.ToLocalTime():t}  {(string.IsNullOrEmpty(glance.Title) ? Ui.Text("Termin") : glance.Title)}"
+        };
+        // Beside the clock there is room for a short text only.
+        GlanceText.MaxWidth = _settings.MenuBar ? 190 : 118;
+        Glance.Margin = new Thickness(_settings.MenuBar ? -12 : 12, 0, 1, 0);
+        AutomationProperties.SetName(Glance, GlanceText.Text);
+    }
+
+    internal bool GlanceStale => !_view.Expanded && !_view.Hidden && ReadGlance() != _glance;
 
     private void ActivityMediaClicked(object sender, RoutedEventArgs e)
     {

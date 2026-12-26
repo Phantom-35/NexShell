@@ -20,7 +20,7 @@ public partial class SettingsWindow
 
         var sources = Card(root, "Kalender und Weltuhr");
         Switch(sources, "Kalender aktivieren", value => value.Calendar, (options, value) => options with { Calendar = value });
-        Source(sources, "Kalenderquelle", value => value.CalendarPath is { } path ? System.IO.Path.GetFileName(path) : null, WidgetView.Calendar, "Kalender öffnen");
+        Source(sources, "Kalenderquelle", value => value.CalendarOnline ? Ui.Text("Verbunden") : value.CalendarPath is { } path ? System.IO.Path.GetFileName(path) : null, WidgetView.Calendar, "Kalender öffnen");
         Switch(sources, "Weltuhr aktivieren", value => value.WorldClock, (options, value) => options with { WorldClock = value });
         Source(sources, "Ausgewählte Weltuhren", value => value.Zones.Length > 0 ? Ui.Format("{0} ausgewählt", value.Zones.Length) : null, WidgetView.WorldClock, "Weltuhr öffnen");
         var focus = Card(focusRoot, null);
