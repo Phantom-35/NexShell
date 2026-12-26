@@ -15,7 +15,7 @@ internal enum BarMenu { Logo, App, Window, Arrange, Devices, Status, Clock }
 /// <summary>The strip along the upper edge of one display. Menus open in a <see cref="MenuPanel"/>.</summary>
 public partial class MenuBarWindow
 {
-    internal const double BarHeight = 34;
+    internal const double BarHeight = 38;
 
     private readonly OverlayChrome _chrome = new();
     private readonly DispatcherTimer _clock = new(DispatcherPriority.Background);

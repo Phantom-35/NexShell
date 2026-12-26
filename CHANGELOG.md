@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.26.0 · Fensterknöpfe in mehr Programmen und ruhigere Hover-Effekte · Beta
+
+- Fehler behoben: Startete ein Programm im falschen Moment, verschwanden die farbigen Fensterknöpfe in allen Programmen bis zum Neustart von NexShell. [Fensterknöpfe](docs/WINDOW_BUTTONS.md)
+- Die Knöpfe erscheinen jetzt auch in PowerPoint und liegen in Spotify auf der richtigen Höhe, statt die alten Knöpfe hervorschauen zu lassen.
+- Die Island in der Menüleiste ist höher und so breit wie ihr Inhalt. Die Leiste wächst dafür von 34 auf 38 Punkte. [Menüleiste](docs/MENU_BAR.md)
+- WLAN und Bluetooth heben in den Schnelleinstellungen die ganze Kachel hervor, statt ein Feld im Feld zu zeigen.
+- Symbole im Dock bleiben nicht mehr groß stehen, wenn der Zeiger schon weg ist. Beim Start eines Programms bleibt sein Symbol groß und hüpft, solange der Zeiger auf ihm liegt.
+
 ## 0.25.0 · Einheitliche Symbole und helleres Glas · Beta
 
 - Alle Programme stehen in Dock, Start und Suche auf derselben abgerundeten Kachel. Volle Symbole füllen sie aus, andere bekommen eine helle Platte, weiße Zeichen eine dunkle. Abschaltbar unter Smart Dock. [Einsaugeffekt und Dock](docs/WINDOW_SUCTION.md)

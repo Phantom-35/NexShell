@@ -34,6 +34,21 @@ public static class CaptionModel
         return close && minimize && first * step <= 16 ? (last + 1) * step : 0;
     }
 
+    /// <summary>Upper edge and height of the strip, read from hit tests on the close button from top to bottom.</summary>
+    public static (int Top, int Height) StripHeight(IReadOnlyList<int> hits, int step)
+    {
+        int first = -1, last = -1;
+        for (int i = 0; i < hits.Count; i++)
+        {
+            if (hits[i] == Close) { if (first < 0) first = i; last = i; }
+            else if (first >= 0) break;
+        }
+        if (first < 0) return (0, 0);
+        // The resize edge above the button belongs to the strip.
+        int top = first * step <= 12 ? 0 : first * step;
+        return (top, (last + 1) * step - top);
+    }
+
     /// <summary>A window with a title bar of its own above the content gets a whole bar, all others only a corner.</summary>
     public static CaptionKind Classify(int strip, int captionHeight, double scale) =>
         strip <= 0 ? CaptionKind.None

@@ -7,7 +7,7 @@ namespace NexShell.Windows;
 
 /// <summary>What the own window buttons need to know about a window of another program.</summary>
 public readonly record struct CaptionPlace(PixelRect Bounds, PixelRect Display, bool Maximized, double Scale);
-public readonly record struct CaptionShape(CaptionKind Kind, int StripWidth, int Height, bool Dark, bool CanMaximize);
+public readonly record struct CaptionShape(CaptionKind Kind, int StripWidth, int Height, bool Dark, bool CanMaximize, int StripTop = 0, int StripHeight = 0);
 
 /// <summary>
 /// Reads windows and sends the same requests as their own buttons. It never changes styles, owners or processes
@@ -123,7 +123,22 @@ public sealed class CaptionWindows : IDisposable
         }
         var client = new Point();
         int height = ClientToScreen(window, ref client) ? client.Y - place.Bounds.Y : 0;
-        return new CaptionShape(CaptionModel.Classify(strip, height, place.Scale), strip, height, dark, canMaximize);
+        var kind = CaptionModel.Classify(strip, height, place.Scale);
+        (int Top, int Height) rows = default;
+        if (kind == CaptionKind.Corner)
+        {
+            // Spotify and Office draw higher strips than Windows. The symbols sit in their middle.
+            int close = right - Math.Max(step, strip / 6);
+            var column = new List<int>();
+            for (int offset = step / 2; offset < 84 * place.Scale; offset += step)
+            {
+                if (Hit(window, close, place.Bounds.Y + offset) is not int hit) return null;
+                column.Add(hit);
+                if (hit != CaptionModel.Close && column.Contains(CaptionModel.Close)) break;
+            }
+            rows = CaptionModel.StripHeight(column, step);
+        }
+        return new CaptionShape(kind, strip, height, dark, canMaximize, rows.Top, rows.Height);
     }
 
     private static int? Hit(nint window, int x, int y)
@@ -131,8 +146,9 @@ public sealed class CaptionWindows : IDisposable
         nint position = (nint)(((y & 0xFFFF) << 16) | (x & 0xFFFF));
         // SMTO_ABORTIFHUNG: a busy program costs at most this moment and is asked again later.
         if (SendMessageTimeoutW(window, 0x0084, 0, position, 2, 60, out nint result) == 0) return null;
-        if (result != 1) return (int)result;
-        // Explorer and newer Windows apps draw the strip in a child window.
+        // Explorer and newer Windows apps draw the strip in a child window. Office calls the whole strip a title bar.
+        if (result is not (1 or 2)) return (int)result;
+        nint outer = result;
         nint inner = window;
         for (int depth = 0; depth < 6; depth++)
         {
@@ -144,7 +160,7 @@ public sealed class CaptionWindows : IDisposable
             if (SendMessageTimeoutW(inner, 0x0084, 0, position, 2, 60, out result) == 0) return null;
             if (result is 8 or 9 or 20) return (int)result;
         }
-        return (int)result;
+        return (int)outer;
     }
 
     public static uint ProcessOf(nint window)

@@ -464,7 +464,7 @@ public partial class NotchWindow : OverlayWindow
         else if (mode is not null && !mediaCompact) InterfaceIcon.Set(HeaderGlyph, ModeText.Icon(mode.Kind));
         // Left live slot: the cover, otherwise the running mode.
         bool lead = clockFirst && (mediaCompact || _gamingCompact || mode is not null);
-        double slot = lead ? Math.Clamp(_settings.Customization.Notch.CompactHeight - 16, _settings.MenuBar ? 22 : 26, 40) : 24;
+        double slot = lead ? Math.Clamp(_settings.Customization.Notch.CompactHeight - (_settings.MenuBar ? 12 : 16), _settings.MenuBar ? 24 : 26, 40) : 24;
         HeaderCover.Width = HeaderCover.Height = slot;
         HeaderCover.CornerRadius = new CornerRadius(mediaCompact ? Math.Min(10, slot * .32) : slot / 2);
         HeaderCover.Visibility = LinkVisibility(!homeHeader && !clockFirst || lead);
@@ -721,6 +721,15 @@ public partial class NotchWindow : OverlayWindow
         ResetDismissFocus();
     }
 
+    // In the menu bar the Island is as wide as what it shows. A fixed width looked like a stretched strip.
+    private int HeaderWidth()
+    {
+        Toggle.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+        double wanted = Toggle.DesiredSize.Width;
+        Toggle.InvalidateMeasure();
+        return (int)Math.Clamp(Math.Ceiling(wanted) + 4, 150, 330);
+    }
+
     private void SetShape(bool motionChanged)
     {
         var layout = _settings.Customization.Notch;
@@ -731,6 +740,7 @@ public partial class NotchWindow : OverlayWindow
         var next = (_view.Expanded ? viewport.Width : _view.Notice is not null ? Math.Min(layout.ExpandedWidth - 12, Math.Max(258, layout.CompactWidth + 42))
             : _blank ? 132
             : _gamingCompact ? Math.Min(layout.ExpandedWidth - 12, Math.Max(layout.CompactWidth, _privacyStatus ? 373 : 314))
+            : _settings.MenuBar && (_privacyStatus || _view.Media is not null && _settings.NotchCompactMedia) ? HeaderWidth()
             : _privacyStatus || _view.Media is not null && _settings.NotchCompactMedia ? Math.Min(layout.ExpandedWidth - 12, layout.CompactWidth + (_activityWidgets?.TimerActive == true || _modes?.Current is not null ? 124 : 84)) : layout.CompactWidth,
             !_view.Expanded ? layout.CompactHeight : layout.CompactHeight + (int)NavigationHeight + 10 +
                 (_view.FileDrag ? 87 : _showModuleLinks ? 0 : HasModule ? viewport.BodyHeight :

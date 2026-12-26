@@ -15,6 +15,11 @@ internal static class CaptionTests
         Check(CaptionModel.Classify(138, 0, 1) == CaptionKind.Corner && CaptionModel.Classify(276, 62, 2) == CaptionKind.Bar, "Tabs in the title bar and high DPI");
         Check(CaptionModel.Classify(0, 31, 1) == CaptionKind.None, "Unknown strip");
 
+        Check(CaptionModel.StripHeight([12, 20, 20, 20, 20, 20, 20, 20, 1], 4) == (0, 32), "The strip Windows draws, below the resize edge");
+        Check(CaptionModel.StripHeight([12, 12, .. Enumerable.Repeat(20, 14), 1, 1], 4) == (0, 64), "A higher strip as in Spotify");
+        Check(CaptionModel.StripHeight([2, 2, 2, 2, 2, 20, 20, 20, 1], 4) == (20, 12), "Buttons below a free edge");
+        Check(CaptionModel.StripHeight([1, 1, 1], 4) == (0, 0), "No close button in this column");
+
         var display = new PixelRect(-1920, 0, 1920, 1080);
         Check(CaptionModel.FillDisplay(new(93, 100, 614, 407), new(100, 100, 600, 400), display) == new PixelRect(-1928, 0, 1936, 1088),
             "The content ends exactly at a display with negative coordinates");

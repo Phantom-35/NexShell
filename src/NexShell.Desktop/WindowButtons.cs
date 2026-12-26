@@ -86,8 +86,18 @@ internal sealed class WindowButtons : IDisposable
             // The buttons are an addition. Without them the original ones are simply visible again.
             Trace.TraceWarning("NexShell window buttons stopped ({0:X8})", e.Exception.HResult);
             e.Handled = true;
-            Failed = true;
             Fault = e.Exception.ToString();
+            long now = Environment.TickCount64;
+            _faults.RemoveAll(time => now - time > 60000);
+            _faults.Add(now);
+            if (_faults.Count < 4 && _windows is not null)
+            {
+                // One bad moment must not take the buttons away until the next start.
+                CloseMenu();
+                Clear();
+                return;
+            }
+            Failed = true;
             Stop();
         };
         try
@@ -106,7 +116,21 @@ internal sealed class WindowButtons : IDisposable
         Dispatcher.Run();
     }
 
-    private void Scan()
+    // Asking another window lets Windows deliver waiting events in between. A second pass inside the first one
+    // would change the same list, so it waits until this one is done.
+    private bool _busy;
+
+    private void Alone(Action work)
+    {
+        if (_busy) { _scan?.Start(); return; }
+        _busy = true;
+        try { work(); }
+        finally { _busy = false; }
+    }
+
+    private void Scan() => Alone(ScanWindows);
+
+    private void ScanWindows()
     {
         _scan?.Stop();
         if (_windows is null) return;
@@ -183,7 +207,8 @@ internal sealed class WindowButtons : IDisposable
         if (changed) { frame.Looks = 0; frame.NextLook = 0; }
         if (now < frame.NextLook) return true;
         var answer = CaptionWindows.Inspect(frame.Window, place);
-        frame.NextLook = now + (frame.Looks++ < 6 ? 600 : 15000);
+        // Large programs show an empty window for seconds before their title bar answers.
+        frame.NextLook = now + (frame.Looks++ < 6 ? 600 : answer is { Kind: CaptionKind.None } or null && frame.Looks < 40 ? 1400 : 15000);
         // A program that is busy for a moment does not answer and keeps what it has.
         if (answer is not { } shape) return true;
         if (shape.Kind != frame.Shape.Kind) frame.Dispose();
@@ -197,6 +222,11 @@ internal sealed class WindowButtons : IDisposable
     }
 
     private void Follow(nint window)
+    {
+        if (_frames.ContainsKey(window)) Alone(() => FollowWindow(window));
+    }
+
+    private void FollowWindow(nint window)
     {
         if (!_frames.TryGetValue(window, out var frame) || frame.Dots is null || frame.Parked) return;
         if (CaptionWindows.Place(window) is not { } place) return;
@@ -232,9 +262,12 @@ internal sealed class WindowButtons : IDisposable
                 .Update(new(bounds.X + line, bounds.Y + line, dots, height), look, element => ((CaptionDots)element).Set(look, !maximized));
         }
         else
+        {
+            int height = frame.Shape.StripHeight >= 20 * scale ? frame.Shape.StripHeight - line : (int)Math.Round(32 * scale);
             (frame.Dots ??= Dots(frame, capsule: true))
-                .Update(new(bounds.X + bounds.Width - line - strip, bounds.Y + line, strip, (int)Math.Round(32 * scale)), look,
+                .Update(new(bounds.X + bounds.Width - line - strip, bounds.Y + line + frame.Shape.StripTop, strip, height), look,
                     element => ((CaptionDots)element).Set(look, false));
+        }
         WindowSuction.Covers[frame.Window] = frame.Pieces.Where(piece => piece.Content is not CaptionStrip).Select(piece => (piece.Handle, piece.Area)).ToArray();
     }
 
@@ -308,6 +341,14 @@ internal sealed class WindowButtons : IDisposable
         menu?.Dispose();
     }
 
+    private readonly List<long> _faults = [];
+
+    private void Clear()
+    {
+        foreach (var frame in _frames.Values.ToArray()) { WindowSuction.Covers.TryRemove(frame.Window, out _); frame.Dispose(); }
+        _frames.Clear();
+    }
+
     private void Stop()
     {
         _scan?.Stop();
@@ -316,8 +357,7 @@ internal sealed class WindowButtons : IDisposable
         _windows?.Dispose();
         _windows = null;
         CaptionWindows.UnfillAll();
-        foreach (var frame in _frames.Values) { WindowSuction.Covers.TryRemove(frame.Window, out _); frame.Dispose(); }
-        _frames.Clear();
+        Clear();
         _dispatcher?.BeginInvokeShutdown(DispatcherPriority.Send);
     }
 

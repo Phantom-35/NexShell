@@ -13,7 +13,7 @@ Alle Maße im Dock sind ganze Bildpunkte. Bei 105 % rundete das Layout eine Kach
 | Raster | Symbol 40, Kachel Symbol + 4, Abstand 4. Vorher füllten die Symbole nur 57 % ihres Platzes. |
 | Höhe | Symbol + 18, also rund 60 statt 73 |
 | Laufende Programme | Kleiner Punkt unter dem Symbol, beim aktiven deutlicher. Fensterzahl steht im Namen für Bedienhilfen und in der Vorschau. |
-| Vergrößerung | Nachbarn weichen aus, die Leiste wächst mit. Der Punkt unter dem Zeiger bleibt stehen, die Klickflächen ändern sich nicht. |
+| Vergrößerung | Nachbarn weichen aus, die Leiste wächst mit. Der Punkt unter dem Zeiger bleibt stehen, die Klickflächen ändern sich nicht. Ein startendes Programm bleibt groß, solange der Zeiger im Dock liegt. Alle 70 ms prüft NexShell die echte Zeigerposition, weil Windows das Verlassen nicht immer meldet. |
 | Hinter der Linie | Bis zu fünf minimierte Fenster als kleine Bilder, dann der Papierkorb |
 | Status und Uhr | Eigene Glaskapsel neben der Leiste |
 

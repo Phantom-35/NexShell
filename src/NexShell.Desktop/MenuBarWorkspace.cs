@@ -50,7 +50,7 @@ internal sealed class MenuBarWorkspace : IDisposable
 
     // With the bar the Island sits in its middle, at the very top of the display.
     public static AppSettings Island(AppSettings settings) => !settings.MenuBar ? settings : settings with { Customization = settings.Customization with
-        { Notch = settings.Customization.Notch with { CompactHeight = 30, EdgeGap = 2 } } };
+        { Notch = settings.Customization.Notch with { CompactHeight = 36, EdgeGap = 1 } } };
 
     public static Display? Island(AppSettings settings, Display? display) => settings.MenuBar && display is { Bounds: { } bounds, WorkArea: var work }
         ? display with { WorkArea = work with { Y = bounds.Y, Height = work.Y + work.Height - bounds.Y } } : display;
