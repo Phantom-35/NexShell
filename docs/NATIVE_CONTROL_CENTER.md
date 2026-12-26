@@ -1,5 +1,13 @@
 # NexShell Control Center
 
+**26. Dezember 2026 · für 0.23.0, Bens Vorgabe.** Die einzelnen Glasstücke wirkten wie „Boxen, die so random rumschweben“. Alle Bausteine liegen jetzt auf einem gemeinsamen Glas-Panel (Radius 28, Innenabstand 12, Bausteine mit Radius 16 als hellere Felder). Das gilt am Dock und unter der Menüleiste.
+
+- Eine Seite öffnet sich im selben Panel: Die Höhe gleitet, der Inhalt blendet über. Die Kante am Dock oder an der Leiste bleibt stehen.
+- Während der Bewegung trägt ein geschlossener Körper die Form, weil Live-Glas WPF einige Bilder später folgt.
+- Alternative war das schwebende Raster aus 0.22.0. Neu bewerten nur auf Bens Wunsch.
+
+Der folgende Abschnitt beschreibt den Stand 0.22.0. Einzelne Glasstücke und das Wachsen eines Bausteins sind damit abgelöst.
+
 **26. Dezember 2026 · für 0.22.0, von Ben freigegeben mit „jaja mach das ALLES“.** Auslöser: Die Schnellsteuerung sah „noch richtig billig“ aus. Der große Kasten ist weg. Jeder Baustein ist ein eigenes Glasstück im selben Dock-Fenster, dazwischen ist der Desktop zu sehen und klickbar. Fokus und Musik sind neu. Kurze Namen stehen unter den Symbolen, der volle Name in Tooltip und Vorlesename.
 
 - Ein Baustein wächst an Ort und Stelle zu seiner Seite und schrumpft beim Zurückgehen wieder. Das Fenster behält dabei seine Größe.

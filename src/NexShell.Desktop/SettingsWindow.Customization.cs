@@ -530,7 +530,7 @@ public partial class SettingsWindow
         });
 
         // White on the drawn scene, with a soft shadow so that it holds over the bright horizon.
-        static TextBlock Caption(string text, double size, FontWeight weight) => new()
+        static TextBlock Caption(string text, double size, FontWeight weight) => new SoftText()
         {
             Text = text, FontSize = size, FontWeight = weight, Foreground = SystemParameters.HighContrast ? SystemColors.WindowTextBrush : Brushes.White,
             TextAlignment = TextAlignment.Center, TextWrapping = TextWrapping.NoWrap, TextTrimming = TextTrimming.CharacterEllipsis,
@@ -647,7 +647,7 @@ public partial class SettingsWindow
 
         var profiles = Card(root, "Gespeicherte Profile");
         var selection = ChoiceBox("Gespeicherte Profile");
-        selection.DisplayMemberPath = nameof(AppearanceProfile.Name);
+        SoftText.SetMember(selection, nameof(AppearanceProfile.Name));
         selection.Tag = Ui.Text("Keine Profile gespeichert");
         SettingRow(profiles, "Profil", selection);
         AppearanceProfile[] current = [];
@@ -844,7 +844,8 @@ public partial class SettingsWindow
 
     private static ComboBox ChoiceBox(string title)
     {
-        var box = new ComboBox { DisplayMemberPath = "Label", Tag = Ui.Text("Auswählen") };
+        var box = new ComboBox { Tag = Ui.Text("Auswählen") };
+        SoftText.SetMember(box, "Label");
         AutomationProperties.SetName(box, Ui.Text(title));
         return box;
     }

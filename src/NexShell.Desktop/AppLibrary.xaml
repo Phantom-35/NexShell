@@ -394,7 +394,7 @@
             </ListBox.ItemTemplate>
         </ListBox>
         <ListBox Grid.Row="2" x:Name="Group" Tag="active" Visibility="Collapsed" Background="Transparent" Foreground="{DynamicResource Text}"
-                 BorderThickness="0" Padding="0" DisplayMemberPath="Title" ItemContainerStyle="{StaticResource StartRow}"
+                 BorderThickness="0" Padding="0" local:SoftText.Member="Title" ItemContainerStyle="{StaticResource StartRow}"
                  PreviewKeyDown="GroupKey" MouseDoubleClick="GroupDoubleClick" />
         <DockPanel Grid.Row="3" Margin="0,8,0,0">
             <Button x:Name="PowerButton" DockPanel.Dock="Right" Style="{StaticResource StartRound}"

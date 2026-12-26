@@ -416,6 +416,7 @@ internal static partial class DesktopPreviewProbe
                 await Task.Delay(250);
                 element.UpdateLayout();
                 if (!element.IsVisible || element.ActualWidth < 1) { Skip(name, "surface is not visible"); return; }
+                RequireSoftText(name, element);
                 var bounds = ScreenBounds(element);
                 var solid = bounds;
                 if (element is Border { Child: ContentControl { Content: DockUtilities utilities } })

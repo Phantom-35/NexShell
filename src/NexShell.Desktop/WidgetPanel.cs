@@ -36,8 +36,8 @@ internal sealed class WidgetPanel : UserControl, IDisposable
     private int _textSize;
     private int _preferredHeight;
     private int _width = 434;
-    private TextBlock _title = new();
-    private TextBlock _status = new();
+    private TextBlock _title = new SoftText();
+    private TextBlock _status = new SoftText();
     public WidgetView View { get; private set; }
     public event Action? ViewChanged;
 

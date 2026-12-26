@@ -80,7 +80,7 @@ internal sealed class SettingsRow : ContentControl
     public string? Hint { get => (string?)GetValue(HintProperty); set => SetValue(HintProperty, value); }
 }
 
-internal sealed class SettingsNote : TextBlock
+internal sealed class SettingsNote : SoftText
 {
     public SettingsNote() => SetResourceReference(StyleProperty, "SettingsNote");
 }

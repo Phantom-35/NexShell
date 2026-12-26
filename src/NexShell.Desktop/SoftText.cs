@@ -8,8 +8,24 @@ namespace NexShell.Desktop;
 /// Text drawn from its own outlines. WPF sharpens glyphs and smooths them sideways only, which leaves steps on every curve.
 /// Outlines are smoothed evenly in both directions. Layout, trimming and accessibility stay those of the TextBlock.
 /// </summary>
-public sealed class SoftText : TextBlock
+public class SoftText : TextBlock
 {
+    /// <summary>Replaces DisplayMemberPath, which would build plain text of its own.</summary>
+    public static readonly DependencyProperty MemberProperty = DependencyProperty.RegisterAttached("Member", typeof(string), typeof(SoftText),
+        new PropertyMetadata(null, (list, change) =>
+        {
+            if (list is not ItemsControl items || change.NewValue is not string path) return;
+            var text = new FrameworkElementFactory(typeof(SoftText));
+            text.SetBinding(TextProperty, new System.Windows.Data.Binding(path));
+            var template = new DataTemplate { VisualTree = text };
+            template.Seal();
+            items.ItemTemplate = template;
+            TextSearch.SetTextPath(items, path);
+        }));
+
+    public static string? GetMember(DependencyObject list) => (string?)list.GetValue(MemberProperty);
+    public static void SetMember(DependencyObject list, string? value) => list.SetValue(MemberProperty, value);
+
     private static readonly TextEffectCollection Hidden = Hide();
     private readonly DrawingVisual? _ink = new();
     private bool _due;
@@ -24,8 +40,6 @@ public sealed class SoftText : TextBlock
     public SoftText()
     {
         TextEffects = Hidden;
-        // Unnamed text styles are written for TextBlock and would not reach a derived type on their own.
-        SetResourceReference(StyleProperty, typeof(TextBlock));
         AddVisualChild(_ink);
         Request();
     }

@@ -48,7 +48,8 @@ public partial class SettingsWindow
         var advanced = Disclosure(card, "Ohne Tailscale: eigenes Zertifikat");
         Note(advanced, "Verwende ein bereits vertrautes Serverzertifikat aus dem persönlichen Windows-Zertifikatspeicher. Akzeptiere keine Browser-Zertifikatswarnung.");
         const string networkLabel = "Private Netzwerkschnittstelle";
-        var networks = new ComboBox { DisplayMemberPath = nameof(NetworkChoice.Label) };
+        var networks = new ComboBox();
+        SoftText.SetMember(networks, nameof(NetworkChoice.Label));
         AutomationProperties.SetName(networks, Ui.Text(networkLabel));
         SettingRow(advanced, networkLabel, networks);
         var networkResult = Note(advanced, "");

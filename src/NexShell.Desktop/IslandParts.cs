@@ -22,7 +22,7 @@ internal static class IslandParts
         return geometry;
     }
 
-    public static TextBlock Title(string text) => new()
+    public static TextBlock Title(string text) => new SoftText()
     {
         Text = text, FontSize = 15, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center,
         TextWrapping = TextWrapping.NoWrap, TextTrimming = TextTrimming.CharacterEllipsis

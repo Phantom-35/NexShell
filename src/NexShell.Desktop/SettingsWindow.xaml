@@ -186,6 +186,7 @@
                                         <Setter Property="Foreground" Value="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
                                         <Setter Property="TextWrapping" Value="Wrap"/>
                                     </Style>
+                                    <Style TargetType="local:SoftText" BasedOn="{StaticResource {x:Type TextBlock}}"/>
                                 </ContentPresenter.Resources>
                             </ContentPresenter>
                         </Grid>
@@ -897,10 +898,10 @@
                             <local:SettingsSection Header="{DynamicResource Ui.SettingsColors}">
                                 <local:SettingsRows>
                                     <local:SettingsRow Label="{DynamicResource Ui.ColorMode}">
-                                        <ComboBox x:Name="ThemePicker" AutomationProperties.Name="{DynamicResource Ui.ColorMode}" DisplayMemberPath="Label" SelectedValuePath="Value" SelectionChanged="Theme_Changed"/>
+                                        <ComboBox x:Name="ThemePicker" AutomationProperties.Name="{DynamicResource Ui.ColorMode}" local:SoftText.Member="Label" SelectedValuePath="Value" SelectionChanged="Theme_Changed"/>
                                     </local:SettingsRow>
                                     <local:SettingsRow Label="{DynamicResource Ui.AccentColor}">
-                                        <ComboBox x:Name="AccentPicker" AutomationProperties.Name="{DynamicResource Ui.AccentColor}" DisplayMemberPath="Label" SelectedValuePath="Value" SelectionChanged="Accent_Changed"/>
+                                        <ComboBox x:Name="AccentPicker" AutomationProperties.Name="{DynamicResource Ui.AccentColor}" local:SoftText.Member="Label" SelectedValuePath="Value" SelectionChanged="Accent_Changed"/>
                                     </local:SettingsRow>
                                     <ContentControl x:Name="AppearanceHost"/>
                                 </local:SettingsRows>
@@ -965,7 +966,7 @@
                             <Expander Style="{StaticResource SettingsDisclosure}" Header="{DynamicResource Ui.SettingsAutomaticDisplay}">
                                 <local:SettingsRows>
                                     <local:SettingsRow x:Name="DisplayRow" Label="{DynamicResource Ui.SettingsFallbackDisplay}">
-                                        <ComboBox x:Name="DisplayPicker" AutomationProperties.Name="{DynamicResource Ui.SettingsFallbackDisplay}" DisplayMemberPath="Label" SelectionChanged="Display_Changed"/>
+                                        <ComboBox x:Name="DisplayPicker" AutomationProperties.Name="{DynamicResource Ui.SettingsFallbackDisplay}" local:SoftText.Member="Label" SelectionChanged="Display_Changed"/>
                                     </local:SettingsRow>
                                 </local:SettingsRows>
                             </Expander>

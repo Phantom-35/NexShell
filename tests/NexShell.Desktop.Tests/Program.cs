@@ -226,6 +226,7 @@ internal static class Program
                 }
                 Pump(240);
                 var content = (FrameworkElement)window.Content;
+                DesktopPreviewProbe.RequireSoftText(name, content);
                 var bitmap = new System.Windows.Media.Imaging.RenderTargetBitmap((int)content.ActualWidth, (int)content.ActualHeight, 96, 96, PixelFormats.Pbgra32);
                 // The render target cannot see the window material; its opaque fallback stands in for it.
                 var ground = new DrawingVisual();

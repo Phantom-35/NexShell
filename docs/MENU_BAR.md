@@ -14,7 +14,7 @@ Die Kapsel neben dem Dock entfällt, solange die Leiste sichtbar ist. Der Status
 
 ## Menüs
 
-- **NexShell-Menü:** Über diesen PC, Einstellungen, Updates, zuletzt benutzte Dateien, Programm sofort beenden, Energie sparen, Ruhezustand, Neu starten, Herunterfahren, Sperren, Abmelden. Gezeigt wird nur, was Windows auf diesem Gerät anbietet.
+- **NexShell-Menü** in der Reihenfolge des Mac: Über diesen PC · Einstellungen und Updates · Zuletzt benutzt · Programm sofort beenden · Energie sparen, Ruhezustand, Neu starten, Herunterfahren · Sperren, Abmelden mit Namen. „Zuletzt benutzt“ öffnet ein Untermenü daneben, auch mit Pfeil rechts, Pfeil links führt zurück. Gezeigt wird nur, was Windows auf diesem Gerät anbietet.
 - **Programm:** neues Fenster, ausblenden, andere ausblenden, alle Fenster schließen.
 - **Fenster:** minimieren, maximieren, Vollbild (mit eingeschalteten [Fensterknöpfen](WINDOW_BUTTONS.md)), schließen, Liste der offenen Fenster.
 - **Anordnen:** Hälften und Viertel des Bildschirms.
@@ -31,6 +31,7 @@ Ist ein Menü offen, wechselt der Zeiger ohne Klick zum nächsten. Escape, ein K
 | Vollbild | Die Leiste weicht wie das Dock, der reservierte Platz bleibt. | Andere Fenster springen dadurch nicht. |
 | Menüs fremder Programme | Keine Einträge wie Datei oder Bearbeiten. | Windows bietet dafür keine einheitliche Schnittstelle. Eingriffe in fremde Prozesse schließt [Sicherheit](SECURITY.md) aus. |
 | Sofort beenden | Eigene Rückfrage mit Hinweis auf ungespeicherte Arbeit. Explorer und NexShell sind ausgenommen. | Nicht umkehrbar. |
+| Ausschalten | Neu starten, Herunterfahren und Abmelden stehen direkt im Menü und fragen vor der Aktion nach. Kein Untermenü, kein Countdown. | So steht es auch auf dem Mac. Der dort übliche Countdown entfällt, damit ein versehentlicher Klick nichts schließt. Start behält sein eigenes Menü am Ein-/Aus-Knopf. |
 | Zuletzt benutzt | Liest beim Öffnen die Verknüpfungen, die Windows selbst führt. | NexShell speichert und protokolliert keine Dateinamen und keine Fenstertitel. |
 | Fokus | Das offene Menü hält die Tastatur und gibt sie vor jeder Aktion an das vorherige Programm zurück. | Fensterbefehle treffen das Programm, zu dem das Menü gehört. |
 
@@ -40,6 +41,6 @@ Ausschalten in den Einstellungen oder im Tray-Menü entfernt die Leiste sofort. 
 
 ## Prüfung
 
-`NexShell.Desktop.Tests.exe --desktop-menubar [Ordner]` prüft am echten Desktop: Lage und Höhe auf jedem Bildschirm, reservierten Platz, Island vor der Leiste, Vollbild und Rückkehr, alle Menüs, Herunterfahren genau einmal (Aktion ersetzt), Anordnen eines Testfensters, entfallene Kapsel sowie Rückgabe des Platzes beim Schließen und nach einem Absturz. Bestanden auf Windows-Build 26300 mit zwei Bildschirmen und 96 DPI.
+`NexShell.Desktop.Tests.exe --desktop-menubar [Ordner]` prüft am echten Desktop: Lage und Höhe auf jedem Bildschirm, reservierten Platz, Island vor der Leiste, Vollbild und Rückkehr, alle Menüs, Untermenü, Rückfrage und Herunterfahren genau einmal (Aktion ersetzt), Anordnen eines Testfensters, entfallene Kapsel sowie Rückgabe des Platzes beim Schließen und nach einem Absturz. Bestanden auf Windows-Build 26300 mit zwei Bildschirmen und 96 DPI.
 
 Offen: Alltag im installierten Build, höhere und gemischte DPI, echte Vollbildspiele, Zusammenspiel mit dem dauerhaften Taskleisten-Ersatz über längere Zeit.

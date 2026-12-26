@@ -33,8 +33,8 @@ public partial class DockWindow : OverlayWindow
     private readonly DispatcherTimer _collapse = new() { Interval = TimeSpan.FromMilliseconds(650) };
     private readonly DispatcherTimer _reveal = new();
     private readonly DispatcherTimer _clock = new(DispatcherPriority.Background);
-    private readonly TextBlock _time = new() { FontSize = 14, FontWeight = FontWeights.SemiBold, TextAlignment = TextAlignment.Right };
-    private readonly TextBlock _date = new() { FontSize = 12, TextAlignment = TextAlignment.Right, TextWrapping = TextWrapping.NoWrap };
+    private readonly TextBlock _time = new SoftText() { FontSize = 14, FontWeight = FontWeights.SemiBold, TextAlignment = TextAlignment.Right };
+    private readonly TextBlock _date = new SoftText() { FontSize = 12, TextAlignment = TextAlignment.Right, TextWrapping = TextWrapping.NoWrap };
     private DockEntry[] _shown = [];
     private int _languageRevision;
     private DockEntry[] _entries = [];
