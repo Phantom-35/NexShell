@@ -4,7 +4,7 @@ namespace NexShell.Core;
 
 public enum WidgetView { Overview, Weather, Calendar, WorldClock, Focus }
 public enum ClockFormat { System, Twelve, TwentyFour }
-public enum FocusPhase { Focus, ShortBreak, LongBreak }
+public enum FocusPhase { Focus, ShortBreak, LongBreak, Timer }
 
 public sealed record WeatherPlace(string Name, double Latitude, double Longitude)
 {
@@ -22,6 +22,11 @@ public sealed record WidgetOptions
     public bool Focus { get; init; } = true;
     public WeatherPlace? Location { get; init; }
     public string? CalendarPath { get; init; }
+    /// <summary>The address itself is secret and lives encrypted beside the settings.</summary>
+    public bool CalendarOnline { get; init; }
+    public bool HasCalendar => CalendarOnline || CalendarPath is not null;
+    public bool WeatherInvite { get; init; } = true;
+    public bool CalendarInvite { get; init; } = true;
     public string[] Zones { get; init; } = ["Europe/Berlin", "America/New_York", "Asia/Tokyo"];
     public WidgetView[] Order { get; init; } = [.. DefaultOrder];
     public ClockFormat ClockFormat { get; init; }
@@ -41,7 +46,7 @@ public sealed record WidgetOptions
 
     public int Seconds(FocusPhase phase) => 60 * (phase switch
     {
-        FocusPhase.ShortBreak => ShortMinutes, FocusPhase.LongBreak => LongMinutes, _ => FocusMinutes
+        FocusPhase.ShortBreak => ShortMinutes, FocusPhase.LongBreak => LongMinutes, FocusPhase.Timer => 10, _ => FocusMinutes
     });
 
     public WidgetOptions Normalize() => this with
@@ -82,7 +87,7 @@ public static class WidgetClock
     }
 }
 
-public sealed record FocusSnapshot(FocusPhase Phase, int TotalSeconds, int RemainingSeconds, DateTimeOffset? EndsAtUtc, int Cycles);
+public sealed record FocusSnapshot(FocusPhase Phase, int TotalSeconds, int RemainingSeconds, DateTimeOffset? EndsAtUtc, int Cycles, string? Label = null);
 
 public sealed class FocusSession
 {
@@ -91,12 +96,14 @@ public sealed class FocusSession
     public int TotalSeconds { get; private set; }
     public int RemainingSeconds { get; private set; }
     public int Cycles { get; private set; }
+    public string? Label { get; private set; }
     public bool Running => _deadline.HasValue;
     public bool Active => Running || RemainingSeconds > 0;
 
-    public void Start(FocusPhase phase, int seconds, long now)
+    public void Start(FocusPhase phase, int seconds, long now, string? label = null)
     {
         Phase = phase;
+        Label = phase == FocusPhase.Timer && !string.IsNullOrWhiteSpace(label) ? label : null;
         TotalSeconds = RemainingSeconds = Math.Clamp(seconds, 1, 10800);
         _deadline = now + TotalSeconds * 1000L;
     }
@@ -126,7 +133,7 @@ public sealed class FocusSession
         var completed = Phase;
         if (completed == FocusPhase.Focus) Cycles = Cycles == int.MaxValue ? 4 : Cycles + 1;
         Stop();
-        if (options.AutoAdvance)
+        if (options.AutoAdvance && completed != FocusPhase.Timer)
         {
             var next = completed == FocusPhase.Focus ? (Cycles % 4 == 0 ? FocusPhase.LongBreak : FocusPhase.ShortBreak) : FocusPhase.Focus;
             Start(next, options.Seconds(next), now);
@@ -135,7 +142,7 @@ public sealed class FocusSession
     }
 
     public FocusSnapshot Capture(long now, DateTimeOffset utc) =>
-        new(Phase, TotalSeconds, Remaining(now), _deadline is long deadline ? utc.AddMilliseconds(deadline - now) : null, Cycles);
+        new(Phase, TotalSeconds, Remaining(now), _deadline is long deadline ? utc.AddMilliseconds(deadline - now) : null, Cycles, Label);
 
     public void Restore(FocusSnapshot saved, long now, DateTimeOffset utc)
     {
@@ -147,6 +154,7 @@ public sealed class FocusSession
         TotalSeconds = saved.TotalSeconds;
         RemainingSeconds = saved.RemainingSeconds;
         Cycles = saved.Cycles;
+        Label = saved.Label is { Length: > 0 and <= QuickEntry.Limit } name && !name.Any(char.IsControl) ? name : null;
         _deadline = saved.EndsAtUtc is { } end
             ? now + (long)Math.Clamp((end - utc).TotalMilliseconds, 0, RemainingSeconds * 1000L) : null;
     }

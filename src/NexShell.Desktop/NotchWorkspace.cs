@@ -37,6 +37,7 @@ internal sealed class NotchWorkspace : IDisposable
     private OutputAudio.Lease? _audio;
     private SystemPower? _power;
     private ConnectedBluetooth? _bluetooth;
+    private DownloadWatch? _downloads;
     private CancellationTokenSource? _brightnessLifetime;
     private BrightnessStatus? _brightness;
     private BluetoothSnapshot? _devices;
@@ -74,6 +75,7 @@ internal sealed class NotchWorkspace : IDisposable
         _widgets.TimerChanged += OnTimerChanged;
         _widgets.DataChanged += OnWidgetData;
         _widgets.Finished += OnFocusFinished;
+        _widgets.Upcoming += OnUpcoming;
         _productivity.Changed += OnProductivityChanged;
         _productivity.ClipboardCaptured += OnClipboardCaptured;
         _productivity.ReminderDue += OnReminder;
@@ -151,7 +153,7 @@ internal sealed class NotchWorkspace : IDisposable
     {
         var window = new NotchWindow();
         window.OpenSettings += _openSettings;
-        window.ToggleRequested += ToggleExpanded;
+        window.ToggleRequested += () => ToggleExpanded();
         window.OutsideDismissed += explicitRequest =>
         {
             if (_pinned && !explicitRequest) return;
@@ -163,6 +165,7 @@ internal sealed class NotchWorkspace : IDisposable
         {
             if (!hovered && _hovered && !_settings.NotchAutoCollapse) _pinned = true;
             _hovered = hovered;
+            if (hovered) _state.Seen(Environment.TickCount64);
             Render();
         };
         window.ModuleLayoutChanged += Render;
@@ -182,6 +185,13 @@ internal sealed class NotchWorkspace : IDisposable
         window.GamingRequested += OpenGaming;
         window.PrivacyRequested += OpenPrivacy;
         window.WidgetRequested += view => OpenWidgets(view);
+        window.EntryAdded += entry => Add(entry);
+        window.TaskCompleted += id =>
+        {
+            if (_productivity.Tasks.FirstOrDefault(item => item.Id == id) is { } task) _productivity.SaveTask(task with { Done = true });
+        };
+        window.InviteDismissed += view => _widgets.Set(view == WidgetView.Weather ? _widgets.Options with { WeatherInvite = false } : _widgets.Options with { CalendarInvite = false });
+        window.DownloadRequested += ShowDownload;
         window.FileDragChanged += dragging =>
         {
             _state.FileDrag = dragging && Enabled && _settings.Productivity.Shelf && _settings.Productivity.ShelfDrop;
@@ -205,7 +215,7 @@ internal sealed class NotchWorkspace : IDisposable
     {
         if (module == ProductivityModule.Tasks)
         {
-            if (_state.Expanded) Render();
+            if (_state.Expanded || _window?.GlanceStale == true) Render();
             return;
         }
         if (module != ProductivityModule.Shelf) return;
@@ -257,7 +267,7 @@ internal sealed class NotchWorkspace : IDisposable
     }
 
     private void GamingValues() => _window?.PaintGaming(_gaming);
-    private void OnWidgetData() { if (_state.Expanded) Render(); }
+    private void OnWidgetData() { if (_state.Expanded || _window?.GlanceStale == true) Render(); }
 
     private void GamingWarning(string label)
     {
@@ -319,10 +329,49 @@ internal sealed class NotchWorkspace : IDisposable
 
     private void OnFocusFinished(FocusPhase phase)
     {
-        if (!Enabled || _state.Hidden) return;
-        _state.Notify(NotchNoticeKind.Focus, "Timer beendet", Ui.Text(WidgetPanel.PhaseName(phase)),
-            Environment.TickCount64, 8000);
+        if (!Enabled) return;
+        // The sound follows the Windows sound scheme and also arrives behind a full-screen window.
+        System.Media.SystemSounds.Asterisk.Play();
+        if (_state.Hidden) return;
+        bool own = phase == FocusPhase.Timer;
+        _state.Notify(NotchNoticeKind.Focus, own && _widgets.TimerLabel is { } name ? name : "Timer beendet",
+            own ? Ui.Text("fertig") : Ui.Text(WidgetPanel.PhaseName(phase)), Environment.TickCount64, own ? 60_000 : 8000);
         Render();
+    }
+
+    private void OnUpcoming(AgendaEvent item)
+    {
+        if (!Enabled || _state.Hidden || !_settings.Productivity.Reminders || !_widgets.Options.Shows(WidgetView.Calendar)) return;
+        _state.Notify(NotchNoticeKind.Reminder, item.Title.Length > 0 ? item.Title : "Termin",
+            item.Start.ToLocalTime().ToString("t", System.Globalization.CultureInfo.CurrentCulture), Environment.TickCount64, 20_000);
+        Render();
+    }
+
+    private void Add(QuickEntry entry)
+    {
+        if (entry.TimerSeconds is int seconds) _widgets.Start(FocusPhase.Timer, seconds, entry.Title);
+        else _productivity.SaveTask(new QuickTask(Guid.NewGuid(), entry.Title, "", DateTimeOffset.UtcNow, false, TaskPriority.Normal, entry.Due, entry.RemindAt, null, false));
+    }
+
+    private void OnDownload(string path)
+    {
+        _window?.OfferDownload(path);
+        // A file name does not belong into a running stream or recording.
+        string name = _privacy.Streaming || _privacy.Recording ? "" : ShortName(System.IO.Path.GetFileName(path));
+        _state.Notify(NotchNoticeKind.Download, "Fertig geladen", name, Environment.TickCount64, 5000);
+        Render();
+    }
+
+    private void ShowDownload(string path)
+    {
+        try
+        {
+            // The file is shown, never started.
+            var start = new System.Diagnostics.ProcessStartInfo("explorer.exe") { UseShellExecute = false };
+            start.Arguments = $"/select,\"{path}\"";
+            using var process = System.Diagnostics.Process.Start(start);
+        }
+        catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException) { _report("Der Ordner konnte nicht geöffnet werden.", ex); }
     }
 
     private void OnTimerChanged()
@@ -338,10 +387,11 @@ internal sealed class NotchWorkspace : IDisposable
         }
     }
 
-    private void OnReminder(int count, int seconds)
+    private void OnReminder(string title, int count, int seconds)
     {
-        string detail = Ui.Format(count == 1 ? "{0} Erinnerung" : "{0} Erinnerungen", count);
-        _state.Notify(NotchNoticeKind.Reminder, "Aufgaben", detail, Environment.TickCount64, seconds * 1000);
+        System.Media.SystemSounds.Asterisk.Play();
+        string detail = count == 1 ? Ui.Text("jetzt") : Ui.Format("und {0} weitere", count - 1);
+        _state.Notify(NotchNoticeKind.Reminder, title, detail, Environment.TickCount64, seconds * 1000);
         Render();
     }
 
@@ -363,6 +413,9 @@ internal sealed class NotchWorkspace : IDisposable
         }
         else if (!_settings.NotchMedia)
             StopMedia();
+
+        if (_settings.NotchDownloads && _downloads is null) _downloads = DownloadWatch.Start(path => Post(() => OnDownload(path)));
+        else if (!_settings.NotchDownloads) StopDownloads();
 
         if (_settings.NotchVolume && _audio is null)
         {
@@ -405,6 +458,13 @@ internal sealed class NotchWorkspace : IDisposable
         }
         else if (!_settings.NotchBluetooth)
             StopBluetooth();
+    }
+
+    private void StopDownloads()
+    {
+        _downloads?.Dispose();
+        _downloads = null;
+        _state.Clear(NotchNoticeKind.Download);
     }
 
     private void StopMedia()
@@ -456,6 +516,7 @@ internal sealed class NotchWorkspace : IDisposable
 
     private void StopModules()
     {
+        StopDownloads();
         StopMedia();
         StopAudio();
         StopBattery();
@@ -647,7 +708,7 @@ internal sealed class NotchWorkspace : IDisposable
         Render();
     }
 
-    public void ToggleExpanded()
+    public void ToggleExpanded(bool keyboard = false)
     {
         if (_state.Hidden || !Enabled)
             return;
@@ -658,6 +719,7 @@ internal sealed class NotchWorkspace : IDisposable
         }
         _pinned = !_pinned;
         Render();
+        if (keyboard && _pinned) _window?.FocusEntry();
     }
 
     public void OpenWidgets(WidgetView view, bool keyboard = false)
@@ -811,7 +873,7 @@ internal sealed class NotchWorkspace : IDisposable
 
         long now = Environment.TickCount64;
         _state.QuietFocus = Modes?.Quiet == true || _widgets.InFocus && _widgets.Options.QuietFocus;
-        _state.Expanded = IslandLayout.IsExpanded(_hovered, _pinned, _window.HasModule,
+        _state.Expanded = IslandLayout.IsExpanded(_hovered, _pinned, _window.HasModule || _window.Typing,
             _settings.NotchOpenOnHover, _window.Returning);
         var presentation = _state.Present(now, _settings.NotchAutomaticMedia);
         if (!_settings.Customization.Notch.ShowIdle && !presentation.Hidden && !presentation.Expanded
@@ -863,6 +925,7 @@ internal sealed class NotchWorkspace : IDisposable
         _phone.RequestArrived -= PhoneRequest;
         _widgets.TimerChanged -= OnTimerChanged;
         _widgets.Finished -= OnFocusFinished;
+        _widgets.Upcoming -= OnUpcoming;
         _widgets.DataChanged -= OnWidgetData;
         _window?.DismissModule();
         _productivity.Changed -= OnProductivityChanged;

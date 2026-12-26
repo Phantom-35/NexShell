@@ -1,0 +1,59 @@
+# Island im Alltag
+
+**Stand 26. Dezember 2026, ab 0.27.0.** Auslöser war Bens Auftrag, die Island „wirklich im Alltag sinnvoll nutzen“ zu können. Bis 0.26.0 war sie in der Menüleiste ein leerer Streifen, öffnete sich mit einer zweiten großen Uhr, und Wetter und Termine erschienen erst nach dem Öffnen ihrer Ansicht.
+
+## In Ruhe
+
+Die Island zeigt genau eine Sache. Was weiter oben steht, gewinnt:
+
+| Rang | Inhalt | Bedingung |
+| --- | --- | --- |
+| 1 | Hinweis, Musik, Modus oder laufender Timer | wie bisher |
+| 2 | Termin oder Erinnerung mit Uhrzeit | beginnt in den nächsten 60 Minuten |
+| 3 | „3 heute“ | offene Aufgaben, die heute oder früher fällig sind |
+| 4 | Wetter mit Temperatur | Ort gewählt, Daten jünger als zwei Stunden |
+| 5 | Datum, in der Menüleiste ein leerer schmaler Streifen | sonst |
+
+Pausierte Musik verlässt die Island nach drei Minuten. Geöffnet steht sie als Zeile bereit und führt zurück zum Player.
+
+## Geöffnet
+
+- Oben steht das Wetter von heute. Ohne Menüleiste bleibt dort die große Uhr.
+- Darunter stehen bis zu drei Zeilen: Überfälliges, Termine und Aufgaben von heute und morgen, dann Aufgaben ohne Datum. Der Kreis hakt eine Aufgabe direkt ab. Neben dem Player steht nur die nächste Zeile.
+- Die Eingabezeile versteht eine Aufgabe, eine Aufgabe mit Datum und einen Timer. Rechts steht vor dem Absenden, was daraus wird.
+- Fehlt Wetter oder Kalender, lädt je eine Zeile zum Einrichten ein. Das Kreuz blendet sie dauerhaft aus.
+
+| Eingabe | Ergebnis |
+| --- | --- |
+| `Brot kaufen` | Aufgabe |
+| `10 min Pizza`, `Wäsche in 45 min` | Timer mit Namen, höchstens drei Stunden |
+| `morgen 15 Uhr Zahnarzt`, `Freitag Bericht`, `Steuer 15.1.` | Aufgabe mit Datum, mit Uhrzeit auch Erinnerung |
+| `Müll heute abend` | Erinnerung um 19 Uhr |
+
+Datum und Uhrzeit zählen nur am Anfang oder Ende, damit „Karte für guten Morgen malen“ ein Titel bleibt. Läuft schon ein Timer, wird der nächste zur Erinnerung zum selben Zeitpunkt. Das Tastenkürzel **Island öffnen oder schließen** setzt den Cursor gleich in die Zeile, Esc schließt.
+
+## Hinweise
+
+- Timer und Erinnerungen nennen ihren Titel und spielen den Windows-Hinweiston. Der Ton folgt dem Windows-Soundschema und kommt auch hinter einem Vollbildfenster an. Ein abgelaufener Timer bleibt bis zu einer Minute sichtbar oder kurz nach dem Darüberfahren.
+- Zehn Minuten vor einem Termin erscheint ein Hinweis, wenn Erinnerungen eingeschaltet sind.
+- Ein fertiger Download erscheint als Hinweis und zehn Minuten als Zeile. Ein Klick zeigt die Datei im Ordner und startet sie nie.
+
+## Kalender verbinden
+
+Google, Outlook und iCloud geben eine geheime Adresse im iCal-Format heraus. Sie wird im Kalender der Island eingefügt. NexShell ruft sie einmal ab und speichert sie nur, wenn ein lesbarer Kalender antwortet. Danach liest sie den Kalender alle 15 Minuten. Eine lokale ICS-Datei geht weiterhin.
+
+## Entscheidungen vom 26. Dezember 2026
+
+| Entscheidung | Grund | Alternative | Neu bewerten, wenn |
+| --- | --- | --- | --- |
+| iCal-Adresse statt Kontoanmeldung | Keine Kosten, keine App-Registrierung, nur Lesezugriff | Google- und Microsoft-Schnittstellen mit Anmeldung | Termine auch geändert werden sollen |
+| Adresse mit DPAPI in `calendar-address.dat`, in den Einstellungen nur ein Merker | Wer die Adresse kennt, liest den Kalender | Adresse in `settings.json` | – |
+| Wetter und Kalender laden im Hintergrund, sobald eine Quelle gewählt ist | Sonst zeigt die ruhende Island alte oder keine Daten | Nur bei offener Ansicht, wie bis 0.26.0 | Abrufe stören oder der Anbieter Grenzen ändert |
+| Ein Timer, der zweite wird Erinnerung | Die Island bleibt bei einer Zahl | Liste mehrerer Timer | Ben mehrere gleichzeitig braucht |
+| Downloads über den Namenswechsel im Ordner Downloads | Passiv, kein Dateiinhalt, keine Browsererweiterung | Browser-Erweiterung mit Fortschritt | Browser andere Endungen verwenden |
+
+## Prüfung
+
+`NexShell.Desktop.Tests --desktop-day [Ordner]` bedient die echte Island: Einladung ausblenden, tippen, abhaken, Wetter und Kalender ohne geöffnete Ansicht, verschlüsselte Adresse, Downloads. Die Kernprüfungen decken Texterkennung, Rangfolge, pausierte Musik, benannte Timer und einen Kalender mit 4000 alten Terminen ab. Echte Google-, Outlook- und iCloud-Adressen sind nicht geprüft.
+
+[Dynamic Island](DYNAMIC_NOTCH.md) · [Widgets](WIDGETS.md) · [Datenschutz](SECURITY.md)

@@ -13,7 +13,7 @@ internal static partial class DesktopPreviewProbe
         var display = NativeWindows.GetDisplays().First(item => item.Primary);
         // The directory has to be smaller than the views it returns from.
         var settings = new AppSettings { NotchMedia = false, NotchVolume = false, NotchBattery = false, NotchBrightness = false, NotchBluetooth = false,
-            Phone = new() { Enabled = false }, Gaming = new() { Monitor = false, Gaming = false }, Widgets = new() { Weather = false },
+            Phone = new() { Enabled = false }, Gaming = new() { Monitor = false, Gaming = false }, Widgets = new() { Weather = false, CalendarInvite = false },
             Privacy = new() { Microphone = false, Indicators = false, Camera = false }, Productivity = new() { Clipboard = false } };
         var profile = Path.Combine(Path.GetTempPath(), "NexShell-QA", Guid.NewGuid().ToString("N"));
         using var productivity = new ProductivityWorkspace(profile, (_, _) => { });
@@ -43,7 +43,11 @@ internal static partial class DesktopPreviewProbe
             var title = (TextBlock)island.FindName("HeaderTitle");
             await Until(() => time.IsVisible && time.Text.Length > 0 && !title.IsVisible, "Compact Island did not switch to the left clock.");
             await CheckReturn(() => workspace.OpenProductivity(ProductivityModule.Notes, create: true, keyboard: true), "Notes");
+            // A filled list is taller than the day view, which shows three of its rows.
+            foreach (var name in new[] { "A", "B", "C", "D" })
+                productivity.SaveTask(new(Guid.NewGuid(), name, "", DateTimeOffset.UtcNow, false, TaskPriority.Normal, null, null, null, false));
             await CheckReturn(() => workspace.OpenProductivity(ProductivityModule.Tasks, create: true, keyboard: true), "Tasks");
+            foreach (var task in productivity.Tasks) productivity.RemoveTask(task.Id);
             workspace.Update(settings with { ReduceMotion = true }, display, null, false, null, []);
             await CheckReturn(() => workspace.OpenWidgets(WidgetView.Calendar, keyboard: true), "Calendar");
             Console.WriteLine("PASS stationary outside return for Notes, Tasks and Calendar, physical pointer re-entry, hover and outside click.");

@@ -10,7 +10,7 @@ public sealed record Agenda(AgendaEvent[] Events, bool Limited);
 
 public static class WidgetCalendar
 {
-    public const int Limit = 1024 * 1024;
+    public const int Limit = 4 * 1024 * 1024;
 
     public static Agenda Parse(string text, DateTimeOffset now, CancellationToken token = default)
     {
@@ -18,15 +18,20 @@ public static class WidgetCalendar
             throw new InvalidDataException("Invalid local calendar.");
         token.ThrowIfCancellationRequested();
         var calendar = Calendar.Load(text) ?? throw new InvalidDataException("Invalid local calendar.");
-        if (calendar.Events.Count > 500) throw new InvalidDataException("Calendar contains too many events.");
+        var local = now.ToLocalTime();
+        var today = local.Date;
+        var until = today.AddDays(14);
+        // Years of past single events are normal in a real calendar and cannot occur in this window.
+        foreach (var old in calendar.Events.Where(item => item.RecurrenceRule is null && item.RecurrenceDates.GetAllDates().Any() == false
+            && item.RecurrenceIdentifier is null && item.Start is { } begin && (begin.Value.Date > until.AddDays(2) ||
+                (item.EffectiveEndOrStart() ?? begin.Value).Date < today.AddDays(-8))).ToArray())
+            calendar.Events.Remove(old);
+        if (calendar.Events.Count > 2000) throw new InvalidDataException("Calendar contains too many events.");
 
         if (calendar.Events.Any(item => item.RecurrenceRule is { } rule
             && (rule.Frequency == FrequencyType.Secondly || rule.Count > 5000)))
             throw new InvalidDataException("Recurrence interval or count outside limits.");
 
-        var local = now.ToLocalTime();
-        var today = local.Date;
-        var until = today.AddDays(14);
         var lower = new CalDateTime(today.AddDays(-7));
         var upper = new CalDateTime(until.AddDays(1));
         var options = new EvaluationOptions { MaxUnmatchedIncrementsLimit = 200 };
@@ -62,6 +67,9 @@ public static class WidgetCalendar
         }
         return new(rows.OrderBy(e => e.Start).ToArray(), limited);
     }
+
+    private static DateTime? EffectiveEndOrStart(this CalendarEvent item) => item.End?.Value
+        ?? (item.Duration is null ? null : DateTime.MaxValue);
 
     private static DateTimeOffset Instant(CalDateTime date) => date.IsFloating
         ? new DateTimeOffset(date.Value, TimeZoneInfo.Local.GetUtcOffset(date.Value)) : new DateTimeOffset(date.AsUtc);

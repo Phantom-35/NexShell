@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.27.0 · Eine Island für den Alltag · unveröffentlicht
+
+- Die Island zeigt in Ruhe, was gerade zählt: den nächsten Termin, heute fällige Aufgaben oder das Wetter. In der Menüleiste war sie bisher leer. [Island im Alltag](docs/ISLAND_DAY.md)
+- Geöffnet steht dort der Tag: Wetter, Termine und Aufgaben, die sich direkt abhaken lassen. Eine zweite große Uhr neben der Menüleiste entfällt.
+- Eine Zeile zum Tippen: „10 min Pizza“ startet einen Timer, „morgen 15 Uhr Zahnarzt“ wird eine Erinnerung, alles andere eine Aufgabe.
+- Kalender von Google, Outlook oder iCloud lassen sich mit ihrer iCal-Adresse verbinden. Die Adresse liegt verschlüsselt auf dem PC. [Widgets](docs/WIDGETS.md)
+- Wetter und Termine bleiben von selbst aktuell, vorher luden sie nur in ihrer eigenen Ansicht.
+- Timer und Erinnerungen nennen ihren Namen und geben einen Ton. Vorher stand dort nur „1 Erinnerung“.
+- Fertige Downloads erscheinen als Hinweis und führen in den Ordner. Abschaltbar unter Dynamic Island.
+- Pausierte Musik verschwindet nach drei Minuten aus der ruhenden Island.
+
 ## 0.26.0 · Fensterknöpfe in mehr Programmen und ruhigere Hover-Effekte · Beta
 
 - Fehler behoben: Startete ein Programm im falschen Moment, verschwanden die farbigen Fensterknöpfe in allen Programmen bis zum Neustart von NexShell. [Fensterknöpfe](docs/WINDOW_BUTTONS.md)

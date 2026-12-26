@@ -114,6 +114,7 @@ public partial class NotchWindow : OverlayWindow
     public NotchWindow()
     {
         InitializeComponent();
+        ConnectDay();
         // Every module view scrolls with the same slim Island bar.
         ModuleHost.Resources[typeof(System.Windows.Controls.Primitives.ScrollBar)] = FindResource("IslandWidgetScrollBar");
         SourcesPanel.Resources[typeof(System.Windows.Controls.Primitives.ScrollBar)] = FindResource("IslandWidgetScrollBar");
@@ -369,7 +370,7 @@ public partial class NotchWindow : OverlayWindow
         else if (time.IsVisible) IslandMotion.Reveal(time, wait, fade, 0);
         if (artFlies) IslandMotion.Fly(art, cover!.Value, open ? Envelope : Surface, open, travel, spring);
         else if (art.IsVisible) IslandMotion.Reveal(art, wait, fade, 0);
-        foreach (FrameworkElement part in new FrameworkElement[] { HeaderTitle, HeaderValue, CompactDate, CompactMode, PlayingBars, FocusSlot, GamingValues })
+        foreach (FrameworkElement part in new FrameworkElement[] { HeaderTitle, HeaderValue, CompactDate, Glance, CompactMode, PlayingBars, FocusSlot, GamingValues })
             if (part.IsVisible) IslandMotion.Reveal(part, wait, fade, 0);
         if (!open)
         {
@@ -380,7 +381,7 @@ public partial class NotchWindow : OverlayWindow
         }
         if (HeaderCover.IsVisible) IslandMotion.Reveal(HeaderCover, wait, fade, 0);
         int order = 0;
-        foreach (FrameworkElement part in new FrameworkElement[] { FocusMoment, HomeAside, HomeNext, ModeTiles, ModeActivityHost, MediaText, MediaTime, MediaKeys,
+        foreach (FrameworkElement part in new FrameworkElement[] { FocusMoment, HomeWeather, ModeActivityHost, MediaText, MediaTime, MediaKeys, Day, ModeTiles,
                      SystemGroup, SourcesPanel, ModuleHost, NavigationStrip })
             if (part.IsVisible) IslandMotion.Reveal(part, wait + Theme.Motion(_settings, 35) * order++, fade, 12);
     }
@@ -398,10 +399,10 @@ public partial class NotchWindow : OverlayWindow
             NotchNoticeKind.Volume => notice.Detail == "Stumm" ? "IconVolumeOff" : "IconVolume",
             NotchNoticeKind.CriticalBattery or NotchNoticeKind.LowBattery or NotchNoticeKind.Power => "IconBattery",
             NotchNoticeKind.Bluetooth => "IconBluetooth",
-            NotchNoticeKind.Focus => "IconFocus",
+            NotchNoticeKind.Focus => "IconClock",
             NotchNoticeKind.Phone => "IconPhone",
             NotchNoticeKind.Reminder => "IconBell",
-            NotchNoticeKind.Shelf => "IconFolder",
+            NotchNoticeKind.Shelf or NotchNoticeKind.Download => "IconFolder",
             _ => media is null ? "IconClock" : "IconMusic"
         });
         bool homeHeader = _view.Expanded && notice is null && !_view.FileDrag && _activity == IslandActivity.Home && !HasModule && !_showModuleLinks && !_showSources;
@@ -490,8 +491,10 @@ public partial class NotchWindow : OverlayWindow
         if (mode is not null) InterfaceIcon.Set(CompactMode, ModeText.Icon(mode.Kind));
         bool idle = clockFirst && !mediaCompact && !_gamingCompact && !timer && !_privacyStatus && _view.ShelfCount == 0;
         _compactMode = idle && mode is not null ? ModeWorkspace.Name(mode) : null;
-        CompactDate.Visibility = LinkVisibility(idle && (!_settings.MenuBar || _compactMode is not null));
-        _blank = idle && _settings.MenuBar && _compactMode is null;
+        PaintGlance(idle && _compactMode is null);
+        bool glance = Glance.Visibility == Visibility.Visible;
+        CompactDate.Visibility = LinkVisibility(idle && !glance && (!_settings.MenuBar || _compactMode is not null));
+        _blank = idle && !glance && _settings.MenuBar && _compactMode is null;
         bool playing = media?.Status == Playback.Playing;
         PlayingBars.Visibility = LinkVisibility(mediaCompact ||
             _view.Expanded && notice is null && !_view.FileDrag && _activity == IslandActivity.Media && !HasModule && !_showModuleLinks && playing);
@@ -727,7 +730,7 @@ public partial class NotchWindow : OverlayWindow
         Toggle.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
         double wanted = Toggle.DesiredSize.Width;
         Toggle.InvalidateMeasure();
-        return (int)Math.Clamp(Math.Ceiling(wanted) + 4, 150, 330);
+        return (int)Math.Clamp(Math.Ceiling(wanted) + 4, Glance.IsVisible ? 64 : 150, 330);
     }
 
     private void SetShape(bool motionChanged)
@@ -740,7 +743,7 @@ public partial class NotchWindow : OverlayWindow
         var next = (_view.Expanded ? viewport.Width : _view.Notice is not null ? Math.Min(layout.ExpandedWidth - 12, Math.Max(258, layout.CompactWidth + 42))
             : _blank ? 132
             : _gamingCompact ? Math.Min(layout.ExpandedWidth - 12, Math.Max(layout.CompactWidth, _privacyStatus ? 373 : 314))
-            : _settings.MenuBar && (_privacyStatus || _view.Media is not null && _settings.NotchCompactMedia) ? HeaderWidth()
+            : _settings.MenuBar && (_privacyStatus || Glance.Visibility == Visibility.Visible || _view.Media is not null && _settings.NotchCompactMedia) ? HeaderWidth()
             : _privacyStatus || _view.Media is not null && _settings.NotchCompactMedia ? Math.Min(layout.ExpandedWidth - 12, layout.CompactWidth + (_activityWidgets?.TimerActive == true || _modes?.Current is not null ? 124 : 84)) : layout.CompactWidth,
             !_view.Expanded ? layout.CompactHeight : layout.CompactHeight + (int)NavigationHeight + 10 +
                 (_view.FileDrag ? 87 : _showModuleLinks ? 0 : HasModule ? viewport.BodyHeight :
@@ -880,7 +883,7 @@ public partial class NotchWindow : OverlayWindow
         FocusMoment.Visibility = LinkVisibility(visible && _view.Expanded && _activity != IslandActivity.Focus &&
             !HasModule && !_showModuleLinks && !_showSources && _activity != IslandActivity.Gaming);
         if (FocusMoment.Visibility == Visibility.Visible)
-            FocusMomentLabel.Text = $"{Ui.Text(WidgetPanel.PhaseName(widgets.TimerPhase))}  ·  {remaining}";
+            FocusMomentLabel.Text = $"{widgets.TimerName}  ·  {remaining}";
         if (_activity == IslandActivity.Focus && _view.Expanded && ModeActivityHost.Visibility == Visibility.Visible && _gamingValues is { } values) PaintRun(values);
         if (!visible) return;
         FocusBadge.Text = remaining;
@@ -1042,6 +1045,7 @@ public partial class NotchWindow : OverlayWindow
         CompactDate.Text = _compactMode ?? now.ToString(CultureInfo.CurrentCulture.TwoLetterISOLanguageName == "de" ? "ddd, d. MMM" : "ddd, MMM d", CultureInfo.CurrentCulture);
         if (_view.Expanded && _activity == IslandActivity.Home && !HasModule && !_showModuleLinks && !_showSources && _view.Notice is null)
             HeaderTitle.Text = LongDate();
+        if (!_painting && GlanceStale) Dispatcher.BeginInvoke(() => ModuleLayoutChanged?.Invoke());
         _clock.Interval = TimeSpan.FromMilliseconds(60000 - now.Second * 1000 - now.Millisecond);
         _clock.Start();
     }

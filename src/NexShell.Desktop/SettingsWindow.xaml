@@ -810,6 +810,7 @@
                                 <local:SettingsRows>
                                     <CheckBox x:Name="RoutineNotices" Content="{DynamicResource Ui.RoutineNotices15}" Checked="NotchOptionsChanged" Unchecked="NotchOptionsChanged" Indeterminate="NotchOptionsChanged"/>
                                     <CheckBox x:Name="NotchBattery" Content="{DynamicResource Ui.BatteryAndChargingNotifications}" Checked="NotchOptionsChanged" Unchecked="NotchOptionsChanged"/>
+                                    <CheckBox x:Name="NotchDownloads" Content="{DynamicResource Ui.FinishedDownloads}" Checked="NotchOptionsChanged" Unchecked="NotchOptionsChanged"/>
                                 </local:SettingsRows>
                             </local:SettingsSection>
                         </StackPanel>

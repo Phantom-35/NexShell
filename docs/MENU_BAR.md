@@ -7,7 +7,7 @@
 | Bereich | Inhalt |
 | --- | --- |
 | Links | NexShell-Menü, aktives Programm, **Fenster**, **Anordnen** |
-| Mitte | Island auf ihrem Bildschirm. In Ruhe bleibt sie leer und schmal, weil Uhrzeit und Datum schon rechts stehen. Musik, Modi, Timer und Meldungen erscheinen wie gewohnt. Seit 0.26.0 ist sie 36 statt 30 Punkte hoch und bei Musik so breit wie ihr Inhalt, die Leiste 38 statt 34. Grund: Ben fand sie „gequetscht“. Alternative: Island unter die Leiste ragen lassen, das verdeckt Titelleisten. |
+| Mitte | Island auf ihrem Bildschirm. In Ruhe zeigt sie seit 0.27.0 Termin, Aufgaben oder Wetter und bleibt sonst leer und schmal, weil Uhrzeit und Datum schon rechts stehen. [Island im Alltag](ISLAND_DAY.md) Musik, Modi, Timer und Meldungen erscheinen wie gewohnt. Seit 0.26.0 ist sie 36 statt 30 Punkte hoch und bei Musik so breit wie ihr Inhalt, die Leiste 38 statt 34. Grund: Ben fand sie „gequetscht“. Alternative: Island unter die Leiste ragen lassen, das verdeckt Titelleisten. |
 | Rechts | Infobereich (beim Taskleisten-Ersatz), USB-Geräte, Netzwerk, Lautstärke, Akku, Datum und Uhrzeit |
 
 Die Kapsel neben dem Dock entfällt, solange die Leiste sichtbar ist. Der Statusbereich öffnet dieselbe [Schnellsteuerung](NATIVE_CONTROL_CENTER.md) wie das Dock, hier unter der Leiste. Ein Klick auf die Uhr öffnet die Windows-Mitteilungen, das Mausrad über dem Status ändert die Lautstärke.

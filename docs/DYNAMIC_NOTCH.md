@@ -26,6 +26,8 @@ Phase 5 ergänzt die erweiterte Notch um Produktivitätsaktionen und den Notch-Z
 
 ## Bedienung
 
+Seit 0.27.0 zeigt die Island in Ruhe Termin, Aufgaben oder Wetter und geöffnet den Tag mit Eingabezeile. Pausierte Medien verlassen die Ruheansicht nach drei Minuten. [Island im Alltag](ISLAND_DAY.md)
+
 Ein Klick öffnet die Notch. Falls Windows eine Mediensitzung meldet, zeigt die kompakte Ansicht deren Wiedergabestatus und je nach Einstellung Titel und Cover. Die erweiterte Ansicht bietet Titel, Interpret, Album, Quelle, Dauer, Fortschritt, die von der Quelle freigegebenen Befehle und bei mehreren Sitzungen die Auswahl **Quellen**. Ohne Mediensitzung zeigt die Notch Uhr und Datum. In den Einstellungen unter **Dynamic Notch** sind alternative tastaturbedienbare Medienbefehle verfügbar.
 
 Die erweiterte Ansicht enthält die Systemlautstärke des Standard-Ausgabegeräts, sobald dieses verfügbar ist. Änderungen unter Windows erzeugen in der kompakten Notch einen zeitlich begrenzten Hinweis. Im selben Einstellungsbereich lassen sich Medien, Audio, Akku, Helligkeit und Bluetooth einzeln umschalten. Dort befinden sich auch die Hinweiseinstellung von einer bis acht Sekunden, die Vollbildregel sowie Öffnen per Hover und automatisches Einklappen. Notch und Dock folgen der Auswahl unter **Bildschirme**.

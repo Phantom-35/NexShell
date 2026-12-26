@@ -31,7 +31,7 @@ internal sealed class ProductivityWorkspace : IDisposable
 
     public event Action<ProductivityModule>? Changed;
     public event Action<bool>? ClipboardCaptured;
-    public event Action<int, int>? ReminderDue;
+    public event Action<string, int, int>? ReminderDue;
     public ProductivitySettings Options { get; private set; } = new();
     public string[] Shelf => _shelf.Items;
     public ClipboardItem[] History => _history.Items;
@@ -357,10 +357,11 @@ internal sealed class ProductivityWorkspace : IDisposable
             return;
         if (_queuedReminders.Count > 0)
         {
-            int count = Tasks.Count(task => !task.Done && !task.Dismissed
-                && _queuedReminders.TryGetValue(task.Id, out var time) && time == task.RemindAt);
+            var due = Tasks.Where(task => !task.Done && !task.Dismissed
+                && _queuedReminders.TryGetValue(task.Id, out var time) && time == task.RemindAt).ToArray();
+            int count = due.Length;
             _queuedReminders.Clear();
-            if (count > 0) ReminderDue?.Invoke(count, Options.ReminderSeconds);
+            if (count > 0) ReminderDue?.Invoke(due[0].Title, count, Options.ReminderSeconds);
         }
         var now = DateTimeOffset.UtcNow;
         var pending = QuickTask.Pending(Tasks, now);
