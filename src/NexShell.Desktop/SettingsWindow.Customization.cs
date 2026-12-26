@@ -268,7 +268,7 @@ public partial class SettingsWindow
         Pick(shape, "Ausrichtung am unteren Rand", Choices((OverlayAlignment.Center, "Zentriert"), (OverlayAlignment.Left, "Links"), (OverlayAlignment.Right, "Rechts")),
             s => s.Customization.Dock.Alignment, (s, v) => WithDock(s, s.Customization.Dock with { Alignment = v }));
         var dimensions = Disclosure(shape, "Symbolgrößen und Abstände");
-        Number(dimensions, "Symbolgröße", 18, 40, 1, " DIP", s => s.Customization.Dock.IconSize,
+        Number(dimensions, "Symbolgröße", 18, 64, 1, " DIP", s => s.Customization.Dock.IconSize,
             (s, v) => WithDock(s, s.Customization.Dock with { IconSize = v }));
         Number(dimensions, "Symbolabstand", 2, 14, 1, " DIP", s => s.Customization.Dock.ItemSpacing,
             (s, v) => WithDock(s, s.Customization.Dock with { ItemSpacing = v }));

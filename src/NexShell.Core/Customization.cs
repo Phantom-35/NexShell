@@ -54,10 +54,10 @@ public sealed record NotchLayout
 public sealed record DockLayout
 {
     public SurfaceStyle Surface { get; init; } = new() { Radius = 23, Opacity = 90, Material = SurfaceMaterial.Glass };
-    public int IconSize { get; init; } = 32;
-    public int ItemSpacing { get; init; } = 6;
-    public int Padding { get; init; } = 9;
-    public int EdgeGap { get; init; } = 8;
+    public int IconSize { get; init; } = 40;
+    public int ItemSpacing { get; init; } = 4;
+    public int Padding { get; init; } = 7;
+    public int EdgeGap { get; init; } = 6;
     public OverlayAlignment Alignment { get; init; }
     public int RevealDelay { get; init; } = 120;
     public int CollapseDelay { get; init; } = 650;
@@ -74,18 +74,18 @@ public sealed record DockLayout
     /// <summary>Every Dock lists only the windows on its own display.</summary>
     public bool OwnWindowsOnly { get; init; }
     public int HoverZoom { get; init; } = 46;
-    public DockIndicator Indicator { get; init; }
-    public int IndicatorSize { get; init; } = 2;
+    public DockIndicator Indicator { get; init; } = DockIndicator.Dot;
+    public int IndicatorSize { get; init; } = 4;
 
     public DockLayout Normalize() => this with
     {
         Surface = (Surface ?? new() { Radius = 23, Opacity = 90, Material = SurfaceMaterial.Glass }).Normalize(),
-        IconSize = Math.Clamp(IconSize, 18, 40), ItemSpacing = Math.Clamp(ItemSpacing, 2, 14),
+        IconSize = Math.Clamp(IconSize, 18, 64), ItemSpacing = Math.Clamp(ItemSpacing, 2, 14),
         Padding = Math.Clamp(Padding, 5, 20), EdgeGap = Math.Clamp(EdgeGap, 0, 40),
         Alignment = Enum.IsDefined(Alignment) ? Alignment : OverlayAlignment.Center,
         RevealDelay = Math.Clamp(RevealDelay, 0, 1400), CollapseDelay = Math.Clamp(CollapseDelay, 200, 4000),
         HoverZoom = Math.Clamp(HoverZoom, 0, 60), IndicatorSize = Math.Clamp(IndicatorSize, 2, 6),
-        Indicator = Enum.IsDefined(Indicator) ? Indicator : DockIndicator.Bar
+        Indicator = Enum.IsDefined(Indicator) ? Indicator : DockIndicator.Dot
     };
 }
 

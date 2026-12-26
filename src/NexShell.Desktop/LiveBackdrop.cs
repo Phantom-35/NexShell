@@ -13,7 +13,7 @@ namespace NexShell.Desktop;
 
 // The compositor owns the blurred scene. The layer below the WPF HWND does
 // not present a texture to NexShell and never participates in input/focus.
-internal sealed class LiveBackdrop(Border surface, Window owner, Action<bool> changed, GlassBody? body = null) : IDisposable
+internal sealed class LiveBackdrop(Border surface, Window owner, Action<bool> changed, GlassBody? body = null, bool moving = false) : IDisposable
 {
     private HwndSource? _host;
     private DesktopWindowTarget? _target;
@@ -141,7 +141,7 @@ internal sealed class LiveBackdrop(Border surface, Window owner, Action<bool> ch
             float radius = Math.Clamp((float)(_radius * width / surface.ActualWidth - 1), 0, Math.Min(width, height) / 2f);
             var bounds = ((int)Math.Round(start.X) + 1, (int)Math.Round(start.Y) + 1, width, height, radius);
             Attach(foreground);
-            if (body is not null) { Contain(foreground, bounds); return; }
+            if (body is not null || moving) { Contain(foreground, bounds); return; }
             if (_bounds == bounds && _visible) return;
             if (_host is null) CreateLayer();
 

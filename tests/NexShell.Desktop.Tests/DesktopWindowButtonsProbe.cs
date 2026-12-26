@@ -20,11 +20,41 @@ internal static partial class DesktopPreviewProbe
         Console.WriteLine($"Bar {buttons.Count(CaptionKind.Bar)}, corner {buttons.Count(CaptionKind.Corner)}, own {buttons.Count(CaptionKind.None)}, failed {buttons.Failed}");
     });
 
+    // Every state of the dots without a foreign window, light above dark, four times enlarged.
+    private static async Task DrawDots(string pictures)
+    {
+        var sheet = new System.Windows.Controls.StackPanel { Background = System.Windows.Media.Brushes.Gray };
+        foreach (bool dark in new[] { false, true })
+        {
+            var row = new System.Windows.Controls.StackPanel { Orientation = System.Windows.Controls.Orientation.Horizontal,
+                Background = new System.Windows.Media.SolidColorBrush(dark ? System.Windows.Media.Color.FromRgb(38, 39, 42) : System.Windows.Media.Color.FromRgb(236, 238, 242)) };
+            foreach (var (capsule, active, inside) in new[] { (false, true, false), (false, true, true), (false, false, false), (true, true, false), (true, true, true) })
+            {
+                var dots = new CaptionDots(capsule) { Width = capsule ? 138 : CaptionDots.BarWidth, Height = 32, Margin = new Thickness(8) };
+                dots.Set(new CaptionLook(dark, active, 1, true, false), false);
+                if (inside) dots.ShowSymbols();
+                row.Children.Add(dots);
+            }
+            sheet.Children.Add(row);
+        }
+        var window = new Window { Content = sheet, SizeToContent = SizeToContent.WidthAndHeight, WindowStyle = WindowStyle.None, ShowActivated = false, ShowInTaskbar = false, Left = -20000 };
+        window.Show();
+        await Task.Delay(500);
+        var picture = new System.Windows.Media.Imaging.RenderTargetBitmap((int)sheet.ActualWidth * 3, (int)sheet.ActualHeight * 3, 288, 288, System.Windows.Media.PixelFormats.Pbgra32);
+        picture.Render(sheet);
+        window.Close();
+        Directory.CreateDirectory(pictures);
+        var encoder = new System.Windows.Media.Imaging.PngBitmapEncoder { Frames = { System.Windows.Media.Imaging.BitmapFrame.Create(picture) } };
+        using var file = File.Create(Path.Combine(pictures, "dots.png"));
+        encoder.Save(file);
+    }
+
     private static async Task CheckWindowButtons(string? pictures)
     {
         var display = NativeWindows.GetDisplays().First(item => item.Primary);
         var work = display.WorkArea;
         var area = display.Bounds ?? work;
+        if (pictures is not null) await DrawDots(pictures);
         Window Fixture(string title, int left) => new()
         {
             Title = title, Left = left, Top = 220, Width = 620, Height = 360, Background = System.Windows.Media.Brushes.White, Topmost = true
@@ -150,16 +180,32 @@ internal static partial class DesktopPreviewProbe
             var dots = buttons.Find(window)!.Value;
             double scale = CaptionWindows.Place(window)!.Value.Scale;
             await Pointer(dots.Dots.X + (int)((19 + 23 * index) * scale), dots.Dots.Y + dots.Dots.Height / 2);
-            await Task.Delay(80); Button(2); await Task.Delay(50); Button(4); await Task.Delay(50);
+            await Task.Delay(80);
+            // The click belongs to the build under test, not to an installed NexShell above it.
+            foreach (nint piece in dots.Windows) SetWindowPos(piece, 0, 0, 0, 0, 0, 0x13);
+            await Task.Delay(30);
+            Button(2); await Task.Delay(50); Button(4); await Task.Delay(50);
             await Pointer(dots.Dots.X + 300, dots.Dots.Y + 250);
         }
         static bool Placed(nint window, WindowButtons buttons) => buttons.Find(window) is { } found && CaptionWindows.Place(window) is { } place &&
             Math.Abs(found.Dots.X - place.Bounds.X) <= 1 && Math.Abs(found.Dots.Y - place.Bounds.Y) <= 1;
+        static bool Foreign(nint window)
+        {
+            uint process = CaptionWindows.ProcessOf(window);
+            if (process == Environment.ProcessId) return false;
+            try { using var owner = System.Diagnostics.Process.GetProcessById((int)process); return owner.ProcessName == "NexShell"; }
+            catch (ArgumentException) { return false; }
+        }
         static bool Above(nint window, WindowButtons buttons)
         {
             var own = buttons.Find(window)!.Value.Windows;
             nint current = window;
-            for (int i = 0; i < own.Length; i++) if (!own.Contains(current = GetWindow(current, 3))) return false;
+            for (int i = 0; i < own.Length; i++)
+            {
+                // An installed NexShell may dress the same test windows. Its pieces do not count.
+                do current = GetWindow(current, 3); while (current != 0 && Foreign(current));
+                if (!own.Contains(current)) return false;
+            }
             return true;
         }
         static void Require(bool value, string message) { if (!value) throw new InvalidOperationException(message); }

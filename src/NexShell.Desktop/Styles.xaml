@@ -313,6 +313,38 @@
             </Setter.Value>
         </Setter>
     </Style>
+    <!-- Program tiles answer with their size and with a darker picture while pressed. Without motion a soft plate shows the pointer. -->
+    <Style x:Key="DockAppButton" TargetType="Button" BasedOn="{StaticResource DockIconButton}">
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Grid Background="Transparent">
+                        <Border x:Name="Shade" Background="{DynamicResource ListHover}" CornerRadius="10" Opacity="0" />
+                        <Border x:Name="Hit" CornerRadius="10" BorderThickness="1" BorderBrush="Transparent" />
+                        <ContentPresenter x:Name="Body" />
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <MultiTrigger>
+                            <MultiTrigger.Conditions>
+                                <Condition Property="IsMouseOver" Value="True" />
+                                <Condition Property="Tag" Value="still" />
+                            </MultiTrigger.Conditions>
+                            <Setter TargetName="Shade" Property="Opacity" Value="1" />
+                        </MultiTrigger>
+                        <Trigger Property="IsPressed" Value="True"><Setter TargetName="Body" Property="Opacity" Value=".55" /></Trigger>
+                        <Trigger Property="IsEnabled" Value="False"><Setter TargetName="Body" Property="Opacity" Value=".46" /></Trigger>
+                        <MultiDataTrigger>
+                            <MultiDataTrigger.Conditions>
+                                <Condition Binding="{Binding IsKeyboardFocused, RelativeSource={RelativeSource Self}}" Value="True"/>
+                                <Condition Binding="{Binding Keyboard, Source={x:Static local:FocusCue.Current}}" Value="True"/>
+                            </MultiDataTrigger.Conditions>
+                            <Setter TargetName="Hit" Property="BorderBrush" Value="{DynamicResource Accent}" />
+                        </MultiDataTrigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
     <Style x:Key="DockStatusButton" TargetType="Button" BasedOn="{StaticResource DockIconButton}">
         <Setter Property="Padding" Value="8,0" />
         <Setter Property="MinHeight" Value="0" />

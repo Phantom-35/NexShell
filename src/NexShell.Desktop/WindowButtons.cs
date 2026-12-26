@@ -24,6 +24,7 @@ internal sealed class WindowButtons : IDisposable
         public CaptionPiece? Bar, Dots, Strip;
         public long NextLook;
         public int Looks;
+        public bool Parked;
         public IEnumerable<CaptionPiece> Pieces => new[] { Bar, Strip, Dots }.OfType<CaptionPiece>();
         public void Dispose() { foreach (var piece in Pieces) piece.Dispose(); Bar = Dots = Strip = null; }
     }
@@ -57,9 +58,9 @@ internal sealed class WindowButtons : IDisposable
 
     private T? Ask<T>(Func<T> read) => Failed || _dispatcher is not { HasShutdownStarted: false } dispatcher ? default : dispatcher.Invoke(read);
 
-    internal int Count(CaptionKind kind) => Ask(() => _frames.Values.Count(frame => frame.Shape.Kind == kind));
+    internal int Count(CaptionKind kind) => Ask(() => _frames.Values.Count(frame => !frame.Parked && frame.Shape.Kind == kind));
     internal (CaptionShape Shape, PixelRect Dots, nint[] Windows)? Find(nint window) => Ask(() =>
-        _frames.TryGetValue(window, out var frame) && frame.Dots is { } dots
+        _frames.TryGetValue(window, out var frame) && !frame.Parked && frame.Dots is { } dots
             ? ((CaptionShape, PixelRect, nint[])?)(frame.Shape, dots.Area, frame.Pieces.Select(piece => piece.Handle).ToArray()) : null);
 
     internal void Press(nint window, CaptionButton button) => _dispatcher?.Invoke(() => { if (_frames.TryGetValue(window, out var frame)) Act(frame, button); });
@@ -113,6 +114,8 @@ internal sealed class WindowButtons : IDisposable
         foreach (nint gone in _frames.Keys.Except(candidates).ToArray())
         {
             CaptionWindows.Settle(gone);
+            if (Park(gone)) continue;
+            WindowSuction.Covers.TryRemove(gone, out _);
             _frames.Remove(gone, out var frame);
             if (_menu?.Target == gone) CloseMenu();
             frame!.Dispose();
@@ -130,12 +133,26 @@ internal sealed class WindowButtons : IDisposable
             }
             if (known is null) _frames.Add(window, known = new Frame(window, process));
             Look(known);
+            known.Parked = false;
             Draw(known);
         }
         // From back to front, so that every piece ends up directly above its own window.
         foreach (nint window in candidates.Reverse())
             if (_frames.TryGetValue(window, out var frame) && frame.Dots is not null)
                 CaptionWindows.StackAbove(window, frame.Pieces.Select(piece => piece.Handle).ToArray());
+    }
+
+    // The pieces of a minimized window wait beside the screens. They belong to its picture on the way back.
+    private bool Park(nint window)
+    {
+        var frame = _frames[window];
+        if (!CaptionWindows.IsMinimized(window) || CaptionWindows.ProcessOf(window) != frame.Process || frame.Dots is null ||
+            Program(frame.Process) is not { } program || _excluded.Contains(program.Key)) return false;
+        if (_menu?.Target == window) CloseMenu();
+        if (frame.Parked) return true;
+        frame.Parked = true;
+        foreach (var piece in frame.Pieces) piece.Park();
+        return true;
     }
 
     private CoveredProgram? Program(uint process)
@@ -180,7 +197,7 @@ internal sealed class WindowButtons : IDisposable
 
     private void Follow(nint window)
     {
-        if (!_frames.TryGetValue(window, out var frame) || frame.Dots is null) return;
+        if (!_frames.TryGetValue(window, out var frame) || frame.Dots is null || frame.Parked) return;
         if (CaptionWindows.Place(window) is not { } place) return;
         bool other = place.Scale != frame.Place.Scale || place.Maximized != frame.Place.Maximized;
         frame.Place = place;
@@ -217,6 +234,7 @@ internal sealed class WindowButtons : IDisposable
             (frame.Dots ??= Dots(frame, capsule: true))
                 .Update(new(bounds.X + bounds.Width - line - strip, bounds.Y + line, strip, (int)Math.Round(32 * scale)), look,
                     element => ((CaptionDots)element).Set(look, false));
+        WindowSuction.Covers[frame.Window] = frame.Pieces.Where(piece => piece.Content is not CaptionStrip).Select(piece => (piece.Handle, piece.Area)).ToArray();
     }
 
     private CaptionPiece Dots(Frame frame, bool capsule)
@@ -263,7 +281,7 @@ internal sealed class WindowButtons : IDisposable
         switch (button)
         {
             case CaptionButton.Close: CaptionWindows.Close(window); break;
-            case CaptionButton.Minimize: CaptionWindows.MinimizeWindow(window); break;
+            case CaptionButton.Minimize: WindowSuction.Minimize(window); break;
             case CaptionButton.Zoom: Zoom(frame); break;
             case CaptionButton.Fill when CaptionWindows.Fills(window): CaptionWindows.Unfill(window); break;
             case CaptionButton.Fill: _ = CaptionWindows.Fill(window); break;
@@ -296,7 +314,7 @@ internal sealed class WindowButtons : IDisposable
         _windows?.Dispose();
         _windows = null;
         CaptionWindows.UnfillAll();
-        foreach (var frame in _frames.Values) frame.Dispose();
+        foreach (var frame in _frames.Values) { WindowSuction.Covers.TryRemove(frame.Window, out _); frame.Dispose(); }
         _frames.Clear();
         _dispatcher?.BeginInvokeShutdown(DispatcherPriority.Send);
     }

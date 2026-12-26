@@ -86,7 +86,7 @@ internal static partial class DesktopPreviewProbe
             var panel = (Border)dock.FindName("InlinePanel");
             var buttons = (Panel)dock.FindName("Items");
             var start = buttons.Children.OfType<Button>().Single(button => AutomationProperties.GetName(button) == "NexShell Start");
-            var quick = Descendants<Button>(buttons).Single(button => AutomationProperties.GetName(button) ==
+            var quick = Descendants<Button>((Panel)dock.FindName("Row")).Single(button => AutomationProperties.GetName(button) ==
                 Ui.Text("System-Schnellzugriffe"));
             await CheckColors("Dock", dock, surface, .50, .94);
             start.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
@@ -201,7 +201,10 @@ internal static partial class DesktopPreviewProbe
             nint background = new WindowInteropHelper(behind).Handle;
             var point = element.PointToScreen(new Point(element.ActualWidth * x, element.ActualHeight * y));
             var probe = new NativePoint((int)point.X, (int)point.Y);
-            nint material = FindMaterial(handle, probe);
+            // Bar and status capsule each have a layer as large as the window.
+            var layers = new List<nint>();
+            for (nint found = FindMaterial(handle, probe); found != 0; found = FindMaterial(found, probe)) layers.Add(found);
+            nint material = layers.LastOrDefault();
             if (material == 0) throw new InvalidOperationException($"{name}: no native live material layer.");
             if (!SetWindowPos(background, material, 0, 0, 0, 0, 0x0013))
                 throw new InvalidOperationException("The neutral panel could not be placed behind the composition layer.");
@@ -224,9 +227,9 @@ internal static partial class DesktopPreviewProbe
                 ViewportUnits = BrushMappingMode.Absolute };
             uint[] softened = await Sample(pattern);
             int nativeSpread = softened.Max(pixel => Channel(pixel, 8)) - softened.Min(pixel => Channel(pixel, 8));
-            _ = ShowWindow(material, 0);
+            foreach (nint layer in layers) _ = ShowWindow(layer, 0);
             uint[] sharp = await Sample(pattern);
-            _ = SetWindowPos(material, handle, 0, 0, 0, 0, 0x0053);
+            for (int i = 0; i < layers.Count; i++) _ = SetWindowPos(layers[i], i == 0 ? handle : layers[i - 1], 0, 0, 0, 0, 0x0053);
             int alphaSpread = sharp.Max(pixel => Channel(pixel, 8)) - sharp.Min(pixel => Channel(pixel, 8));
             if (alphaSpread < 35 || nativeSpread > Math.Max(12, alphaSpread / 3))
                 throw new InvalidOperationException($"{name}: stripe contrast {nativeSpread} with HostBackdrop versus {alphaSpread} with Alpha.");

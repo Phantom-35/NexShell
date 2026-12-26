@@ -117,7 +117,8 @@ internal static class TaskbarGuard
             var visible = surfaces.Where(item => item.Visible).Select(item => item.Identity).ToArray();
             if (!autoHide || visible.Except(hidden).Any())
             {
-                hidden = hidden.Union(visible.Length > 0 ? visible : surfaces.Select(item => item.Identity)).TakeLast(16).ToList();
+                // Every taskbar counts, also one that Explorer hides for a moment. Otherwise nobody would bring it back.
+                hidden = hidden.Union(surfaces.Select(item => item.Identity)).TakeLast(16).ToList();
                 restoreAutoHideOff |= !autoHide;
                 // The way back is on disk before anything changes.
                 Checkpoint(hidden.ToArray(), restoreAutoHideOff);
@@ -198,11 +199,13 @@ internal static class TaskbarGuard
                 targets.Any(item => item is null || item.Handle == 0 || item.Pid == 0 || item.Started <= 0)) return false;
             var windows = new ExplorerVisibility();
             if (record.RestoreAutoHideOff && WindowsTaskbar.AutoHide == true) _ = WindowsTaskbar.SetAutoHide(false);
-            for (int attempt = 0; attempt < 10; attempt++)
+            // A request to hide may still wait in a busy Explorer, so the result has to hold twice in a row.
+            for (int attempt = 0, steady = 0; attempt < 14; attempt++)
             {
                 bool restored = true;
                 foreach (var item in targets) restored &= TaskbarLease.RestoreWindow(windows, item.ToIdentity());
-                if (restored && (!record.RestoreAutoHideOff || WindowsTaskbar.AutoHide == false))
+                steady = restored && (!record.RestoreAutoHideOff || WindowsTaskbar.AutoHide == false) ? steady + 1 : 0;
+                if (steady >= 3)
                 {
                     File.Delete(path);
                     return true;

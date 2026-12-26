@@ -126,6 +126,18 @@ public sealed class SettingsStore(string folder)
                     Widgets = (quiet.Widgets ?? new()) with { Weather = true },
                     Productivity = (quiet.Productivity ?? new()) with { KeepShelf = true, Clipboard = Chosen("productivity", "clipboard") }
                 };
+            // Version 15 brings the slimmer Dock. Every measure that was still at its old default follows, own choices stay.
+            if (settings is { Version: < 15, Customization: { Dock: { } bar } look } wide)
+            {
+                var slim = new DockLayout();
+                settings = wide with { Customization = look with { Dock = bar with
+                {
+                    IconSize = bar.IconSize == 32 ? slim.IconSize : bar.IconSize, ItemSpacing = bar.ItemSpacing == 6 ? slim.ItemSpacing : bar.ItemSpacing,
+                    Padding = bar.Padding == 9 ? slim.Padding : bar.Padding, EdgeGap = bar.EdgeGap == 8 ? slim.EdgeGap : bar.EdgeGap,
+                    Indicator = bar is { Indicator: DockIndicator.Bar, IndicatorSize: 2 } ? slim.Indicator : bar.Indicator,
+                    IndicatorSize = bar is { Indicator: DockIndicator.Bar, IndicatorSize: 2 } ? slim.IndicatorSize : bar.IndicatorSize
+                } } };
+            }
             // Version 11 and older did not record whether false was a preference or a default.
             if (settings is { } previousDock && !document.RootElement.TryGetProperty("dockPreviews", out _) &&
                 (!document.RootElement.TryGetProperty("version", out var dockSchema) ||

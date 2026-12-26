@@ -11,6 +11,25 @@ public static class DockMagnification
         return 1 + strength * falloff * falloff * falloff;
     }
 
+    /// <summary>
+    /// Moves grown tiles apart around the pointer and returns how far the bar grows to the left and to the right.
+    /// The point below the pointer does not move.
+    /// </summary>
+    public static (double Left, double Right) Part(ReadOnlySpan<double> centres, ReadOnlySpan<double> widths, ReadOnlySpan<double> growth,
+        double pointer, Span<double> moves)
+    {
+        double before = 0, total = 0;
+        for (int i = 0; i < growth.Length; i++)
+        {
+            double share = widths[i] <= 0 ? 0 : Math.Clamp((pointer - centres[i]) / widths[i] + .5, 0, 1);
+            before += growth[i] * share;
+            moves[i] = total + growth[i] / 2;
+            total += growth[i];
+        }
+        for (int i = 0; i < moves.Length; i++) moves[i] -= before;
+        return (before, total - before);
+    }
+
     public static void Pack(ReadOnlySpan<double> growth, Span<double> offsets)
     {
         double total = 0;

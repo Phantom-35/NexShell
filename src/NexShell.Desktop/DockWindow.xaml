@@ -7,20 +7,23 @@
     Topmost="True" FontFamily="{StaticResource InterfaceFont}" FontWeight="Medium" RenderOptions.BitmapScalingMode="HighQuality">
     <local:PixelHost x:Name="Stage" Bottom="True">
         <StackPanel x:Name="DockFrame" UseLayoutRounding="True">
-            <Border x:Name="InlinePanel" Visibility="Collapsed" HorizontalAlignment="Center"
+            <Border x:Name="InlinePanel" Visibility="Collapsed" HorizontalAlignment="Left"
                     CornerRadius="{StaticResource PanelRadius}" BorderThickness="1" Padding="14,11" Margin="8,4,8,2"
                     BorderBrush="{DynamicResource Outline}" Background="{DynamicResource Overlay}">
                 <ContentControl x:Name="InlineContent" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" />
             </Border>
-            <Border x:Name="HoverLabel" Visibility="Hidden" HorizontalAlignment="Center" IsHitTestVisible="False"
+            <Border x:Name="HoverLabel" Visibility="Hidden" HorizontalAlignment="Left" IsHitTestVisible="False"
                     Height="30" CornerRadius="{StaticResource CapsuleRadius}" Padding="13,4" Margin="8,2,8,0" Background="{DynamicResource GlassHint}"
                     BorderBrush="{DynamicResource Outline}" BorderThickness="1">
                 <TextBlock x:Name="HoverText" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" FontSize="12" />
             </Border>
-            <Border x:Name="Surface" HorizontalAlignment="Center" Background="{DynamicResource Overlay}" BorderBrush="{DynamicResource Outline}" BorderThickness="1"
+            <StackPanel x:Name="Row" Orientation="Horizontal" HorizontalAlignment="Center">
+            <Border x:Name="Surface" Background="{DynamicResource Overlay}" BorderBrush="{DynamicResource Outline}" BorderThickness="1"
                     CornerRadius="19" Padding="9,8" Height="65">
                 <StackPanel x:Name="Items" Orientation="Horizontal" VerticalAlignment="Center" Background="Transparent" />
             </Border>
+            <Border x:Name="StatusSurface" Background="{DynamicResource Overlay}" BorderBrush="{DynamicResource Outline}" BorderThickness="1" CornerRadius="19" />
+            </StackPanel>
             <Button x:Name="Reveal" Visibility="Collapsed" Height="13" Width="114" MinHeight="0" Padding="0"
                     Background="{DynamicResource GlassHint}" BorderBrush="{DynamicResource Outline}"
                     AutomationProperties.Name="{DynamicResource Ui.RevealSmartDock}" MouseEnter="QueueReveal" MouseLeave="CancelReveal" Click="RevealDock">

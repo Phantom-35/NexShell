@@ -167,7 +167,7 @@ public sealed class CaptionWindows : IDisposable
     }
 
     public static void Close(nint window) => PostMessageW(window, 0x0112, 0xF060, 0); // SC_CLOSE, like the original button
-    public static void MinimizeWindow(nint window) => ShowWindowAsync(window, 6);
+    public static bool IsMinimized(nint window) => IsIconic(window);
     public static void ToggleMaximize(nint window) => ShowWindowAsync(window, IsZoomed(window) ? 9 : 3);
 
     /// <summary>

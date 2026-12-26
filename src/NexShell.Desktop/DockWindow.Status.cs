@@ -9,7 +9,7 @@ using NexShell.Windows;
 
 namespace NexShell.Desktop;
 
-/// <summary>The right end of the Dock: one tile with symbols, network, sound and the clock.</summary>
+/// <summary>A small glass capsule beside the Dock: symbols, network, sound and the clock.</summary>
 public partial class DockWindow
 {
     // The symbols of the Windows taskbar itself. They are part of Windows 11 and drawn for a 16 pixel grid.
@@ -21,7 +21,6 @@ public partial class DockWindow
     private readonly StackPanel _statusItems = new() { Orientation = Orientation.Horizontal };
     private readonly TextBlock _mediaGlyph = Symbol("");
     private readonly Border _mediaVeil = new() { CornerRadius = new CornerRadius(9), Background = new SolidColorBrush(Color.FromArgb(120, 0, 0, 0)) };
-    private Border? _statusTile;
     private Border? _mediaCover;
     private Button? _mediaButton;
     private MediaItem? _playing;
@@ -53,8 +52,7 @@ public partial class DockWindow
         clock.Children.Add(_date);
         _clockButton = StatusButton(clock, (_, _) => Shell(ShellActions.OpenNotifications()));
         _clockButton.PreviewMouseRightButtonUp += (sender, e) => { e.Handled = true; ShowClockMenu((Button)sender); };
-        _statusTile = new Border { Child = _statusItems, CornerRadius = new CornerRadius(13), Padding = new Thickness(3), VerticalAlignment = VerticalAlignment.Center };
-        _statusTile.SetResourceReference(Border.BackgroundProperty, "ListHover");
+        StatusSurface.Child = _statusItems;
 
         _mediaCover = new Border { CornerRadius = new CornerRadius(9) };
         var artwork = new Grid { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
@@ -63,7 +61,7 @@ public partial class DockWindow
         artwork.Children.Add(_mediaGlyph);
         _mediaButton = new Button
         {
-            Content = artwork, Padding = new Thickness(0), Style = (Style)FindResource("DockIconButton"),
+            Content = artwork, Padding = new Thickness(0), Style = (Style)FindResource("DockAppButton"),
             HorizontalContentAlignment = HorizontalAlignment.Center, VerticalContentAlignment = VerticalAlignment.Center
         };
         _mediaButton.Click += (_, _) => MediaRequested?.Invoke(MediaAction.Toggle);
@@ -115,18 +113,18 @@ public partial class DockWindow
         foreach (var symbol in new[] { (TextBlock)_trayButton!.Content, (TextBlock)_deviceButton!.Content, _mediaGlyph }
                      .Concat(_statusIcons.Children.Cast<TextBlock>())) symbol.FontSize = size;
         ((TextBlock)_trayButton.Content).FontSize = size * .75;
-        double height = Math.Min(44, _layout.Height);
-        foreach (var button in new[] { _trayButton, _deviceButton, _quickButton!, _clockButton! }) button.Height = height - 6;
+        double height = Math.Min(44, _layout.Height - 4);
+        foreach (var button in new[] { _trayButton, _deviceButton, _quickButton!, _clockButton! }) button.Height = height;
         _trayButton.Width = 28;
         _deviceButton.Width = 32;
-        _statusTile!.Margin = new Thickness(6, 0, 0, 0);
-        double cover = Math.Min(_layout.Icon, _layout.Height - 4);
+        StatusSurface.Padding = new Thickness(6, 0, 6, 0);
+        double cover = _layout.Icon * .9;
         _mediaCover!.Width = _mediaCover.Height = _mediaVeil.Width = _mediaVeil.Height = cover;
         SizeButton(_mediaButton!);
     }
 
     private static int StatusWidth(Metrics metrics) => (metrics.Tray ? 28 : 0) + (metrics.Devices ? 32 : 0) + (metrics.System ? 96 : 0)
-        + (metrics.Clock ? metrics.Seconds ? 92 : 78 : 0) + 12;
+        + (metrics.Clock ? metrics.Seconds ? 92 : 78 : 0) + 24;
 
     // Shows only what Windows reported. An unknown value has no symbol.
     private void PaintStatus()
