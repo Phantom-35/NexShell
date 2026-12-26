@@ -126,6 +126,8 @@ public partial class App : Application
             _taskbar = new TaskbarSession(RefreshTaskbarSession, KeepWindowsTaskbar);
             _dock.TaskbarRestoreRequested += KeepWindowsTaskbar;
             _dock.MediaRequested += _notch.Use;
+            _dock.FocusRequested += () => _modes?.Toggle(ModeKind.Focus);
+            _modes.Changed += ShowFocusState;
             _dock.CatalogChanged += Render;
             _dock.FullscreenChanged += _notch.FullscreenChanged;
             _dock.FullscreenChanged += _ =>
@@ -206,6 +208,7 @@ public partial class App : Application
 
         _productivity?.Update(_settings);
         _modes?.Update(_settings);
+        ShowFocusState();
         RefreshFocusDock();
         _dock?.Update(_settings, dock, notch is not null, animate, _displays);
         // The Dock is on screen before the taskbar leaves.
@@ -242,6 +245,8 @@ public partial class App : Application
             _windowButtons.Exclude(_windowButtonsExcluded);
         }
     }
+
+    private void ShowFocusState() => _dock?.SetFocusMode(_modes?.Available(ModeKind.Focus) == true ? _modes.Current?.Profile.Kind == ModeKind.Focus : null);
 
     private void RefreshFocusDock() => _dock?.SetFocusHidden(_widgets?.HideDockInFocus == true || _modes?.HidesDock == true);
 

@@ -172,7 +172,19 @@ public partial class DockWindow
         if (media?.Title == _playing?.Title && media?.Status == _playing?.Status && ReferenceEquals(media?.Cover, _playing?.Cover) && !moved) return false;
         _playing = media;
         PaintMedia();
+        _utilities?.SetMedia(media);
         return moved;
+    }
+
+    internal event Action? FocusRequested;
+    private bool? _focusActive;
+
+    /// <summary>Null while the focus mode cannot be used.</summary>
+    internal void SetFocus(bool? active)
+    {
+        if (_focusActive == active) return;
+        _focusActive = active;
+        _utilities?.SetFocus(active);
     }
 
     private void PaintMedia()

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.22.0 · Klares Glas, neue Schnellsteuerung · Beta
+
+- Ruhigeres, neutraleres Glas in allen Oberflächen. Harte Farbflächen hinter dem Glas laufen weich ineinander. [Liquid Glass](docs/LIQUID_GLASS_DESIGN.md)
+- Schnellsteuerung aus einzelnen schwebenden Bausteinen: WLAN, Bluetooth, Fokus, Musik, Helligkeit, Ton. Ein Baustein wächst beim Öffnen an Ort und Stelle zu seiner Seite. [Control Center](docs/NATIVE_CONTROL_CENTER.md)
+- Neu in der Schnellsteuerung: Fokus ein- und ausschalten, laufende Musik mit Cover steuern.
+
 ## 0.21.0 · Einsaugeffekt und schlankes Dock · Beta
 
 - Fenster fließen beim Minimieren über den gelben Punkt oder das Dock in das Dock hinein und beim Klick wieder heraus. [Einsaugeffekt und Dock](docs/WINDOW_SUCTION.md)

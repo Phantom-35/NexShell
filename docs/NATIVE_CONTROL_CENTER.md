@@ -1,5 +1,14 @@
 # NexShell Control Center
 
+**26. Dezember 2026 · für 0.22.0, von Ben freigegeben mit „jaja mach das ALLES“.** Auslöser: Die Schnellsteuerung sah „noch richtig billig“ aus. Der große Kasten ist weg. Jeder Baustein ist ein eigenes Glasstück im selben Dock-Fenster, dazwischen ist der Desktop zu sehen und klickbar. Fokus und Musik sind neu. Kurze Namen stehen unter den Symbolen, der volle Name in Tooltip und Vorlesename.
+
+- Ein Baustein wächst an Ort und Stelle zu seiner Seite und schrumpft beim Zurückgehen wieder. Das Fenster behält dabei seine Größe.
+- Live-Glas folgt WPF einige Bilder später. Während der Bewegung trägt deshalb ein geschlossener Körper die Form, ruhende Bausteine behalten ihr Glas. Am Ziel wird der Körper wieder zu Glas.
+- Eine Seite ist eine Fläche mit Zeilen, ohne Kästen darin.
+- Die NexShell-Einstellungen liegen unter „Mehr“.
+- Helligkeit erscheint weiter nur, wenn der Bildschirm sie meldet. Die beiden externen Monitore am Testrechner melden sie nicht.
+- Prüfung: `--desktop-controls [Ordner]` verfolgt Öffnen und Schließen Bild für Bild. Lokal Median 14 ms, 95 % unter 41 ms.
+
 **25. Dezember 2026 · Branch `design/liquid-glass`.** Die Startseite ist 420 breit und folgt in der Höhe dem Inhalt. WLAN und Bluetooth haben runde Schalter mit Zustand und eigenem Detailweg, Lautstärke und Helligkeit eine große Reglerkapsel. Detailseiten verwenden gruppierte Zeilen. Das Lesen der Helligkeit bricht ohne WMI-Ergebnis nicht mehr ab. Nicht auf Hardware gesehen: WLAN-Netzliste, aktiver Helligkeitsregler, Akkuanzeige, Windows-Kontrast. [Gestaltungsvorgabe](LIQUID_GLASS_DESIGN.md)
 
 0.13.0 verwendet gemeinsame Panel-Innenabstände, größere Detailzeilen und eine Bluetooth-Geräteliste mit bestätigten Statusangaben. Hauptkacheln und Windows-Übergaben behalten ihre bisherige Bedienung. [Produktabnahme](PRODUCT_ACCEPTANCE_0.13.0.md)

@@ -31,6 +31,14 @@ internal sealed class DockWorkspace(string profile, OutputAudio outputAudio, Act
     public event Action? TaskbarRestoreRequested;
     public event Action<MediaAction>? MediaRequested;
     private MediaItem? _media;
+    public event Action? FocusRequested;
+    private bool? _focusMode;
+
+    public void SetFocusMode(bool? active)
+    {
+        _focusMode = active;
+        foreach (var dock in _docks.Values) dock.SetFocus(active);
+    }
 
     // True when a button has to appear or disappear, so the caller lays the docks out again.
     public bool SetMedia(MediaItem? media)
@@ -326,6 +334,7 @@ internal sealed class DockWorkspace(string profile, OutputAudio outputAudio, Act
             dock.ReplacesTaskbar = _replacingTaskbar;
             dock.SetSystem(_systemStatus, _devices, _attention);
             dock.SetMedia(_media);
+            dock.SetFocus(_focusMode);
             var own = separate ? DockModel.Project(_settings.Pins, Catalog,
                 DockModel.OnDisplay(_windows, _places, display.Bounds ?? display.WorkArea, areas, primaryDock), LocalProgram.Explorer) : entries;
             try
@@ -431,6 +440,7 @@ internal sealed class DockWorkspace(string profile, OutputAudio outputAudio, Act
         window.EmptyTrash += () => _ = Empty(window.OverlayHandle);
         window.Placed += QueueLandings;
         window.MediaRequested += action => MediaRequested?.Invoke(action);
+        window.FocusRequested += () => FocusRequested?.Invoke();
         window.RestoreTaskbar += () => TaskbarRestoreRequested?.Invoke();
         return window;
     }

@@ -1,4 +1,9 @@
 [
+  {"German":"Ton","English":"Sound","Key":""},
+  {"German":"Helligkeit","English":"Brightness","Key":""},
+  {"German":"Flugmodus","English":"Airplane","Key":""},
+  {"German":"Bedienhilfen","English":"Access","Key":""},
+  {"German":"Keine Musik","English":"No music","Key":""},
   {"German":"Das Handy darf danach","English":"The phone may then","Key":""},
   {"German":"Dateien schicken, Musik steuern und das Handy als Trackpad nutzen. QR-Code scannen, Code vergleichen, fertig.","English":"Send files, control music and use your phone as a trackpad. Scan the QR code, compare the code, done.","Key":""},
   {"German":"Dateien schicken, Musik steuern und das Handy als Trackpad nutzen.","English":"Send files, control music and use your phone as a trackpad.","Key":""},

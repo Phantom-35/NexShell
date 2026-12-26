@@ -350,15 +350,13 @@ public partial class DockWindow : OverlayWindow
         bool library = _libraryPanel is not null;
         bool utilities = _utilities is not null;
         InlinePanel.MaxWidth = Math.Min(library ? 652 : 420, Math.Max(100, available - 16));
-        InlinePanel.MaxHeight = Math.Max(100, Math.Min(library ? 680 : utilities ? 560 : 320, _display.WorkArea.Height / (dpiScale * scale) - 115));
-        int width = library ? 636 : utilities ? 420 : _windowGroup is not null || _devicePanel is not null ? 340 : 0;
-        int height = library ? 656 : utilities ? 0 : _windowGroupData is { } group
+        InlinePanel.MaxHeight = Math.Max(100, Math.Min(library ? 680 : utilities ? 580 : 320, _display.WorkArea.Height / (dpiScale * scale) - 115));
+        int width = library ? 636 : utilities ? 350 : _windowGroup is not null || _devicePanel is not null ? 340 : 0;
+        int height = library ? 656 : utilities ? 580 : _windowGroupData is { } group
             ? 60 + 40 * Math.Max(1, group.Windows.Length) + (_windowActions ? 8 + 36 * WindowActionCount(group) : 0) : 0;
         InlinePanel.Width = width > 0 ? Math.Min(width, InlinePanel.MaxWidth) : double.NaN;
         InlinePanel.Height = height > 0 ? Math.Min(height, InlinePanel.MaxHeight) : double.NaN;
         _libraryPanel?.UpdateViewport(InlinePanel.Height);
-        if (_utilities is not null)
-            _utilities.MaxHeight = InlinePanel.MaxHeight - InlinePanel.Padding.Top - InlinePanel.Padding.Bottom - 2 * InlinePanel.BorderThickness.Top;
         // Items that just arrived deep inside the Dock have to reach the measured size of the whole frame.
         DockFrame.UpdateLayout();
         Row.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
@@ -374,7 +372,7 @@ public partial class DockWindow : OverlayWindow
             var work = placement.WorkArea;
             placement = placement with { WorkArea = work with { Height = bounds.Y + bounds.Height - work.Y } };
         }
-        Present(placement, size.Width * scale, (size.Height + (_utilities?.Reserve ?? 0)) * scale, OverlayEdge.Bottom,
+        Present(placement, size.Width * scale, size.Height * scale, OverlayEdge.Bottom,
             TaskbarIntegration.DockGap(_settings.TaskbarIntegration, layout.EdgeGap, small && layout.RevealOnHover, ReplacesTaskbar), layout.Alignment);
         // The guard process reserves this height for maximized windows. Zero means that the Dock floats.
         DockSpace.Set(OverlayHandle, _settings.ReplaceTaskbar
@@ -1030,6 +1028,10 @@ public partial class DockWindow : OverlayWindow
                 CloseInline();
                 Dispatcher.BeginInvoke(DispatcherPriority.Input, () => OpenSettings?.Invoke());
             }, _animate ? Theme.Motion(_settings, 145) : 0);
+        _utilities.MediaRequested += action => MediaRequested?.Invoke(action);
+        _utilities.FocusRequested += () => FocusRequested?.Invoke();
+        _utilities.SetMedia(_playing);
+        _utilities.SetFocus(_focusActive);
         OpenInline(anchor, _utilities);
         SetKeyboardMode(true);
     }
@@ -1112,6 +1114,8 @@ public partial class DockWindow : OverlayWindow
         _panelAnchor = anchor;
         anchor.SetResourceReference(Control.ForegroundProperty, "Accent");
         InlineContent.Content = content;
+        _inlineChrome.Pieces = _utilities is { } separate ? () => separate.Pieces : null;
+        InlinePanel.Padding = _utilities is null ? new Thickness(14, 11, 14, 11) : default;
         _inlineChrome.Apply(InlinePanel, InlineMaterial, InlineDensity);
         InlinePanel.Visibility = Visibility.Visible;
         WatchDismiss(true);

@@ -20,6 +20,7 @@ internal sealed class DockUtilities : UserControl, IDisposable
 {
     /// <summary>Space right of the groups in which the scroll bar floats.</summary>
     private const double Gutter = 14;
+    private const double Gap = 10, TileHeight = 62, TileRadius = 22, SheetRadius = 26;
     /// <summary>Monitors that answered a brightness request, so the slider is there at once next time.</summary>
     private static readonly HashSet<string> Dimmable = [];
 
@@ -29,13 +30,27 @@ internal sealed class DockUtilities : UserControl, IDisposable
     private readonly Action<SystemPage> _openSystem;
     private readonly Action _openSettings;
     private readonly double _motion;
-    private readonly Grid _frame = new() { Margin = new Thickness(2, 4, 2, 5) };
+    /// <summary>The whole panel. Tiles stand at its bottom, right above the Dock. Everything around them stays
+    /// see-through, so opening a page never resizes the window.</summary>
+    private readonly Grid _stage = new();
+    private readonly Viewbox _homeFit = new() { VerticalAlignment = VerticalAlignment.Bottom, StretchDirection = StretchDirection.DownOnly };
+    private readonly Grid _home = new();
+    private readonly List<Border> _tiles = [];
+    private readonly Dictionary<Page, Border> _origins = [];
+    /// <summary>One tile that grew into a page.</summary>
+    private readonly Border _sheet = Piece(SheetRadius);
+    private readonly Grid _frame = new() { HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(14, 13, 14, 13) };
     private readonly StackPanel _content = new() { VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 0, Gutter, 0) };
     private readonly ScrollViewer _scroll;
-    private readonly TranslateTransform _slide = new();
     private readonly TextBlock _title;
     private readonly TextBlock _notice = GlassParts.Text("", 12, wrap: true);
     private readonly Border _noticeRow;
+    private readonly TextBlock _homeNotice = GlassParts.Text("", 12, wrap: true);
+    private readonly Border _homeNoticeTile = Piece(TileRadius);
+    private Page _current = Page.Home;
+    private MediaItem? _media;
+    private Action? _paintMedia, _paintFocus;
+    private bool? _focus;
     private readonly FrameworkElement _header;
     private readonly CancellationTokenSource _lifetime = new();
     private readonly DispatcherTimer _brightnessDelay = new() { Interval = TimeSpan.FromMilliseconds(225) };
@@ -55,15 +70,31 @@ internal sealed class DockUtilities : UserControl, IDisposable
     private bool _wifiDisclosed;
     private bool _changingRadio;
     private bool _radiosRead;
-    private double _target = double.NaN;
-    private int _resize;
+    private Rect _target = Rect.Empty;
+    private int _movement;
     /// <summary>The page still waits for its content. It may grow, but shrinks only once it is complete.</summary>
     private bool _loading;
     private bool _disposed;
 
-    /// <summary>Free space the window keeps above the panel. Its size then stays the same on every page,
-    /// because resizing a layered window makes the whole dock jump for a frame.</summary>
-    public double Reserve => double.IsInfinity(MaxHeight) ? 0 : Math.Max(0, MaxHeight - DesiredSize.Height);
+    internal event Action<MediaAction>? MediaRequested;
+    internal event Action? FocusRequested;
+
+    /// <summary>The glass shapes that are on screen right now. Live glass follows WPF a few frames late. While the
+    /// page moves, its closed body carries the shape and only the resting tiles keep their glass.</summary>
+    internal IEnumerable<Border> Pieces =>
+        _sheet.Visibility == Visibility.Visible && !_covered ? [_sheet] : _tiles.Where(tile => tile.IsVisible);
+    internal Border Sheet => _sheet;
+    private bool _covered;
+    private readonly Border _solid = new() { CornerRadius = new CornerRadius(SheetRadius - 1), Opacity = 0 };
+    private const double Cover = 60;
+
+    private static Border Piece(double radius)
+    {
+        var piece = new Border { CornerRadius = new CornerRadius(radius), BorderThickness = new Thickness(1) };
+        piece.SetResourceReference(BackgroundProperty, "PieceFill");
+        piece.SetResourceReference(BorderBrushProperty, "PieceEdge");
+        return piece;
+    }
 
     public DockUtilities(Display display, OutputAudio outputAudio, Action<SystemPage> openSystem, Action openSettings, double motion)
     {
@@ -76,24 +107,23 @@ internal sealed class DockUtilities : UserControl, IDisposable
         _frame.RowDefinitions.Add(new() { Height = GridLength.Auto });
         _frame.RowDefinitions.Add(new());
         _frame.RowDefinitions.Add(new() { Height = GridLength.Auto });
+        // Rows lie directly on the grown tile. A second box around them would be a box inside a box.
+        _sheet.Resources["GlassGroup"] = GlassParts.Style("PartPlainGroup");
 
-        _title = GlassParts.Text("", 20, strong: true);
+        _title = GlassParts.Text("", 17, strong: true);
         _title.SetResourceReference(TextBlock.FontFamilyProperty, "DisplayFont");
         AutomationProperties.SetHeadingLevel(_title, AutomationHeadingLevel.Level1);
         _back = GlassParts.Round(Ui.Text("Zurück"), "PartBack", () => Show(Page.Home));
         _back.Margin = new Thickness(0, 0, 12, 0);
-        var settings = GlassParts.Round(Ui.Text("NexShell-Einstellungen"), "IconSettings", _openSettings);
         var header = new DockPanel { Margin = new Thickness(0, 0, 0, 12) };
         DockPanel.SetDock(_back, Dock.Left);
-        DockPanel.SetDock(settings, Dock.Right);
         header.Children.Add(_back);
-        header.Children.Add(settings);
         header.Children.Add(_title);
         _header = header;
         _frame.Children.Add(header);
 
         _scroll = new ScrollViewer { Content = _content, Style = GlassParts.Style("PartScroll"),
-            Margin = new Thickness(0, 0, -Gutter, 0), RenderTransform = _slide };
+            Margin = new Thickness(0, 0, -Gutter, 0) };
         _scroll.ScrollChanged += (_, _) => FadeEdges();
         Grid.SetRow(_scroll, 1);
         _frame.Children.Add(_scroll);
@@ -103,15 +133,32 @@ internal sealed class DockUtilities : UserControl, IDisposable
             Padding = new Thickness(12, 12, 12, 2), Visibility = Visibility.Collapsed };
         Grid.SetRow(_noticeRow, 2);
         _frame.Children.Add(_noticeRow);
-        Content = _frame;
+        _solid.SetResourceReference(BackgroundProperty, "PieceSolid");
+        var layers = new Grid();
+        layers.Children.Add(_solid);
+        layers.Children.Add(_frame);
+        _sheet.Child = layers;
+        _sheet.ClipToBounds = true;
+        _sheet.HorizontalAlignment = HorizontalAlignment.Left;
+        _sheet.VerticalAlignment = VerticalAlignment.Top;
+        _sheet.Visibility = Visibility.Collapsed;
+        _homeNoticeTile.Child = GlassParts.Line(GlassParts.Icon("PartInfo", 18), _homeNotice);
+        _homeNoticeTile.Padding = new Thickness(14, 11, 14, 11);
+        _homeNoticeTile.Margin = new Thickness(0, 0, 0, Gap);
+        _homeNoticeTile.Visibility = Visibility.Collapsed;
+        AutomationProperties.SetLiveSetting(_homeNotice, AutomationLiveSetting.Polite);
+        for (int i = 0; i < 7; i++) _home.ColumnDefinitions.Add(new() { Width = i % 2 == 0 ? new GridLength(1, GridUnitType.Star) : new GridLength(Gap) });
+        _homeFit.Child = _home;
+        _stage.Children.Add(_homeFit);
+        _stage.Children.Add(_sheet);
+        Content = _stage;
         _content.SizeChanged += (_, _) => QueueFit();
         _noticeRow.SizeChanged += (_, _) => QueueFit();
         _noticeRow.IsVisibleChanged += (_, _) => QueueFit();
-        Loaded += (_, _) =>
+        _stage.SizeChanged += (_, _) =>
         {
-            if (!double.IsNaN(_target)) return;
-            Height = _target = ActualHeight;
-            QueueFit();
+            _home.Width = _stage.ActualWidth;
+            Fit(animate: false);
         };
         try { _audio = outputAudio.Attach(() => Post(() => RefreshAudio(true)), () => Post(() => RefreshAudio(false))); }
         catch (Exception ex) when (AccessError(ex) || ex is InvalidCastException) { }
@@ -128,19 +175,27 @@ internal sealed class DockUtilities : UserControl, IDisposable
         _page = request;
         var token = request.Token;
         bool focused = IsKeyboardFocusWithin;
+        var previous = _current;
+        _current = page;
+        Message("");
+        if (page == Page.Home)
+        {
+            Home(token);
+            PaintRadios();
+            Shrink(previous);
+            if (focused) _home.MoveFocus(new(FocusNavigationDirection.First));
+            return;
+        }
         _title.Text = Ui.Text(page switch
         {
             Page.Wifi => "WLAN", Page.Bluetooth => "Bluetooth", Page.Audio => "Audio-Ausgabe",
             Page.Accessibility => "Barrierefreiheit", Page.Display => "Anzeige",
             Page.Energy => "Energie", Page.Airplane => "Flugzeugmodus", Page.NightLight => "Nachtmodus",
-            Page.More => "Weitere Systemaktionen", _ => "Schnellsteuerung"
+            _ => "Weitere Systemaktionen"
         });
-        _back.Visibility = page == Page.Home ? Visibility.Collapsed : Visibility.Visible;
         _content.Children.Clear();
-        Message("");
         switch (page)
         {
-            case Page.Home: Home(token); break;
             case Page.Wifi: Wifi(); break;
             case Page.Bluetooth: Bluetooth(token); break;
             case Page.Audio: AudioDetails(); break;
@@ -153,72 +208,137 @@ internal sealed class DockUtilities : UserControl, IDisposable
         }
         PaintRadios();
         _scroll.ScrollToTop();
-        Enter(page == Page.Home ? -12 : 12);
-        if (!IsLoaded) return;
-        UpdateLayout();
-        Fit();
-        if (!focused) return;
-        if (page == Page.Home) _frame.MoveFocus(new(FocusNavigationDirection.First));
-        else _back.Focus();
+        Grow(page);
+        if (focused) _back.Focus();
     }
 
-    // A page comes from the side it lies on: details from the right, the overview from the left.
-    private void Enter(double from)
-    {
-        _scroll.BeginAnimation(OpacityProperty, null);
-        _title.BeginAnimation(OpacityProperty, null);
-        _slide.BeginAnimation(TranslateTransform.XProperty, null);
-        if (_motion <= 0) return;
-        _scroll.BeginAnimation(OpacityProperty, Page(0, 1));
-        if (!IsLoaded) return;
-        _title.BeginAnimation(OpacityProperty, Page(0, 1));
-        _slide.BeginAnimation(TranslateTransform.XProperty, Page(from, 0));
+    private static readonly DependencyProperty FrameProperty = DependencyProperty.Register("Frame", typeof(Rect), typeof(DockUtilities),
+        new PropertyMetadata(new Rect(), (owner, change) => ((DockUtilities)owner).Place((Rect)change.NewValue)));
 
-        DoubleAnimation Page(double start, double end)
+    private void Place(Rect frame)
+    {
+        _sheet.Margin = new Thickness(frame.X, frame.Y, 0, 0);
+        _sheet.Width = Math.Max(1, frame.Width);
+        _sheet.Height = Math.Max(1, frame.Height);
+    }
+
+    // The tile a page belongs to grows in place, so it stays clear where the page came from.
+    private void Grow(Page page)
+    {
+        if (!_stage.IsLoaded) return;
+        var from = _origins.TryGetValue(page, out var tile) ? Bounds(tile) : Rect.Empty;
+        _sheet.Visibility = Visibility.Visible;
+        _homeFit.IsHitTestVisible = false;
+        _homeFit.IsEnabled = false;
+        _frame.Width = Math.Max(1, _stage.ActualWidth - _frame.Margin.Left - _frame.Margin.Right - 2);
+        _sheet.UpdateLayout();
+        _target = Rect.Empty;
+        _sheet.BeginAnimation(OpacityProperty, null);
+        if (!from.IsEmpty) Hold(from);
+        _covered = _motion > 0 && !from.IsEmpty;
+        Fit(animate: !from.IsEmpty);
+        Fade(_homeFit, 0, PageMotion * .7, finished: () => { if (_current != Page.Home) _homeFit.Visibility = Visibility.Hidden; });
+        Fade(_frame, 1, PageMotion, from: 0);
+    }
+
+    private void Shrink(Page page)
+    {
+        _homeFit.Visibility = Visibility.Visible;
+        _homeFit.IsHitTestVisible = true;
+        _homeFit.IsEnabled = true;
+        if (!_stage.IsLoaded || _sheet.Visibility != Visibility.Visible) return;
+        _home.UpdateLayout();
+        _target = Rect.Empty;
+        int current = ++_movement;
+        _covered = true;
+        Fade(_homeFit, 1, PageMotion * .5);
+        Fade(_frame, 0, PageMotion * .5);
+        if (_motion <= 0 || !_origins.TryGetValue(page, out var tile)) 
         {
-            var change = Motion.Curve(start, end, PageMotion);
-            Timeline.SetDesiredFrameRate(change, GlassFrames);
-            return change;
+            _covered = false;
+            _sheet.Visibility = Visibility.Collapsed;
+            return;
         }
+        Fade(_solid, 1, Cover);
+        Move(Bounds(tile), () =>
+        {
+            if (current != _movement) return;
+            // The tile below already has its glass.
+            Fade(_sheet, 0, Cover * 1.5, finished: () =>
+            {
+                if (current != _movement) return;
+                (_covered, _sheet.Opacity, _solid.Opacity) = (false, 1, 0);
+                _sheet.Visibility = Visibility.Collapsed;
+            });
+        });
     }
 
-    /// <summary>At 60 frames the dispatcher never idles, and the compositor needs idle time to resize the glass.
-    /// The panel then shows sharp background below its text until the movement ends.</summary>
-    private const int GlassFrames = 40;
-    private double PageMotion => _motion * 1.35;
+    private Rect Bounds(FrameworkElement element) =>
+        element.TransformToAncestor(_stage).TransformBounds(new Rect(0, 0, element.ActualWidth, element.ActualHeight));
 
-    private void QueueFit()
+    private static void Fade(UIElement element, double to, double milliseconds, double? from = null, Action? finished = null)
     {
-        if (!double.IsNaN(_target)) Dispatcher.BeginInvoke(DispatcherPriority.Render, Fit);
+        element.BeginAnimation(OpacityProperty, null);
+        double start = from ?? element.Opacity;
+        element.Opacity = to;
+        if (milliseconds <= 0) { finished?.Invoke(); return; }
+        var change = Motion.Curve(start, to, milliseconds);
+        change.FillBehavior = FillBehavior.Stop;
+        if (finished is not null) change.Completed += (_, _) => finished();
+        element.BeginAnimation(OpacityProperty, change);
     }
 
-    // Moves the panel to the height its page needs.
-    private void Fit()
+    private void Hold(Rect frame)
     {
-        if (_disposed || double.IsNaN(_target)) return;
+        BeginAnimation(FrameProperty, null);
+        SetValue(FrameProperty, frame);
+        Place(frame);
+    }
+
+    private void Move(Rect target, Action? finished = null)
+    {
+        var from = (Rect)GetValue(FrameProperty);
+        SetValue(FrameProperty, target);
+        var change = new RectAnimation(from, target, TimeSpan.FromMilliseconds(PageMotion))
+            { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseInOut }, FillBehavior = FillBehavior.Stop };
+        change.Completed += (_, _) => { if (!_disposed) finished?.Invoke(); };
+        BeginAnimation(FrameProperty, change);
+    }
+
+    private double PageMotion => _motion * 1.7;
+
+    private void QueueFit() => Dispatcher.BeginInvoke(DispatcherPriority.Render, () => Fit());
+
+    // Moves the page to the height its content needs. Its lower edge stays above the Dock.
+    private void Fit(bool animate = true)
+    {
+        if (_disposed || _current == Page.Home || _sheet.Visibility != Visibility.Visible || _stage.ActualHeight < 1) return;
         double natural = _frame.Margin.Top + _header.DesiredSize.Height + _content.DesiredSize.Height +
-            _noticeRow.DesiredSize.Height + _frame.Margin.Bottom;
-        double target = Math.Min(natural, MaxHeight);
-        if (Math.Abs(target - _target) < .5 || _loading && target < _target) return;
-        double from = Height;
-        int current = ++_resize;
+            _noticeRow.DesiredSize.Height + _frame.Margin.Bottom + 2;
+        double height = Math.Min(natural, _stage.ActualHeight);
+        if (!_target.IsEmpty && _loading && height < _target.Height) return;
+        var target = new Rect(0, _stage.ActualHeight - height, _stage.ActualWidth, height);
+        if (!_target.IsEmpty && Math.Abs(target.Height - _target.Height) < .5 && Math.Abs(target.Width - _target.Width) < .5 && animate) return;
         _target = target;
-        BeginAnimation(HeightProperty, null);
-        Height = from;
-        if (_motion <= 0) { Finish(); return; }
-        _scroll.VerticalScrollBarVisibility = ScrollBarVisibility.Hidden;
-        var change = new DoubleAnimation(from, target, TimeSpan.FromMilliseconds(PageMotion))
-            { EasingFunction = new SineEase { EasingMode = EasingMode.EaseInOut } };
-        change.Completed += (_, _) => { if (current == _resize && !_disposed) Finish(); };
-        Timeline.SetDesiredFrameRate(change, GlassFrames);
-        BeginAnimation(HeightProperty, change);
-
-        void Finish()
+        _movement++;
+        _frame.Width = Math.Max(1, target.Width - _frame.Margin.Left - _frame.Margin.Right - 2);
+        _frame.Height = Math.Max(1, height - _frame.Margin.Top - _frame.Margin.Bottom - 2);
+        if (!animate || _motion <= 0)
         {
-            _scroll.VerticalScrollBarVisibility = ScrollBarVisibility.Auto;
-            Height = target;
-            BeginAnimation(HeightProperty, null);
+            _covered = false;
+            Fade(_solid, 0, 0);
+            Hold(target);
+            return;
         }
+        int current = _movement;
+        Fade(_solid, 1, Cover * (1 - _solid.Opacity), finished: () => { if (current == _movement) _covered = true; });
+        Move(target, () =>
+        {
+            if (current != _movement) return;
+            _covered = false;
+            _stage.InvalidateArrange();
+            Fade(_solid, 0, Cover * 3);
+        });
     }
 
     // Rows run out softly where the list continues.
@@ -238,92 +358,199 @@ internal sealed class DockUtilities : UserControl, IDisposable
 
     private void Home(CancellationToken token)
     {
-        var top = new Grid();
-        top.ColumnDefinitions.Add(new() { Width = new GridLength(1.3, GridUnitType.Star) });
-        top.ColumnDefinitions.Add(new() { Width = new GridLength(12) });
-        top.ColumnDefinitions.Add(new() { Width = new GridLength(1, GridUnitType.Star) });
-        top.Children.Add(new GlassParts.Group()
-            .Add(Connection("WLAN", "IconWifi", Page.Wifi, RadioKind.WiFi))
-            .Add(Connection("Bluetooth", "IconBluetooth", Page.Bluetooth, RadioKind.Bluetooth), hairline: false));
+        _home.Children.Clear();
+        _home.RowDefinitions.Clear();
+        _tiles.Clear();
+        _origins.Clear();
+        _tiles.Add(_homeNoticeTile);
+        Put(_homeNoticeTile, Row(GridLength.Auto), 0, 4);
 
-        var side = new Grid();
-        side.RowDefinitions.Add(new());
-        side.RowDefinitions.Add(new() { Height = new GridLength(12) });
-        side.RowDefinitions.Add(new());
+        int first = Row(TileHeight), second = Row(TileHeight, Gap), third = Row(TileHeight, Gap);
+        Add(Connection("WLAN", "IconWifi", Page.Wifi, RadioKind.WiFi), first, 0, 2, Page.Wifi);
+        Add(Connection("Bluetooth", "IconBluetooth", Page.Bluetooth, RadioKind.Bluetooth), second, 0, 2, Page.Bluetooth);
+        Grid.SetRowSpan(Add(Music(), first, 2, 2), second - first + 1);
+        Add(FocusSwitch(), third, 0, 2);
         var battery = SystemPower.Read();
-        side.Children.Add(Tile("Energie", battery is null ? "PartBolt" : "IconBattery", Page.Energy, PowerCaption(battery)));
-        var screens = Tile("Anzeige", "IconDisplay", Page.Display, NativeWindows.GetDisplays().Count is var count && count == 1
-            ? Ui.Text("1 Bildschirm") : Ui.Format("{0} Bildschirme", count));
-        Grid.SetRow(screens, 2);
-        side.Children.Add(screens);
-        Grid.SetColumn(side, 2);
-        top.Children.Add(side);
-        _content.Children.Add(top);
+        int screens = NativeWindows.GetDisplays().Count;
+        Shortcut(third, 2, "Anzeige", "Anzeige", "IconDisplay", Page.Display,
+            screens == 1 ? Ui.Text("1 Bildschirm") : Ui.Format("{0} Bildschirme", screens));
+        Shortcut(third, 3, "Energie", battery?.Percent is int level ? level + " %" : "Energie", battery is null ? "PartBolt" : "IconBattery", Page.Energy, PowerCaption(battery));
 
-        Volume();
         var brightness = new StackPanel();
-        _content.Children.Add(brightness);
+        Put(brightness, Row(GridLength.Auto), 0, 4);
         _ = Brightness(token, details: false, brightness);
+        Add(Volume(), Row(GridLength.Auto), 0, 4, Page.Audio).Margin = new Thickness(0, Gap, 0, 0);
 
-        var more = new Grid { Margin = new Thickness(0, 16, 0, 0) };
-        (string Label, string Short, string Icon, Page Page)[] shortcuts =
-        [
-            ("Flugzeugmodus", "Flugzeugmodus", "IconPlane", Page.Airplane), ("Nachtmodus", "Nachtmodus", "IconFocus", Page.NightLight),
-            ("Barrierefreiheit", "Barrierefreiheit", "IconAccessibility", Page.Accessibility), ("Weitere Systemaktionen", "Mehr", "IconMore", Page.More)
-        ];
-        foreach (var item in shortcuts)
-        {
-            var shortcut = GlassParts.Button("PartShortcut", Ui.Text(item.Label), () => Show(item.Page));
-            shortcut.Tag = Ui.Text(item.Short);
-            shortcut.Content = GlassParts.Icon(item.Icon, 19, ink: null);
-            Grid.SetColumn(shortcut, more.ColumnDefinitions.Count);
-            more.ColumnDefinitions.Add(new());
-            more.Children.Add(shortcut);
-        }
-        _content.Children.Add(more);
+        int last = Row(TileHeight, Gap);
+        Shortcut(last, 0, "Flugzeugmodus", "Flugmodus", "IconPlane", Page.Airplane);
+        Shortcut(last, 1, "Nachtmodus", "Nachtmodus", "IconFocus", Page.NightLight);
+        Shortcut(last, 2, "Barrierefreiheit", "Bedienhilfen", "IconAccessibility", Page.Accessibility);
+        Shortcut(last, 3, "Weitere Systemaktionen", "Mehr", "IconMore", Page.More);
         ReadConnections(token);
+
+        int Row(object height, double above = 0)
+        {
+            if (above > 0) _home.RowDefinitions.Add(new() { Height = new GridLength(above) });
+            _home.RowDefinitions.Add(new() { Height = height is GridLength length ? length : new GridLength((double)height) });
+            return _home.RowDefinitions.Count - 1;
+        }
+
+        void Put(UIElement element, int row, int column, int span)
+        {
+            Grid.SetRow(element, row);
+            Grid.SetColumn(element, column * 2);
+            Grid.SetColumnSpan(element, span * 2 - 1);
+            _home.Children.Add(element);
+        }
+
+        Border Add(UIElement content, int row, int column, int span, Page? page = null)
+        {
+            var tile = Piece(TileRadius);
+            tile.Child = content;
+            Put(tile, row, column, span);
+            _tiles.Add(tile);
+            if (page is { } key) _origins[key] = tile;
+            return tile;
+        }
+
+        void Shortcut(int row, int column, string label, string caption, string icon, Page page, string status = "")
+        {
+            var button = GlassParts.Button("PartSquare", Ui.Text(label), () => Show(page));
+            var body = new StackPanel { HorizontalAlignment = HorizontalAlignment.Center };
+            var glyph = GlassParts.Icon(icon, 19);
+            glyph.HorizontalAlignment = HorizontalAlignment.Center;
+            var name = GlassParts.Text(Ui.Text(caption), 11);
+            name.Margin = new Thickness(0, 5, 0, 0);
+            body.Children.Add(glyph);
+            body.Children.Add(name);
+            button.Content = body;
+            button.ToolTip = status.Length > 0 ? $"{Ui.Text(label)} · {status}" : Ui.Text(label);
+            if (status.Length > 0) AutomationProperties.SetItemStatus(button, status);
+            Add(button, row, column, 1, page);
+        }
     }
 
     // The disc switches the adapter, everything right of it leads to the details.
     private DockPanel Connection(string label, string icon, Page destination, RadioKind kind)
     {
-        var row = new DockPanel { Height = 56 };
-        var toggle = GlassParts.Round(Ui.Text(label), icon, () => _ = ChangeRadio(kind), 40, 20);
-        toggle.Margin = new Thickness(6, 0, 0, 0);
+        var row = new DockPanel();
+        var toggle = GlassParts.Round(Ui.Text(label), icon, () => _ = ChangeRadio(kind), 38, 19);
+        toggle.Margin = new Thickness(11, 0, 0, 0);
         _radioButtons[kind] = toggle;
         DockPanel.SetDock(toggle, Dock.Left);
         row.Children.Add(toggle);
         var caption = GlassParts.Text("", 12, "Muted");
         _radioCaptions[kind] = caption;
-        var body = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
-        body.Children.Add(GlassParts.Text(Ui.Text(label), strong: true));
-        body.Children.Add(caption);
-        var content = new DockPanel();
-        var chevron = Chevron();
-        DockPanel.SetDock(chevron, Dock.Right);
-        content.Children.Add(chevron);
-        content.Children.Add(body);
         var detail = GlassParts.Button("PartRow", Ui.Format("{0} · Details", Ui.Text(label)), () => Show(destination));
-        detail.Margin = new Thickness(4, 4, 0, 4);
-        detail.Content = content;
+        detail.Margin = new Thickness(3, 5, 6, 5);
+        detail.Padding = new Thickness(7, 0, 4, 0);
+        detail.Content = Lines(GlassParts.Text(Ui.Text(label), strong: true), caption);
         row.Children.Add(detail);
         return row;
     }
 
-    private Button Tile(string label, string icon, Page destination, string caption)
+    private static StackPanel Lines(params UIElement[] lines)
     {
-        var tile = GlassParts.Button("PartTile", Ui.Text(label), () => Show(destination));
-        tile.Content = GlassParts.Line(GlassParts.Icon(icon, 19), GlassParts.Text(Ui.Text(label), strong: true),
-            caption.Length == 0 ? null : GlassParts.Text(caption, 12, "Muted"), Chevron());
-        AutomationProperties.SetItemStatus(tile, caption);
-        return tile;
+        var body = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+        foreach (var line in lines) body.Children.Add(line);
+        return body;
     }
 
-    private static Path Chevron()
+    private Button FocusSwitch()
     {
-        var chevron = GlassParts.Icon("IconRight", 10, "Muted");
-        chevron.Margin = new Thickness(6, 0, 0, 0);
-        return chevron;
+        var button = GlassParts.Button("PartSquare", Ui.Text("Fokus"), () => FocusRequested?.Invoke());
+        button.HorizontalContentAlignment = HorizontalAlignment.Stretch;
+        var glyph = GlassParts.Icon("IconFocus", 19);
+        var disc = new Border { Width = 38, Height = 38, CornerRadius = new CornerRadius(19), Child = glyph, Margin = new Thickness(11, 0, 10, 0) };
+        glyph.HorizontalAlignment = HorizontalAlignment.Center;
+        var caption = GlassParts.Text("", 12, "Muted");
+        var row = new DockPanel();
+        DockPanel.SetDock(disc, Dock.Left);
+        row.Children.Add(disc);
+        row.Children.Add(Lines(GlassParts.Text(Ui.Text("Fokus"), strong: true), caption));
+        button.Content = row;
+        _paintFocus = () =>
+        {
+            bool on = _focus == true;
+            button.IsEnabled = _focus.HasValue;
+            disc.SetResourceReference(BackgroundProperty, on ? "ControlTileOn" : "Raised");
+            glyph.SetResourceReference(System.Windows.Shapes.Shape.StrokeProperty, on ? "ControlTileText" : "Text");
+            caption.Text = Ui.Text(_focus switch { true => "Ein", false => "Aus", _ => "Nicht verfügbar" });
+            AutomationProperties.SetItemStatus(button, caption.Text);
+        };
+        _paintFocus();
+        return button;
+    }
+
+    internal void SetFocus(bool? active)
+    {
+        _focus = active;
+        _paintFocus?.Invoke();
+    }
+
+    internal void SetMedia(MediaItem? media)
+    {
+        _media = media;
+        _paintMedia?.Invoke();
+    }
+
+    private Grid Music()
+    {
+        var cover = new Border { Width = 46, Height = 46, CornerRadius = new CornerRadius(10) };
+        var note = GlassParts.Icon("IconMusic", 20, "Muted");
+        note.HorizontalAlignment = HorizontalAlignment.Center;
+        var title = GlassParts.Text("", strong: true);
+        var artist = GlassParts.Text("", 12, "Muted");
+        var head = new DockPanel { Margin = new Thickness(12, 12, 12, 0), VerticalAlignment = VerticalAlignment.Top };
+        var words = Lines(title, artist);
+        words.Margin = new Thickness(10, 0, 0, 0);
+        head.Children.Add(cover);
+        head.Children.Add(words);
+
+        var controls = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 0, 9) };
+        var back = Control("Vorheriger Titel", "IconPrevious", MediaAction.Previous, 17);
+        var play = Control("Wiedergabe", "IconPlay", MediaAction.Toggle, 22);
+        var next = Control("Nächster Titel", "IconNext", MediaAction.Next, 17);
+        play.Margin = new Thickness(6, 0, 6, 0);
+        var area = new Grid();
+        area.Children.Add(head);
+        area.Children.Add(controls);
+        byte[]? shown = null;
+        _paintMedia = () =>
+        {
+            var media = _media;
+            if (!ReferenceEquals(shown, media?.Cover) || media?.Cover is null)
+            {
+                shown = media?.Cover;
+                ImageBrush? image = null;
+                try { image = shown is null ? null : IslandCover.Decode(shown)?.Image; }
+                catch (Exception ex) when (ex is System.IO.IOException or NotSupportedException or ArgumentException or InvalidOperationException or System.IO.FileFormatException) { }
+                if (image is null) cover.SetResourceReference(BackgroundProperty, "Raised");
+                else cover.Background = image;
+                cover.Child = image is null ? note : null;
+            }
+            bool playing = media?.Status == Playback.Playing;
+            title.Text = media is null ? Ui.Text("Keine Musik") : string.IsNullOrWhiteSpace(media.Title) ? Ui.Text("Unbekannter Titel") : media.Title;
+            artist.Text = media?.Artist ?? "";
+            artist.Visibility = artist.Text.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
+            back.IsEnabled = media?.Controls.HasFlag(MediaControls.Previous) == true;
+            next.IsEnabled = media?.Controls.HasFlag(MediaControls.Next) == true;
+            play.IsEnabled = media?.CanToggle == true;
+            GlassParts.SetIcon((Path)play.Content, playing ? "IconPause" : "IconPlay");
+            AutomationProperties.SetName(play, Ui.Text(playing ? "Pause" : "Wiedergabe"));
+            play.ToolTip = AutomationProperties.GetName(play);
+        };
+        _paintMedia();
+        return area;
+
+        Button Control(string name, string icon, MediaAction action, double size)
+        {
+            var button = GlassParts.Round(Ui.Text(name), icon, () => MediaRequested?.Invoke(action), 38, size);
+            button.Background = Brushes.Transparent;
+            controls.Children.Add(button);
+            return button;
+        }
     }
 
     private static string PowerCaption(NexShell.Core.BatteryStatus? battery)
@@ -672,55 +899,52 @@ internal sealed class DockUtilities : UserControl, IDisposable
         return toggle;
     }
 
-    /// <summary>Title line and thick slider. The title line leads to the details if there are any.</summary>
-    private GlassParts.Group Level(TextBlock value, Slider slider, UIElement symbol, FrameworkElement title, Button? link)
+    /// <summary>Title line above a slim slider. The title line leads to the details if there are any.</summary>
+    private static StackPanel Level(TextBlock value, Slider slider, FrameworkElement symbol, FrameworkElement title, Button? link)
     {
         var line = new DockPanel();
-        if (link is not null)
-        {
-            var chevron = Chevron();
-            DockPanel.SetDock(chevron, Dock.Right);
-            line.Children.Add(chevron);
-        }
         value.Margin = new Thickness(12, 0, 0, 0);
         DockPanel.SetDock(value, Dock.Right);
         line.Children.Add(value);
         line.Children.Add(title);
-        FrameworkElement head;
-        if (link is null) head = new Border { Child = line, Height = 32, Padding = new Thickness(8, 0, 8, 0) };
+        FrameworkElement head = line;
+        if (link is null) line.Margin = new Thickness(8, 6, 8, 2);
         else
         {
             link.MinHeight = 0;
-            link.Height = 32;
+            link.Height = 26;
             link.Padding = new Thickness(8, 0, 8, 0);
             link.Content = line;
             head = link;
         }
-        slider.Style = GlassParts.Style("PartCapsule");
-        var lane = new Grid { Margin = new Thickness(8, 2, 8, 8) };
-        lane.Children.Add(slider);
+        slider.Style = GlassParts.Style("PartSlider");
+        var lane = new DockPanel { Margin = new Thickness(0, 0, 8, 0), Height = 32 };
+        symbol.Width = 32;
+        DockPanel.SetDock(symbol, Dock.Left);
         lane.Children.Add(symbol);
-        return new GlassParts.Group().Add(head).Add(lane, hairline: false);
+        lane.Children.Add(slider);
+        var body = new StackPanel();
+        body.Children.Add(head);
+        body.Children.Add(lane);
+        return body;
     }
 
-    private void Volume(GlassParts.Group? outputDevices = null)
+    private FrameworkElement Volume(GlassParts.Group? outputDevices = null)
     {
         var mute = GlassParts.Round(Ui.Text("Stumm"), "IconVolume", () =>
         {
             if (_audio?.Read() is not { } state) return;
             if (!_audio.SetMuted(!state.Muted)) Message("Windows hat die Änderung abgelehnt.");
             RefreshAudio(false);
-        }, 40, 18);
-        mute.HorizontalAlignment = HorizontalAlignment.Left;
+        }, 32, 18);
         mute.Background = Brushes.Transparent;
-        mute.SetResourceReference(ForegroundProperty, "Overlay");
         var glyph = (Path)mute.Content;
-        var value = GlassParts.Text("", 13, "Muted");
+        var value = GlassParts.Text("", 12, "Muted");
         var slider = new Slider();
         AutomationProperties.SetName(slider, Ui.Text("Systemlautstärke"));
 
         var title = new DockPanel();
-        var name = GlassParts.Text(Ui.Text(outputDevices is null ? "Lautstärke" : "Systemlautstärke"), strong: true);
+        var name = GlassParts.Text(Ui.Text(outputDevices is null ? "Ton" : "Systemlautstärke"), strong: true);
         DockPanel.SetDock(name, Dock.Left);
         title.Children.Add(name);
         var output = GlassParts.Text("", 12, "Muted");
@@ -733,8 +957,7 @@ internal sealed class DockUtilities : UserControl, IDisposable
             link.ToolTip = Ui.Text("Audio-Ausgabe");
         }
         var group = Level(value, slider, mute, title, link);
-        if (outputDevices is null) group.Margin = new Thickness(0, 12, 0, 0);
-        _content.Children.Add(group);
+        if (outputDevices is null) group.Margin = new Thickness(6, 5, 6, 5);
 
         bool read = false;
         slider.ValueChanged += (_, e) =>
@@ -780,6 +1003,7 @@ internal sealed class DockUtilities : UserControl, IDisposable
             if (entries.Length == 0) outputDevices.Add(GlassParts.State(Ui.Text("Keine Audioausgabe verfügbar"), false, _motion));
         };
         RefreshAudio(true);
+        return group;
     }
 
     // Windows reports "Name (Treiber)".
@@ -802,7 +1026,7 @@ internal sealed class DockUtilities : UserControl, IDisposable
     private void AudioDetails()
     {
         var devices = new GlassParts.Group();
-        Volume(devices);
+        _content.Children.Add(new GlassParts.Group().Add(Volume(devices)));
         _content.Children.Add(GlassParts.Caption(Ui.Text("Ausgabegeräte")));
         _content.Children.Add(devices);
         Links(("Windows-Soundeinstellungen", "IconSettings", SystemPage.Sound, "Standardgerät und App-Mixer"));
@@ -841,13 +1065,24 @@ internal sealed class DockUtilities : UserControl, IDisposable
         var slider = new Slider { IsEnabled = false };
         slider.SetResourceReference(ForegroundProperty, "DisabledText");
         AutomationProperties.SetName(slider, Ui.Text("Bildschirmhelligkeit"));
-        var percent = GlassParts.Text("", 13, "Muted");
-        var sun = GlassParts.Icon("IconAppearance", 19, "Overlay");
-        sun.HorizontalAlignment = HorizontalAlignment.Left;
-        sun.Margin = new Thickness(11, 0, 0, 0);
-        var level = Level(percent, slider, sun, GlassParts.Text(Ui.Text("Bildschirmhelligkeit"), strong: true), null);
+        var percent = GlassParts.Text("", 12, "Muted");
+        var sun = GlassParts.Icon("IconAppearance", 18);
+        var symbol = new Grid();
+        sun.HorizontalAlignment = HorizontalAlignment.Center;
+        symbol.Children.Add(sun);
+        var lane = Level(percent, slider, symbol, GlassParts.Text(Ui.Text(details ? "Bildschirmhelligkeit" : "Helligkeit"), strong: true), null);
         var spaced = new Thickness(0, 12, 0, 0);
-        level.Margin = spaced;
+        FrameworkElement level;
+        if (details) level = new GlassParts.Group { Margin = spaced }.Add(lane);
+        else
+        {
+            var tile = Piece(TileRadius);
+            lane.Margin = new Thickness(6, 3, 6, 5);
+            tile.Child = lane;
+            tile.Margin = new Thickness(0, Gap, 0, 0);
+            _tiles.Add(tile);
+            level = tile;
+        }
         if (Dimmable.Contains(target.Id)) host.Children.Add(level);
         else if (details)
             host.Children.Add(new GlassParts.Group { Margin = spaced }.Add(GlassParts.State(Ui.Text("Helligkeit wird geprüft …"), true, _motion)));
@@ -984,8 +1219,14 @@ internal sealed class DockUtilities : UserControl, IDisposable
                 Child = GlassParts.Line(GlassParts.Icon(icon, 19), GlassParts.Text(Ui.Text(explanation), wrap: true)) })
             .Add(Link(label, "IconSettings", page)));
 
-    private void More() => Links(("Windows-VPN", "IconShield", SystemPage.Vpn, null),
+    private void More()
+    {
+        var own = GlassParts.Button("PartRow", Ui.Text("NexShell-Einstellungen"), _openSettings);
+        own.Content = GlassParts.Line(GlassParts.Icon("IconSettings", 18), GlassParts.Text(Ui.Text("NexShell-Einstellungen")));
+        _content.Children.Add(new GlassParts.Group().Add(own));
+        Links(("Windows-VPN", "IconShield", SystemPage.Vpn, null),
         ("Windows-Mobiler Hotspot", "PartHotspot", SystemPage.Hotspot, null), ("Windows-Projektion", "PartProject", SystemPage.Projection, null));
+    }
 
     private void Links(params (string Label, string Icon, SystemPage Page, string? Detail)[] links)
     {
@@ -1007,7 +1248,8 @@ internal sealed class DockUtilities : UserControl, IDisposable
     private void Message(string status)
     {
         if (_disposed) return;
-        _notice.Text = Ui.Text(status);
+        _notice.Text = _homeNotice.Text = Ui.Text(status);
+        _homeNoticeTile.Visibility = status.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
         _noticeRow.Visibility = status.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
     }
 
@@ -1034,7 +1276,7 @@ internal sealed class DockUtilities : UserControl, IDisposable
         _radioSwitches.Clear();
         _radioCaptions.Clear();
         _connections.Clear();
-        _audioRefresh = _audioCatalog = _accessibilityRefresh = null;
+        _audioRefresh = _audioCatalog = _accessibilityRefresh = _paintMedia = _paintFocus = null;
         _bluetooth?.Dispose();
         _bluetooth = null;
         _brightnessDelay.Stop();

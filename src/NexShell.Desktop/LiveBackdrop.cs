@@ -19,12 +19,12 @@ internal sealed class LiveBackdrop(Border surface, Window owner, Action<bool> ch
     private DesktopWindowTarget? _target;
     private ContainerVisual? _root;
     private CompositionBackdropBrush? _brush;
-    private readonly List<Lens> _lenses = [];
+    private readonly List<Plate> _plates = [];
+    private Func<IEnumerable<Border>>? _pieces;
     private bool _light;
-    private bool _toned;
-    private (int X, int Y, int Width, int Height, float Radius)? _bounds;
+    private Piece[] _bounds = [];
     private (int X, int Y, int Width, int Height) _hostBounds;
-    private readonly Queue<(int Due, Vector3 Offset, Vector2 Size, float Radius)> _following = [];
+    private readonly Queue<(int Due, Piece[] Pieces)> _following = [];
     private int _frame;
     private bool _visible;
     private bool _active;
@@ -38,7 +38,21 @@ internal sealed class LiveBackdrop(Border surface, Window owner, Action<bool> ch
     // glass edge. Windows rejects any transform of a backdrop brush, so the rim
     // cannot bend the scene geometrically.
     private static readonly (float Inset, float Glow, float Saturation)[] Profile =
-        [(0, .085f, 1.75f), (1, .055f, 1.7f), (2.5f, .03f, 1.65f), (4, .012f, 1.6f), (6, 0, 1.55f)];
+        [(0, .11f, 1.5f), (1, .05f, 1.4f), (2.5f, .02f, 1.3f), (5, 0, 1.2f)];
+
+    /// <summary>Second blur of the shared glass in layout units. The Island calms its scene through its own range.</summary>
+    private const float Calm = 26;
+
+    /// <summary>One rounded shape in screen pixels. Scale turns layout units into pixels.</summary>
+    private readonly record struct Piece(int X, int Y, int Width, int Height, float Radius, float Scale, float Opacity);
+
+    /// <summary>The nested lenses of one shape.</summary>
+    private sealed class Plate(ContainerVisual root)
+    {
+        public ContainerVisual Root { get; } = root;
+        public List<Lens> Lenses { get; } = [];
+        public bool Toned { get; set; }
+    }
 
     private sealed record Lens(SpriteVisual Visual, CompositionRoundedRectangleGeometry Geometry, CompositionGeometricClip Clip,
         (float Inset, float Glow, float Saturation) Step)
@@ -48,15 +62,18 @@ internal sealed class LiveBackdrop(Border surface, Window owner, Action<bool> ch
 
     private static readonly global::Windows.UI.ViewManagement.UISettings Effects = new();
 
-    public void Request(bool enabled, int radius, bool light)
+    /// <param name="pieces">Separate glass shapes inside the surface. Null makes the whole surface one shape.</param>
+    public void Request(bool enabled, int radius, bool light, Func<IEnumerable<Border>>? pieces = null)
     {
-        bool radiusChanged = _radius != radius;
+        bool radiusChanged = _radius != radius || _pieces != pieces;
+        if (_pieces != pieces) { _bounds = []; _hostBounds = default; }
+        _pieces = pieces;
         _radius = radius;
         if (_light != light)
         {
             _light = light;
-            _toned = false;
-            _bounds = null;
+            foreach (var plate in _plates) plate.Toned = false;
+            _bounds = [];
             radiusChanged = true;
         }
         if (!enabled || !Effects.AdvancedEffectsEnabled)
@@ -92,7 +109,7 @@ internal sealed class LiveBackdrop(Border surface, Window owner, Action<bool> ch
     private void OwnerDpiChanged(object sender, DpiChangedEventArgs e) => Schedule();
     private void OwnerChanged(object? sender, EventArgs e)
     {
-        _bounds = null;
+        _bounds = [];
         Schedule();
     }
 
@@ -133,21 +150,18 @@ internal sealed class LiveBackdrop(Border surface, Window owner, Action<bool> ch
 
         try
         {
-            var start = surface.PointToScreen(new Point());
-            var end = surface.PointToScreen(new Point(surface.ActualWidth, surface.ActualHeight));
-            int width = (int)Math.Round(end.X - start.X) - 2;
-            int height = (int)Math.Round(end.Y - start.Y) - 2;
-            if (width < 2 || height < 2) { HideLayer(); return; }
-            float radius = Math.Clamp((float)(_radius * width / surface.ActualWidth - 1), 0, Math.Min(width, height) / 2f);
-            var bounds = ((int)Math.Round(start.X) + 1, (int)Math.Round(start.Y) + 1, width, height, radius);
+            Piece[] bounds = _pieces is { } pieces
+                ? [.. pieces().Where(piece => piece.IsVisible).Select(piece => Measure(piece, piece.CornerRadius.TopLeft)).OfType<Piece>()]
+                : [.. new[] { Measure(surface, _radius) }.OfType<Piece>()];
+            if (bounds.Length == 0) { HideLayer(); return; }
             Attach(foreground);
-            if (body is not null || moving) { Contain(foreground, bounds); return; }
-            if (_bounds == bounds && _visible) return;
+            if (body is not null || moving || _pieces is not null) { Contain(foreground, bounds); return; }
+            if (_visible && _bounds.SequenceEqual(bounds)) return;
             if (_host is null) CreateLayer();
 
-            var size = new Vector2(width, height);
-            Shape(size, radius);
-            if (!SetWindowPos(_host!.Handle, foreground, bounds.Item1, bounds.Item2, width, height, NoActivateShow))
+            var shape = bounds[0];
+            Shape([shape], shape.X, shape.Y);
+            if (!SetWindowPos(_host!.Handle, foreground, shape.X, shape.Y, shape.Width, shape.Height, NoActivateShow))
                 throw new System.ComponentModel.Win32Exception();
             _bounds = bounds;
             _visible = true;
@@ -156,29 +170,48 @@ internal sealed class LiveBackdrop(Border surface, Window owner, Action<bool> ch
         catch (Exception ex) when (CanFallback(ex)) { HandleFailure(ex); }
     }
 
+    // The glass ends one pixel inside the border, so no blurred seam shows outside the rounded edge.
+    private static Piece? Measure(FrameworkElement element, double radius)
+    {
+        if (element.ActualWidth < 2 || element.ActualHeight < 2) return null;
+        var start = element.PointToScreen(new Point());
+        var end = element.PointToScreen(new Point(element.ActualWidth, element.ActualHeight));
+        int width = (int)Math.Round(end.X - start.X) - 2, height = (int)Math.Round(end.Y - start.Y) - 2;
+        if (width < 2 || height < 2) return null;
+        float scale = (float)(width / element.ActualWidth);
+        return new((int)Math.Round(start.X) + 1, (int)Math.Round(start.Y) + 1, width, height,
+            Math.Clamp((float)(radius * scale - 1), 0, Math.Min(width, height) / 2f), scale, Visibility());
+
+        // The compositor does not know the opacity WPF gives the content above the glass.
+        float Visibility()
+        {
+            double opacity = 1;
+            for (DependencyObject? item = element; item is UIElement visual && item is not Window; item = System.Windows.Media.VisualTreeHelper.GetParent(item))
+                opacity *= visual.Opacity;
+            return (float)Math.Round(opacity, 2);
+        }
+    }
+
     // A surface with its own body changes its shape in motion. The compositor follows a resized window
     // many frames late, so the native window covers the owner and only the shape inside it moves.
-    private void Contain(nint foreground, (int X, int Y, int Width, int Height, float Radius) bounds)
+    private void Contain(nint foreground, Piece[] bounds)
     {
         if (!GetWindowRect(foreground, out var window)) throw new System.ComponentModel.Win32Exception();
         var host = (window.Left, window.Top, window.Right - window.Left, window.Bottom - window.Top);
-        if (_bounds == bounds && _hostBounds == host && _visible) return;
+        if (_visible && _hostBounds == host && _bounds.SequenceEqual(bounds)) return;
         if (_host is null) CreateLayer();
-        var offset = new Vector3(bounds.X - window.Left, bounds.Y - window.Top, 0);
-        var size = new Vector2(bounds.Width, bounds.Height);
-        if (!_visible || _hostBounds != host || _bounds is null)
+        if (!_visible || _hostBounds != host || _bounds.Length == 0)
         {
             StopFollowing();
-            Shape(size, bounds.Radius);
-            _root!.Offset = offset;
+            Shape(bounds, window.Left, window.Top);
             if (!SetWindowPos(_host!.Handle, foreground, window.Left, window.Top, host.Item3, host.Item4, NoActivateShow))
                 throw new System.ComponentModel.Win32Exception();
         }
         else
         {
             if (_following.Count == 0) System.Windows.Media.CompositionTarget.Rendering += Follow;
-            int lag = _bounds is { } last && last.Height > bounds.Height ? ShrinkingLag : GrowingLag;
-            _following.Enqueue((_frame + lag, offset, size, bounds.Radius));
+            int lag = _bounds.Length == 1 && bounds.Length == 1 && _bounds[0].Height > bounds[0].Height ? ShrinkingLag : GrowingLag;
+            _following.Enqueue((_frame + lag, bounds));
         }
         _hostBounds = host;
         _bounds = bounds;
@@ -199,8 +232,7 @@ internal sealed class LiveBackdrop(Border surface, Window owner, Action<bool> ch
             while (_following.TryPeek(out var next) && next.Due <= _frame)
             {
                 _following.Dequeue();
-                Shape(next.Size, next.Radius);
-                _root!.Offset = next.Offset;
+                Shape(next.Pieces, _hostBounds.X, _hostBounds.Y);
             }
             if (_following.Count == 0) StopFollowing();
         }
@@ -213,26 +245,67 @@ internal sealed class LiveBackdrop(Border surface, Window owner, Action<bool> ch
         _following.Clear();
     }
 
-    private void Shape(Vector2 size, float radius)
+    private void Shape(Piece[] pieces, int left, int top)
+    {
+        while (_plates.Count > pieces.Length) RemovePlate();
+        while (_plates.Count < pieces.Length) AddPlate();
+        for (int i = 0; i < pieces.Length; i++) Shape(_plates[i], pieces[i], left, top);
+    }
+
+    private void Shape(Plate plate, Piece piece, int left, int top)
     {
         var compositor = LiveBackdropRuntime.Get(surface.Dispatcher);
-        float scale = (float)(size.X / Math.Max(1, surface.ActualWidth));
         // Thin shapes such as hints and the compact Island keep a proportional rim.
-        float depth = Math.Min(1, Math.Min(size.X, size.Y) / (64 * scale)) * scale;
-        _root!.Size = size;
-        foreach (var lens in _lenses)
+        float depth = Math.Min(1, Math.Min(piece.Width, piece.Height) / (64 * piece.Scale)) * piece.Scale;
+        plate.Root.Offset = new Vector3(piece.X - left, piece.Y - top, 0);
+        plate.Root.Opacity = piece.Opacity;
+        plate.Root.Size = new Vector2(piece.Width, piece.Height);
+        foreach (var lens in plate.Lenses)
         {
             float inset = lens.Step.Inset * depth;
-            var inner = new Vector2(Math.Max(1, size.X - inset * 2), Math.Max(1, size.Y - inset * 2));
+            var inner = new Vector2(Math.Max(1, piece.Width - inset * 2), Math.Max(1, piece.Height - inset * 2));
             lens.Visual.Offset = new Vector3(inset, inset, 0);
             lens.Visual.Size = lens.Geometry.Size = inner;
-            lens.Geometry.CornerRadius = new Vector2(Math.Max(0, radius - inset));
-            if (_toned) continue;
+            lens.Geometry.CornerRadius = new Vector2(Math.Max(0, piece.Radius - inset));
+            if (plate.Toned) continue;
             var previous = lens.Brush;
-            lens.Visual.Brush = lens.Brush = GlassEffect.Create(compositor, _brush!, _light, lens.Step.Glow, lens.Step.Saturation, body?.Range(_light));
+            lens.Visual.Brush = lens.Brush = GlassEffect.Create(compositor, _brush!, _light, lens.Step.Glow, lens.Step.Saturation,
+                body?.Range(_light), body is null ? Calm * piece.Scale : 0);
             previous?.Dispose();
         }
-        _toned = true;
+        plate.Toned = true;
+    }
+
+    private void AddPlate()
+    {
+        var compositor = LiveBackdropRuntime.Get(surface.Dispatcher);
+        var plate = new Plate(compositor.CreateContainerVisual());
+        foreach (var step in body?.Rim ?? Profile)
+        {
+            var geometry = compositor.CreateRoundedRectangleGeometry();
+            var clip = compositor.CreateGeometricClip(geometry);
+            var visual = compositor.CreateSpriteVisual();
+            visual.Clip = clip;
+            plate.Lenses.Add(new(visual, geometry, clip, step));
+            plate.Root.Children.InsertAtTop(visual);
+        }
+        _plates.Add(plate);
+        _root!.Children.InsertAtTop(plate.Root);
+    }
+
+    private void RemovePlate()
+    {
+        var plate = _plates[^1];
+        _plates.RemoveAt(_plates.Count - 1);
+        _root?.Children.Remove(plate.Root);
+        foreach (var lens in plate.Lenses)
+        {
+            lens.Visual.Dispose();
+            lens.Brush?.Dispose();
+            lens.Clip.Dispose();
+            lens.Geometry.Dispose();
+        }
+        plate.Root.Dispose();
     }
 
     private static bool CanFallback(Exception ex) => ex is COMException or InvalidOperationException or NotSupportedException or
@@ -264,16 +337,6 @@ internal sealed class LiveBackdrop(Border surface, Window owner, Action<bool> ch
         finally { if (target != 0) _ = Marshal.Release(target); }
         _brush = compositor.CreateHostBackdropBrush();
         _root = compositor.CreateContainerVisual();
-        foreach (var step in body?.Rim ?? Profile)
-        {
-            var geometry = compositor.CreateRoundedRectangleGeometry();
-            var clip = compositor.CreateGeometricClip(geometry);
-            var visual = compositor.CreateSpriteVisual();
-            visual.Clip = clip;
-            _lenses.Add(new(visual, geometry, clip, step));
-            _root.Children.InsertAtTop(visual);
-        }
-        _toned = false;
         _target.Root = _root;
     }
 
@@ -327,7 +390,7 @@ internal sealed class LiveBackdrop(Border surface, Window owner, Action<bool> ch
     {
         StopFollowing();
         if (_visible && _host is { IsDisposed: false }) _ = ShowWindow(_host.Handle, 0);
-        _bounds = null;
+        _bounds = [];
         _visible = false;
     }
 
@@ -352,14 +415,7 @@ internal sealed class LiveBackdrop(Border surface, Window owner, Action<bool> ch
             Detach();
             SetActive(false);
             if (_target is not null) _target.Root = null;
-            foreach (var lens in _lenses)
-            {
-                lens.Visual.Dispose();
-                lens.Brush?.Dispose();
-                lens.Clip.Dispose();
-                lens.Geometry.Dispose();
-            }
-            _lenses.Clear();
+            while (_plates.Count > 0) RemovePlate();
             _root?.Dispose(); _root = null;
             _brush?.Dispose(); _brush = null;
             _target?.Dispose(); _target = null;
