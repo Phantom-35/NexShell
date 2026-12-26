@@ -15,7 +15,7 @@ Der QR-Code enthält 32 zufällige Bytes als Schlüssel und einen davon unabhän
 
 **Grenze:** Die Seite selbst lädt ohne Zertifikat. Wer das eigene Netz bereits aktiv umleitet, könnte im Moment des Scannens eine veränderte Seite ausliefern und so an den Schlüssel kommen. Der Vergleichscode verhindert das nicht. Reines Mitlesen reicht dafür nicht. Deshalb steht am QR-Code, ihn nur im eigenen Netz zu nutzen. Wer diesen Schutz auch in fremden Netzen braucht, nimmt Tailscale.
 
-## Trackpad-Kanal `/pad` (27. Dezember 2026)
+## Trackpad-Kanal `/pad` (26. Dezember 2026)
 
 Ein WebSocket für Zeigerbefehle, weil eine Anfrage je Schritt zu träge war. [Messung und Alternativen](PHONE_CONNECT.md#trackpad--entscheidung-vom-27-dezember-2026)
 

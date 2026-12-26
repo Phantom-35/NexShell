@@ -55,7 +55,7 @@ Die Vorgabe für einzelne Dateien liegt bei 128 MiB und ist zwischen 8 und 256 M
 
 Der Windows-Eingabeadapter benötigt die entsperrte lokale Konsolensitzung, den Standard-Eingabedesktop und passende Windows-Integrität. PowerPoint-Befehle prüfen jedes Mal Prozess, Fensterklasse, Vordergrund sowie Modifikatortasten. Die Freigabe für Maus oder Folien hält einen kompakten Verbindungsindikator auch während der normalen Vollbilderkennung sichtbar. Datei-Drops, Notizeditor und bestehende Systemhinweise behalten ihre Priorität. Im exklusiven oder geschützten Desktop gelten die Grenzen von Windows. [SendInput](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-sendinput) · [PowerPoint-Tastenkürzel](https://support.microsoft.com/en-us/accessibility/powerpoint/use-keyboard-shortcuts-to-deliver-powerpoint-presentations)
 
-## Trackpad · Entscheidung vom 27. Dezember 2026
+## Trackpad · Entscheidung vom 26. Dezember 2026
 
 Ben: „Phone Connect, das mit dem Trackpad funktioniert auch nicht so gut.“
 
