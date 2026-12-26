@@ -1,0 +1,229 @@
+using System.Diagnostics;
+using System.IO;
+using System.Runtime.InteropServices;
+using System.Windows;
+using System.Windows.Automation;
+using System.Windows.Controls;
+using System.Windows.Interop;
+using System.Windows.Media.Imaging;
+using System.Windows.Threading;
+using NexShell.Core;
+using NexShell.Desktop;
+using NexShell.Windows;
+
+internal static partial class DesktopPreviewProbe
+{
+    /// <summary>A second process that reserves the strip and then gets killed.</summary>
+    public static int RunMenuBarOwner(Application app)
+    {
+        SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext(app.Dispatcher));
+        using var dock = MenuBarDock(out _);
+        using var bar = new MenuBarWorkspace(dock, new OutputAudio(), () => { }, () => { }, (_, _) => { }, reserve: true) { Entries = () => [] };
+        bar.Update(new AppSettings { MenuBar = true, ShowDock = false }, NativeWindows.GetDisplays(), animate: false);
+        var limit = new DispatcherTimer { Interval = TimeSpan.FromSeconds(15) };
+        limit.Tick += (_, _) => app.Shutdown();
+        limit.Start();
+        return app.Run();
+    }
+
+    private static DockWorkspace MenuBarDock(out List<string> reports)
+    {
+        var said = reports = [];
+        return new DockWorkspace(Path.Combine(Path.GetTempPath(), "NexShell-QA", Guid.NewGuid().ToString("N")), new OutputAudio(),
+            () => { }, () => { }, () => { }, _ => { }, (text, _) => said.Add(text));
+    }
+
+    public static int RunMenuBar(Application app, string? folder) => Run(app, async () =>
+    {
+        _ = SetProcessDpiAwarenessContext(-4);
+        if (folder is not null) Directory.CreateDirectory(folder);
+        Ui.Apply(app.Resources, UiLanguage.German);
+        var before = NativeWindows.GetDisplays();
+        var primary = before.First(item => item.Primary);
+        var behind = new Window { Title = "NexShell QA — menu bar", Content = new CaptureWallpaper(), WindowStyle = WindowStyle.None,
+            ResizeMode = ResizeMode.NoResize, ShowInTaskbar = false, Topmost = true };
+        var guest = new Window { Title = "NexShell QA", Width = 700, Height = 420, ShowInTaskbar = false, Background = System.Windows.Media.Brushes.White };
+        var island = new NotchWindow();
+        string profile = Path.Combine(Path.GetTempPath(), "NexShell-QA", Guid.NewGuid().ToString("N"));
+        using var gaming = new GamingWorkspace(island.Dispatcher, _ => { });
+        using var privacy = new PrivacyWorkspace(island.Dispatcher, profile);
+        using var widgets = new WidgetWorkspace(profile, _ => { }, (_, _) => { });
+        using var productivity = new ProductivityWorkspace(profile, (_, _) => { });
+        var effects = new List<SessionAction>();
+        var dock = MenuBarDock(out var reports);
+        MenuBarWorkspace? bar = null;
+        try
+        {
+            behind.Show();
+            behind.WindowState = WindowState.Maximized;
+            guest.Owner = island.Owner = behind;
+            guest.Show();
+            nint guestHandle = new WindowInteropHelper(guest).Handle;
+            TrackedWindow Tracked(nint handle, string title, bool active) => new(handle, (uint)Environment.ProcessId, title, null, null, "Editor", active, false);
+            PixelRect? covered = null;
+            var entries = new[] { new DockEntry("app:QA", "Editor", null, true, null, [Tracked(guestHandle, "Notizen", true), Tracked(0, "Einkaufsliste", false)]) };
+            bar = new MenuBarWorkspace(dock, new OutputAudio(), () => { }, () => { }, (text, _) => reports.Add(text), reserve: true)
+            {
+                Entries = () => entries, Fullscreen = () => covered, Created = window => window.Owner = behind, Available = _ => true,
+                Execute = action => { effects.Add(action); return true; },
+                Recent = () => [new("Angebot.pdf", ""), new("Urlaub 2026", ""), new("Tabelle.xlsx", "")]
+            };
+            foreach (var mode in new[] { AppearanceMode.Dark, AppearanceMode.Light })
+            {
+                string theme = mode == AppearanceMode.Dark ? "dark" : "light";
+                var settings = new AppSettings { MenuBar = true, ShowDock = true, Theme = mode, WindowButtons = true };
+                new Theme(app.Resources).Apply(settings, mode == AppearanceMode.Dark, "#0078D4");
+                dock.Update(settings with { ShowDock = false }, primary, true, false, before);
+                bar.Update(settings, before, animate: false);
+                await Task.Delay(900);
+                var now = NativeWindows.GetDisplays();
+                bar.Update(settings, now, animate: false);
+                var shown = now.First(item => item.Primary);
+                var song = new MediaItem(1, "qa", "Abendlicht", "NexShell QA", null, null, Playback.Playing,
+                    MediaControls.Play | MediaControls.Pause | MediaControls.Previous | MediaControls.Next, null);
+                void PresentIsland(bool open, MediaItem? media) => island.Update(MenuBarWorkspace.Island(settings, shown)!, MenuBarWorkspace.Island(settings), false,
+                    new(open, false, media, null), [], _ => "NexShell QA", null, null, null, null, gaming, privacy, widgets, productivity, null);
+                PresentIsland(false, null);
+                await Task.Delay(300);
+                foreach (var strip in bar.Bars)
+                {
+                    var display = now.Single(item => item.Id == strip.Display!.Id);
+                    var bounds = display.Bounds!.Value;
+                    int height = (int)Math.Round(MenuBarWindow.BarHeight * strip.ScreenScale);
+                    Require(GetWindowRect(strip.Handle, out var place) && place.Left == bounds.X && place.Top == bounds.Y &&
+                        place.Right - place.Left == bounds.Width && place.Bottom - place.Top == height, "The bar does not cover the upper edge of its display.");
+                    Require(display.WorkArea.Y >= bounds.Y + height, $"Maximized windows would begin under the bar: {display.WorkArea.Y}.");
+                }
+                Require(bar.Bars.Count() == before.Count, "A display has no bar.");
+                var main = bar.Bars.Single(strip => strip.Display!.Primary);
+                nint islandHandle = new WindowInteropHelper(island).Handle;
+                Require(InFront(islandHandle, main.Handle), "The Island is behind the bar.");
+                int left = shown.Bounds!.Value.X, top = shown.Bounds!.Value.Y, width = shown.Bounds!.Value.Width;
+                Save($"bar-{theme}", new(left, top, width, 90));
+
+                PresentIsland(false, song);
+                await Task.Delay(300);
+                Save($"island-music-{theme}", new(left + width / 2 - 330, top, 660, 90));
+                PresentIsland(true, null);
+                HoldOpen(island);
+                await Task.Delay(300);
+                Save($"island-open-{theme}", new(left + width / 2 - 330, top, 660, 520));
+                PresentIsland(false, null);
+
+                covered = shown.Bounds;
+                bar.Update(settings, now, animate: false);
+                Require(!main.IsVisible && NativeWindows.GetDisplays().SequenceEqual(now), "The bar stayed over a full-screen window or gave up its space.");
+                bar.Peek(true);
+                Require(main.IsVisible, "The bar did not come back at the edge.");
+                covered = null;
+                bar.Peek(false);
+                await Task.Delay(200);
+                Require(main.IsVisible && InFront(islandHandle, main.Handle), "The bar did not return behind the Island.");
+
+                foreach (var (menu, name) in new[] { (BarMenu.Logo, "logo"), (BarMenu.App, "app"), (BarMenu.Window, "window"),
+                    (BarMenu.Arrange, "arrange"), (BarMenu.Status, "status") })
+                {
+                    Press(main, menu);
+                    await Task.Delay(250);
+                    HoldOpen(bar.Panel!);
+                    Require(bar.Panel!.IsOpen && GetWindowRect(bar.Panel.Handle, out var panel) && panel.Top > top + 30 && panel.Left >= left && panel.Right <= left + width,
+                        $"The menu {name} is not under the bar.");
+                    _ = GetWindowRect(bar.Panel.Handle, out var sheet);
+                    Save($"menu-{name}-{theme}", menu == BarMenu.Status ? new(left + width - 460, top, 460, 660) : new(left, top, 760, Math.Max(200, sheet.Bottom - top + 30)));
+                }
+                Click(Descendants<Button>(bar.Panel!).Single(button => AutomationProperties.GetName(button) == Ui.Text("Weitere Systemaktionen")));
+                await Task.Delay(500);
+                Save($"menu-more-{theme}", new(left + width - 460, top, 460, 660));
+                Press(main, BarMenu.Status);
+                Require(!bar.Panel!.IsOpen, "The second press did not close the menu.");
+                Press(main, BarMenu.Logo);
+                await Pick("Programm sofort beenden …");
+                await Pick("Editor");
+                Save($"menu-end-{theme}", new(left, top, 760, 300));
+                await Pick("Zurück", partial: true);
+                await Pick("Zuletzt benutzt …");
+                Save($"menu-recent-{theme}", new(left, top, 760, 300));
+                await Pick("Zurück", partial: true);
+                await Pick("Herunterfahren");
+                await Task.Delay(150);
+                Require(effects.SequenceEqual([SessionAction.ShutDown]) && !bar.Panel.IsOpen, "Shut down did not run exactly once.");
+                effects.Clear();
+
+                Press(main, BarMenu.Arrange);
+                await Pick("Linke Hälfte");
+                await Task.Delay(300);
+                _ = GetWindowRect(guestHandle, out var half);
+                Require(half.Top >= shown.WorkArea.Y - 1 && Math.Abs(half.Right - half.Left - width / 2) < 40, $"The window was not arranged under the bar: {half.Top}, {half.Right - half.Left}.");
+            }
+            dock.Update(new AppSettings { MenuBar = true }, primary, true, false, before);
+            await Task.Delay(300);
+            var capsule = app.Windows.OfType<DockWindow>().Select(window => (Border)window.FindName("StatusSurface")).ToArray();
+            Require(capsule.Length > 0 && capsule.All(item => item.IsVisible), "The Dock lost its capsule without the bar.");
+            dock.UseMenuBar(true);
+            await Task.Delay(200);
+            Require(capsule.All(item => !item.IsVisible), "The capsule stayed beside the Dock although the bar shows the same.");
+            Require(reports.Count == 0, "A step reported a problem: " + string.Join(" ", reports));
+            bar.Dispose();
+            bar = null;
+            await Task.Delay(700);
+            Require(NativeWindows.GetDisplays().Select(item => item.WorkArea).SequenceEqual(before.Select(item => item.WorkArea)), "Closing the bar did not return its space.");
+            Console.WriteLine($"PASS menu bar on {before.Count} displays: strip, reserved space, Island in front, menus, shut down once, arrangement, no second capsule, space returned.");
+
+            using var owner = Process.Start(new ProcessStartInfo(Environment.ProcessPath!, "--desktop-menubar-owner") { UseShellExecute = false })!;
+            try
+            {
+                await Until(() => NativeWindows.GetDisplays().First(item => item.Primary).WorkArea.Y > primary.WorkArea.Y, 8000, "The second process did not reserve its strip.");
+            }
+            finally { owner.Kill(); }
+            await Until(() => NativeWindows.GetDisplays().First(item => item.Primary).WorkArea == primary.WorkArea, 8000, "Windows kept the strip of a killed process.");
+            Console.WriteLine("PASS Windows returns the strip after a crash.");
+
+            async Task Pick(string text, bool partial = false)
+            {
+                await Task.Delay(60);
+                HoldOpen(bar!.Panel!);
+                Click(Descendants<Button>(bar.Panel!).Single(button => AutomationProperties.GetName(button) is var name && (partial ? name.Contains(text) : name == text)));
+                await Task.Delay(120);
+            }
+        }
+        finally
+        {
+            bar?.Dispose();
+            dock.Dispose();
+            island.Close();
+            guest.Close();
+            behind.Close();
+            if (Directory.Exists(profile)) Directory.Delete(profile, true);
+        }
+
+        void Save(string name, Int32Rect area)
+        {
+            if (folder is null || CopyScreen(area.X, area.Y, area.Width, area.Height) is not { } image) return;
+            var encoder = new PngBitmapEncoder();
+            encoder.Frames.Add(BitmapFrame.Create(image));
+            using var output = File.Create(Path.Combine(folder, name + ".png"));
+            encoder.Save(output);
+        }
+
+        static void Require(bool passed, string message)
+        {
+            if (!passed) throw new InvalidOperationException(message);
+        }
+
+        static void Press(MenuBarWindow bar, BarMenu menu) => Click((Button)bar.FindName(menu + "Button"));
+
+        static async Task Until(Func<bool> done, int limit, string message)
+        {
+            for (var clock = Stopwatch.StartNew(); !done(); await Task.Delay(100))
+                if (clock.ElapsedMilliseconds > limit) throw new InvalidOperationException(message);
+        }
+
+        static bool InFront(nint first, nint second)
+        {
+            for (nint next = first; next != 0; next = NextWindow(next, 2)) if (next == second) return true;
+            return false;
+        }
+    });
+
+    [DllImport("user32.dll", EntryPoint = "GetWindow")] private static extern nint NextWindow(nint window, uint command);
+}

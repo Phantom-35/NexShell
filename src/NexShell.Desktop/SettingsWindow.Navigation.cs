@@ -32,7 +32,7 @@ public partial class SettingsWindow
             MoveHeader(page, 1);
         MoveHeader(SearchPage, 1);
         Sections(NotchPage, (IslandLook, "SettingsView"), (IslandBehavior, "SettingsOperation"), (IslandContent, "SettingsMediaNotices"));
-        Sections(DockPage, (DockLook, "SettingsView"), (DockApps, "SettingsAppsStart"), (DockBehavior, "SettingsWindowsHover"), (DockWindowButtons, "SettingsWindowButtons"), (DockTaskbar, "SettingsTaskbar"));
+        Sections(DockPage, (DockLook, "SettingsView"), (DockApps, "SettingsAppsStart"), (DockBehavior, "SettingsWindowsHover"), (DockWindowButtons, "SettingsWindowButtons"), (DockMenuBar, "SettingsMenuBar"), (DockTaskbar, "SettingsTaskbar"));
         Sections(ThemePage, (ThemeLook, "SettingsColorsPresets"), (ThemeMotion, "SettingsReadingMotion"), (ProfilesPage, "SettingsDesignProfiles"));
         Sections(ModesPage, (ModesProfiles, "SettingsProfileEdit"), (ModesFocus, "WidgetText4"), (ModesGaming, "SettingsGamingPerformance"));
         Sections(ProductivityPage, (ProductivityTools, "Productivity"), (ProductivityWidgets, "SettingsWidgets"), (ProductivityPhone, "SettingsPhoneConnect"));
@@ -142,6 +142,7 @@ public partial class SettingsWindow
 
     private void HeaderUpdates_Click(object sender, RoutedEventArgs e) => OpenUpdates();
 
+    internal void ShowUpdates() => OpenUpdates();
     private void OpenUpdates() => Reveal(SettingsArea.System, _checkForUpdates ?? (FrameworkElement)GeneralUpdates);
 
     private void NavigateTo(SettingsArea area)

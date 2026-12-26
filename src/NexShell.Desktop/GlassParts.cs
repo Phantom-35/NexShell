@@ -1,8 +1,6 @@
-using System.Globalization;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
-using System.Windows.Data;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
 using Path = System.Windows.Shapes.Path;
@@ -163,19 +161,4 @@ internal static class GlassParts
             return this;
         }
     }
-}
-
-public sealed class CapsuleFill : IMultiValueConverter
-{
-    /// <summary>Symbol area of 44 plus a grip of 16.</summary>
-    private const double Minimum = 60;
-    public static CapsuleFill Instance { get; } = new();
-
-    public object Convert(object[] values, Type targetType, object parameter, CultureInfo culture)
-    {
-        if (values is not [double width, double value, double low, double high] || width <= Minimum || high <= low) return Minimum;
-        return Minimum + (width - Minimum) * Math.Clamp((value - low) / (high - low), 0, 1);
-    }
-
-    public object[] ConvertBack(object value, Type[] targetTypes, object parameter, CultureInfo culture) => throw new NotSupportedException();
 }

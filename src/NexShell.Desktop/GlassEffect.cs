@@ -11,6 +11,7 @@ namespace NexShell.Desktop;
 internal sealed class GlassEffect : IGraphicsEffect, IGraphicsEffectSource, IGraphicsEffectD2D1Interop
 {
     private static readonly Guid ColorMatrix = new("921F03D6-641C-47DF-852D-B4BB6153AE11");
+    private static readonly Guid GaussianBlur = new("1FEB6D69-2FE6-4AC9-8C58-1D7F93E7A6A5");
     private const string Backdrop = "backdrop";
 
     private GlassEffect(Guid id, object[] properties, IGraphicsEffectSource source)
@@ -28,11 +29,14 @@ internal sealed class GlassEffect : IGraphicsEffect, IGraphicsEffectSource, IGra
     // Vivid colors with a bounded luminance: text keeps its contrast on any
     // background without a nearly opaque tint above the blur.
     public static CompositionEffectBrush Create(Compositor compositor, CompositionBackdropBrush backdrop, bool light, float glow, float saturation,
-        (double Gain, double Lift)? range = null)
+        (double Gain, double Lift)? range = null, float blur = 0)
     {
         var (gain, lift) = range ?? AdaptiveGlass.Luminance(light);
-        var effect = new GlassEffect(ColorMatrix, [Matrix((float)gain, (float)lift + glow, saturation), 1u, true],
-            new CompositionEffectSourceParameter(Backdrop));
+        IGraphicsEffectSource scene = new CompositionEffectSourceParameter(Backdrop);
+        // Windows blurs the scene by a fixed amount. A second pass turns hard blocks of colour into a calm transition.
+        // Balanced quality, hard border: the edge repeats instead of fading out.
+        if (blur > 0) scene = new GlassEffect(GaussianBlur, [blur, 1u, 1u], scene);
+        var effect = new GlassEffect(ColorMatrix, [Matrix((float)gain, (float)lift + glow, saturation), 1u, true], scene);
         using var factory = compositor.CreateEffectFactory(effect);
         var brush = factory.CreateBrush();
         brush.SetSourceParameter(Backdrop, backdrop);

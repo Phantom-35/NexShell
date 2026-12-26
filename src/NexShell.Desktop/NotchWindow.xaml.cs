@@ -67,6 +67,7 @@ public partial class NotchWindow : OverlayWindow
     }
     private GamingWorkspace? _gamingWork;
     private bool _gamingCompact;
+    private bool _blank;
     private GamingWorkspace? _gamingValues;
     private bool _showSources;
     private IReadOnlyList<MediaItem>? _listedSources;
@@ -463,9 +464,9 @@ public partial class NotchWindow : OverlayWindow
         else if (mode is not null && !mediaCompact) InterfaceIcon.Set(HeaderGlyph, ModeText.Icon(mode.Kind));
         // Left live slot: the cover, otherwise the running mode.
         bool lead = clockFirst && (mediaCompact || _gamingCompact || mode is not null);
-        double slot = lead ? Math.Clamp(_settings.Customization.Notch.CompactHeight - 16, 26, 40) : 24;
+        double slot = lead ? Math.Clamp(_settings.Customization.Notch.CompactHeight - 16, _settings.MenuBar ? 22 : 26, 40) : 24;
         HeaderCover.Width = HeaderCover.Height = slot;
-        HeaderCover.CornerRadius = new CornerRadius(mediaCompact ? 10 : slot / 2);
+        HeaderCover.CornerRadius = new CornerRadius(mediaCompact ? Math.Min(10, slot * .32) : slot / 2);
         HeaderCover.Visibility = LinkVisibility(!homeHeader && !clockFirst || lead);
         Cover(HeaderCover, HeaderGlyph, art ? _cover?.Image : null);
         if (!art)
@@ -477,7 +478,8 @@ public partial class NotchWindow : OverlayWindow
         else HeaderGlyph.ClearValue(System.Windows.Shapes.Shape.StrokeProperty);
         Toggle.Padding = clockFirst ? new Thickness(lead ? 7 : 16, 0, 14, 0) : new Thickness(15, 0, 15, 0);
         CompactTime.Margin = new Thickness(lead ? 10 : 0, 0, 0, 0);
-        CompactTime.Visibility = LinkVisibility(clockFirst);
+        // The menu bar already shows time and date. Only a game covers it and needs its own clock.
+        CompactTime.Visibility = LinkVisibility(clockFirst && (!_settings.MenuBar || _gamingCompact));
         CompactTime.FontSize = Math.Clamp(_settings.Customization.Notch.CompactHeight * (mediaCompact ? .44 : .54), 19, 32);
         HeaderTitle.Visibility = LinkVisibility(!clockFirst || mediaCompact && !string.IsNullOrWhiteSpace(media?.Title));
         HeaderTitle.FontWeight = mediaCompact ? FontWeights.Medium : FontWeights.SemiBold;
@@ -488,7 +490,8 @@ public partial class NotchWindow : OverlayWindow
         if (mode is not null) InterfaceIcon.Set(CompactMode, ModeText.Icon(mode.Kind));
         bool idle = clockFirst && !mediaCompact && !_gamingCompact && !timer && !_privacyStatus && _view.ShelfCount == 0;
         _compactMode = idle && mode is not null ? ModeWorkspace.Name(mode) : null;
-        CompactDate.Visibility = LinkVisibility(idle);
+        CompactDate.Visibility = LinkVisibility(idle && (!_settings.MenuBar || _compactMode is not null));
+        _blank = idle && _settings.MenuBar && _compactMode is null;
         bool playing = media?.Status == Playback.Playing;
         PlayingBars.Visibility = LinkVisibility(mediaCompact ||
             _view.Expanded && notice is null && !_view.FileDrag && _activity == IslandActivity.Media && !HasModule && !_showModuleLinks && playing);
@@ -726,6 +729,7 @@ public partial class NotchWindow : OverlayWindow
         Details.UpdateLayout();
         Details.Measure(new Size(Details.Width, double.PositiveInfinity));
         var next = (_view.Expanded ? viewport.Width : _view.Notice is not null ? Math.Min(layout.ExpandedWidth - 12, Math.Max(258, layout.CompactWidth + 42))
+            : _blank ? 132
             : _gamingCompact ? Math.Min(layout.ExpandedWidth - 12, Math.Max(layout.CompactWidth, _privacyStatus ? 373 : 314))
             : _privacyStatus || _view.Media is not null && _settings.NotchCompactMedia ? Math.Min(layout.ExpandedWidth - 12, layout.CompactWidth + (_activityWidgets?.TimerActive == true || _modes?.Current is not null ? 124 : 84)) : layout.CompactWidth,
             !_view.Expanded ? layout.CompactHeight : layout.CompactHeight + (int)NavigationHeight + 10 +

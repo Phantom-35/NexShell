@@ -9,7 +9,7 @@ namespace NexShell.Desktop;
 
 internal sealed class OverlayChrome : IDisposable
 {
-    private (SurfaceStyle Style, bool HighContrast, Color Base, Color Accent, Color Border, GlassDensity? Density, bool Blur)? _previous;
+    private (SurfaceStyle Style, bool HighContrast, Color Base, Color Accent, Color Border, GlassDensity? Density, bool Blur, bool Pieces)? _previous;
 
     private LinearGradientBrush? _reflection;
     private LiveBackdrop? _backdrop;
@@ -21,6 +21,10 @@ internal sealed class OverlayChrome : IDisposable
 
     /// <summary>The surface changes its width while the pointer moves. Set before tracking.</summary>
     public bool Moves { get; init; }
+
+    /// <summary>Glass shapes inside the surface. The surface itself then stays invisible and hands its material
+    /// to them through the resources PieceFill, PieceEdge and PieceSolid, a closed body for shapes in motion.</summary>
+    public Func<IEnumerable<Border>>? Pieces { get; set; }
 
     public void TrackBackdrop(Border surface, Window owner) =>
         _backdrop = new LiveBackdrop(surface, owner, active =>
@@ -71,12 +75,12 @@ internal sealed class OverlayChrome : IDisposable
         Color defaultBorder = Global("Outline");
         bool highContrast = SystemParameters.HighContrast;
         GlassDensity? glass = highContrast || style.Material != SurfaceMaterial.Glass ? null : density;
-        var state = (style, highContrast, global, accent, defaultBorder, glass, Blur: _blur && glass.HasValue);
+        var state = (style, highContrast, global, accent, defaultBorder, glass, Blur: _blur && glass.HasValue, Pieces: Pieces is not null);
         var previousGlass = glass.HasValue && _previous?.Density is not null ? surface.Background as LinearGradientBrush : null;
         bool update = _previous != state;
         _previous = state;
         bool lightGlass = Theme.Readable(!highContrast && style.Background is { } own ? Theme.Parse(own) : global) == Colors.Black;
-        _backdrop?.Request(glass.HasValue, style.Radius, lightGlass);
+        _backdrop?.Request(glass.HasValue, style.Radius, lightGlass, Pieces);
         if (!update || _previous != state)
             return;
         bool renderGlass = glass.HasValue;
@@ -85,7 +89,7 @@ internal sealed class OverlayChrome : IDisposable
 
         if (renderGlass)
         {
-            Color neutral = lightGlass ? Color.FromRgb(248, 250, 254) : Color.FromRgb(8, 11, 17);
+            Color neutral = lightGlass ? Color.FromRgb(250, 251, 253) : Color.FromRgb(24, 26, 31);
             if (Body is { } body) neutral = lightGlass ? body.Light : body.Dark;
             baseColor = style.Background is null ? neutral : Theme.Mix(neutral, baseColor, .18);
         }
@@ -145,6 +149,19 @@ internal sealed class OverlayChrome : IDisposable
             Color = Colors.Black, BlurRadius = style.Shadow, ShadowDepth = 0, Opacity = 0.30,
             RenderingBias = RenderingBias.Performance
         };
+
+        surface.Resources.Remove("PieceFill");
+        surface.Resources.Remove("PieceEdge");
+        surface.Resources.Remove("PieceSolid");
+        if (Pieces is not null)
+        {
+            surface.Resources["PieceFill"] = surface.Background;
+            surface.Resources["PieceEdge"] = surface.BorderBrush;
+            surface.Resources["PieceSolid"] = renderGlass
+                ? GlassBrush(lightGlass ? Color.FromRgb(232, 235, 239) : Color.FromRgb(52, 55, 61), 255) : surface.Background;
+            surface.Background = null;
+            surface.BorderBrush = Brushes.Transparent;
+        }
 
         // Local colors follow the card's contrast when it differs from the application palette.
         string[] localKeys = ["Text", "Muted", "DisabledText", "Accent", "AccentFill", "Raised", "Hover", "Outline", "Warning", "ListHover", "ListSelected", "ControlTile"];

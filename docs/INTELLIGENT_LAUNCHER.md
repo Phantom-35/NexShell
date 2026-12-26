@@ -1,5 +1,7 @@
 # NexShell Start
 
+**26. Dezember 2026 · 0.22.0, unveröffentlicht.** Start besteht aus einem Raster mit sechs Spalten und gleich großen Symbolen. Angeheftete Apps stehen vorne, danach Empfehlungen und alle Apps von A bis Z. Beim Tippen erscheinen Treffer als Liste. Unter der Suche filtern **Alle**, **Angeheftet**, **Laufend** und erkannte Gruppen (Arbeit, Spiele, Medien, Internet, System). Eine Gruppe erscheint ab zwei Apps. `AppGroups` ordnet nur nach Name und Pfad zu, lokal und ohne Abfrage im Netz. Unbekannte Programme stehen unter **Alle**. Buchstabenzeilen entfallen, weil sie das Raster zerteilen. Pfeiltasten gehen Zeile und Spalte durch, auch über den sichtbaren Rand hinaus. Aktualisieren und Launcher-Einstellungen liegen unten hinter einem Knopf neben dem Ein-/Aus-Symbol. Die folgenden Abschnitte beschreiben den Weg dorthin.
+
 **25. Dezember 2026 · Branch `design/liquid-glass`.** Start verwendet eine runde Suche, fünf Pin-Spalten, eine Gruppe für Empfehlungen und Filter für alle, laufende und angeheftete Apps. Enter bei leerem Suchfeld startet keine App, weil dann kein Treffer sichtbar ausgewählt ist. Pfeil nach unten wechselt weiterhin in die Liste. [Gestaltungsvorgabe](LIQUID_GLASS_DESIGN.md)
 
 Seit 0.15.0 scrollen unabhängige Start-Pins, Empfehlungen und der alphabetische Katalog gemeinsam. Der vorhandene Dock-Overflow verwendet die separate Dock-Pin-Liste. [Launcher-Architektur](PRODUCT_ACCEPTANCE_0.15.0.md#dock-und-start)

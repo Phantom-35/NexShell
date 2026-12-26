@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
@@ -12,9 +11,11 @@ namespace NexShell.Desktop;
 public partial class AppLibrary : UserControl
 {
     private sealed record Row(string Key, string Name, string? Executable, string? Pin, bool CanLaunch, int Windows,
-        bool Header = false, string? Reason = null, bool CatalogHeader = false, bool Best = false)
+        string? Reason = null, bool CatalogHeader = false, bool Best = false, Row[]? Cells = null)
     {
-        public bool LetterHeader => Header && !CatalogHeader;
+        /// <summary>Carries other content: the sections above the grid or one line of it.</summary>
+        public bool Frame => CatalogHeader || Cells is not null;
+        public string Hint => Reason is null ? Name : Name + " · " + Reason;
         public string Detail => string.Join(" · ", new[] { Pin is not null ? Ui.Text("Angeheftet") : null, Windows > 0 ? Ui.Format("{0} Fenster", Windows) : null }
             .OfType<string>());
         public override string ToString() => Name;
@@ -25,6 +26,10 @@ public partial class AppLibrary : UserControl
     private Row[] _pinned = [];
     private Row[] _dockPinned = [];
     private Dictionary<string, string> _dockPinKeys = new(StringComparer.OrdinalIgnoreCase);
+    /// <summary>Has to match the columns of the grid in the markup.</summary>
+    private const int Columns = 6;
+    private AppGroup? _group;
+    private Dictionary<string, AppGroup?> _groups = new(StringComparer.OrdinalIgnoreCase);
     private bool _dockOverflow;
     private int _languageRevision;
     private Dictionary<string, TrackedWindow[]> _windows = new(StringComparer.OrdinalIgnoreCase);
@@ -38,7 +43,6 @@ public partial class AppLibrary : UserControl
     private bool _canExclude;
     private Point? _pinDrag;
     private bool _busyAction;
-    private bool _shortPanel;
     private readonly Func<SessionAction, bool> _available;
     private readonly Func<SessionAction, bool> _execute;
     private const string StartPin = "NexShell.Start.Pin";
@@ -53,7 +57,7 @@ public partial class AppLibrary : UserControl
     internal event Action<string>? ExcludeRequested;
     internal event Action<TrackedWindow, bool>? WindowAction;
 
-    private static readonly Row CatalogHeader = new("", "", null, null, false, 0, Header: true, CatalogHeader: true);
+    private static readonly Row CatalogHeader = new("", "", null, null, false, 0, CatalogHeader: true);
     private Border? _headerSlot;
 
     public AppLibrary() : this(SessionActions.Available, SessionActions.Execute) { }
@@ -132,11 +136,10 @@ public partial class AppLibrary : UserControl
 
     private void PaintSuggestions()
     {
-        bool home = string.IsNullOrWhiteSpace(Query.Text) && RunningOnly.IsChecked != true &&
-            PinnedOnly.IsChecked != true && SessionView.Visibility != Visibility.Visible;
+        bool home = !Searching && !Filtered;
         if (PinnedApps.ItemsSource is not Row[] old || !old.SequenceEqual(_pinned)) PinnedApps.ItemsSource = _pinned;
         PinnedSection.Visibility = home && _pinned.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
-        var recommendations = _suggestions.Take(_shortPanel ? 2 : 4).ToArray();
+        var recommendations = _suggestions.Take(Columns).ToArray();
         if (Suggestions.ItemsSource is not Row[] shown || !shown.SequenceEqual(recommendations))
             Suggestions.ItemsSource = recommendations;
         SuggestionTitle.Text = Ui.Text("Empfohlen");
@@ -177,6 +180,7 @@ public partial class AppLibrary : UserControl
         _dockPinned = dockPinned;
         _dockPinKeys = entries.Where(entry => entry.Pin is not null)
             .ToDictionary(entry => entry.Key, entry => entry.Pin!, StringComparer.OrdinalIgnoreCase);
+        PaintGroups();
         if (changed) Filter();
         else PaintSuggestions();
     }
@@ -188,6 +192,7 @@ public partial class AppLibrary : UserControl
         CloseSessionMenu();
         ClearContext();
         _dockOverflow = overflow;
+        _group = null;
         PinnedOnly.IsChecked = overflow;
         if (overflow)
         {
@@ -207,6 +212,13 @@ public partial class AppLibrary : UserControl
     {
         if (_initialized)
         {
+            // One chip is active at a time. Typing searches everything.
+            if (sender is System.Windows.Controls.Primitives.ToggleButton { IsChecked: true } chosen)
+            {
+                _group = null;
+                if (chosen == RunningOnly) PinnedOnly.IsChecked = false;
+                else RunningOnly.IsChecked = false;
+            }
             if (PinnedOnly.IsChecked != true) _dockOverflow = false;
             CloseSessionMenu();
             ClearGroup();
@@ -221,26 +233,28 @@ public partial class AppLibrary : UserControl
         var pinSource = _dockOverflow ? _dockPinned : _pinned;
         var source = PinnedOnly.IsChecked == true
             ? RunningOnly.IsChecked == true ? pinSource.Where(row => row.Windows > 0) : pinSource
-            : RunningOnly.IsChecked == true ? _running : _installed;
+            : RunningOnly.IsChecked == true ? _running
+            : _group is { } group ? _installed.Where(row => _groups.GetValueOrDefault(row.Key) == group) : _installed;
         bool search = !string.IsNullOrWhiteSpace(Query.Text);
-        var culture = CultureInfo.CurrentCulture;
         var matches = source.Select(row => (Row: row, Score: search ? LauncherModel.SearchScore(row.Name, Query.Text, row.Executable) : 0))
             .Where(item => item.Score >= 0).OrderByDescending(item => item.Score)
             .ThenByDescending(item => search && item.Row.Pin is not null)
-            .ThenBy(item => item.Row.Name, StringComparer.CurrentCultureIgnoreCase).Select(item => item.Row).ToArray();
+            .ThenBy(item => PinnedOnly.IsChecked == true && !search ? "" : item.Row.Name, StringComparer.CurrentCultureIgnoreCase)
+            .Select(item => item.Row).ToArray();
         if (search && matches.Length > 0) matches[0] = matches[0] with { Best = true };
-        var rows = search ? matches : matches.GroupBy(row => LauncherModel.AlphabetGroup(row.Name, culture))
-            .SelectMany(group => new[] { new Row("", group.Key, null, null, false, 0, Header: true) }.Concat(group)).ToArray();
-        bool filtered = RunningOnly.IsChecked == true || PinnedOnly.IsChecked == true;
-        ListTitle.Text = Ui.Text(search ? "Suchergebnisse" : filtered ? "Apps" : "Alle Apps");
+        var rows = search ? matches : matches.Chunk(Columns).Select(cells => new Row("", "", null, null, false, 0, Cells: cells)).ToArray();
+        bool filtered = Filtered;
+        ListTitle.Text = Ui.Text(search ? "Suchergebnisse" : "Alle Apps");
+        ListTitle.Visibility = search || !filtered && (_pinned.Length > 0 || _suggestions.Length > 0) ? Visibility.Visible : Visibility.Collapsed;
         ShowTarget();
         EveryApp.IsChecked = !filtered;
+        foreach (var chip in Groups.Children.OfType<System.Windows.Controls.Primitives.ToggleButton>()) chip.IsChecked = Equals(chip.Tag, _group);
         EmptyText.Text = search ? Ui.Format("Keine App passt zu „{0}“.", Query.Text.Trim())
             : Ui.Text(RunningOnly.IsChecked == true ? "Gerade läuft keine passende App." : "Noch keine App angeheftet.");
         EmptyState.Visibility = matches.Length == 0 && (search || filtered) ? Visibility.Visible : Visibility.Collapsed;
         if (resetScroll) FluidScroll.Reset(Results, toTop: true);
         Results.ItemsSource = new[] { CatalogHeader }.Concat(rows).ToArray();
-        Results.SelectedItem = resetScroll ? matches.FirstOrDefault() :
+        Results.SelectedItem = !search ? null : resetScroll ? matches.FirstOrDefault() :
             matches.FirstOrDefault(row => row.Key == current?.Key) ?? matches.FirstOrDefault();
         Message(_loadStatus ?? "");
         PaintSuggestions();
@@ -248,12 +262,48 @@ public partial class AppLibrary : UserControl
 
     // At rest the arrow keys have a target that is not shown, so Enter must not launch it.
     private bool Searching => !string.IsNullOrWhiteSpace(Query.Text);
+    private bool Filtered => RunningOnly.IsChecked == true || PinnedOnly.IsChecked == true || _group is not null;
+
+    // Only groups with something in them, in a fixed order.
+    private void PaintGroups()
+    {
+        _groups = _installed.ToDictionary(row => row.Key, row => AppGroups.Of(row.Name, row.Executable), StringComparer.OrdinalIgnoreCase);
+        var present = Enum.GetValues<AppGroup>().Where(group => _groups.Values.Count(value => value == group) > 1).ToArray();
+        if (_group is { } current && !present.Contains(current)) _group = null;
+        if (!Groups.Children.OfType<System.Windows.Controls.Primitives.ToggleButton>().Select(chip => (AppGroup)chip.Tag).SequenceEqual(present))
+        {
+            Groups.Children.Clear();
+            foreach (var group in present)
+            {
+                var chip = new System.Windows.Controls.Primitives.ToggleButton { Tag = group, Style = (Style)FindResource("StartSegment") };
+                chip.Click += (_, _) =>
+                {
+                    _group = group;
+                    RunningOnly.IsChecked = PinnedOnly.IsChecked = false;
+                    FilterChanged(this, new RoutedEventArgs());
+                };
+                Groups.Children.Add(chip);
+            }
+        }
+        foreach (var chip in Groups.Children.OfType<System.Windows.Controls.Primitives.ToggleButton>())
+        {
+            string name = Ui.Text((AppGroup)chip.Tag switch
+            {
+                AppGroup.Work => "Arbeit", AppGroup.Games => "Spiele", AppGroup.Media => "Medien", AppGroup.Internet => "Internet", _ => "System"
+            });
+            chip.Content = new TextBlock { Style = null, Text = name };
+            AutomationProperties.SetName(chip, name);
+        }
+    }
+
     private void ShowTarget() => Results.Tag = Searching || _menuAnchor is ListBoxItem ? "active" : null;
 
     private void EveryAppClicked(object sender, RoutedEventArgs e)
     {
+        _group = null;
         RunningOnly.IsChecked = PinnedOnly.IsChecked = false;
         EveryApp.IsChecked = true;
+        FilterChanged(this, e);
     }
 
     private void ClearClicked(object sender, RoutedEventArgs e)
@@ -294,22 +344,20 @@ public partial class AppLibrary : UserControl
         static byte Edge(double hidden) => (byte)(255 * (1 - Math.Clamp(hidden / 24, 0, 1)));
     }
 
-    private void RefreshClicked(object sender, RoutedEventArgs e) => RefreshRequested?.Invoke();
-    private void PreferencesClicked(object sender, RoutedEventArgs e) => PreferencesRequested?.Invoke();
-
-    private void SuggestionClicked(object sender, RoutedEventArgs e)
+    private void MoreClicked(object sender, RoutedEventArgs e)
     {
-        if (sender is not Button { DataContext: Row row }) return;
-        if (row.CanLaunch) LaunchProgram?.Invoke(row.Key);
-        else Message("Diese App ist im aktuellen Windows-Katalog nicht verfügbar.");
+        bool toggling = _menuAnchor == MoreButton;
+        CloseSessionMenu();
+        if (toggling) return;
+        AddMenuRow("Launcher-Einstellungen", "IconSettings", () => { DismissFlyout(); PreferencesRequested?.Invoke(); });
+        AddMenuRow("Aktualisieren", "IconRefresh", () => { DismissFlyout(); RefreshRequested?.Invoke(); });
+        OpenFlyout(MoreButton, HorizontalAlignment.Right);
     }
 
-    internal void UpdateViewport(double height)
+    private void CellClicked(object sender, RoutedEventArgs e)
     {
-        bool shortPanel = height < 445;
-        if (_shortPanel == shortPanel) return;
-        _shortPanel = shortPanel;
-        PaintSuggestions();
+        if (sender is not Button { DataContext: Row row }) return;
+        if (!Open(row)) Message("Diese App ist im aktuellen Windows-Katalog nicht verfügbar.");
     }
 
     private void PinnedContext(object sender, MouseButtonEventArgs e)
@@ -461,7 +509,7 @@ public partial class AppLibrary : UserControl
         return true;
     }
 
-    private static string Label(SessionAction action) => action switch
+    internal static string Label(SessionAction action) => action switch
     {
         SessionAction.Lock => "Sperren",
         SessionAction.SignOut => "Abmelden",
@@ -474,7 +522,7 @@ public partial class AppLibrary : UserControl
     private void RowContext(object sender, MouseButtonEventArgs e)
     {
         if (e.OriginalSource is DependencyObject source &&
-            ItemsControl.ContainerFromElement(Results, source) is ListBoxItem { DataContext: Row { Header: false } row } anchor)
+            ItemsControl.ContainerFromElement(Results, source) is ListBoxItem { DataContext: Row { Frame: false } row } anchor)
         {
             Results.SelectedItem = row;
             ShowContext(row, anchor);
@@ -515,7 +563,7 @@ public partial class AppLibrary : UserControl
     private void ResultClicked(object sender, MouseButtonEventArgs e)
     {
         if (e.OriginalSource is not DependencyObject source ||
-            ItemsControl.ContainerFromElement(Results, source) is not ListBoxItem { DataContext: Row { Header: false } row }) return;
+            ItemsControl.ContainerFromElement(Results, source) is not ListBoxItem { DataContext: Row { Frame: false } row }) return;
         Results.SelectedItem = row;
         e.Handled = true;
         OpenSelection();
@@ -523,7 +571,12 @@ public partial class AppLibrary : UserControl
 
     private void SearchKey(object sender, KeyEventArgs e)
     {
-        if (e.Key == Key.Down && Results.SelectedItem is { } selection)
+        if (e.Key == Key.Down && !Searching)
+        {
+            Results.UpdateLayout();
+            e.Handled = FirstCell(Results)?.Focus() == true;
+        }
+        else if (e.Key == Key.Down && Results.SelectedItem is { } selection)
         {
             Results.ScrollIntoView(selection);
             Results.UpdateLayout();
@@ -534,10 +587,79 @@ public partial class AppLibrary : UserControl
             ResultsKey(sender, e);
     }
 
+    private void Step(Button cell, Key key)
+    {
+        // Every line of the panel from top to bottom: pins, suggestions, all apps.
+        var lines = new List<(ItemsControl? Section, Row? Line, int First, int Count)>();
+        foreach (var section in new[] { PinnedApps, Suggestions })
+            if (section.IsVisible)
+                for (int first = 0; first < section.Items.Count; first += Columns)
+                    lines.Add((section, null, first, Math.Min(Columns, section.Items.Count - first)));
+        lines.AddRange(Results.Items.OfType<Row>().Where(row => row.Cells is not null)
+            .Select(row => ((ItemsControl?)null, (Row?)row, 0, row.Cells!.Length)));
+        if (ItemsControl.ItemsControlFromItemContainer(VisualTreeHelper.GetParent(cell)) is not { } owner) return;
+        int index = owner.Items.IndexOf(cell.DataContext);
+        int line = lines.FindIndex(item => item.Section is { } section
+            ? section == owner && index >= item.First && index < item.First + item.Count : ReferenceEquals(item.Line, owner.DataContext));
+        if (line < 0) return;
+        int column = index - lines[line].First;
+        if (key == Key.Up && line == 0) { Query.Focus(); return; }
+        (line, column) = key switch
+        {
+            Key.Left when column == 0 => (line - 1, Columns),
+            Key.Left => (line, column - 1),
+            Key.Right when column + 1 == lines[line].Count => (line + 1, 0),
+            Key.Right => (line, column + 1),
+            Key.Up => (line - 1, column),
+            _ => (line + 1, column)
+        };
+        if (line < 0 || line >= lines.Count) return;
+        var target = lines[line];
+        column = Math.Min(column, target.Count - 1);
+        ItemsControl? holder = target.Section;
+        if (holder is null)
+        {
+            Results.ScrollIntoView(target.Line);
+            Results.UpdateLayout();
+            holder = Results.ItemContainerGenerator.ContainerFromItem(target.Line) is ListBoxItem container ? Line(container) : null;
+        }
+        if (holder?.ItemContainerGenerator.ContainerFromIndex(target.First + column) is not { } found || FirstCell(found) is not { } next) return;
+        next.Focus();
+        next.BringIntoView();
+
+        static ItemsControl? Line(DependencyObject root)
+        {
+            for (int i = 0; i < VisualTreeHelper.GetChildrenCount(root); i++)
+            {
+                var child = VisualTreeHelper.GetChild(root, i);
+                if (child is ItemsControl { Name: "Line" } line || (line = Line(child)!) is not null) return line;
+            }
+            return null;
+        }
+    }
+
+    private static Button? FirstCell(DependencyObject root)
+    {
+        for (int i = 0; i < VisualTreeHelper.GetChildrenCount(root); i++)
+        {
+            var child = VisualTreeHelper.GetChild(root, i);
+            if (child is Button { DataContext: Row { Frame: false }, IsVisible: true } cell || (cell = FirstCell(child)!) is not null) return cell;
+        }
+        return null;
+    }
+
     private void ResultsKey(object sender, KeyEventArgs e)
     {
+        // The list only knows lines. Inside the grid the arrow keys go from app to app.
+        if (Keyboard.FocusedElement is Button { DataContext: Row { Frame: false } } cell && Results.IsAncestorOf(cell))
+        {
+            if (e.Key is not (Key.Left or Key.Right or Key.Up or Key.Down)) return;
+            e.Handled = true;
+            Step(cell, e.Key);
+            return;
+        }
         if ((e.Key == Key.Apps || e.Key == Key.F10 && Keyboard.Modifiers == ModifierKeys.Shift)
-            && Results.SelectedItem is Row { Header: false } row)
+            && Results.SelectedItem is Row { Frame: false } row)
         {
             if (Results.ItemContainerGenerator.ContainerFromItem(row) is ListBoxItem anchor)
                 ShowContext(row, anchor);
@@ -552,13 +674,17 @@ public partial class AppLibrary : UserControl
     private void OpenSelection()
     {
         if (Group.Visibility == Visibility.Visible) { OpenWindow(); return; }
-        if (Results.SelectedItem is not Row { Header: false } row) return;
+        if (Results.SelectedItem is Row { Frame: false } row) Open(row);
+    }
+
+    private bool Open(Row row)
+    {
         if ((RunningOnly.IsChecked == true || !row.CanLaunch) && _windows.TryGetValue(row.Key, out var windows))
         {
             if (windows.Length == 1)
             {
                 WindowAction?.Invoke(windows[0], false);
-                return;
+                return true;
             }
             Group.ItemsSource = windows.OrderByDescending(window => window.Active).ThenBy(window => window.Minimized);
             Group.Visibility = Visibility.Visible;
@@ -568,6 +694,8 @@ public partial class AppLibrary : UserControl
         }
         else if (row.CanLaunch)
             LaunchProgram?.Invoke(row.Key);
+        else return false;
+        return true;
     }
 
     private void ClearGroup()
@@ -604,7 +732,7 @@ public partial class AppLibrary : UserControl
         image.Source = null;
         var fallback = (image.Parent as Grid)?.Children.OfType<System.Windows.Shapes.Path>().FirstOrDefault();
         if (fallback is not null) fallback.Visibility = Visibility.Visible;
-        if (image.DataContext is Row { Header: false } row && (row.CanLaunch || row.Executable is not null)
+        if (image.DataContext is Row { Frame: false } row && (row.CanLaunch || row.Executable is not null)
             && await _icons.Get(row.CanLaunch ? row.Key : row.Executable!, row.Executable) is { } icon
             && ReferenceEquals(image.DataContext, row))
         {

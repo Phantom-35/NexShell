@@ -4,13 +4,15 @@
 
 ## Material
 
+**26. Dezember 2026 · klareres Glas für 0.22.0.** Das dunkle Glas vermischte sich mit dem Hintergrund zu trübem Braun und Grün. Jetzt weniger Sättigung, engerer Helligkeitsbereich und eine neutralere Tönung. Eine zweite Weichzeichnung im Compositor macht aus harten Farbflächen einen ruhigen Verlauf. Vier statt fünf Formen bilden den Rand. Eine Glasebene kann mehrere einzelne Stücke zeichnen (`OverlayChrome.Pieces`) und übernimmt deren Deckkraft. Die Island behält ihren eigenen Körper.
+
 Der Windows-Compositor bearbeitet den weichgezeichneten Live-Hintergrund mit einer Farbmatrix: kräftigere Farben, begrenzte Helligkeit. Dadurch bleibt Text ohne fast deckende Tönung lesbar. Fünf ineinanderliegende Formen heben Licht und Sättigung zum Rand hin an. Das Glas liegt in einem eigenen Fenster direkt unter dem Inhalt. Beide Fenster halten diese Reihenfolge selbst ein. `PixelHost` legt Schrift und Linien bei jeder eingestellten Größe auf ganze Bildpunkte. NexShell erhält weiterhin keine Hintergrundpixel. [GlassEffect](../src/NexShell.Desktop/GlassEffect.cs) · [LiveBackdrop](../src/NexShell.Desktop/LiveBackdrop.cs)
 
 Geometrische Brechung ist auf diesem Weg gesperrt. Windows lehnt einen Transform-Effekt auf dem Hintergrundpinsel ab: „Backdrop brushes cannot be transformed.“ (lokal geprüft am 25. Dezember 2026, Build 26300). Neu bewerten, wenn Windows eine solche Funktion dokumentiert.
 
 ## Regeln
 
-1. **Eine Glasfläche je Panel.** Darauf liegen Gruppen (`GlassGroup`, Radius 16) mit Zeilen. Keine Gruppe in einer Gruppe, kein Rahmen um jedes Element.
+1. **Eine Glasfläche je Panel** oder mehrere freie Bausteine ohne Panel dahinter. Auf einem Panel liegen Gruppen (`GlassGroup`, Radius 16) mit Zeilen. Keine Gruppe in einer Gruppe, kein Rahmen um jedes Element.
 2. **Konzentrische Rundungen.** Panel 26, Gruppe 16, Zeile oder Knopf darin 10 bis 12, runde Symbolknöpfe voll rund.
 3. **Größe nach Wichtigkeit.** Was oft benutzt wird, ist groß und trägt Name und Zustand in derselben Fläche. Seltenes steht kleiner darunter.
 4. **Höhe nach Inhalt.** Keine leeren Restflächen.

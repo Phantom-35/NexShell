@@ -109,6 +109,7 @@ public sealed class ShellApps : IDisposable
         string uri = page switch
         {
             SystemPage.Network => "ms-settings:network",
+            SystemPage.About => "ms-settings:about",
             SystemPage.Sound => "ms-settings:sound",
             SystemPage.Bluetooth => "ms-settings:bluetooth",
             SystemPage.DateTime => "ms-settings:dateandtime",
@@ -199,4 +200,4 @@ public sealed class ShellApps : IDisposable
 }
 
 public enum SystemPage { Network, Sound, Bluetooth, DateTime, Display, Wifi, Airplane, Hotspot, Vpn, Energy, Account, Taskbar,
-    NightLight, Accessibility, Captions, Projection, Notifications, Home }
+    NightLight, Accessibility, Captions, Projection, Notifications, Home, About }

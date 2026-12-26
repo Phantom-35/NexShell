@@ -166,6 +166,13 @@ internal static partial class DesktopPreviewProbe
                 await Task.Delay(300);
                 await Shot($"start-home-{theme}", dock, panel, surface);
 
+                if (((Panel)launcher.FindName("Groups")).Children.OfType<ToggleButton>().LastOrDefault() is { } chip)
+                {
+                    chip.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+                    await Shot($"start-group-{theme}", dock, panel, surface);
+                    ((ToggleButton)launcher.FindName("EveryApp")).RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+                }
+
                 if (launcher.FindName("Query") is TextBox query)
                 {
                     query.Text = "re";
@@ -189,8 +196,14 @@ internal static partial class DesktopPreviewProbe
                 var quick = Descendants<Button>(items)
                     .FirstOrDefault(button => AutomationProperties.GetName(button) == Ui.Text("System-Schnellzugriffe"));
                 if (quick is null) { Skip($"control-*-{theme}", "quick access button not found"); return; }
+                dock.SetFocus(false);
                 if (!await Open()) { Skip($"control-*-{theme}", "control center did not open"); return; }
                 await Shot($"control-home-{theme}", dock, panel, surface);
+                dock.SetFocus(true);
+                dock.SetMedia(new MediaItem(1, "qa", "Abendlicht", "NexShell QA", null, DrawCover(0), Playback.Playing,
+                    MediaControls.Play | MediaControls.Pause | MediaControls.Previous | MediaControls.Next, null));
+                await Shot($"control-music-{theme}", dock, panel, surface);
+                dock.SetMedia(null);
 
                 foreach (var (file, label, radio) in new[]
                 {
@@ -404,7 +417,14 @@ internal static partial class DesktopPreviewProbe
                 element.UpdateLayout();
                 if (!element.IsVisible || element.ActualWidth < 1) { Skip(name, "surface is not visible"); return; }
                 var bounds = ScreenBounds(element);
-                var probe = new NativePoint((int)(bounds.X + bounds.Width / 2), (int)(bounds.Y + bounds.Height / 2));
+                var solid = bounds;
+                if (element is Border { Child: ContentControl { Content: DockUtilities utilities } })
+                {
+                    // The panel is see-through around its tiles.
+                    var pieces = utilities.Pieces.Where(piece => piece.IsVisible).Select(ScreenBounds).ToArray();
+                    (bounds, solid) = (pieces.Aggregate(Rect.Union), pieces[^1]);
+                }
+                var probe = new NativePoint((int)(solid.X + solid.Width / 2), (int)(solid.Y + solid.Height / 2));
                 if (context is { IsVisible: true }) bounds.Union(ScreenBounds(context));
                 bounds.Inflate(CaptureMargin, CaptureMargin);
                 bounds.Intersect(new Rect(0, 0, GetSystemMetrics(0), GetSystemMetrics(1)));

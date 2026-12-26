@@ -107,12 +107,13 @@ internal static partial class DesktopPreviewProbe
             RequireBackdrop("First Control Center layout", dock, panel);
             await Until(() => panel.Child is ContentControl { Content: DockUtilities } && panel.IsVisible,
                 "The control center did not open.");
-            await CheckColors("Control Center", dock, panel, .50, .80);
+            var controls = (DockUtilities)((ContentControl)panel.Child).Content;
+            await CheckColors("Control Center", dock, controls.Pieces.Last(piece => piece.IsVisible), .50, .12);
             var bluetooth = Descendants<Button>(panel).Single(button => AutomationProperties.GetName(button) ==
                 Ui.Format("{0} · Details", Ui.Text("Bluetooth")));
             bluetooth.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             await Until(() => Descendants<ReportedSwitch>(panel).Any(), "The Bluetooth detail did not open.");
-            await CheckColors("Bluetooth detail", dock, panel, .92, .72);
+            await CheckColors("Bluetooth detail", dock, controls.Pieces.Single(), .97, .60);
             var back = Descendants<Button>(panel).Single(button => AutomationProperties.GetName(button) == Ui.Text("Zurück"));
             back.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             var showAudio = Descendants<Button>(panel).First(button => AutomationProperties.GetName(button) == Ui.Text("Audio-Ausgabe"));
@@ -123,7 +124,7 @@ internal static partial class DesktopPreviewProbe
                 var options = settings with { Theme = mode };
                 new Theme(app.Resources).Apply(options, signals.IsDark, signals.AccentColor);
                 dock.Update(display, options, [], animate: false, fullscreen: false, icons, reloadIcons: false);
-                if (Descendants<Slider>(panel).SingleOrDefault() is not { IsSnapToTickEnabled: false } slider ||
+                if (Descendants<Slider>(controls.Pieces.Single()).SingleOrDefault() is not { IsSnapToTickEnabled: false } slider ||
                     slider.Foreground is not SolidColorBrush fill ||
                     Descendants<TextBlock>(panel).SingleOrDefault(item => item.Text == Ui.Text("Ausgabegeräte"))?.Foreground is not SolidColorBrush ink)
                     throw new InvalidOperationException("The real audio view did not resolve its heading and precise slider.");

@@ -141,6 +141,21 @@ public static class NativeWindows
             throw new Win32Exception();
     }
 
+    /// <summary>Moves a window behind all other topmost windows of this program, still in front of ordinary ones.</summary>
+    public static void PlaceBehindOwn(nint window)
+    {
+        nint last = 0, owner = GetWindow(window, 4);
+        for (nint next = GetWindow(window, 0); next != 0; next = GetWindow(next, 2)) // GW_HWNDFIRST, GW_HWNDNEXT
+        {
+            if (next == owner || (GetWindowLongPtrW(next, -20) & 8) == 0) break; // Topmost windows come first.
+            if (next != window && IsWindowVisible(next) && GetWindowThreadProcessId(next, out uint process) != 0 && process == (uint)Environment.ProcessId)
+                last = next;
+        }
+        // The own glass always follows directly behind its window.
+        if (last != 0 && last != GetWindow(window, 2)) _ = SetWindowPos(window, last, 0, 0, 0, 0, 0x0213);
+    }
+    [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(nint window, out uint process);
+
     [StructLayout(LayoutKind.Sequential)]
     private struct Rect { public int Left, Top, Right, Bottom; }
 

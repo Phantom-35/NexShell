@@ -6,7 +6,7 @@ public sealed record Display(string Id, string Name, bool Primary, PixelRect Wor
     public PixelRect? Bounds { get; init; }
 }
 public enum OverlayEdge { Top, Bottom }
-public enum OverlayAlignment { Center, Left, Right }
+public enum OverlayAlignment { Center, Left, Right, Stretch }
 
 public static class OverlayPlacement
 {
@@ -42,7 +42,7 @@ public static class OverlayPlacement
         int y = edge == OverlayEdge.Top
             ? workArea.Y + edgeGap
             : workArea.Y + workArea.Height - edgeGap - pixelHeight;
-        return new(x, y, pixelWidth, pixelHeight);
+        return alignment == OverlayAlignment.Stretch ? new(workArea.X, y, workArea.Width, pixelHeight) : new(x, y, pixelWidth, pixelHeight);
     }
 
     public static bool ContainsCenter(PixelRect outer, PixelRect inner)

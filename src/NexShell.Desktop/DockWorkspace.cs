@@ -31,6 +31,14 @@ internal sealed class DockWorkspace(string profile, OutputAudio outputAudio, Act
     public event Action? TaskbarRestoreRequested;
     public event Action<MediaAction>? MediaRequested;
     private MediaItem? _media;
+    public event Action? FocusRequested;
+    private bool? _focusMode;
+
+    public void SetFocusMode(bool? active)
+    {
+        _focusMode = active;
+        foreach (var dock in _docks.Values) dock.SetFocus(active);
+    }
 
     // True when a button has to appear or disappear, so the caller lays the docks out again.
     public bool SetMedia(MediaItem? media)
@@ -40,6 +48,22 @@ internal sealed class DockWorkspace(string profile, OutputAudio outputAudio, Act
         foreach (var dock in _docks.Values) moved |= dock.SetMedia(media);
         return moved;
     }
+
+    private bool _menuBar;
+
+    /// <summary>The menu bar shows status and clock. The Dock then leaves them out.</summary>
+    internal void UseMenuBar(bool shown)
+    {
+        if (_menuBar == shown) return;
+        _menuBar = shown;
+        Render();
+    }
+
+    internal event Action? Rendered;
+    internal SystemStatus? Status => _systemStatus;
+    internal RemovableDevice[] Devices => _settings.Customization.Dock.ShowDevices ? _devices : [];
+    internal bool ReplacesTaskbar => _replacingTaskbar;
+    internal DockEntry[] Entries => DockModel.Project([], Catalog, _windows, LocalProgram.Explorer);
 
     internal void UpdateReplacement(bool active)
     {
@@ -104,14 +128,14 @@ internal sealed class DockWorkspace(string profile, OutputAudio outputAudio, Act
         ReadGameTarget();
         WatchSystem();
         Render();
-        if (settings.ShowDock && display is not null && !_loaded && !_loading)
+        if ((settings.ShowDock || settings.MenuBar) && display is not null && !_loaded && !_loading)
             _ = LoadCatalog();
     }
 
     // Devices, attention requests and system status only matter while a Dock is on screen.
     private void WatchSystem()
     {
-        bool shown = !_disposed && _settings.ShowDock && _display is not null;
+        bool shown = !_disposed && (_settings.ShowDock || _settings.MenuBar) && _display is not null;
         if (shown == _signals is not null) return;
         if (!shown)
         {
@@ -154,7 +178,7 @@ internal sealed class DockWorkspace(string profile, OutputAudio outputAudio, Act
 
     private void UpdateTracking()
     {
-        bool apps = _settings.ShowDock && _display is not null || _library is not null ||
+        bool apps = (_settings.ShowDock || _settings.MenuBar) && _display is not null || _library is not null ||
             _settings.ShowNotch && _settings.Modes.Any(profile => profile.Configured);
         bool notch = _settings.ShowNotch && (_settings.NotchHideFullscreen || _settings.Gaming.Gaming || _settings.Gaming.Monitor) && _notchOnDisplay;
         bool required = !_disposed && (apps || notch);
@@ -294,7 +318,7 @@ internal sealed class DockWorkspace(string profile, OutputAudio outputAudio, Act
             _docks.Remove(id);
             removed.Close();
         }
-        if (targets.Length == 0) return;
+        if (targets.Length == 0) { Rendered?.Invoke(); return; }
 
         var entries = DockModel.Project(_settings.Pins, Catalog, _windows, LocalProgram.Explorer);
         if (_settings.LauncherLearning && _settings.ShowDock)
@@ -321,11 +345,14 @@ internal sealed class DockWorkspace(string profile, OutputAudio outputAudio, Act
                 (!_replacingTaskbar && _focusHidden || _settings.DockHideInFullscreen && !_peek && _fullscreen is { } area &&
                     OverlayPlacement.ContainsCenter(area, display.Bounds ?? display.WorkArea));
             var presentation = _settings with { ShowDock = true };
+            if (_menuBar) presentation = presentation with { Customization = presentation.Customization with
+                { Dock = presentation.Customization.Dock with { ShowSystem = false, ShowClock = false, ShowTray = false, ShowDevices = false } } };
             // Without a taskbar a hidden Dock must still come back at the edge.
             if (_replacingTaskbar && _focusHidden) presentation = presentation with { DockAutoHide = true };
             dock.ReplacesTaskbar = _replacingTaskbar;
             dock.SetSystem(_systemStatus, _devices, _attention);
             dock.SetMedia(_media);
+            dock.SetFocus(_focusMode);
             var own = separate ? DockModel.Project(_settings.Pins, Catalog,
                 DockModel.OnDisplay(_windows, _places, display.Bounds ?? display.WorkArea, areas, primaryDock), LocalProgram.Explorer) : entries;
             try
@@ -345,6 +372,7 @@ internal sealed class DockWorkspace(string profile, OutputAudio outputAudio, Act
         }
 
         _library?.Update(Catalog, entries, _settings.StartPins, Icons, _status);
+        Rendered?.Invoke();
         QueueLandings();
         _ = ReadTrash();
     }
@@ -431,6 +459,7 @@ internal sealed class DockWorkspace(string profile, OutputAudio outputAudio, Act
         window.EmptyTrash += () => _ = Empty(window.OverlayHandle);
         window.Placed += QueueLandings;
         window.MediaRequested += action => MediaRequested?.Invoke(action);
+        window.FocusRequested += () => FocusRequested?.Invoke();
         window.RestoreTaskbar += () => TaskbarRestoreRequested?.Invoke();
         return window;
     }
@@ -609,7 +638,7 @@ internal sealed class DockWorkspace(string profile, OutputAudio outputAudio, Act
         }
     }
 
-    private void UseWindow(TrackedWindow window, bool minimize)
+    internal void UseWindow(TrackedWindow window, bool minimize)
     {
         bool accepted = WindowTracker.IsCurrent(window) && (minimize ? WindowSuction.Minimize(window.Handle)
             : WindowSuction.Restore(window.Handle) || WindowTracker.Activate(window));
@@ -618,12 +647,12 @@ internal sealed class DockWorkspace(string profile, OutputAudio outputAudio, Act
         OnWindowEvent();
     }
 
-    private void CloseWindow(TrackedWindow window)
+    internal void CloseWindow(TrackedWindow window)
     {
         if (!WindowTracker.RequestClose(window)) ActionFailed("Das Fenster konnte nicht geschlossen werden.", null);
     }
 
-    private void OpenPage(SystemPage page)
+    internal void OpenPage(SystemPage page)
     {
         try { ShellApps.OpenSetting(page); }
         catch (System.ComponentModel.Win32Exception ex) { ActionFailed("Die Windows-Einstellungen konnten nicht geöffnet werden.", ex); }
