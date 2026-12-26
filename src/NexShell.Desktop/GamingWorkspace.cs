@@ -275,6 +275,12 @@ internal sealed class GamingWorkspace(Dispatcher dispatcher, Action<GamingOption
             _lastFpsSource = selected;
         }
         if (_capture?.Error == FrameCapture.AccessDenied) _captureAccessDenied = true;
+        if (_capture?.Finished == true)
+        {
+            // Long games outlast one measurement. If the game itself is over, its target changes and nothing starts.
+            _captureTarget = null;
+            Reconcile();
+        }
         var gpu = Gpu;
         if (_session is { } session)
         {

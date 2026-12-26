@@ -16,19 +16,20 @@ public sealed class ClipboardMonitor(nint window) : IDisposable
     private readonly uint _history = RegisterClipboardFormatW("CanIncludeInClipboardHistory");
     private readonly uint _cloud = RegisterClipboardFormatW("CanUploadToCloudClipboard");
     private readonly uint _own = RegisterClipboardFormatW("NexShell.OwnClipboard");
-    private uint _seen = GetClipboardSequenceNumber();
+    private volatile uint _seen = GetClipboardSequenceNumber();
     private bool _registered;
 
     public bool Start() => _registered || (_registered = AddClipboardFormatListener(window));
 
     // false means the clipboard was busy. The dispatcher can retry this specific event.
+    // Runs on a pool thread: a program may deliver its content late, and a hanging one would freeze every surface.
     public bool Read(ProductivitySettings options, out ClipboardItem? item)
     {
         item = null;
         uint sequence = GetClipboardSequenceNumber();
         if (sequence == _seen)
             return true;
-        if (!OpenClipboard(window))
+        if (!OpenClipboard(0))
             return false;
         try
         {

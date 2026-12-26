@@ -61,3 +61,9 @@ Windows Shell Launcher ersetzt die gesamte Explorer-Shell bei der Anmeldung und 
 - Die Vollbildregel prüft das Vordergrundfenster und den Bildschirm, den sein Rahmen vollständig abdeckt. Geprüft sind normales Maximieren und randloses Vollbild. Spezialfälle wie exklusives Spielvollbild, erhöht gestartete Ziele, physischer DPI-Wechsel und Hotplug bleiben offene Hardware- und Kompatibilitätsprüfungen.
 
 [Architektur](ARCHITECTURE.md) · [Tests und Messungen](TESTING.md) · [Projektstatus](PROJECT_STATUS.md)
+
+## Einstellungen im Dock
+
+**26. Dezember 2026 · 0.31.1.** Öffnet man die NexShell-Einstellungen, erscheint ihr Symbol wie das jedes anderen Programms im Dock, auch minimiert. Beim Schließen verschwindet es. Ben wollte es nur bei aktiv geöffneten Einstellungen, deshalb kennt die Fensterliste genau dieses eine eigene Fenster. Alternative: alle eigenen Fenster zulassen, dann stünden Dock und Island selbst im Dock. „Programm sofort beenden“ bietet NexShell nicht an.
+
+Geprüft in der gebauten App: öffnen, minimieren, wiederherstellen, schließen.

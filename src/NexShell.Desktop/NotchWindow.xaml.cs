@@ -64,6 +64,8 @@ public partial class NotchWindow : OverlayWindow
     }
     private GamingWorkspace? _gamingWork;
     private bool _gamingCompact;
+    /// <summary>A full-screen program lies over the menu bar and hides its clock.</summary>
+    internal bool BarCovered { get; set; }
     private bool _blank;
     private GamingWorkspace? _gamingValues;
     private bool _showSources;
@@ -416,7 +418,7 @@ public partial class NotchWindow : OverlayWindow
         Toggle.Padding = clockFirst ? new Thickness(lead ? 7 : 16, 0, 14, 0) : new Thickness(15, 0, 15, 0);
         CompactTime.Margin = new Thickness(lead ? 10 : 0, 0, 0, 0);
         // The menu bar already shows time and date. Only a game covers it and needs its own clock.
-        CompactTime.Visibility = LinkVisibility(clockFirst && (!_settings.MenuBar || _gamingCompact));
+        CompactTime.Visibility = LinkVisibility(clockFirst && (!_settings.MenuBar || _gamingCompact && BarCovered));
         CompactTime.FontSize = Math.Clamp(_settings.Customization.Notch.CompactHeight * (mediaCompact ? .44 : .54), 19, 32);
         HeaderTitle.Visibility = LinkVisibility(!clockFirst || mediaCompact && !string.IsNullOrWhiteSpace(media?.Title));
         HeaderTitle.FontWeight = mediaCompact ? FontWeights.Normal : FontWeights.SemiBold;
@@ -571,7 +573,7 @@ public partial class NotchWindow : OverlayWindow
         Details.Measure(new Size(Details.Width, double.PositiveInfinity));
         var next = (_view.Expanded ? PageWidth : _view.Notice is not null ? HeaderWidth(Math.Min(150, layout.ExpandedWidth - 12), layout.ExpandedWidth - 12)
             : _blank ? 132
-            : _gamingCompact ? Math.Min(layout.ExpandedWidth - 12, Math.Max(layout.CompactWidth, _privacyStatus ? 373 : 314))
+            : _gamingCompact ? GamingWidth(layout.ExpandedWidth - 12)
             : _settings.MenuBar && (_privacyStatus || Glance.Visibility == Visibility.Visible || _view.Media is not null && _settings.NotchCompactMedia) ? HeaderWidth()
             : _privacyStatus || _view.Media is not null && _settings.NotchCompactMedia ? Math.Min(layout.ExpandedWidth - 12, layout.CompactWidth + (_activityWidgets?.TimerActive == true || _modes?.Current is not null ? 124 : 84)) : layout.CompactWidth,
             !_view.Expanded ? layout.CompactHeight : layout.CompactHeight + (int)(BarHeight + RailRoom) +
@@ -644,30 +646,71 @@ public partial class NotchWindow : OverlayWindow
         if (_activity == IslandActivity.Gaming && ModeActivityHost.Visibility == Visibility.Visible) PaintRun(work);
         if (!_gamingCompact || !work.Active) return;
         var metrics = Enum.GetValues<GamingMetric>().Where(bit => work.Options.Compact.HasFlag(bit)).ToArray();
-        if (GamingValues.Tag is not GamingMetric shown || shown != work.Options.Compact)
-        {
-            GamingValues.Tag = work.Options.Compact;
-            GamingValues.Children.Clear();
-            foreach (var _ in metrics)
-            {
-                var cell = new SoftText { Width = 64, FontSize = 11, FontWeight = FontWeights.SemiBold,
-                    TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center };
-                cell.Typography.NumeralAlignment = FontNumeralAlignment.Tabular;
-                GamingValues.Children.Add(cell);
-            }
-        }
+        while (GamingValues.Children.Count > metrics.Length + 1) GamingValues.Children.RemoveAt(GamingValues.Children.Count - 1);
+        while (GamingValues.Children.Count < metrics.Length + 1) GamingValues.Children.Add(new MetricCell());
+        string shape = "";
         for (int i = 0; i < metrics.Length; i++)
         {
-            var cell = (TextBlock)GamingValues.Children[i];
-            cell.Text = metrics[i] switch
+            var (label, value) = metrics[i] switch
             {
-                GamingMetric.Fps => $"FPS {GamingPanel.Numeric(work.Fps)}",
-                GamingMetric.Gpu => $"GPU {GamingPanel.Percent(work.Gpu?.Busy)}",
-                GamingMetric.Vram => $"VRAM {GamingPanel.Percent(work.Gpu?.DedicatedPercent)}",
-                GamingMetric.Cpu => $"CPU {GamingPanel.Percent(work.Latest?.Cpu.Usage)}",
-                GamingMetric.Ram => $"RAM {GamingPanel.Percent(work.Latest?.Ram?.Usage)}",
-                _ => GamingPanel.Numeric(work.Gpu?.Temperature, " °C")
+                GamingMetric.Fps => ("FPS", GamingPanel.Numeric(work.Fps)),
+                GamingMetric.Gpu => ("GPU", GamingPanel.Percent(work.Gpu?.Busy)),
+                GamingMetric.Vram => ("VRAM", GamingPanel.Percent(work.Gpu?.DedicatedPercent)),
+                GamingMetric.Cpu => ("CPU", GamingPanel.Percent(work.Latest?.Cpu.Usage)),
+                GamingMetric.Ram => ("RAM", GamingPanel.Percent(work.Latest?.Ram?.Usage)),
+                _ => ("", GamingPanel.Numeric(work.Gpu?.Temperature, " °C"))
             };
+            // A value nobody measures, such as FPS before a game runs, takes no room.
+            bool known = value != "—";
+            ((MetricCell)GamingValues.Children[i]).Paint(label, value, known && (_painting || i < _gamingRoom));
+            shape += known ? value.Length.ToString(CultureInfo.InvariantCulture) : "-";
+        }
+        bool none = shape.All(sign => sign == '-');
+        ((MetricCell)GamingValues.Children[^1]).Paint(_modes?.Current is { } run ? ModeWorkspace.Name(run.Profile) : Ui.Text("Zocken"), "", none);
+        if (_gamingShape == shape) return;
+        _gamingShape = shape;
+        if (!_painting) ModuleLayoutChanged?.Invoke();
+    }
+
+    private string? _gamingShape;
+    private int _gamingRoom;
+
+    /// <summary>As wide as its values. What finds no room beside the other signs leaves from the right.</summary>
+    private int GamingWidth(int most)
+    {
+        _gamingRoom = GamingValues.Children.Count;
+        for (int i = GamingValues.Children.Count - 2; i > 0; i--)
+        {
+            Toggle.Width = double.NaN;
+            Toggle.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+            if (Toggle.DesiredSize.Width + 4 <= most) break;
+            GamingValues.Children[i].Visibility = Visibility.Collapsed;
+            _gamingRoom = i;
+        }
+        return HeaderWidth(150, most);
+    }
+
+    private sealed class MetricCell : StackPanel
+    {
+        private readonly SoftText _label = new() { FontSize = 12, TextWrapping = TextWrapping.NoWrap, VerticalAlignment = VerticalAlignment.Center };
+        private readonly SoftText _value = new() { FontSize = 14, FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.NoWrap, VerticalAlignment = VerticalAlignment.Center };
+
+        public MetricCell()
+        {
+            Orientation = Orientation.Horizontal;
+            Margin = new Thickness(14, 0, 0, 0);
+            _label.SetResourceReference(TextBlock.ForegroundProperty, "Muted");
+            _value.Typography.NumeralAlignment = FontNumeralAlignment.Tabular;
+            Children.Add(_label);
+            Children.Add(_value);
+        }
+
+        public void Paint(string label, string value, bool visible)
+        {
+            _label.Text = label;
+            _value.Text = value;
+            _value.Margin = new Thickness(label.Length > 0 && value.Length > 0 ? 5 : 0, 0, 0, 0);
+            Visibility = LinkVisibility(visible);
         }
     }
 

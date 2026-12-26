@@ -11,6 +11,7 @@ internal sealed class TopSpace : IDisposable
     private readonly HwndSource _window;
     private readonly Action _moved;
     private readonly uint _callback = RegisterWindowMessageW("NexShell.MenuBar.AppBar");
+    private readonly uint _taskbar = RegisterWindowMessageW("TaskbarCreated");
     private PixelRect _area;
     private (PixelRect Monitor, int Height, int Top)? _known;
     private bool _registered;
@@ -47,6 +48,12 @@ internal sealed class TopSpace : IDisposable
         if (_callback != 0 && message == _callback && wparam == 1) // ABN_POSCHANGED
         {
             _known = null;
+            _moved();
+        }
+        else if (_taskbar != 0 && message == _taskbar)
+        {
+            // A new Explorer knows nothing of the strip.
+            (_registered, _known, _area) = (false, null, default);
             _moved();
         }
         return 0;

@@ -160,7 +160,7 @@ public partial class DockWindow : OverlayWindow
             if (!IsMouseOver && !_dragging && _preview is null && !_inlineOpen)
             {
                 _expanded = false;
-                Position();
+                Settle(Position);
             }
         };
         _clock.Tick += (_, _) => RefreshClock();

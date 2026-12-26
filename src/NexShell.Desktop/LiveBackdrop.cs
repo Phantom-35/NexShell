@@ -30,7 +30,8 @@ internal sealed class LiveBackdrop(Border surface, Window owner, Action<bool> ch
     private bool _visible;
     private bool _active;
     private bool _tracking;
-    private bool _failed;
+    private int _failures;
+    private long _failedAt;
     private bool _stopping;
     private bool _scheduled;
     private int _radius;
@@ -83,7 +84,7 @@ internal sealed class LiveBackdrop(Border surface, Window owner, Action<bool> ch
             Stop();
             return;
         }
-        if (_stopping || _failed) return;
+        if (_stopping || _failures > 0 && (_failures > 3 || Environment.TickCount64 - _failedAt < 30_000)) return;
         if (_tracking)
         {
             if (radiusChanged) Schedule();
@@ -342,7 +343,9 @@ internal sealed class LiveBackdrop(Border surface, Window owner, Action<bool> ch
     private void HandleFailure(Exception ex)
     {
         System.Diagnostics.Trace.TraceWarning("NexShell live backdrop failed ({0:X8}).", ex.HResult);
-        _failed = true;
+        // Once more after a while: the screens may only have been changing.
+        _failures++;
+        _failedAt = Environment.TickCount64;
         Stop();
     }
 

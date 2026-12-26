@@ -5,6 +5,23 @@ internal static class StartTests
     private static InstalledApp App(string id, string name, string? target = null, string? arguments = null) =>
         new("app:" + id, name, AppSettings.IsExecutablePath(target) ? target : null) { Target = target, Arguments = arguments };
 
+    internal static void Faults()
+    {
+        static void Is(FaultAnswer expected, FaultAnswer actual) { if (expected != actual) throw new InvalidOperationException($"Expected {expected}, got {actual}."); }
+        var policy = new FaultPolicy(0);
+        Is(FaultAnswer.GoOn, policy.Next(1_000));
+        Is(FaultAnswer.GoOn, policy.Next(2_000));
+        Is(FaultAnswer.Stop, policy.Next(3_000));
+        policy = new FaultPolicy(0);
+        // Single errors far apart never add up.
+        for (long time = 200_000; time < 2_000_000; time += 40_000) Is(FaultAnswer.GoOn, policy.Next(time));
+        Is(FaultAnswer.GoOn, policy.Next(3_000_000));
+        Is(FaultAnswer.GoOn, policy.Next(3_000_010));
+        Is(FaultAnswer.Restart, policy.Next(3_000_020));
+        Is(FaultAnswer.Restart, new FaultPolicy(0).Next(FaultPolicy.Settled, fatal: true));
+        Is(FaultAnswer.Stop, new FaultPolicy(0).Next(FaultPolicy.Settled - 1, fatal: true));
+    }
+
     internal static void Catalog()
     {
         InstalledApp[] apps =

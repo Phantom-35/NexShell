@@ -131,6 +131,49 @@ internal static partial class DesktopPreviewProbe
                         Require(step is null || share < 12, "The Island costs too much while music plays.");
 
                     }
+                // The measured values of a game: every sign stays whole, on one line and inside the Island.
+                foreach (var chosen in new[] { new GamingOptions().Compact, GamingMetric.Cpu | GamingMetric.Ram | GamingMetric.Vram })
+                {
+                    gaming.Update(new() { Monitor = true, Compact = chosen }, island: true);
+                    if (!gaming.Active) gaming.ToggleGaming();
+                    for (int i = 0; gaming.Latest?.Cpu.Usage is null && i < 80; i++) await Task.Delay(50);
+                    foreach (bool covers in new[] { false, true })
+                    {
+                        island.BarCovered = covers;
+                        PresentIsland(false, null);
+                        await Task.Delay(350);
+                        island.PaintGaming(gaming);
+                        await Task.Delay(50);
+                        var shape = (FrameworkElement)island.FindName("Surface");
+                        var cells = ((System.Windows.Controls.Panel)island.FindName("GamingValues")).Children.OfType<FrameworkElement>().Where(cell => cell.IsVisible).ToArray();
+                        Require(cells.Length > 0, "The Island shows nothing while it measures.");
+                        Require(((FrameworkElement)island.FindName("CompactTime")).IsVisible == covers, "The clock is doubled or missing.");
+                        double edge = 0;
+                        foreach (var cell in cells)
+                        {
+                            var spot = cell.TransformToAncestor(shape).TransformBounds(new Rect(cell.RenderSize));
+                            Require(spot.Left >= edge && spot.Right <= shape.ActualWidth - 8 && cell.ActualHeight < 24 && cell.DesiredSize.Width <= cell.ActualWidth + cell.Margin.Left + 1,
+                                $"A value of the game is cut or wrapped: {spot} in {shape.ActualWidth:0}.");
+                            edge = spot.Right;
+                        }
+                        if (chosen == new GamingOptions().Compact) Save($"island-gaming{(covers ? "-covered" : "")}-{theme}", new(left + width / 2 - 330, top, 660, 90));
+                    }
+                }
+                island.BarCovered = false;
+                gaming.ToggleGaming();
+                if (mode == AppearanceMode.Dark)
+                {
+                    // Of the own windows only the settings appear among the programs, and only while they are open.
+                    using var tracker = new WindowTracker();
+                    var own = new Window { Title = "NexShell", Width = 300, Height = 200, ShowActivated = false };
+                    own.Show();
+                    nint handle = new WindowInteropHelper(own).Handle;
+                    Require(tracker.Capture().Windows.All(window => window.ProcessId != (uint)Environment.ProcessId), "An own window appears without being asked for.");
+                    tracker.Own = handle;
+                    Require(tracker.Capture().Windows.Count(window => window.ProcessId == (uint)Environment.ProcessId) == 1, "The settings are missing among the programs.");
+                    own.Close();
+                    Require(tracker.Capture().Windows.All(window => window.ProcessId != (uint)Environment.ProcessId), "The settings stay after closing.");
+                }
                 PresentIsland(false, song);
                 Save($"island-music-{theme}", new(left + width / 2 - 330, top, 660, 90));
                 PresentIsland(true, null);

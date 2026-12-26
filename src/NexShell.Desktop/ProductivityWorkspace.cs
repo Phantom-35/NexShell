@@ -237,19 +237,39 @@ internal sealed class ProductivityWorkspace : IDisposable
         return 0;
     }
 
-    private void ReadClipboard()
+    private async void ReadClipboard()
     {
         _clipboardRetry.Stop();
-        if (_clipboard is null)
+        if (_clipboard is not { } source)
             return;
-        if (_clipboard.Read(Options, out var item))
+        // Only one reading at a time. What changes meanwhile is read right after it.
+        if (_readingClipboard) { _clipboardAgain = true; return; }
+        _readingClipboard = true;
+        var options = Options;
+        bool read;
+        ClipboardItem? item = null;
+        try { read = await Task.Run(() => source.Read(options, out item)); }
+        finally { _readingClipboard = false; }
+        if (_disposed || _clipboard != source)
+        {
+            if (!_disposed && _clipboard is not null) _clipboardRetry.Start();
+            return;
+        }
+        if (read)
         {
             if (item is not null)
                 AddClipboard(item);
         }
         else if (++_attempts < 4)
             _clipboardRetry.Start();
+        if (_clipboardAgain)
+        {
+            _clipboardAgain = false;
+            _clipboardRetry.Start();
+        }
     }
+
+    private bool _readingClipboard, _clipboardAgain;
 
     private void StopClipboard()
     {

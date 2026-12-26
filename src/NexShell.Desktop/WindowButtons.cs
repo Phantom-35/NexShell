@@ -103,8 +103,8 @@ internal sealed class WindowButtons : IDisposable
         try
         {
             _windows = new CaptionWindows();
-            _windows.Moved += Follow;
-            _windows.Changed += (window, front) => { if (front) Scan(); else if (_scan is { IsEnabled: false }) _scan.Start(); };
+            _windows.Moved += window => Guard(() => Follow(window));
+            _windows.Changed += (window, front) => Guard(() => { if (front) Scan(); else if (_scan is { IsEnabled: false }) _scan.Start(); });
             _scan = new DispatcherTimer(DispatcherPriority.Send) { Interval = TimeSpan.FromMilliseconds(25) };
             _scan.Tick += (_, _) => Scan();
             _recheck = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromMilliseconds(700) };
@@ -119,6 +119,17 @@ internal sealed class WindowButtons : IDisposable
     // Asking another window lets Windows deliver waiting events in between. A second pass inside the first one
     // would change the same list, so it waits until this one is done.
     private bool _busy;
+
+    // Windows itself calls these. An error must not run through its code, where nothing could catch it.
+    private void Guard(Action work)
+    {
+        try { work(); }
+        catch (Exception ex)
+        {
+            var error = System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(ex);
+            _dispatcher?.BeginInvoke(error.Throw);
+        }
+    }
 
     private void Alone(Action work)
     {

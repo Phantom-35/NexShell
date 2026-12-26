@@ -329,7 +329,8 @@ internal sealed class MenuBarWorkspace : IDisposable
 
     private void EndPage(MenuList list)
     {
-        var running = (Entries?.Invoke() ?? _dock.Entries).Where(entry => entry.Windows.Length > 0 && entry.Key != LocalProgram.Explorer).ToArray();
+        var running = (Entries?.Invoke() ?? _dock.Entries).Where(entry => entry.Windows.Length > 0 && entry.Key != LocalProgram.Explorer
+            && (_dock.OwnWindow == 0 || entry.Windows.All(window => window.Handle != _dock.OwnWindow))).ToArray();
         if (running.Length == 0) list.Note(Ui.Text("Gerade läuft kein Programm mit Fenster."));
         foreach (var entry in running) list.Row(entry.Name, () => ConfirmEnd(list, entry));
     }

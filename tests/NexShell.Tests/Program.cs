@@ -100,6 +100,7 @@ using NexShell.Core;
     ("PresentMon rows isolate process, track swapchain, and reject malformed values", GamingTests.Rows),
     ("Frame averages and slowest percentile require sufficient samples", GamingTests.Frames),
     ("Bounded histories, benchmark summary, and warning hysteresis", GamingTests.Session),
+    ("One error goes on, a series restarts, a broken start stops", StartTests.Faults),
     ("Start joins doubled programs, groups its folders and leaves documents out", StartTests.Catalog),
     ("Start filters rely on what Windows knows", StartTests.Groups),
     ("Kept program pictures survive restarts, limits and damage", StartTests.Icons),

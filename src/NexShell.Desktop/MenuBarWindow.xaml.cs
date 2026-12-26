@@ -67,6 +67,7 @@ public partial class MenuBarWindow
     internal void Update(Display display, AppSettings settings, SystemStatus? status, bool devices, bool tray, DockEntry? front, bool reserve, bool animate)
     {
         (_display, _settings, _reserve) = (display, settings, reserve);
+        _suspended = false;
         if (!ReferenceEquals(_status, status))
         {
             if (_status is not null) _status.Changed -= PaintStatus;
@@ -108,7 +109,7 @@ public partial class MenuBarWindow
         {
             int height = (int)Math.Round(BarHeight * ScreenScale);
             int top = bounds.Y;
-            if (_reserve && Handle != 0 && IsVisible) top = (_space ??= new TopSpace(Handle, () => Dispatcher.BeginInvoke(Place))).Reserve(bounds, height);
+            if (_reserve && Handle != 0 && IsVisible) top = (_space ??= new TopSpace(Handle, () => Dispatcher.BeginInvoke(() => { if (!_suspended) Settle(Place); }))).Reserve(bounds, height);
             Present(display with { WorkArea = bounds with { Y = top, Height = height } }, bounds.Width / ScreenScale, BarHeight,
                 OverlayEdge.Top, 0, OverlayAlignment.Stretch);
         }
@@ -117,7 +118,14 @@ public partial class MenuBarWindow
     }
 
     /// <summary>A full-screen window gets the whole display. The reserved strip stays, so nothing else jumps.</summary>
-    internal void Suspend() => Hide();
+    internal void Suspend()
+    {
+        _suspended = true;
+        Hide();
+    }
+
+    // Windows still tells a hidden bar about other bars. That must not bring it back over a game.
+    private bool _suspended;
 
     internal void Mark(BarMenu? open)
     {
