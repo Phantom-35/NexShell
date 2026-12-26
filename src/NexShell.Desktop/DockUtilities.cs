@@ -24,7 +24,7 @@ internal sealed class DockUtilities : UserControl, IDisposable
     /// <summary>Monitors that answered a brightness request, so the slider is there at once next time.</summary>
     private static readonly HashSet<string> Dimmable = [];
 
-    private enum Page { Home, Wifi, Bluetooth, Audio, Accessibility, Display, Energy, Airplane, NightLight, More }
+    private enum Page { Home, Wifi, Bluetooth, Audio, Accessibility, Display, Energy, More }
 
     private readonly Display _display;
     private readonly Action<SystemPage> _openSystem;
@@ -192,8 +192,8 @@ internal sealed class DockUtilities : UserControl, IDisposable
         _title.Text = Ui.Text(page switch
         {
             Page.Wifi => "WLAN", Page.Bluetooth => "Bluetooth", Page.Audio => "Audio-Ausgabe",
-            Page.Accessibility => "Barrierefreiheit", Page.Display => "Anzeige",
-            Page.Energy => "Energie", Page.Airplane => "Flugzeugmodus", Page.NightLight => "Nachtmodus",
+            Page.Accessibility => "Bedienhilfen", Page.Display => "Anzeige",
+            Page.Energy => "Energie",
             _ => "Weitere Systemaktionen"
         });
         _content.Children.Clear();
@@ -205,8 +205,6 @@ internal sealed class DockUtilities : UserControl, IDisposable
             case Page.Accessibility: Accessibility(); break;
             case Page.Display: _ = Brightness(token, details: true, new StackPanel()); break;
             case Page.Energy: Energy(); break;
-            case Page.Airplane: SystemDetail("IconPlane", "Flugzeugmodus wird in Windows gesteuert.", "Windows-Flugzeugmodus", SystemPage.Airplane); break;
-            case Page.NightLight: SystemDetail("IconFocus", "Nachtmodus wird in Windows gesteuert.", "Windows-Nachtmodus", SystemPage.NightLight); break;
             case Page.More: More(); break;
         }
         PaintRadios();
@@ -351,9 +349,10 @@ internal sealed class DockUtilities : UserControl, IDisposable
         Add(Volume(), Row(GridLength.Auto), 0, 4).Margin = new Thickness(0, Gap, 0, 0);
 
         int last = Row(TileHeight, Gap);
-        Shortcut(last, 0, "Flugzeugmodus", "Flugmodus", "IconPlane", Page.Airplane);
-        Shortcut(last, 1, "Nachtmodus", "Nachtmodus", "IconFocus", Page.NightLight);
-        Shortcut(last, 2, "Barrierefreiheit", "Bedienhilfen", "IconAccessibility", Page.Accessibility);
+        // Windows offers no switch for these two, so the tile leads straight to its setting.
+        Tool(last, 0, "Flugmodus in Windows öffnen", "Flugmodus", "IconPlane", () => _openSystem(SystemPage.Airplane));
+        Tool(last, 1, "Nachtmodus in Windows öffnen", "Nachtmodus", "IconFocus", () => _openSystem(SystemPage.NightLight));
+        Shortcut(last, 2, "Bedienhilfen", "Bedienhilfen", "IconAccessibility", Page.Accessibility);
         Shortcut(last, 3, "Weitere Systemaktionen", "Mehr", "IconMore", Page.More);
         ReadConnections(token);
 
@@ -380,9 +379,12 @@ internal sealed class DockUtilities : UserControl, IDisposable
             return tile;
         }
 
-        void Shortcut(int row, int column, string label, string caption, string icon, Page page, string status = "")
+        void Shortcut(int row, int column, string label, string caption, string icon, Page page, string status = "") =>
+            Tool(row, column, label, caption, icon, () => Show(page), status);
+
+        void Tool(int row, int column, string label, string caption, string icon, Action open, string status = "")
         {
-            var button = GlassParts.Button("PartSquare", Ui.Text(label), () => Show(page));
+            var button = GlassParts.Button("PartSquare", Ui.Text(label), open);
             var body = new StackPanel { HorizontalAlignment = HorizontalAlignment.Center };
             var glyph = GlassParts.Icon(icon, 19);
             glyph.HorizontalAlignment = HorizontalAlignment.Center;
@@ -649,6 +651,8 @@ internal sealed class DockUtilities : UserControl, IDisposable
             {
                 toggle.IsChecked = state switch { RadioState.On => true, RadioState.Off => false, _ => null };
                 toggle.Content = brief;
+                // Beside a cable the row already says how the PC is connected. A dead switch only cuts that off.
+                toggle.Visibility = kind == RadioKind.WiFi && _wired && _radiosRead && devices.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
                 continue;
             }
             var button = (Button)target;
@@ -659,11 +663,14 @@ internal sealed class DockUtilities : UserControl, IDisposable
         }
     }
 
+    private bool _wired;
+
     private void Wifi()
     {
         ConnectionProfile? active = null;
         try { active = NetworkInformation.GetInternetConnectionProfile(); }
         catch (Exception ex) when (AccessError(ex)) { }
+        _wired = active is { IsWlanConnectionProfile: false };
         RadioRow("WLAN", "IconWifi", RadioKind.WiFi, active is null ? null
             : active.IsWlanConnectionProfile ? "WLAN-Verbindung aktiv" : "Über Kabel verbunden");
 
@@ -679,7 +686,7 @@ internal sealed class DockUtilities : UserControl, IDisposable
         _wirelessList = new GlassParts.Group();
         WifiIntroduction();
         _content.Children.Add(_wirelessList);
-        Links(("Windows-WLAN öffnen", "IconWifi", SystemPage.Wifi, null));
+        Links(("WLAN-Einstellungen", "IconWifi", SystemPage.Wifi, null));
     }
 
     private void WifiIntroduction() => WifiState("Die Netzwerkliste benötigt möglicherweise Windows-Standortzugriff.",
@@ -804,7 +811,7 @@ internal sealed class DockUtilities : UserControl, IDisposable
         catch (Exception ex) when (AccessError(ex)) { connectedFailed = true; }
         RenderDevices();
         _ = ReadPaired();
-        Links(("Gerät in Windows hinzufügen oder verwalten", "IconPlus", SystemPage.Bluetooth, null));
+        Links(("Gerät hinzufügen", "IconPlus", SystemPage.Bluetooth, null));
 
         async Task ReadPaired()
         {
@@ -1007,7 +1014,7 @@ internal sealed class DockUtilities : UserControl, IDisposable
         _content.Children.Add(new GlassParts.Group().Add(Volume(devices)));
         _content.Children.Add(GlassParts.Caption(Ui.Text("Ausgabegeräte")));
         _content.Children.Add(devices);
-        Links(("Windows-Soundeinstellungen", "IconSettings", SystemPage.Sound, "Standardgerät und App-Mixer"));
+        Links(("Toneinstellungen", "IconSettings", SystemPage.Sound, "Standardgerät und App-Mixer"));
     }
 
     private async Task Brightness(CancellationToken token, bool details, StackPanel host)
@@ -1038,7 +1045,7 @@ internal sealed class DockUtilities : UserControl, IDisposable
             _content.Children.Add(screens);
             if (_content.Children[0] is TextBlock first) first.Margin = new Thickness(12, 0, 12, 6);
             _content.Children.Add(host);
-            Links(("Windows-Anzeigeeinstellungen", "IconDisplay", SystemPage.Display, null));
+            Links(("Anzeigeeinstellungen", "IconDisplay", SystemPage.Display, null));
         }
         var slider = new Slider { IsEnabled = false };
         slider.SetResourceReference(ForegroundProperty, "DisabledText");
@@ -1150,8 +1157,8 @@ internal sealed class DockUtilities : UserControl, IDisposable
         AddFeature("Umschalttasten", SystemAccessibility.ToggleKeys, SystemAccessibility.SetToggleKeys);
         _content.Children.Add(group);
         _accessibilityRefresh?.Invoke();
-        Links(("Windows-Barrierefreiheit öffnen", "IconAccessibility", SystemPage.Accessibility, null),
-            ("Windows-Untertiteleinstellungen", "PartCaptions", SystemPage.Captions, null));
+        Links(("Alle Bedienhilfen", "IconAccessibility", SystemPage.Accessibility, null),
+            ("Untertitel", "PartCaptions", SystemPage.Captions, null));
 
         void AddFeature(string label, Func<bool?> read, Func<bool, bool> write)
         {
@@ -1191,24 +1198,18 @@ internal sealed class DockUtilities : UserControl, IDisposable
         }
         catch (Exception ex) when (AccessError(ex)) { }
         if (!group.Empty) _content.Children.Add(group);
-        Links(("Windows-Energieeinstellungen", "IconPower", SystemPage.Energy, null));
+        Links(("Energieeinstellungen", "IconPower", SystemPage.Energy, null));
 
         static TextBlock Value(string text) => GlassParts.Text(text, 13, "Muted");
     }
-
-    private void SystemDetail(string icon, string explanation, string label, SystemPage page) =>
-        _content.Children.Add(new GlassParts.Group()
-            .Add(new Border { MinHeight = 52, Padding = new Thickness(8, 6, 8, 6),
-                Child = GlassParts.Line(GlassParts.Icon(icon, 19), GlassParts.Text(Ui.Text(explanation), wrap: true)) })
-            .Add(Link(label, "IconSettings", page)));
 
     private void More()
     {
         var own = GlassParts.Button("PartRow", Ui.Text("NexShell-Einstellungen"), _openSettings);
         own.Content = GlassParts.Line(GlassParts.Icon("IconSettings", 18), GlassParts.Text(Ui.Text("NexShell-Einstellungen")));
         _content.Children.Add(new GlassParts.Group().Add(own));
-        Links(("Windows-VPN", "IconShield", SystemPage.Vpn, null),
-        ("Windows-Mobiler Hotspot", "PartHotspot", SystemPage.Hotspot, null), ("Windows-Projektion", "PartProject", SystemPage.Projection, null));
+        Links(("VPN", "IconShield", SystemPage.Vpn, null),
+        ("Mobiler Hotspot", "PartHotspot", SystemPage.Hotspot, null), ("Projizieren", "PartProject", SystemPage.Projection, null));
     }
 
     private void Links(params (string Label, string Icon, SystemPage Page, string? Detail)[] links)
