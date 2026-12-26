@@ -19,7 +19,7 @@ Die Kapsel neben dem Dock entfällt, solange die Leiste sichtbar ist. Der Status
 - **Fenster:** minimieren, maximieren, Vollbild (mit eingeschalteten [Fensterknöpfen](WINDOW_BUTTONS.md)), schließen, Liste der offenen Fenster.
 - **Anordnen:** Hälften und Viertel des Bildschirms.
 
-Genau eine Zeile leuchtet blau mit weißer Schrift: die unter dem Zeiger oder, bei Tastaturbedienung, die fokussierte. Dieselbe Zeile verwenden Start, Dock und das Menü am grünen Fensterpunkt. Das Blau ist fest gewählt und folgt nicht dem Windows-Akzent, der Kontrast beträgt 5,3 zu 1 (26. Dezember 2026, Bens Vorgabe).
+Genau eine Zeile leuchtet blau mit weißer Schrift: die unter dem Zeiger oder, bei Tastaturbedienung, die fokussierte. Dieselbe Zeile verwenden Start, Dock und das Menü am grünen Fensterpunkt. Das Blau steht im [Designsystem](DESIGN_SYSTEM.md).
 
 Ist ein Menü offen, wechselt der Zeiger ohne Klick zum nächsten. Escape, ein Klick daneben oder ein zweiter Klick schließen es. Pfeiltasten wandern durch die Zeilen.
 

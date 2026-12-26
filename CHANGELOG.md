@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.23.0 · Neue Schrift und ein klares Blau · Beta
+
+- Inter ersetzt Instrument Sans in allen Oberflächen. Große Uhren und Titel verwenden den engeren Schnitt Inter Display. [Designsystem](docs/DESIGN_SYSTEM.md)
+- Menüs in Leiste, Start, Dock und am grünen Fensterpunkt: Die Zeile unter dem Zeiger wird blau mit weißer Schrift. Menüs unter der Leiste sind enger und haben Rand und Schatten.
+- Ein Blau für alles Eingeschaltete und Ausgewählte. Wer die Akzentquelle Windows wählt, bekommt überall die Windows-Farbe.
+- Einstellungen: farbige Symbole in der Seitenleiste, die gewählte Seite ist blau hinterlegt.
+- Schnellsteuerung: gefüllte Musiktasten, Regler in Blau auf hellem und Weiß auf dunklem Glas.
+
 ## 0.22.0 · Klares Glas, neue Schnellsteuerung, Start und Menüleiste · Beta
 
 - Ruhigeres, neutraleres Glas in allen Oberflächen. Harte Farbflächen hinter dem Glas laufen weich ineinander. [Liquid Glass](docs/LIQUID_GLASS_DESIGN.md)

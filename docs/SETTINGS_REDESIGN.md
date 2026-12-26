@@ -28,7 +28,7 @@ Der Zeilenabgleich berücksichtigt XAML, programmgenerierte Untergruppen, direkt
 - **Eine Zeile für alles.** `SettingsSection`, `SettingsRows`, `SettingsRow` und `SettingsNote` in `SettingsWindow.Rows.cs` tragen alle neun Seiten. Die Haarlinien zeichnet `SettingsRows` selbst, ausgeblendete Zeilen hinterlassen deshalb keine doppelten Linien. Die Suche liest Gruppentitel aus derselben Struktur.
 - **Aktionen.** Zusammengehörige Aktionen stehen rechts in einer Zeile, die wichtigste zuletzt. Löschen und Zurücksetzen sind rot beschriftet.
 - **Übersicht.** Blickpunkt ist ein Miniatur-Desktop mit Island und Dock in der aktuellen Einstellung. Der Hintergrund ist in `Atmosphere.xaml` gezeichnet und dient auch den Vorschauen für Vorlagen, Bildschirme und Taskleisten-Test.
-- **Farben.** Schalter, Primäraktionen und die gewählte Seite nutzen den Windows-Akzent, so weit abgedunkelt, dass Weiß darauf mindestens 4,5:1 erreicht.
+- **Farben.** Schalter, Primäraktionen und die gewählte Seite nutzen seit 0.23.0 das NexShell-Blau, bei Akzentquelle Windows den Windows-Akzent, so weit abgedunkelt, dass Weiß darauf mindestens 4,5:1 erreicht. Jede Hauptseite hat ein eigenes farbiges Symbol.
 
 **Alternativen.** Mica zeigt nur das Hintergrundbild und wirkt weniger wie Glas. Ein eigener Fensterrahmen mit `WindowChrome` müsste Snap-Layouts und Titelschaltflächen nachbauen. **Neubewertung,** wenn Windows das Systemmaterial ändert oder Lesbarkeitsprobleme über echten Hintergründen auftreten.
 
