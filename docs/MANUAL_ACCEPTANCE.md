@@ -12,7 +12,7 @@ Nur neutrale Daten und autorisierte Geräte verwenden. Windows-Designeinstellung
 | Windows-Lifecycle | Autostart bei Anmeldung, Standby, Sperre, Wiederaufnahme und Explorer-Neustart. | Geordneter Prozessstopp und Einzelinstanz prüfbar. Echte Sitzungsläufe offen. |
 | Barrierefreiheit | Deutsch und Englisch, Tastatur, reduzierte Bewegung, Narrator, Kontrastdesigns und Textskalierung. | Textkatalog und UI Automation geprüft. Narrator und Kontrastdesigns offen. |
 | Medien und Geräte | Spotify, Notebook-Akku, interne Helligkeit, Bluetooth-Akkustand, Mikrofon-Mute und Webcam-Stopp. | Passendes Gerät bzw. autorisierte Sitzung erforderlich. |
-| Phone Connect | iPhone/Safari und Android/Chrome, TLS, Pairing, Transfer in beide Richtungen, Widerruf, PowerPoint. | Loopback automatisiert. Smartphone und PowerPoint offen. |
+| Phone Connect | iPhone/Safari und Android/Chrome im WLAN und über Tailscale, Firewall-Schritt, Pairing, Transfer in beide Richtungen, Widerruf, PowerPoint. | Loopback und Desktop-Edge automatisiert. Smartphone, Firewall-Schritt und PowerPoint offen. |
 | Gaming | PresentMon live, RTSS-Spiel, Frame Generation und CPU/GPU-Last im Spiel. | Referenz-Replay und Provider-Modelle geprüft. Reale ETW-/RTSS-Sitzung offen. |
 | Streaming | Neutrale OBS-Aufnahme, Szenen und Audio. Twitch und YouTube mit eigenen erlaubten lesenden Tokens. | OBS-Loopback simuliert. Echte OBS-Installation und autorisierte Konten offen. |
 

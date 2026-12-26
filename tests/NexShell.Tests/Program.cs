@@ -90,6 +90,7 @@ using NexShell.Core;
     ("Transfer names, no overwriting, staged data, stream bounds and cancellation", PhoneTests.Transfers),
     ("Phone share reads the own Tailscale identity and leaves other shares alone", PhoneTests.Tunnel),
     ("Phone share admits only the own account over HTTPS and still requires pairing", PhoneTests.Shared),
+    ("Phone in the home network seals every message and refuses foreign keys, replays and changes", PhoneTests.Sealed),
     ("Phone Windows commands have fixed actions and finite, bounded arguments", PhoneTests.Commands),
     ("Real Kestrel TLS handles paired upload, download, host/origin checks and disconnect", PhoneTests.Https),
     ("Gaming options normalize and only opt-in activates an application", GamingTests.Options),
@@ -1323,31 +1324,33 @@ static void IslandInteraction()
 
 static void DockLens()
 {
-    double strength = .46;
-    double near = DockMagnification.Scale(0, 50, strength);
-    double middle = DockMagnification.Scale(50, 50, strength);
-    double farther = DockMagnification.Scale(100, 50, strength);
-    Equal(true, near > middle && middle > farther && farther > 1);
-    Equal(1d, DockMagnification.Scale(150, 50, strength));
-    Equal(1d, DockMagnification.Scale(0, 50, 0));
-    Equal(middle, DockMagnification.Scale(-50, 50, strength));
-    Span<double> offsets = stackalloc double[3];
-    DockMagnification.Pack([8, 24, 0], offsets);
-    Equal(-12d, offsets[0]);
-    Equal(4d, offsets[1]);
-    Equal(16d, offsets[2]);
-    // Growing tiles touch without overlapping and the point below the pointer rests.
-    Span<double> moves = stackalloc double[3];
-    var (left, right) = DockMagnification.Part([20, 60, 100], [40, 40, 40], [8, 24, 8], 60, moves);
-    Equal(20d, left);
-    Equal(20d, right);
-    Equal(0d, moves[1]);
-    Equal(-16d, moves[0]);
-    Equal(16d, moves[2]);
-    (left, right) = DockMagnification.Part([20, 60, 100], [40, 40, 40], [24, 8, 0], 0, moves);
-    Equal(0d, left);
-    Equal(32d, right);
-    Equal(12d, moves[0]);
+    const double pitch = 48, strength = .46;
+    double growth = DockMagnification.Growth(pitch, strength);
+    Equal(true, growth is > 20 and < 28);
+    Equal(0d, DockMagnification.Growth(pitch, 0));
+    foreach (int tiles in new[] { 1, 3, 12 })
+    {
+        double width = tiles * pitch;
+        for (double pointer = -30; pointer <= width + 30; pointer += 1.7)
+        {
+            // Both ends stand still wherever the pointer is.
+            Near(-growth, DockMagnification.Offset(0, pointer, width, pitch, strength));
+            Near(growth, DockMagnification.Offset(width, pointer, width, pitch, strength));
+            for (int i = 0; i < tiles; i++)
+            {
+                double from = i * pitch, to = from + pitch, scale = DockMagnification.Scale(from, to, pointer, width, pitch, strength);
+                double room = pitch + DockMagnification.Offset(to, pointer, width, pitch, strength) - DockMagnification.Offset(from, pointer, width, pitch, strength);
+                // Pictures never overlap and never shrink.
+                Equal(true, scale >= 1 && scale <= 1 + strength && pitch * scale <= room + 1e-9);
+            }
+            // The point below the pointer rests, except close to an end, where it stays on its own tile.
+            if (pointer < 0 || pointer > width) continue;
+            double shift = Math.Abs(DockMagnification.Offset(pointer, pointer, width, pitch, strength));
+            if (pointer > 2.45 * pitch && pointer < width - 2.45 * pitch) Near(0, shift);
+            else Equal(true, shift <= growth + 1e-9);
+        }
+    }
+    static void Near(double wanted, double actual) { if (Math.Abs(wanted - actual) > 1e-9) throw new InvalidOperationException($"{actual} instead of {wanted}"); }
 }
 
 static void SuctionShape()

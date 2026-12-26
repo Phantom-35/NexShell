@@ -20,7 +20,7 @@ using NexShell.Windows;
 internal static partial class DesktopPreviewProbe
 {
     private const int CaptureMargin = 40;
-    private static readonly string[] CaptureGroups = ["all", "start", "control", "island", "dock", "warm"];
+    private static readonly string[] CaptureGroups = ["all", "start", "control", "island", "dock", "warm", "phone"];
 
     public static int RunCapture(Application app, string destination, string group)
     {
@@ -108,6 +108,7 @@ internal static partial class DesktopPreviewProbe
                     new Theme(app.Resources).Apply(settings, mode == AppearanceMode.Dark, "#0078D4");
                     if (group is "all" or "dock" or "start" or "control") await DockViews(theme);
                     if (group is "all" or "island") await IslandViews(theme);
+                    if (group is "phone") await PhoneViews(theme);
                     if (group is "all" or "warm") await WarmViews(theme);
                 }
             }
@@ -298,6 +299,53 @@ internal static partial class DesktopPreviewProbe
                 }
             }
 
+            Task IslandShot(string name) => Shot(name, island, (Border)island.FindName("Surface"));
+
+            async Task PhoneViews(string theme)
+            {
+                presentation = new(false, false, null, null) { Expanded = true };
+                PresentIsland();
+                // Opening the view starts no server. That takes the button.
+                using (var phone = new PhoneWorkspace(app.Dispatcher, profile, productivity, () => null))
+                {
+                    phone.Update(new(), island: true);
+                    await Module($"island-phone-{theme}", () => island.ShowPhone(phone, productivity, () => { }));
+                    // Windows has no rule for this test program, so NexShell asks first and opens nothing.
+                    phone.StartPair();
+                    await Until(() => !phone.Starting, "Phone Connect did not answer.", 10000);
+                    if (phone.Running) phone.Stop();
+                    else await Module($"island-phone-permit-{theme}", () => island.ShowPhone(phone, productivity, () => { }));
+                    PhoneWorkspace.LoopbackName = "192.168.77.77";
+                    try
+                    {
+                        phone.StartPair();
+                        await Until(() => phone.Offer is not null, "No QR code.", 10000);
+                        await Module($"island-phone-code-{theme}", () => island.ShowPhone(phone, productivity, () => { }));
+                        var server = (NexShell.Phone.PhoneServer)typeof(PhoneWorkspace).GetField("_server", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.GetValue(phone)!;
+                        server.Pairing.RequestAccess(phone.Offer!.Token, "", "iPhone");
+                        await Module($"island-phone-request-{theme}", () => island.ShowPhone(phone, productivity, () => { }));
+                    }
+                    finally { PhoneWorkspace.LoopbackName = null; }
+                }
+                if (group is "phone") island.Suspend();
+            }
+
+            async Task Module(string name, Action open)
+            {
+                try
+                {
+                    open();
+                    PresentIsland();
+                    await IslandShot(name);
+                }
+                catch (InvalidOperationException ex) { Skip(name, ex.Message); }
+                finally
+                {
+                    island.DismissModule(restoreFocus: false);
+                    PresentIsland();
+                }
+            }
+
             async Task IslandViews(string theme)
             {
                 var surface = (Border)island.FindName("Surface");
@@ -398,29 +446,8 @@ internal static partial class DesktopPreviewProbe
                 await Module($"island-gaming-{theme}", () => island.ShowGaming(gaming));
                 gaming.Update(new(), island: true);
                 await Module($"island-privacy-{theme}", () => island.ShowPrivacy(privacy));
-                // Opening the view starts no server. That takes the button.
-                using (var phone = new PhoneWorkspace(app.Dispatcher, profile, productivity, () => null))
-                {
-                    phone.Update(new(), island: true);
-                    await Module($"island-phone-{theme}", () => island.ShowPhone(phone, productivity, () => { }));
-                }
+                await PhoneViews(theme);
                 island.Suspend();
-
-                async Task Module(string name, Action open)
-                {
-                    try
-                    {
-                        open();
-                        PresentIsland();
-                        await IslandShot(name);
-                    }
-                    catch (InvalidOperationException ex) { Skip(name, ex.Message); }
-                    finally
-                    {
-                        island.DismissModule(restoreFocus: false);
-                        PresentIsland();
-                    }
-                }
 
                 // Moments of the running transition, stacked in one picture.
                 async Task Morph(string name, bool open)
@@ -455,7 +482,6 @@ internal static partial class DesktopPreviewProbe
                     Console.WriteLine($"PASS {name}");
                 }
 
-                Task IslandShot(string name) => Shot(name, island, surface);
             }
 
             void PresentIsland(bool animate = false) => island.Update(display, settings, animate, presentation, [], _ => "NexShell QA",

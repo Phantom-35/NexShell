@@ -53,7 +53,7 @@ Das ist der Einstieg in den Obsidian-Vault. [Projektstatus](PROJECT_STATUS.md) z
 | [Customization und User Experience](CUSTOMIZATION.md) | Erscheinungsbild, Profile, globale Kürzel, Sprache und unabhängige Bildschirmwahl |
 | [Productivity](PRODUCTIVITY.md) | Dateiablage, Clipboard-Datenschutz, Notizen, Aufgaben, Erinnerung und lokale Daten |
 | [Integrated Widgets](WIDGETS.md) | Island First, Wetter, ICS-Agenda, Weltuhren, Fokus und Datenschutz |
-| [Phone Connect](PHONE_CONNECT.md) | Lokaler HTTPS-Server, Kopplung, Dateien und Fernsteuerung |
+| [Phone Connect](PHONE_CONNECT.md) | Verbindung im WLAN und über Tailscale, Kopplung, Dateien und Fernsteuerung |
 | [Phone Connect · Sicherheit](PHONE_CONNECT_SECURITY.md) | Vertrauensgrenzen, Zertifikate, Dateifreigabe und Threat Model |
 | [Changelog](../CHANGELOG.md) | Versionsverlauf und Vorschauen |
 | [Datenschutz](PRIVACY.md) | Mikrofon, Kamera, bestätigte Statusquellen und Windows-Grenzen |

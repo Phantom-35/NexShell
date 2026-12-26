@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.29.0 · Phone Connect im eigenen WLAN · Beta
+
+- Fehler behoben: Klicks kamen in WhatsApp und anderen Programmen nicht an. Über dem Dock lag eine unsichtbare Glasfläche, die Klicks abfing. Sie lässt jetzt jeden Klick durch. [Material](docs/LIQUID_GLASS_RENDERER.md#klicks)
+- Fehler behoben: Die beiden Enden des Docks wackelten beim Darüberfahren. Sie stehen jetzt fest, nur die Symbole bewegen sich. [Dock](docs/WINDOW_SUCTION.md#vergrößerung)
+- Phone Connect braucht kein Tailscale mehr. PC und Handy müssen nur im selben WLAN sein: QR-Code scannen, Code vergleichen, bestätigen. Kein Konto, keine App, keine Browserwarnung. [Phone Connect](docs/PHONE_CONNECT.md)
+- Der QR-Code enthält einen Schlüssel, der nur für diese Kopplung gilt. Damit ist alles verschlüsselt, was zwischen Handy und PC läuft. [Sicherheitsmodell](docs/PHONE_CONNECT_SECURITY.md)
+- Beim ersten Mal richtet **Zugriff erlauben** die nötige Firewall-Regel ein. Sie gilt nur für NexShell und nur für Geräte im eigenen Netz.
+- Klappt auch, wenn Windows das Heimnetz als „Öffentlich“ führt.
+- Tailscale bleibt für unterwegs: **Von unterwegs mit Tailscale**.
+- Der QR-Code ist schärfer und steht neben der Anleitung. Fehlt ein Schritt, zeigt die Island nur diesen Schritt.
+
 ## 0.28.1 · Hinweise ohne Überlappen · Beta
 
 - Fehler behoben: Beim Ändern der Lautstärke lag das Wort „Systemlautstärke“ über dem Pegelbalken. Jeder Hinweis in der Island ist jetzt so breit wie sein Inhalt, lange Namen enden mit Punkten. [Dynamic Island](docs/DYNAMIC_NOTCH.md)

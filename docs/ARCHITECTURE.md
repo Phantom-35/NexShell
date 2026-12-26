@@ -41,7 +41,7 @@ flowchart LR
 | `NexShell.Core` | Einstellungsmodell, atomare Dateispeicherung, Notch-Projektion mit Medien und Hinweisen, Geometrie, App-Gruppierung und Pins. |
 | `NexShell.Desktop` | App und Dispatcher, Fenster, UI-Ressourcen, Koordinatoren für Notch und Dock, Icon-Cache, Cover-Dekodierung und Logging. |
 | `NexShell.Windows` | Windows-Systemsignale, WinEvents, Shell-Katalog, App-Start sowie Adapter für Medien, Lautstärke, Energie, Helligkeit und Bluetooth. |
-| `NexShell.Phone` | Kestrel, eingeschränkte HTTPS-Routen, Pairing, Transfer-Streaming und eingebettete mobile Oberfläche. |
+| `NexShell.Phone` | Kestrel, eingeschränkte Routen über HTTPS oder versiegelt im WLAN (`PhoneSeal`), Pairing, Transfer-Streaming und eingebettete mobile Oberfläche. |
 | `NexShell.Tests` | Konsolen-Runner für Core und Phone Connect mit temporären Daten und prozesslokaler TLS-Testkette. |
 
 Die Ansichten führen UI-Ereignisse an App-Controller und Koordinatoren weiter. WPF und die Windows-Interop verwenden gemeinsame Modelltypen aus Core. Einstellungen werden als unveränderliche Snapshots weitergereicht.
@@ -93,7 +93,7 @@ Die Overlays sind transparente, nicht aktivierende Toolfenster mit deckenden ode
 
 ## Phone Connect
 
-`PhoneWorkspace` steuert die aktive Serverlaufzeit und bindet sich für Sitzungsende, Strom- und Netzwerkereignisse an Windows an. `PhonePanel` verwendet den vorhandenen Island-Host. `PhoneServer` besitzt die kurzlebige Paarung, Zertifikat, Staging, Berechtigungsprüfung und die HTML-Antworten. Die UI autorisiert Datei-, Medien- und Eingabeoperationen. Nach dem Dispatch der Steueraktion wird nochmals auf dem WPF-Dispatcher geprüft. Empfangene Dateien werden erst durch lokale Bestätigung publiziert und als File-Shelf-Referenz übergeben. [Phone Connect](PHONE_CONNECT.md) · [Threat Model](PHONE_CONNECT_SECURITY.md)
+`PhoneWorkspace` steuert die aktive Serverlaufzeit und bindet sich für Sitzungsende, Strom- und Netzwerkereignisse an Windows an. `PhonePanel` verwendet den vorhandenen Island-Host. `PhoneNetworks.Home` wählt das Netz mit Router, `PhoneFirewall` liest die Windows-Regeln und legt auf Wunsch die eigene an. `PhoneServer` besitzt die kurzlebige Paarung, Zertifikat, Staging, Berechtigungsprüfung und die HTML-Antworten. Die UI autorisiert Datei-, Medien- und Eingabeoperationen. Nach dem Dispatch der Steueraktion wird nochmals auf dem WPF-Dispatcher geprüft. Empfangene Dateien werden erst durch lokale Bestätigung publiziert und als File-Shelf-Referenz übergeben. [Phone Connect](PHONE_CONNECT.md) · [Threat Model](PHONE_CONNECT_SECURITY.md)
 
 ## Gaming und Performance
 

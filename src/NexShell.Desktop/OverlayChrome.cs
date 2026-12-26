@@ -68,7 +68,8 @@ internal sealed class OverlayChrome : IDisposable
             CompositionTarget.Rendering += Wait;
             void Wait(object? sender, EventArgs e)
             {
-                if (turn == _fade && ++frames < 2) return;
+                // Without a fade letters on bare wallpaper would show for a moment. Glass that is a little early does not.
+                if (turn == _fade && ++frames < (milliseconds > 0 ? 2 : 1)) return;
                 CompositionTarget.Rendering -= Wait;
                 if (turn == _fade) Run(milliseconds);
             }

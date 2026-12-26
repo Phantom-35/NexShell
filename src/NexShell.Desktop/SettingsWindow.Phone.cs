@@ -18,7 +18,7 @@ public partial class SettingsWindow
         void Toggle(string name, Func<PhoneOptions, bool> read, Func<PhoneOptions, bool, PhoneOptions> update) =>
             Check(card, name, s => read(s.Phone), (s, v) => s with { Phone = update(s.Phone, v) });
         Toggle("Phone Connect aktivieren", s => s.Enabled, (s, v) => s with { Enabled = v });
-        Note(card, "PC und Handy brauchen Tailscale mit demselben Konto. Den Rest richtet NexShell selbst ein. Was du hier einschaltest, gilt, sobald du ein Handy am PC bestätigst.");
+        Note(card, "PC und Handy müssen nur im selben WLAN sein. Was du hier einschaltest, gilt, sobald du ein Handy am PC bestätigst.");
         Toggle("Dateiübertragungen erlauben", s => s.Files, (s, v) => s with { Files = v });
         Toggle("Medienfernbedienung erlauben", s => s.Media, (s, v) => s with { Media = v });
         Toggle("Trackpad erlauben", s => s.Trackpad, (s, v) => s with { Trackpad = v });
@@ -45,7 +45,7 @@ public partial class SettingsWindow
         cancel.Click += (_, _) => SetConfirmation(false);
         confirm.Click += (_, _) => { SetConfirmation(false); ClearPhone?.Invoke(); };
 
-        var advanced = Disclosure(card, "Ohne Tailscale: eigenes Zertifikat");
+        var advanced = Disclosure(card, "Eigenes Zertifikat verwenden");
         Note(advanced, "Verwende ein bereits vertrautes Serverzertifikat aus dem persönlichen Windows-Zertifikatspeicher. Akzeptiere keine Browser-Zertifikatswarnung.");
         const string networkLabel = "Private Netzwerkschnittstelle";
         var networks = new ComboBox();

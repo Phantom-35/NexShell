@@ -4,6 +4,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Interop;
 using System.Windows.Threading;
+using NexShell.Windows;
 using Windows.System;
 using Windows.UI.Composition;
 using Windows.UI.Composition.Desktop;
@@ -15,7 +16,7 @@ namespace NexShell.Desktop;
 // not present a texture to NexShell and never participates in input/focus.
 internal sealed class LiveBackdrop(Border surface, Window owner, Action<bool> changed, GlassBody? body = null, bool moving = false) : IDisposable
 {
-    private HwndSource? _host;
+    private PassiveWindow? _host;
     private DesktopWindowTarget? _target;
     private ContainerVisual? _root;
     private CompositionBackdropBrush? _brush;
@@ -175,6 +176,7 @@ internal sealed class LiveBackdrop(Border surface, Window owner, Action<bool> ch
             if (body is not null || moving || _pieces is not null) { Contain(foreground, bounds); return; }
             if (_visible && _bounds.SequenceEqual(bounds)) return;
             if (_host is null) CreateLayer();
+            _host!.LetClicksThrough(false);
 
             var shape = bounds[0];
             Shape([shape], shape.X, shape.Y);
@@ -217,6 +219,7 @@ internal sealed class LiveBackdrop(Border surface, Window owner, Action<bool> ch
         var host = (window.Left, window.Top, window.Right - window.Left, window.Bottom - window.Top);
         if (_visible && _hostBounds == host && _bounds.SequenceEqual(bounds)) return;
         if (_host is null) CreateLayer();
+        _host!.LetClicksThrough(true);
         if (!_visible || _hostBounds != host || _bounds.Length == 0)
         {
             StopFollowing();
@@ -338,14 +341,7 @@ internal sealed class LiveBackdrop(Border surface, Window owner, Action<bool> ch
     private void CreateLayer()
     {
         var compositor = LiveBackdropRuntime.Get(surface.Dispatcher);
-        _host = new HwndSource(new HwndSourceParameters("NexShell Live Material")
-        {
-            Width = 2,
-            Height = 2,
-            WindowStyle = unchecked((int)0x80000000), // WS_POPUP
-            ExtendedWindowStyle = 0x082000a8 // no activate, no redirection bitmap, tool, transparent, topmost
-        });
-        _host.AddHook(Passive);
+        _host = new PassiveWindow("NexShell Live Material", KeepBelow);
         int enabled = 1;
         Marshal.ThrowExceptionForHR(DwmSetWindowAttribute(_host.Handle, 17, ref enabled, sizeof(int)));
         var interop = compositor.As<ICompositorDesktopInterop>();
@@ -384,17 +380,12 @@ internal sealed class LiveBackdrop(Border surface, Window owner, Action<bool> ch
         return 0;
     }
 
-    private nint Passive(nint hwnd, int message, nint wparam, nint lparam, ref bool handled)
+    private void KeepBelow(nint data)
     {
-        if (message == WindowPosChanging && _content is { IsDisposed: false } content)
-        {
-            var position = Marshal.PtrToStructure<WindowPosition>(lparam);
-            if ((position.Flags & NoZOrder) == 0 && position.After != content.Handle)
-                Marshal.StructureToPtr(position with { After = content.Handle }, lparam, false);
-        }
-        if (message == 0x0084) { handled = true; return -1; } // HTTRANSPARENT
-        if (message == 0x0021) { handled = true; return 3; } // MA_NOACTIVATE
-        return 0;
+        if (_content is not { IsDisposed: false } content) return;
+        var position = Marshal.PtrToStructure<WindowPosition>(data);
+        if ((position.Flags & NoZOrder) == 0 && position.After != content.Handle)
+            Marshal.StructureToPtr(position with { After = content.Handle }, data, false);
     }
 
     private void SetActive(bool active)
@@ -445,7 +436,7 @@ internal sealed class LiveBackdrop(Border surface, Window owner, Action<bool> ch
     public void Dispose() => Stop();
 
     private const uint NoActivateShow = 0x0250, KeepPlace = 0x0213, NoZOrder = 0x0004;
-    private const int WindowPosChanging = 0x0046, WindowPosChanged = 0x0047;
+    private const int WindowPosChanged = 0x0047;
     [StructLayout(LayoutKind.Sequential)] private record struct WindowPosition(nint Window, nint After, int X, int Y, int Width, int Height, uint Flags);
     [DllImport("dwmapi.dll")] private static extern int DwmSetWindowAttribute(nint hwnd, int attr, ref int value, int size);
     [DllImport("user32.dll", SetLastError = true)] [return: MarshalAs(UnmanagedType.Bool)]

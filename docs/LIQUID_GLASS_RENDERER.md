@@ -28,3 +28,13 @@ Die Hybridvariante bleibt zurückgestellt, bis ein isolierter Versuch eine saube
 **Settings Center → Dynamic Island → Island-Material** schaltet die sichtbare Island sofort um. **iPhone Black** verwendet eine deckende schwarze Grundfläche und bewahrt Radius, Text und Bedienung. Die erweiterten Glasparameter bleiben gespeichert und wirken nach dem Wechsel zurück. Beide Modi lassen das tatsächliche Mediencover in der erweiterten Island erscheinen. Im schwarzen Modus blendet das Bild in Schwarz aus. Windows-Kontrastdesigns verwenden ihre Systemfarben.
 
 Maximal drei vorberechnete Texturen je Hülle, bis zu vier lokale Wallpaper-Quellen und die begrenzte WIC-Dekodierung bleiben erhalten. Die Rendering-Aufträge lassen sich abbrechen. Rechte, Taskleiste und persönliches Wallpaper werden vom Materialpfad nicht geändert. [Rendergrenzen](RENDERING_RESEARCH.md) · [Tests](TESTING.md)
+
+## Klicks
+
+**26. Dezember 2026, für 0.29.0.** Das Glasfenster einer Oberfläche in Bewegung deckt das ganze Fenster seines Besitzers ab. Beim Dock sind das rund 1000 × 840 Punkte in der unteren Bildschirmmitte, weil dort auch Menüs Platz brauchen. Es antwortete auf `WM_NCHITTEST` mit `HTTRANSPARENT`. Das reicht Klicks nur an Fenster desselben Threads weiter, für andere Programme gingen sie verloren.
+
+Klicks an andere Programme lässt Windows nur bei `WS_EX_LAYERED` zusammen mit `WS_EX_TRANSPARENT` durch. `PassiveWindow` setzt deshalb beide Stile, sobald das Glasfenster größer als sein Glas ist. Ein WPF-Fenster (`HwndSource`) taugt dafür nicht, WPF entfernt `WS_EX_LAYERED` wieder. Verworfen: das Fenster auf die Glasform verkleinern, weil es der Form dann viele Bilder nachläuft.
+
+Menüs ohne Einblendung zeigen ihr Glas jetzt ein Bild früher. Sonst stand der Text beim Wechsel zwischen zwei Menüs manchmal 26 ms ohne Glas da.
+
+`--desktop-dock-hover` fragt aus einem eigenen Prozess, wer an 1160 Punkten über dem Dock den Klick bekäme. Vorher war jeder Punkt blockiert, danach keiner. Sie verlangt auch, dass das Glas da ist, denn ohne Glasfenster käme jeder Klick durch. Aus dem Prozess von NexShell heraus sieht die Frage immer gut aus und taugt nicht als Nachweis.

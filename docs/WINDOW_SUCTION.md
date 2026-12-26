@@ -13,13 +13,23 @@ Alle Maße im Dock sind ganze Bildpunkte. Bei 105 % rundete das Layout eine Kach
 | Raster | Symbol 40, Kachel Symbol + 4, Abstand 4. Vorher füllten die Symbole nur 57 % ihres Platzes. |
 | Höhe | Symbol + 18, also rund 60 statt 73 |
 | Laufende Programme | Kleiner Punkt unter dem Symbol, beim aktiven deutlicher. Fensterzahl steht im Namen für Bedienhilfen und in der Vorschau. |
-| Vergrößerung | Nachbarn weichen aus, die Leiste wächst mit. Der Punkt unter dem Zeiger bleibt stehen, die Klickflächen ändern sich nicht. Ein startendes Programm bleibt groß, solange der Zeiger im Dock liegt. Alle 70 ms prüft NexShell die echte Zeigerposition, weil Windows das Verlassen nicht immer meldet. |
+| Vergrößerung | Nachbarn weichen aus, die Leiste wächst auf beiden Seiten gleich weit. Mehr unter [Vergrößerung](#vergrößerung). Ein startendes Programm bleibt groß, solange der Zeiger im Dock liegt. Alle 70 ms prüft NexShell die echte Zeigerposition, weil Windows das Verlassen nicht immer meldet. |
 | Hinter der Linie | Bis zu fünf minimierte Fenster als kleine Bilder, dann der Papierkorb |
 | Status und Uhr | Eigene Glaskapsel neben der Leiste |
 
 Einstellungsschema 15 übernimmt die neuen Maße nur dort, wo noch der alte Standard stand. Symbolgröße bis 64.
 
 Der Papierkorb öffnet den Windows-Papierkorb. „Papierkorb leeren …“ zeigt immer die Rückfrage von Windows. Start-Symbol und Papierkorb sind eigene Vektorzeichnungen in `DockArt.cs`.
+
+## Vergrößerung
+
+**Entscheidung, 26. Dezember 2026, für 0.29.0**, nach Bens Hinweis, dass beide Enden beim Überfahren wackeln. Ursache: Jede Kachel lief dem Zeiger einzeln hinterher. Der Zuwachs lag dadurch mal links, mal rechts vom Zeiger und schob beide Enden.
+
+`DockMagnification` dehnt die Reihe jetzt als Ganzes um den Zeiger. Beide Enden stehen immer gleich weit außen. Nur das Öffnen und Schließen der Vergrößerung ist weich verzögert, die Größe folgt dem Zeiger direkt. Nahe einem Ende verteilt sich der fehlende Zuwachs als etwas Luft zwischen allen Kacheln. Der Punkt unter dem Zeiger steht still, außer auf den letzten Kacheln, dort bleibt er auf derselben Kachel. Die gewachsenen Enden gehören zum Klickbereich der ersten und letzten Kachel.
+
+Verworfen: nur die Rundung auf ganze Bildpunkte dämpfen, das verdeckt die Ursache. Enden, die zum Zeiger hin schrumpfen, weil sie sich sichtbar bewegen.
+
+`--desktop-dock-hover` fährt mit dem echten Zeiger langsam und schnell über das Dock und liest beide Enden in jedem Bild. Windows-Build 26300, 96 DPI: vorher bis zu 45 Punkte Bewegung, danach 0.
 
 ## Einsaugen
 

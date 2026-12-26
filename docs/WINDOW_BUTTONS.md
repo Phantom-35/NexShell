@@ -52,4 +52,6 @@ Verworfen: Code in fremde Programme laden (Sicherheitsregel, Anti-Cheat), Pixel 
 - Die Höhe des Knopfstreifens wird gemessen. Spotify zeichnet ihn 64 statt 32 Punkte hoch.
 - Angesehen an PowerPoint maximiert, Windows-Einstellungen und Spotify.
 
+**26. Dezember 2026, für 0.29.0:** Ben meldete blockierte Klicks in WhatsApp und anderen Programmen und vermutete die Punkte. Die Ursache war die Glasfläche des Docks, siehe [Material](LIQUID_GLASS_RENDERER.md#klicks). Mit eingeschalteten Punkten kamen danach 169 von 169 echten Klicks im Fenster eines anderen Prozesses an, vorher 85. In WhatsApp selbst nicht geklickt.
+
 **Offen:** gemischte und höhere DPI, Discord und Spotify, Spiele, Programme mit Administratorrechten in der Praxis, längere Nutzung im installierten Build.

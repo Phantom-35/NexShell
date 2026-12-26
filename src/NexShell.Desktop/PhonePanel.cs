@@ -76,12 +76,12 @@ internal sealed class PhonePanel : UserControl, IDisposable
             _progress.Clear();
             _lifetime = null;
             _title.Text = request is not null ? Ui.Text("Verbindungsanfrage") : offer is not null ? Ui.Text("Smartphone verbinden")
-                : device is not null ? device.Name + " · " + Ui.Text(device.Browser) : Ui.Text("Smartphone verbinden");
+                : device is not null ? Label(device.Name, device.Browser) : Ui.Text("Smartphone verbinden");
             if (request is not null) Request(request);
             else if (offer is not null) ShowQr(offer);
             else if (device is not null) ShowDevice(device, items);
             else Ready();
-            if (_work.Status is { } message) Text(_body, Ui.Text(message), 11, muted: true);
+            if (_work.Status is { } message && !(_work.Help is not null && device is null)) Text(_body, Ui.Text(message), 11, muted: true);
             LayoutChanged?.Invoke();
         }
         if (_lifetime is not null)
@@ -102,32 +102,50 @@ internal sealed class PhonePanel : UserControl, IDisposable
     private void Ready()
     {
         var group = Group(_body);
-        Text(group, Ui.Text("Dateien schicken, Musik steuern und das Handy als Trackpad nutzen. QR-Code scannen, Code vergleichen, fertig."), 12, muted: true);
+        // A step that is still missing replaces the introduction, so there is one thing to read and one to do.
+        bool step = _work.Help is not null && _work.Status is not null;
+        Text(group, step ? Ui.Text(_work.Status!) : Ui.Text("Dateien schicken, Musik steuern und das Handy als Trackpad nutzen. QR-Code scannen, Code vergleichen, fertig."), 12, muted: !step);
         var row = Actions(group);
         if (_work.Starting) Button(row, "Abbrechen", () => _work.Stop("Kopplung abgebrochen"));
+        else if (_work.Help is { } help)
+        {
+            Button(row, help.Label, help.Run);
+            if (help.Retry is { } retry) Button(row, "Noch einmal versuchen", retry);
+        }
         else if (_work.Status != "Bestätigung gesendet") Button(row, "QR-Code erzeugen", _work.StartPair);
-        if (_work.Help is { } help) Button(row, help.Label, _work.OpenHelp);
+        if (_work.Help is null && _work is { CanTravel: true, Starting: false, Running: false }) Button(row, "Von unterwegs mit Tailscale", () => _work.StartPair(true));
         if (_work.Running && _work.Status == "Bestätigung gesendet")
             Button(row, "Abbrechen", () => _work.Stop("Kopplung abgebrochen"));
     }
 
+    // Without a name of its own a phone is called like its browser.
+    private static string Label(string name, string browser) => name == browser ? Ui.Text(browser) : name + " · " + Ui.Text(browser);
+
     private void ShowQr(PairOffer offer)
     {
         var group = Group(_body);
-        Text(group, Ui.Text("QR-Code mit der Smartphone-Kamera scannen"), 13, strong: true);
+        var sides = new DockPanel();
+        group.Children.Add(sides);
+        var side = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
         if (_work.PairUri is { } address)
         {
-            using var code = QRCodeGenerator.GenerateQrCode(address, QRCodeGenerator.ECCLevel.M);
+            using var code = QRCodeGenerator.GenerateQrCode(address, QRCodeGenerator.ECCLevel.L);
             using var reader = new PngByteQRCode(code);
-            using var stream = new MemoryStream(reader.GetGraphic(5), writable: false);
+            // Whole pixels per module keep the code sharp.
+            double scale = VisualTreeHelper.GetDpi(this).DpiScaleX;
+            using var stream = new MemoryStream(reader.GetGraphic(Math.Max(2, (int)(230 * scale / code.ModuleMatrix.Count))), writable: false);
             var image = BitmapFrame.Create(stream, BitmapCreateOptions.PreservePixelFormat, BitmapCacheOption.OnLoad);
-            var display = new Image { Source = image, Width = 194, Height = 194, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(8, 6, 0, 4) };
+            var display = new Image { Source = image, Width = image.PixelWidth / scale, Height = image.PixelHeight / scale, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 6, 8, 6) };
             RenderOptions.SetBitmapScalingMode(display, BitmapScalingMode.NearestNeighbor);
             AutomationProperties.SetName(display, Ui.Text("Kurzlebiger Phone-Connect-QR-Code"));
-            group.Children.Add(display);
+            DockPanel.SetDock(display, Dock.Left);
+            sides.Children.Add(display);
         }
-        _lifetime = Text(group, "", 11, muted: true);
-        var row = Actions(group);
+        sides.Children.Add(side);
+        Text(side, Ui.Text("QR-Code mit der Smartphone-Kamera scannen"), 13, strong: true);
+        if (_work.AtHome) Text(side, Ui.Text("Das Handy muss im selben WLAN sein. Nutze das nur in deinem eigenen Netz."), 12, muted: true);
+        _lifetime = Text(side, "", 11, muted: true);
+        var row = Actions(side);
         Button(row, "Neuer QR-Code", _work.StartPair);
         Button(row, "Kopplung abbrechen", () => _work.Stop("Kopplung abgebrochen"));
     }
@@ -135,7 +153,7 @@ internal sealed class PhonePanel : UserControl, IDisposable
     private void Request(PhoneRequest request)
     {
         var group = Group(_body);
-        Text(group, request.Name + " · " + Ui.Text(request.Browser), 13, muted: true);
+        Text(group, Label(request.Name, request.Browser), 13, muted: true);
         Text(group, request.Code.Insert(3, " "), 36, strong: true);
         Text(group, Ui.Text("Nur bestätigen, wenn dein Telefon denselben Code zeigt."), 12, muted: true);
         // Confirming grants these rights at once, so they belong next to the button.

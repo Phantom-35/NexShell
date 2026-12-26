@@ -45,10 +45,12 @@
 
 - Die [Menüleiste oben](docs/MENU_BAR.md) ist eine freigegebene, einschaltbare Ausnahme von der Regel gegen eigene Modulfenster. Ist sie an, zeigen Dock und Island nichts doppelt, was die Leiste schon zeigt. Reservierter Bildschirmplatz braucht einen geprüften Rückweg, auch nach einem Absturz.
 
-- Phone Connect verwendet die bestehende Island-Hülle. Die Browseransicht auf dem Smartphone ist der ausdrücklich vorgesehene zweite Endpunkt. TLS-Vertrauen und die Bestätigung am PC sind Voraussetzungen für Transfers und Fernsteuerung. Die Bestätigung zeigt die Rechte an, die sie erteilt. Die Einrichtung verlangt weder Port noch Adresse. [Sicherheitsmodell](docs/PHONE_CONNECT_SECURITY.md)
+- Phone Connect verwendet die bestehende Island-Hülle. Die Browseransicht auf dem Smartphone ist der ausdrücklich vorgesehene zweite Endpunkt. Eine verschlüsselte Verbindung und die Bestätigung am PC sind Voraussetzungen für Transfers und Fernsteuerung. Im eigenen WLAN verschlüsselt der einmalige Schlüssel aus dem QR-Code, sonst TLS. Standard ist der Weg ohne Konto und ohne Zusatzprogramm. Die Bestätigung zeigt die Rechte an, die sie erteilt. Die Einrichtung verlangt weder Port noch Adresse. [Sicherheitsmodell](docs/PHONE_CONNECT_SECURITY.md)
 
 - Gaming- und Performance-Ansichten bleiben in der bestehenden Dynamic Island. Messungen sind passiv, lokal, zeitlich begrenzt und respektieren vorhandene Windows-Rechte. [Messquellen](docs/HARDWARE_MONITORING.md)
 
 - Datenschutz, Kamera, OBS und Livechat bleiben in derselben Island. Kamera und Ausgabeaktionen brauchen eine ausdrückliche Nutzeraktion. Bestätige fremde Aufnahmeaktivität nur mit belastbarer Quelle. [Datenschutz](docs/PRIVACY.md) · [Streaming](docs/STREAMING.md)
 
 - Produktivstart verwendet den vorhandenen Windows-Desktop. Keine künstliche Desktop-Fläche und keine Änderungen an Wallpaper oder Explorer. Die Taskleiste blendet nur der eingeschaltete [Ersatz](docs/TASKBAR.md) aus. Flüssige Interaktion und stabiles Laufzeitverhalten haben Vorrang. 150 MiB Working Set bleibt ein historischer Richtwert. [Beta-Audit](docs/BETA_AUDIT.md)
+
+- Unsichtbare Teile eigener Fenster dürfen nie Klicks anderer Programme abfangen. Prüfe das aus einem fremden Prozess mit `--desktop-dock-hover`. Die Enden des Docks stehen still, solange der Zeiger darauf liegt. [Klicks](docs/LIQUID_GLASS_RENDERER.md#klicks) · [Vergrößerung](docs/WINDOW_SUCTION.md#vergrößerung)

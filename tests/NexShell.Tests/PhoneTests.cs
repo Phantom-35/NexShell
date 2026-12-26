@@ -178,6 +178,118 @@ internal static class PhoneTests
         await Refused("A closed share.", _ => { });
     });
 
+    internal static void Sealed() => WithFolder(async folder =>
+    {
+        bool open = true;
+        await using var server = PhoneServer.Local(IPAddress.Loopback, "192.168.77.77", new PhoneOptions { LimitMiB = 8 },
+            Path.Combine(folder, "staging"), address => open && IPAddress.IsLoopback(address), new TestControls());
+        await server.Start(default);
+        using var client = new HttpClient(new HttpClientHandler { UseProxy = false, UseCookies = false }) { Timeout = TimeSpan.FromSeconds(5) };
+        string origin = $"http://192.168.77.77:{server.LocalPort}";
+        async Task<HttpResponseMessage> Wire(string path, byte[]? body, Action<HttpRequestMessage>? change = null)
+        {
+            using var message = new HttpRequestMessage(body is null ? HttpMethod.Get : HttpMethod.Post, $"http://127.0.0.1:{server.LocalPort}{path}");
+            message.Headers.Host = origin[7..];
+            message.Headers.Add("X-NexShell", "1");
+            if (body is not null) { message.Headers.Add("Origin", origin); message.Content = new ByteArrayContent(body); }
+            change?.Invoke(message);
+            return await client.SendAsync(message);
+        }
+        async Task<(byte[] Name, byte[] Data)> Close(byte[] key, string method, string path, string? session, byte[] body, string? type, string? name, long? size = null)
+        {
+            using var memory = new MemoryStream();
+            using var writer = new PhoneSeal.Writer(key, PhoneSeal.ToComputer, null, () => Task.FromResult(((Stream)memory,
+                JsonSerializer.SerializeToUtf8Bytes(new { method, path, session, type, name, size = size ?? body.Length }))));
+            await writer.WriteAsync(body);
+            await writer.Finish(default);
+            var data = memory.ToArray();
+            return (data[..8], data);
+        }
+        async Task<(int Status, byte[] Body)> Open(byte[] key, byte[] request, HttpResponseMessage answer)
+        {
+            Check(answer.StatusCode == HttpStatusCode.OK, "The outside shows no result.");
+            using var reader = new PhoneSeal.Reader(await answer.Content.ReadAsStreamAsync(), key, PhoneSeal.ToPhone, request);
+            var (_, head) = await reader.Begin(default);
+            reader.Expect(long.MaxValue);
+            using var body = new MemoryStream();
+            await reader.CopyToAsync(body);
+            using var json = JsonDocument.Parse(head);
+            return (json.RootElement.GetProperty("status").GetInt32(), body.ToArray());
+        }
+        string? session = null;
+        byte[] key = [];
+        async Task<(int Status, byte[] Body)> Call(string method, string path, object? json = null, byte[]? raw = null, string? name = null)
+        {
+            var (id, data) = await Close(key, method, path, session, raw ?? (json is null ? [] : JsonSerializer.SerializeToUtf8Bytes(json)),
+                raw is not null ? "application/octet-stream" : json is null ? null : "application/json", name);
+            using var answer = await Wire("/sealed", data);
+            return await Open(key, id, answer);
+        }
+
+        Check(server.Origin.AbsoluteUri == origin + "/", "The address carries the port Windows picked.");
+        using (var early = await Wire("/sealed", new byte[60])) Check(early.StatusCode == HttpStatusCode.Forbidden, "Nothing opens before a QR code exists.");
+        server.BeginPairing();
+        var link = server.PairLink!.Split("#wlan=")[1].Split('.');
+        key = System.Buffers.Text.Base64Url.DecodeFromChars(link[0]);
+        Check(key.Length == 32 && link[1] == server.Pairing.Offer!.Token, "The QR code carries key and offer.");
+        foreach (var path in new[] { "/", "/app.js", "/seal.js", "/app.css" })
+            using (var page = await Wire(path, null)) Check(page.StatusCode == HttpStatusCode.OK, "The page loads without a certificate.");
+        using (var state = await Wire("/api/state", null)) Check(state.StatusCode == HttpStatusCode.Forbidden, "No open way to the interface.");
+        using (var pair = await Wire("/api/pair", Encoding.UTF8.GetBytes($$"""{"token":"{{link[1]}}"}""")))
+            Check(pair.StatusCode == HttpStatusCode.Forbidden && server.Pairing.Pending is null, "Pairing never travels openly.");
+        var (_, foreign) = await Close(RandomNumberGenerator.GetBytes(32), "POST", "/api/pair", null, JsonSerializer.SerializeToUtf8Bytes(new { token = link[1] }), "application/json", null);
+        using (var answer = await Wire("/sealed", foreign)) Check(answer.StatusCode == HttpStatusCode.Forbidden, "Foreign key.");
+
+        var claim = await Call("POST", "/api/pair", new { token = link[1], name = "QA" });
+        using var claimed = JsonDocument.Parse(claim.Body);
+        string ticket = claimed.RootElement.GetProperty("ticket").GetString()!;
+        Check(claim.Status == 200 && server.Pairing.Pending is not null && server.Pairing.Device is null, "Pairing still waits for the PC.");
+        Check((await Call("GET", "/api/state")).Status == 401, "The key alone opens no session.");
+        Check(server.Pairing.Approve(claimed.RootElement.GetProperty("code").GetString()!), "Desktop confirms code.");
+        using (var opened = JsonDocument.Parse((await Call("POST", "/api/claim", new { token = ticket })).Body)) session = opened.RootElement.GetProperty("session").GetString();
+        Check((await Call("GET", "/api/state")).Status == 200 && (await Call("POST", "/api/media", new { action = "play" })).Status == 403, "A session starts without rights.");
+        server.Grant(PhonePermission.Upload | PhonePermission.Download | PhonePermission.Media);
+
+        var (id, play) = await Close(key, "POST", "/api/media", session, JsonSerializer.SerializeToUtf8Bytes(new { action = "play" }), "application/json", null);
+        using (var answer = await Wire("/sealed", play)) Check((await Open(key, id, answer)).Status == 204, "Allowed command.");
+        using (var answer = await Wire("/sealed", play)) Check(answer.StatusCode == HttpStatusCode.Forbidden, "A recorded message works once.");
+        foreach (int at in new[] { 0, 9, 11, 20, play.Length - 1 })
+        {
+            var (_, changed) = await Close(key, "POST", "/api/media", session, JsonSerializer.SerializeToUtf8Bytes(new { action = "next" }), "application/json", null);
+            changed[at == play.Length - 1 ? ^1 : at] ^= 1;
+            using var answer = await Wire("/sealed", changed);
+            Check(answer.StatusCode == HttpStatusCode.Forbidden || at == play.Length - 1 && !Encoding.UTF8.GetString(await answer.Content.ReadAsByteArrayAsync()).Contains("204"), "A changed message is refused.");
+        }
+        var (other, wrong) = await Close(key, "GET", "/api/state", session, [], null, null);
+        using (var answer = await Wire("/sealed", wrong))
+        {
+            other[0] ^= 1;
+            try { await Open(key, other, answer); throw new InvalidOperationException("An answer must belong to its request."); }
+            catch (CryptographicException) { }
+        }
+        using (var answer = await Wire("/sealed", (await Close(key, "GET", "/api/state", session, [], null, null)).Data, m => { m.Headers.Remove("Origin"); m.Headers.Add("Origin", "http://other.test"); }))
+            Check(answer.StatusCode == HttpStatusCode.Forbidden, "Foreign origin.");
+
+        var bytes = RandomNumberGenerator.GetBytes(3 * PhoneSeal.Frame + 17);
+        var incoming = await Call("POST", "/api/upload", raw: bytes, name: "wlan%20test.bin");
+        using var file = JsonDocument.Parse(incoming.Body);
+        var saved = await server.Transfers.Accept(file.RootElement.GetProperty("id").GetGuid(), folder);
+        Check(saved is not null && File.ReadAllBytes(saved).SequenceEqual(bytes), "A sealed upload arrives unchanged.");
+        var (cutName, cut) = await Close(key, "POST", "/api/upload", session, bytes, "application/octet-stream", "cut.bin");
+        using (var answer = await Wire("/sealed", cut[..^70000])) Check((await Open(key, cutName, answer)).Status == 409, "A shortened upload is refused.");
+        Check(server.Transfers.Offer(saved!), "Offer.");
+        var item = server.Transfers.Items.Single(t => t.Direction == TransferDirection.Outgoing).Id;
+        using var href = JsonDocument.Parse((await Call("POST", "/api/download", new { id = item })).Body);
+        var received = await Call("GET", href.RootElement.GetProperty("href").GetString()!);
+        Check(received.Status == 200 && received.Body.SequenceEqual(bytes), "A sealed download arrives unchanged.");
+        Check(server.BeginPairing() is null, "No second phone during a session.");
+        Check((await Call("POST", "/api/disconnect", new { })).Status == 204 && (await Call("GET", "/api/state")).Status == 401 && server.SessionEnded, "Disconnect works.");
+        open = false;
+        using (var closed = await Wire("/", null)) Check(closed.StatusCode == HttpStatusCode.Forbidden, "Outside the network.");
+        try { PhoneServer.Local(IPAddress.Parse("8.8.8.8"), "8.8.8.8", new(), folder, _ => true, new TestControls()); throw new InvalidOperationException("Public address accepted."); }
+        catch (ArgumentException) { }
+    });
+
     internal static void Https() => WithFolder(async folder =>
     {
         using var caKey = RSA.Create(2048);
