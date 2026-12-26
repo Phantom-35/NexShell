@@ -41,12 +41,15 @@ internal static partial class DesktopPreviewProbe
         var place = new WeatherPlace("Musterstadt", 50, 10);
         var now = DateTimeOffset.Now;
         var utc = DateTimeOffset.UtcNow;
+        // The service reports whole hours, starting with the running one.
+        var hour = new DateTimeOffset(utc.Year, utc.Month, utc.Day, utc.Hour, 0, 0, TimeSpan.Zero);
         new ProductivityStore<WeatherReport>(Path.Combine(profile, "weather-cache.json"), 192 * 1024, items => items).Write([new(place, utc, "Europe/Berlin", 7.4, 5, 12, 200, 3,
-            [.. Enumerable.Range(0, 8).Select(i => new WeatherHour(utc.AddHours(i), 7 - i * .6, i < 4 ? 3 : 61, i * 8))],
+            [.. Enumerable.Range(0, 8).Select(i => new WeatherHour(hour.AddHours(i), 7 - i * .6, i < 4 ? 3 : 61, i * 8))],
             [.. Enumerable.Range(0, 4).Select(i => new WeatherDay(DateOnly.FromDateTime(DateTime.Today.AddDays(i)), 9 - i * 2, 3 - i, i == 0 ? 61 : 2, i == 0 ? 40 : 0))])]);
         var server = new CalendarServer();
         var options = new WidgetOptions();
         WidgetWorkspace? work = null;
+        CaptureModes? modes = null;
         var finished = new List<FocusPhase>();
         using var gaming = new GamingWorkspace(island.Dispatcher, _ => { });
         using var privacy = new PrivacyWorkspace(island.Dispatcher, profile);
@@ -65,7 +68,7 @@ internal static partial class DesktopPreviewProbe
             {
                 view = next ?? view;
                 island.Update(MenuBarWorkspace.Island(settings, display)!, MenuBarWorkspace.Island(settings), false, view, [], _ => "NexShell QA",
-                    null, null, null, null, gaming, privacy, widgets, productivity, null);
+                    null, null, null, null, gaming, privacy, widgets, productivity, modes);
             }
             widgets.Update(options, open: true);
             productivity.Update(settings);
@@ -127,6 +130,12 @@ internal static partial class DesktopPreviewProbe
                 await Save($"day-glance-weather-{theme}");
                 Present(view with { Expanded = true });
                 await Save($"day-home-{theme}");
+                modes = new CaptureModes(_ => Task.FromResult<System.Windows.Media.ImageSource?>(null));
+                Present();
+                Require(((System.Windows.Controls.Panel)Part("ModeTiles")).Children.Count == 2, "The modes are missing on the first page.");
+                await Save($"day-modes-{theme}");
+                modes = null;
+                Present();
                 entry.Text = "Freitag 18 Uhr Kino";
                 await Save($"day-typing-{theme}");
                 entry.Clear();

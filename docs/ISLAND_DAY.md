@@ -18,9 +18,10 @@ Pausierte Musik verlässt die Island nach drei Minuten. Geöffnet ist sie seit 0
 
 ## Geöffnet
 
-- Oben steht das Wetter von heute. Ohne Menüleiste bleibt dort die große Uhr.
+- Oben links steht die Temperatur, rechts daneben Zeit, Wetter und Grad der nächsten fünf Stunden. Ohne Menüleiste steht links die große Uhr mit Datum, rechts „Jetzt“ und drei Stunden. Ein Klick öffnet das Wetter.
 - Darunter stehen bis zu vier Zeilen: Überfälliges, Termine und Aufgaben von heute und morgen, dann Aufgaben ohne Datum. Der Kreis hakt eine Aufgabe direkt ab.
 - Die Eingabezeile versteht eine Aufgabe, eine Aufgabe mit Datum und einen Timer. Rechts steht vor dem Absenden, was daraus wird.
+- Die Modi stehen als zwei schmale Knöpfe ganz unten. Was ein Modus tut, steht im Tooltip und in seiner Ansicht.
 - Fehlt Wetter oder Kalender, lädt je eine Zeile zum Einrichten ein. Das Kreuz blendet sie dauerhaft aus.
 
 | Eingabe | Ergebnis |
@@ -55,5 +56,17 @@ Google, Outlook und iCloud geben eine geheime Adresse im iCal-Format heraus. Sie
 ## Prüfung
 
 `NexShell.Desktop.Tests --desktop-day [Ordner]` bedient die echte Island: Einladung ausblenden, tippen, abhaken, Wetter und Kalender ohne geöffnete Ansicht, verschlüsselte Adresse, Downloads. Die Kernprüfungen decken Texterkennung, Rangfolge, pausierte Musik, benannte Timer und einen Kalender mit 4000 alten Terminen ab. Echte Google-, Outlook- und iCloud-Adressen sind nicht geprüft.
+
+## Neugestaltung in 0.31.0
+
+**26. Dezember 2026, umgesetzt.** Ben fand die Island insgesamt sehr gut, die Übersicht aber ausdrücklich nicht und wollte sie komplett neu.
+
+| Problem bis 0.30.3 | Jetzt | Verworfen |
+| --- | --- | --- |
+| Wetter links, rechte Hälfte leer | Nächste Stunden füllen die Breite | Zweite Spalte mit Terminen: zu eng, Titel abgeschnitten |
+| Graues Eingabefeld schwerer als die Liste | Letzte Zeile der Liste in denselben Spalten | Eingabe nur auf Klick: ein Schritt mehr |
+| Zwei hohe umrandete Kästen für die Modi, meist mit „Einmal einrichten“ | Zwei Knöpfe mit 44 px Höhe | Modi in einen eigenen Tab: ein Klick mehr für eine Schnellaktion |
+
+Neu bewerten, wenn mehr als vier Modi möglich werden oder die Stundenwerte einer anderen Wetterquelle fehlen. `--desktop-day` nimmt die Seite mit und ohne Modi, mit und ohne Menüleiste sowie hell und dunkel auf.
 
 [Dynamic Island](DYNAMIC_NOTCH.md) · [Widgets](WIDGETS.md) · [Datenschutz](SECURITY.md)

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.31.0 · Neue Übersicht in der Island · Beta
+
+- Der Tab „Heute“ ist neu gestaltet. Oben steht groß, wie warm es ist, daneben die nächsten fünf Stunden. Ohne Menüleiste steht dort die Uhr mit den nächsten drei Stunden. [Island im Alltag](docs/ISLAND_DAY.md)
+- Die Eingabe für Aufgaben und Timer ist die letzte Zeile der Liste statt eines grauen Felds.
+- Fokus und Zocken sind zwei schmale Knöpfe statt zweier großer Kästen.
+
 ## 0.30.3 · Zuverlässigere App-Liste · Beta
 
 - Apps starten direkt nach dem Öffnen von Start ohne Warten. Das Suchen nach neuen Programmen läuft jetzt getrennt davon. [Startmenü](docs/INTELLIGENT_LAUNCHER.md)

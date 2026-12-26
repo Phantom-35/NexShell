@@ -15,7 +15,7 @@ internal sealed record DayView(DayRow[] Rows, string? Download, WidgetView? Invi
 internal sealed class DayPanel : StackPanel
 {
     private readonly StackPanel _rows = new();
-    private readonly QuickLine _entry = new() { Margin = new Thickness(0, 6, 0, 4) };
+    private readonly QuickLine _entry = new(plain: true) { Margin = new Thickness(-10, 0, -10, 0) };
     private string? _signature;
 
     public event Action<DayRow>? Opened;

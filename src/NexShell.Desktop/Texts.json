@@ -1,4 +1,6 @@
 [
+  {"German":"{0}, bis {1}°","English":"{0}, up to {1}°","Key":""},
+  {"German":"Jetzt","English":"Now","Key":""},
   {"German":"Aufgaben nicht lesbar","English":"Tasks unreadable","Key":""},
   {"German":"Noch nicht bereit","English":"Not ready yet","Key":""},
   {"German":"Liste ist voll","English":"List is full","Key":""},
@@ -159,7 +161,6 @@
   {"German":"Nicht mehr als Spiel merken","English":"Forget as game","Key":""},
   {"German":"Zocken","English":"Play","Key":""},
   {"German":"Noch leer","English":"Still empty","Key":""},
-  {"German":"Einmal einrichten","English":"Set up once","Key":""},
   {"German":"{0} bearbeiten","English":"Edit {0}","Key":""},
   {"German":"Bearbeiten","English":"Edit","Key":""},
   {"German":"Weiter","English":"Resume","Key":""},

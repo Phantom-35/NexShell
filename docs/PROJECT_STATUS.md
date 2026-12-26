@@ -1,5 +1,7 @@
 # Projektstatus
 
+**26. Dezember 2026 · Neue Übersicht für 0.31.0.** Der Tab **Heute** zeigt die nächsten Stunden neben der Temperatur, die Eingabe als Listenzeile und die Modi als schmale Knöpfe. [Gründe und Alternativen](ISLAND_DAY.md#neugestaltung-in-0310)
+
 **26. Dezember 2026 · Zuverlässigere App-Liste für 0.30.3.** Eine Durchsicht der Änderungen von 0.30.2 fand vier Fehler rund um das stille Neulesen und Deinstallierer. Alle sind behoben, [Changelog](../CHANGELOG.md). Geprüft mit `--desktop-start` und den Kerntests.
 
 **26. Dezember 2026 · 0.30.2 Beta 1 veröffentlicht.** Aus `fc86adc`, Windows-CI bestanden. Der veröffentlichte 0.30.1-Updater fand die Beta, akzeptierte ihre Signatur und lud alle 67.176.957 Bytes. Die Installation über das Update ist nicht geprüft. [Release](https://github.com/Phantom-35/NexShell/releases/tag/0.30.2-beta.1)
