@@ -1,0 +1,394 @@
+using System.Windows;
+using System.Windows.Threading;
+using NexShell.Core;
+using NexShell.Windows;
+
+namespace NexShell.Desktop;
+
+/// <summary>The optional menu bar on every display. It reads windows, devices and status from the Dock workspace.</summary>
+internal sealed class MenuBarWorkspace : IDisposable
+{
+    private readonly DockWorkspace _dock;
+    private readonly OutputAudio _audio;
+    private readonly Action _openSettings, _openUpdates;
+    private readonly Action<string, Exception?> _report;
+    private readonly bool _reserve;
+    private readonly Dictionary<string, MenuBarWindow> _bars = new(StringComparer.OrdinalIgnoreCase);
+    private MenuPanel? _panel;
+    private MenuBarWindow? _owner;
+    private BarMenu? _open;
+    private DockUtilities? _utilities;
+    private DockDevices? _devices;
+    private AppSettings _settings = new();
+    private IReadOnlyList<Display> _displays = [];
+    private bool _animate, _peek, _busy, _disposed;
+    private DockEntry? _front;
+    private MediaItem? _media;
+    private bool? _focus;
+
+    internal event Action<MediaAction>? MediaRequested;
+    internal event Action? FocusRequested;
+    internal Func<SessionAction, bool> Available { get; init; } = SessionActions.Available;
+    internal Func<SessionAction, bool> Execute { get; init; } = SessionActions.Execute;
+    internal Func<DockEntry[]>? Entries { get; init; }
+    internal Func<PixelRect?>? Fullscreen { get; init; }
+    internal Action<Window>? Created { get; init; }
+    internal Func<RecentFile[]> Recent { get; init; } = () => RecentFiles.Read(10);
+
+    public MenuBarWorkspace(DockWorkspace dock, OutputAudio audio, Action openSettings, Action openUpdates,
+        Action<string, Exception?> report, bool reserve)
+    {
+        (_dock, _audio, _openSettings, _openUpdates, _report, _reserve) = (dock, audio, openSettings, openUpdates, report, reserve);
+        dock.Rendered += Render;
+    }
+
+    /// <summary>True while the bar carries status and clock, so the capsule beside the Dock can go.</summary>
+    internal bool Shown => _bars.Count > 0;
+    internal IEnumerable<MenuBarWindow> Bars => _bars.Values;
+    internal MenuPanel? Panel => _panel;
+
+    // With the bar the Island sits in its middle, at the very top of the display.
+    public static AppSettings Island(AppSettings settings) => !settings.MenuBar ? settings : settings with { Customization = settings.Customization with
+        { Notch = settings.Customization.Notch with { CompactHeight = 30, EdgeGap = 2 } } };
+
+    public static Display? Island(AppSettings settings, Display? display) => settings.MenuBar && display is { Bounds: { } bounds, WorkArea: var work }
+        ? display with { WorkArea = work with { Y = bounds.Y, Height = work.Y + work.Height - bounds.Y } } : display;
+
+    public void Update(AppSettings settings, IReadOnlyList<Display> displays, bool animate)
+    {
+        if (_disposed) return;
+        bool moved = !_displays.SequenceEqual(displays);
+        (_settings, _displays, _animate) = (settings, displays, animate);
+        if (!settings.MenuBar) { Clear(); return; }
+        if (moved) _panel?.Dismiss();
+        Render();
+    }
+
+    private void Clear()
+    {
+        _panel?.Close();
+        _panel = null;
+        foreach (var bar in _bars.Values) bar.Close();
+        _bars.Clear();
+        _front = null;
+    }
+
+    public void SetMedia(MediaItem? media)
+    {
+        _media = media;
+        _utilities?.SetMedia(media);
+    }
+
+    public void SetFocusMode(bool? active)
+    {
+        _focus = active;
+        _utilities?.SetFocus(active);
+    }
+
+    /// <summary>Shows the bar over a full-screen window while the pointer is at the upper edge.</summary>
+    public void Peek(bool visible)
+    {
+        if (_peek == visible) return;
+        _peek = visible;
+        Render();
+    }
+
+    public void RefreshClock()
+    {
+        foreach (var bar in _bars.Values) bar.RefreshClock();
+    }
+
+    private void Render()
+    {
+        if (_disposed || !_settings.MenuBar) return;
+        foreach (var id in _bars.Keys.Where(id => !_displays.Any(display => StringComparer.OrdinalIgnoreCase.Equals(display.Id, id))).ToArray())
+        {
+            _bars.Remove(id, out var gone);
+            gone!.Close();
+        }
+        var entries = Entries?.Invoke() ?? _dock.Entries;
+        // An open menu holds the keyboard. The program behind it stays the one the menu is about.
+        if (entries.FirstOrDefault(entry => entry.Active) is { } active) _front = active;
+        else if (_panel?.IsOpen == true || CaptionWindows.ProcessOf(NativeWindows.ForegroundWindow) == (uint)Environment.ProcessId)
+            _front = _front is { } before ? entries.FirstOrDefault(entry => entry.Key == before.Key && entry.Windows.Length > 0) : null;
+        else _front = null;
+
+        foreach (var display in _displays)
+        {
+            if (!_bars.TryGetValue(display.Id, out var bar)) _bars.Add(display.Id, bar = Create());
+            if (!_peek && (Fullscreen is { } covered ? covered() : _dock.Fullscreen) is { } area && OverlayPlacement.ContainsCenter(area, display.Bounds ?? display.WorkArea))
+            {
+                if (_owner == bar) _panel?.Dismiss();
+                bar.Suspend();
+                continue;
+            }
+            try
+            {
+                bar.Update(display, _settings, _dock.Status, _dock.Devices.Length > 0, _dock.ReplacesTaskbar, _front, _reserve, _animate);
+            }
+            catch (System.ComponentModel.Win32Exception ex)
+            {
+                bar.Suspend();
+                _report("Die Menüleiste konnte nicht positioniert werden.", ex);
+            }
+        }
+        _devices?.Update(_dock.Devices);
+    }
+
+    private MenuBarWindow Create()
+    {
+        var bar = new MenuBarWindow();
+        Created?.Invoke(bar);
+        bar.MenuRequested += menu =>
+        {
+            if (_owner == bar && _open == menu) _panel?.Dismiss();
+            else Show(bar, menu);
+        };
+        bar.MenuHovered += menu =>
+        {
+            if (_owner == bar && _open is BarMenu.Logo or BarMenu.App or BarMenu.Window or BarMenu.Arrange && _open != menu) Show(bar, menu);
+        };
+        bar.Dismissed += () => _panel?.Dismiss();
+        bar.TrayRequested += () => _ = OpenTray();
+        bar.NotificationsRequested += () => { _panel?.Dismiss(); Accept(ShellActions.OpenNotifications()); };
+        return bar;
+    }
+
+    private async Task OpenTray()
+    {
+        _panel?.Dismiss();
+        if (!await ShellActions.OpenTray()) _report("Windows hat die ausgeblendeten Symbole gerade nicht geöffnet.", null);
+    }
+
+    private void Accept(bool accepted)
+    {
+        if (!accepted) _report("Windows hat die Aktion gerade nicht angenommen.", null);
+    }
+
+    internal void Show(MenuBarWindow bar, BarMenu menu)
+    {
+        if (bar.Display is not { } display) return;
+        if (_panel is null)
+        {
+            _panel = new MenuPanel { PointerOnBar = () => _owner is { } owner && NativeWindows.PointerOnWindow(owner.Handle) };
+            Created?.Invoke(_panel);
+            _panel.Dismissed += () =>
+            {
+                _owner?.Mark(null);
+                (_owner, _open, _utilities, _devices) = (null, null, null, null);
+                Render();
+            };
+        }
+        _owner?.Mark(null);
+        (_owner, _open, _utilities, _devices) = (bar, menu, null, null);
+        double motion = _animate ? Theme.Motion(_settings, 145) : 0;
+        FrameworkElement content;
+        if (menu == BarMenu.Status)
+        {
+            _utilities = new DockUtilities(display, _audio, page => Run(() => _dock.OpenPage(page)), () => Run(_openSettings), motion) { Hanging = true };
+            _utilities.MediaRequested += action => MediaRequested?.Invoke(action);
+            _utilities.FocusRequested += () => FocusRequested?.Invoke();
+            _utilities.SetMedia(_media);
+            _utilities.SetFocus(_focus);
+            content = _utilities;
+        }
+        else if (menu == BarMenu.Devices)
+        {
+            _devices = new DockDevices(_dock.Devices, motion, _ => _panel.Dismiss()) { Width = 300 };
+            _devices.SizeChanged += (_, _) => _panel.Dispatcher.BeginInvoke(_panel.Fit);
+            content = _devices;
+        }
+        else
+        {
+            var list = new MenuList();
+            content = list;
+            Fill(list, menu);
+        }
+        bar.Mark(menu);
+        _panel.Open(display, _settings, content, bar.Offset(menu), right: menu is BarMenu.Status or BarMenu.Devices or BarMenu.Clock);
+    }
+
+    // The menu closes first, so the program in front has the keyboard again before anything happens to it.
+    private void Run(Action action)
+    {
+        _panel?.Dismiss();
+        Application.Current.Dispatcher.BeginInvoke(DispatcherPriority.Input, action);
+    }
+
+    private void Fill(MenuList list, BarMenu menu)
+    {
+        switch (menu)
+        {
+            case BarMenu.Logo: LogoMenu(list); break;
+            case BarMenu.App: AppMenu(list); break;
+            case BarMenu.Window: WindowMenu(list); break;
+            case BarMenu.Arrange: ArrangeMenu(list); break;
+            case BarMenu.Clock:
+                list.Row(Ui.Text("Datum und Uhrzeit einstellen"), () => Run(() => _dock.OpenPage(SystemPage.DateTime)));
+                list.Row(Ui.Text("Benachrichtigungen einstellen"), () => Run(() => _dock.OpenPage(SystemPage.Notifications)));
+                break;
+        }
+    }
+
+    private void LogoMenu(MenuList list)
+    {
+        list.Row(Ui.Text("Über diesen PC"), () => Run(() => _dock.OpenPage(SystemPage.About)));
+        list.Line();
+        list.Row(Ui.Text("NexShell-Einstellungen"), () => Run(_openSettings));
+        list.Row(Ui.Text("Windows-Einstellungen"), () => Run(() => _dock.OpenPage(SystemPage.Home)));
+        list.Row(Ui.Text("Nach Updates suchen"), () => Run(_openUpdates));
+        list.Line();
+        list.Row(Ui.Text("Zuletzt benutzt …"), () => Page(list, RecentPage));
+        list.Row(Ui.Text("Programm sofort beenden …"), () => Page(list, EndPage));
+        foreach (var group in new[]
+        {
+            new[] { SessionAction.Sleep, SessionAction.Hibernate, SessionAction.Restart, SessionAction.ShutDown },
+            [SessionAction.Lock, SessionAction.SignOut]
+        })
+        {
+            var actions = group.Where(Available).ToArray();
+            if (actions.Length > 0) list.Line();
+            foreach (var action in actions) list.Row(Ui.Text(AppLibrary.Label(action)), () => Run(() => _ = Perform(action)));
+        }
+    }
+
+    private async Task Perform(SessionAction action)
+    {
+        if (_busy) return;
+        _busy = true;
+        bool accepted;
+        try { accepted = await Task.Run(() => Execute(action)); }
+        catch (System.ComponentModel.Win32Exception) { accepted = false; }
+        finally { _busy = false; }
+        if (!accepted && !_disposed) _report("Windows hat die Energieaktion nicht angenommen.", null);
+    }
+
+    /// <summary>Another page inside the open menu, with the way back on top.</summary>
+    private void Page(MenuList list, Action<MenuList> fill)
+    {
+        list.Children.Clear();
+        list.Row("‹  " + Ui.Text("Zurück"), () =>
+        {
+            list.Children.Clear();
+            LogoMenu(list);
+            Settle(list);
+        });
+        list.Line();
+        fill(list);
+        Settle(list);
+    }
+
+    private void Settle(MenuList list)
+    {
+        _panel?.Fit();
+        list.MoveFocus(new System.Windows.Input.TraversalRequest(System.Windows.Input.FocusNavigationDirection.First));
+    }
+
+    private void RecentPage(MenuList list)
+    {
+        var files = Recent();
+        if (files.Length == 0) list.Note(Ui.Text("Windows hat keine zuletzt benutzten Dateien gemeldet."));
+        foreach (var file in files)
+            list.Row(file.Name, () => Run(() =>
+            {
+                if (!RecentFiles.Open(file)) _report("Die Datei konnte nicht geöffnet werden.", null);
+            }));
+    }
+
+    private void EndPage(MenuList list)
+    {
+        var running = (Entries?.Invoke() ?? _dock.Entries).Where(entry => entry.Windows.Length > 0 && entry.Key != LocalProgram.Explorer).ToArray();
+        if (running.Length == 0) list.Note(Ui.Text("Gerade läuft kein Programm mit Fenster."));
+        foreach (var entry in running) list.Row(entry.Name, () => Page(list, page => ConfirmEnd(page, entry)));
+    }
+
+    private void ConfirmEnd(MenuList list, DockEntry entry)
+    {
+        list.Title(Ui.Format("„{0}“ sofort beenden?", entry.Name));
+        list.Note(Ui.Text("Nicht gespeicherte Arbeit in diesem Programm geht verloren."));
+        list.Row(Ui.Text("Sofort beenden"), () => Run(() =>
+        {
+            bool ended = true;
+            foreach (uint process in entry.Windows.Where(WindowTracker.IsCurrent).Select(window => window.ProcessId).Distinct().ToArray())
+                ended &= RunningPrograms.End(process);
+            if (!ended) _report("Windows erlaubt das sofortige Beenden dieses Programms nicht.", null);
+        }));
+    }
+
+    private void AppMenu(MenuList list)
+    {
+        if (_front is not { } front)
+        {
+            list.Row(Ui.Text("Neues Fenster"), () => Run(() => _ = _dock.Launch(LocalProgram.Explorer)));
+            return;
+        }
+        if (front.CanLaunch)
+        {
+            list.Row(Ui.Text("Neues Fenster"), () => Run(() => _ = _dock.Launch(front.Key)));
+            list.Line();
+        }
+        list.Row(Ui.Text("Ausblenden"), () => Run(() =>
+        {
+            foreach (var window in front.Windows.Where(window => !window.Minimized)) _dock.UseWindow(window, minimize: true);
+        }));
+        list.Row(Ui.Text("Andere ausblenden"), () => Run(() => _ = _dock.MinimizeExcept([front.Key])));
+        list.Line();
+        list.Row(Ui.Format("{0} schließen", front.Name), () => Run(() =>
+        {
+            foreach (var window in front.Windows) _dock.CloseWindow(window);
+        }));
+    }
+
+    private TrackedWindow? Target => _front?.Windows is { Length: > 0 } windows ? windows.FirstOrDefault(window => window.Active) ?? windows.FirstOrDefault(window => !window.Minimized) ?? windows[0] : null;
+
+    private void WindowMenu(MenuList list)
+    {
+        if (_front is not { } front || Target is not { } target) return;
+        list.Row(Ui.Text("Minimieren"), () => Run(() => _dock.UseWindow(target, minimize: true)), enabled: !target.Minimized);
+        bool maximized = CaptionWindows.Place(target.Handle)?.Maximized == true;
+        list.Row(Ui.Text(maximized ? "Vorherige Größe" : "Maximieren"), () => Run(() =>
+        {
+            if (WindowTracker.IsCurrent(target)) CaptionWindows.ToggleMaximize(target.Handle);
+        }));
+        // Only the coloured buttons bring Dock and bar back at the edge.
+        if (_settings.WindowButtons)
+            list.Row(Ui.Text(CaptionWindows.Fills(target.Handle) ? "Vollbild beenden" : "Vollbild"), () => Run(() =>
+            {
+                if (!WindowTracker.IsCurrent(target)) return;
+                if (CaptionWindows.Fills(target.Handle)) CaptionWindows.Unfill(target.Handle);
+                else _ = CaptionWindows.Fill(target.Handle);
+            }));
+        list.Row(Ui.Text("Fenster schließen"), () => Run(() => _dock.CloseWindow(target)));
+        if (front.Windows.Length < 2) return;
+        list.Line();
+        foreach (var window in front.Windows.Take(12))
+            list.Row(window.Title, () => Run(() => _dock.UseWindow(window, minimize: false)),
+                window.Handle == target.Handle ? Ui.Text("aktiv") : window.Minimized ? Ui.Text("minimiert") : null);
+    }
+
+    private void ArrangeMenu(MenuList list)
+    {
+        if (Target is not { } target) return;
+        void Spot(string text, WindowSpot spot) => list.Row(Ui.Text(text), () => Run(() =>
+        {
+            if (WindowTracker.IsCurrent(target)) _ = CaptionWindows.Arrange(target.Handle, spot);
+        }));
+        Spot("Linke Hälfte", WindowSpot.Left);
+        Spot("Rechte Hälfte", WindowSpot.Right);
+        Spot("Obere Hälfte", WindowSpot.Top);
+        Spot("Untere Hälfte", WindowSpot.Bottom);
+        list.Line();
+        Spot("Viertel oben links", WindowSpot.TopLeft);
+        Spot("Viertel oben rechts", WindowSpot.TopRight);
+        Spot("Viertel unten links", WindowSpot.BottomLeft);
+        Spot("Viertel unten rechts", WindowSpot.BottomRight);
+    }
+
+    public void Dispose()
+    {
+        if (_disposed) return;
+        _dock.Rendered -= Render;
+        Clear();
+        _disposed = true;
+    }
+}

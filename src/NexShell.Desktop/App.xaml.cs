@@ -28,6 +28,7 @@ public partial class App : Application
     private GamingWorkspace? _gaming;
     private PrivacyWorkspace? _privacy;
     private DockWorkspace? _dock;
+    private MenuBarWorkspace? _bar;
     private TaskbarSession? _taskbar;
     private WindowButtons? _windowButtons;
     private string[] _windowButtonsExcluded = [];
@@ -109,11 +110,16 @@ public partial class App : Application
             _notch.ControlsChanged += (media, count) =>
             {
                 _settingsWindow?.UpdateMediaControls(media, count);
+                _bar?.SetMedia(media);
                 if (_dock?.SetMedia(media) == true) Queue(Render);
             };
             _dock = new DockWorkspace(_profile, _outputAudio, OpenSettings,
                 () => { OpenSettings(); _settingsWindow?.ShowTaskbar(); },
                 () => { OpenSettings(); _settingsWindow?.ShowLauncherPreferences(); }, Change, ReportAction);
+            _bar = new MenuBarWorkspace(_dock, _outputAudio, OpenSettings,
+                () => { OpenSettings(); _settingsWindow?.ShowUpdates(); }, ReportAction, reserve: !_preview);
+            _bar.MediaRequested += _notch.Use;
+            _bar.FocusRequested += () => _modes?.Toggle(ModeKind.Focus);
             _modes = new ModeWorkspace(_widgets, _gaming, _dock, _notch, _outputAudio, profile =>
                 Change(_settings with { Modes = _settings.Modes.Select(item => item.Id == profile.Id ? profile : item).ToArray() }));
             _modes.SetupRequested += _notch.OpenMode;
@@ -152,6 +158,7 @@ public partial class App : Application
                 TimeZoneInfo.ClearCachedData();
                 _notch?.RefreshClock();
                 _dock.RefreshClock();
+                _bar?.RefreshClock();
                 _productivity.Recheck();
             });
             _tray = new TrayControl(Brand.TrayIcon(), () => Queue(OpenSettings),
@@ -160,7 +167,8 @@ public partial class App : Application
                 () => Queue(() => ExitApplication()),
                 () => Queue(() => _dock.ShowLibrary()),
                 () => Queue(() => Change(_settings with { ReplaceTaskbar = !_settings.ReplaceTaskbar })),
-                () => Queue(() => Change(_settings with { WindowButtons = !_settings.WindowButtons })));
+                () => Queue(() => Change(_settings with { WindowButtons = !_settings.WindowButtons })),
+                () => Queue(() => Change(_settings with { MenuBar = !_settings.MenuBar })));
             _instance.Listen(() => Queue(OpenSettings));
             RefreshDisplays();
             if (!background && !_settings.StartInBackground)
@@ -203,7 +211,7 @@ public partial class App : Application
         var (notch, dock) = Targets();
         bool animate = Theme.Animate(_settings);
         FluidScroll.Animate = animate;
-        _tray?.Update(_settings.ShowNotch, _settings.ShowDock, _settings.ReplaceTaskbar, _settings.WindowButtons);
+        _tray?.Update(_settings.ShowNotch, _settings.ShowDock, _settings.ReplaceTaskbar, _settings.WindowButtons, _settings.MenuBar);
         _tray?.SetLanguage(Ui.German);
 
         _productivity?.Update(_settings);
@@ -211,10 +219,12 @@ public partial class App : Application
         ShowFocusState();
         RefreshFocusDock();
         _dock?.Update(_settings, dock, notch is not null, animate, _displays);
+        _bar?.Update(_settings, _displays, animate);
+        _dock?.UseMenuBar(_bar?.Shown == true);
         // The Dock is on screen before the taskbar leaves.
         _taskbar?.Want(!_preview && _settings.ReplaceTaskbar && _settings.ShowDock && dock is not null);
         UpdateWindowButtons();
-        _notch?.Update(_settings, notch, dock, animate, _dock?.Fullscreen, _dock?.Catalog ?? []);
+        _notch?.Update(MenuBarWorkspace.Island(_settings), MenuBarWorkspace.Island(_settings, notch), dock, animate, _dock?.Fullscreen, _dock?.Catalog ?? []);
         UpdateShortcuts();
         _settingsWindow?.Update(_settings, _displays, notch, dock, _theme.IsDark, _dock?.Catalog ?? []);
         if (_notch?.Selection is { } selection)
@@ -237,7 +247,7 @@ public partial class App : Application
             _windowButtonsExcluded = _settings.WindowButtonsExcluded;
             _windowButtons = new WindowButtons(_windowButtonsExcluded);
             _windowButtons.ProgramsChanged += () => Queue(() => _settingsWindow?.PaintWindowButtons(_windowButtons?.Programs ?? []));
-            _peek = new EdgePeek(visible => _dock?.Peek(visible), visible => _notch?.Peek(visible));
+            _peek = new EdgePeek(visible => _dock?.Peek(visible), visible => { _notch?.Peek(visible); _bar?.Peek(visible); });
         }
         else if (!_windowButtonsExcluded.SequenceEqual(_settings.WindowButtonsExcluded))
         {
@@ -246,7 +256,12 @@ public partial class App : Application
         }
     }
 
-    private void ShowFocusState() => _dock?.SetFocusMode(_modes?.Available(ModeKind.Focus) == true ? _modes.Current?.Profile.Kind == ModeKind.Focus : null);
+    private void ShowFocusState()
+    {
+        bool? active = _modes?.Available(ModeKind.Focus) == true ? _modes.Current?.Profile.Kind == ModeKind.Focus : null;
+        _dock?.SetFocusMode(active);
+        _bar?.SetFocusMode(active);
+    }
 
     private void RefreshFocusDock() => _dock?.SetFocusHidden(_widgets?.HideDockInFocus == true || _modes?.HidesDock == true);
 
@@ -502,6 +517,7 @@ public partial class App : Application
         _windowButtons?.Dispose();
         _peek?.Dispose();
         _modes?.Dispose();
+        _bar?.Dispose();
         _dock?.Dispose();
         _notch?.Dispose();
         _widgets?.Dispose();

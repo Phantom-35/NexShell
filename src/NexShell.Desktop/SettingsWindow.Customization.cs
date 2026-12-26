@@ -301,6 +301,9 @@ public partial class SettingsWindow
             (s, v) => WithDock(s, s.Customization.Dock with { HoverZoom = v }));
 
         BuildWindowButtons(Host(WindowButtonsHost));
+        var bar = Card(Host(MenuBarHost), null);
+        Check(bar, "Menüleiste oben zeigen", s => s.MenuBar, (s, v) => s with { MenuBar = v });
+        Note(bar, "Links das NexShell-Menü mit Neustart und Herunterfahren, daneben das aktive Programm. In der Mitte die Island, rechts Status und Uhr statt der Kapsel neben dem Dock. Maximierte Fenster beginnen darunter, im Vollbild verschwindet die Leiste.");
         BuildTaskbar(Host(TaskbarIntegrationHost));
     }
 

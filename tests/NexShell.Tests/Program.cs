@@ -397,6 +397,8 @@ static void LauncherSearch()
     Equal(true, LauncherModel.SearchScore("Visual Studio Code", "visaul studio") > 0);
     Equal(true, LauncherModel.SearchScore("Windows Notepad", "notpad") > 0);
     Equal(-1, LauncherModel.SearchScore("Windows Notepad", "zzzzzz"));
+    Equal(new PixelRect(-1920, 0, 1920, 34), OverlayPlacement.Calculate(new(-1920, 0, 1920, 34), 1920, 34, 96, OverlayEdge.Top, 0, OverlayAlignment.Stretch));
+    Equal(false, new AppSettings().MenuBar);
     Equal(AppGroup.Work, AppGroups.Of("Microsoft Word", null));
     Equal(AppGroup.Work, AppGroups.Of("Visual Studio Code", null));
     Equal(AppGroup.Games, AppGroups.Of("Irgendein Spiel", @"D:\Steam\steamapps\common\Spiel\spiel.exe"));

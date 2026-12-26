@@ -509,7 +509,7 @@ public partial class AppLibrary : UserControl
         return true;
     }
 
-    private static string Label(SessionAction action) => action switch
+    internal static string Label(SessionAction action) => action switch
     {
         SessionAction.Lock => "Sperren",
         SessionAction.SignOut => "Abmelden",

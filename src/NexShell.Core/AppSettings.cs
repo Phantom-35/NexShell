@@ -24,6 +24,8 @@ public sealed record AppSettings
     public bool ReplaceTaskbar { get; init; }
     /// <summary>Three coloured buttons cover the Windows ones. Nothing in other programs is changed.</summary>
     public bool WindowButtons { get; init; }
+    /// <summary>A bar along the upper edge of every display with a menu, the active program, status and clock.</summary>
+    public bool MenuBar { get; init; }
     /// <summary>Process names whose windows keep the Windows buttons.</summary>
     public string[] WindowButtonsExcluded { get; init; } = [];
     public bool LauncherLearning { get; init; }

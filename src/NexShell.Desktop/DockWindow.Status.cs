@@ -12,14 +12,10 @@ namespace NexShell.Desktop;
 /// <summary>A small glass capsule beside the Dock: symbols, network, sound and the clock.</summary>
 public partial class DockWindow
 {
-    // The symbols of the Windows taskbar itself. They are part of Windows 11 and drawn for a 16 pixel grid.
-    private static readonly FontFamily Symbols = new("Segoe Fluent Icons");
-    private const string Chevron = "\uE70E", Usb = "\uE88E", Wireless = "\uE701", Wired = "\uE839", Offline = "\uF384",
-        Muted = "\uE74F", PlayGlyph = "\uF5B0", PauseGlyph = "\uF8AE", Fallback = "\uE713";
-    private static readonly string[] Loudness = ["\uE992", "\uE993", "\uE994", "\uE995"];
+    private const string PlayGlyph = "\uF5B0", PauseGlyph = "\uF8AE";
 
     private readonly StackPanel _statusItems = new() { Orientation = Orientation.Horizontal };
-    private readonly TextBlock _mediaGlyph = Symbol("");
+    private readonly TextBlock _mediaGlyph = StatusSymbols.Create("");
     private readonly Border _mediaVeil = new() { CornerRadius = new CornerRadius(9), Background = new SolidColorBrush(Color.FromArgb(120, 0, 0, 0)) };
     private Border? _mediaCover;
     private Button? _mediaButton;
@@ -27,20 +23,10 @@ public partial class DockWindow
     private byte[]? _coverBytes;
     internal event Action<MediaAction>? MediaRequested;
 
-    private static TextBlock Symbol(string glyph)
-    {
-        var symbol = new TextBlock
-        {
-            Text = glyph, FontFamily = Symbols, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center
-        };
-        symbol.SetResourceReference(TextBlock.ForegroundProperty, "Text");
-        return symbol;
-    }
-
     private void CreateStatus()
     {
-        _trayButton = StatusButton(Symbol(Chevron), (_, _) => _ = OpenTray());
-        _deviceButton = StatusButton(Symbol(Usb), (sender, _) => ShowDevices((Button)sender));
+        _trayButton = StatusButton(StatusSymbols.Create(StatusSymbols.Chevron), (_, _) => _ = OpenTray());
+        _deviceButton = StatusButton(StatusSymbols.Create(StatusSymbols.Usb), (sender, _) => ShowDevices((Button)sender));
         _quickButton = StatusButton(_statusIcons, (sender, _) => ShowUtilities((Button)sender));
         _quickButton.PreviewMouseWheel += (_, e) =>
         {
@@ -107,9 +93,7 @@ public partial class DockWindow
 
     private void SizeStatus()
     {
-        // The next size of the symbol grid in real pixels, whatever scale is set.
-        double scale = ScreenScale * _settings.DockScale / 100d;
-        double size = new[] { 16, 20, 24, 32, 40, 48 }.MinBy(step => Math.Abs(step - 16.5 * scale)) / scale;
+        double size = StatusSymbols.Size(16.5, ScreenScale * _settings.DockScale / 100d);
         foreach (var symbol in new[] { (TextBlock)_trayButton!.Content, (TextBlock)_deviceButton!.Content, _mediaGlyph }
                      .Concat(_statusIcons.Children.Cast<TextBlock>())) symbol.FontSize = size;
         ((TextBlock)_trayButton.Content).FontSize = size * .75;
@@ -126,41 +110,10 @@ public partial class DockWindow
     private static int StatusWidth(Metrics metrics) => (metrics.Tray ? 28 : 0) + (metrics.Devices ? 32 : 0) + (metrics.System ? 96 : 0)
         + (metrics.Clock ? metrics.Seconds ? 92 : 78 : 0) + 24;
 
-    // Shows only what Windows reported. An unknown value has no symbol.
     private void PaintStatus()
     {
         if (_quickButton is null) return;
-        var symbols = new List<string>();
-        var words = new List<string> { Ui.Text("Schnellsteuerung") };
-        switch (_status?.Network)
-        {
-            case NetworkKind.Wireless: symbols.Add(Wireless); words.Add(Ui.Text("WLAN")); break;
-            case NetworkKind.Wired: symbols.Add(Wired); words.Add(Ui.Text("Netzwerkkabel")); break;
-            case NetworkKind.Offline: symbols.Add(Offline); words.Add(Ui.Text("Kein Internet")); break;
-        }
-        if (_status?.Volume is { } volume)
-        {
-            symbols.Add(volume.Muted ? Muted : Loudness[volume.Percent == 0 ? 0 : Math.Min(3, 1 + volume.Percent / 34)]);
-            words.Add(volume.Muted ? Ui.Text("Stumm") : Ui.Format("Lautstärke {0} %", volume.Percent));
-        }
-        if (_status?.Battery is { } battery)
-        {
-            int step = Math.Clamp((battery.Percent ?? 100) / 10, 0, 10);
-            symbols.Add(battery.Charging ? step == 10 ? "\uEA93" : ((char)(0xE85A + step)).ToString() : step == 10 ? "\uE83F" : ((char)(0xE850 + step)).ToString());
-            if (battery.Percent is int level) words.Add(Ui.Format("Akku {0} %", level));
-        }
-        if (symbols.Count == 0) symbols.Add(Fallback);
-        while (_statusIcons.Children.Count > symbols.Count) _statusIcons.Children.RemoveAt(symbols.Count);
-        for (int index = 0; index < symbols.Count; index++)
-        {
-            if (index == _statusIcons.Children.Count)
-                _statusIcons.Children.Add(Symbol(""));
-            var symbol = (TextBlock)_statusIcons.Children[index];
-            symbol.Text = symbols[index];
-            symbol.FontSize = ((TextBlock)_deviceButton!.Content).FontSize;
-            symbol.Margin = new Thickness(index == 0 ? 0 : 10, 0, 0, 0);
-        }
-        AutomationProperties.SetHelpText(_quickButton, string.Join(" · ", words));
+        AutomationProperties.SetHelpText(_quickButton, StatusSymbols.Paint(_statusIcons, _status, ((TextBlock)_deviceButton!.Content).FontSize));
         if (ReferenceEquals(_hoverButton, _quickButton)) RefreshLabel();
     }
 

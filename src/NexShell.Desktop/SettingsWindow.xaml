@@ -885,6 +885,9 @@
                         <StackPanel x:Name="DockWindowButtons">
                             <ContentControl x:Name="WindowButtonsHost"/>
                         </StackPanel>
+                        <StackPanel x:Name="DockMenuBar">
+                            <ContentControl x:Name="MenuBarHost"/>
+                        </StackPanel>
                         <StackPanel x:Name="DockTaskbar">
                             <ContentControl x:Name="TaskbarIntegrationHost"/>
                         </StackPanel>

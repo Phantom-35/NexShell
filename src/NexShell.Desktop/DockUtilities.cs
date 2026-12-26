@@ -76,6 +76,10 @@ internal sealed class DockUtilities : UserControl, IDisposable
     private bool _loading;
     private bool _disposed;
 
+    /// <summary>The panel hangs below the menu bar instead of standing on the Dock.</summary>
+    internal bool Hanging { get => _hanging; init { _hanging = value; if (value) _homeFit.VerticalAlignment = VerticalAlignment.Top; } }
+    private readonly bool _hanging;
+
     internal event Action<MediaAction>? MediaRequested;
     internal event Action? FocusRequested;
 
@@ -317,7 +321,7 @@ internal sealed class DockUtilities : UserControl, IDisposable
             _noticeRow.DesiredSize.Height + _frame.Margin.Bottom + 2;
         double height = Math.Min(natural, _stage.ActualHeight);
         if (!_target.IsEmpty && _loading && height < _target.Height) return;
-        var target = new Rect(0, _stage.ActualHeight - height, _stage.ActualWidth, height);
+        var target = new Rect(0, _hanging ? 0 : _stage.ActualHeight - height, _stage.ActualWidth, height);
         if (!_target.IsEmpty && Math.Abs(target.Height - _target.Height) < .5 && Math.Abs(target.Width - _target.Width) < .5 && animate) return;
         _target = target;
         _movement++;
