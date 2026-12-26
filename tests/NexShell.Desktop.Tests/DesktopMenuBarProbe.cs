@@ -102,8 +102,36 @@ internal static partial class DesktopPreviewProbe
                 int left = shown.Bounds!.Value.X, top = shown.Bounds!.Value.Y, width = shown.Bounds!.Value.Width;
                 Save($"bar-{theme}", new(left, top, width, 90));
 
+                foreach (int size in new[] { 80, 90, 105, 110, 125, 100 })
+                {
+                    settings = settings with { NotchScale = size };
+                    PresentIsland(false, song);
+                    await Task.Delay(250);
+                    var surface = (FrameworkElement)island.FindName("Surface");
+                    double over = surface.PointToScreen(new Point()).Y - top, end = surface.PointToScreen(new Point(0, surface.ActualHeight)).Y - top;
+                    double room = Math.Round(MenuBarWindow.BarHeight * main.ScreenScale);
+                    Require(Math.Abs(over) < .6 && end <= room + .5 && end > room - 2, $"At {size} % the Island goes from {over:0.0} to {end:0.0} in a bar of {room}.");
+                    if (size == 105) Save($"island-music-105-{theme}", new(left + width / 2 - 330, top, 660, 90));
+                }
+                if (mode == AppearanceMode.Dark)
+                    foreach (bool? step in new bool?[] { null, false, true })
+                    {
+                        // The first round only waits for programs and pictures to load.
+                        bool moving = step == true;
+                        // Music plays for hours, so its small wave must stay cheap.
+                        island.Update(MenuBarWorkspace.Island(settings, shown)!, MenuBarWorkspace.Island(settings), moving,
+                            new(false, false, song, null), [], _ => "NexShell QA", null, null, null, null, gaming, privacy, widgets, productivity, null);
+                        await Task.Delay(700);
+                        using var self = System.Diagnostics.Process.GetCurrentProcess();
+                        var spent = self.TotalProcessorTime;
+                        await Task.Delay(4000);
+                        self.Refresh();
+                        double share = (self.TotalProcessorTime - spent).TotalMilliseconds / 40;
+                        if (step is not null) Console.WriteLine($"Music {(moving ? "with" : "without")} the wave: {share:0.0} % of one core");
+                        Require(step is null || share < 12, "The Island costs too much while music plays.");
+
+                    }
                 PresentIsland(false, song);
-                await Task.Delay(300);
                 Save($"island-music-{theme}", new(left + width / 2 - 330, top, 660, 90));
                 PresentIsland(true, null);
                 HoldOpen(island);

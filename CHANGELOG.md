@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.30.1 · Island am Bildschirmrand, keine Musik im Dock · Beta
+
+- Mit eingeschalteter Menüleiste sitzt die Island jetzt bündig am oberen Bildschirmrand, oben gerade und unten rund. Vorher hatte sie oben einen Spalt und ragte bei größeren Einstellungen unten über die Leiste. [Menüleiste](docs/MENU_BAR.md)
+- Im Dock erscheint bei Musik keine eigene Kachel mehr. Musik steht in der Island und in den Schnelleinstellungen. [Smart Dock](docs/SMART_DOCK.md)
+- Die Zahl der Dateien in der Ablage zeigt die Island mit einem klaren Ordnersymbol statt eines pixeligen Pfeils.
+
 ## 0.30.0 · Neue Island, Startmenü ohne Doppelte, schärferes Dock · Beta
 
 - Die Island ist von Grund auf neu aufgebaut. Oben stehen feste Tabs: Heute, Musik, Planen, Notizen, Ablage, Uhr, Handy und System. Verwandte Seiten liegen nebeneinander, jede Seite ist gleich breit, nichts springt mehr seitlich. [Aufbau der Island](docs/ISLAND_REWORK.md)

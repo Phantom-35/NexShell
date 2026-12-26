@@ -110,7 +110,7 @@ public partial class App : Application
             _notch.ControlsChanged += (media, count) =>
             {
                 _bar?.SetMedia(media);
-                if (_dock?.SetMedia(media) == true) Queue(Render);
+                _dock?.SetMedia(media);
             };
             _dock = new DockWorkspace(_profile, _outputAudio, OpenSettings,
                 () => { OpenSettings(); _settingsWindow?.ShowTaskbar(); },

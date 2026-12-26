@@ -198,7 +198,15 @@ internal sealed class LiveBackdrop(Border surface, Window owner, Action<bool> ch
         int width = (int)Math.Round(end.X - start.X) - 2, height = (int)Math.Round(end.Y - start.Y) - 2;
         if (width < 2 || height < 2) return null;
         float scale = (float)(width / element.ActualWidth);
-        return new((int)Math.Round(start.X) + 1, (int)Math.Round(start.Y) + 1, width, height,
+        int above = 0;
+        if (element is Border { CornerRadius: { TopLeft: 0, BottomLeft: > 0 } corners })
+        {
+            // It hangs from the edge of the display. The round upper corners lie above the window, which cuts them off.
+            radius = corners.BottomLeft;
+            above = (int)Math.Ceiling(radius * scale) + 2;
+            height += above;
+        }
+        return new((int)Math.Round(start.X) + 1, (int)Math.Round(start.Y) + 1 - above, width, height,
             Math.Clamp((float)(radius * scale - 1), 0, Math.Min(width, height) / 2f), scale, Visibility());
 
         // The compositor does not know the opacity WPF gives the content above the glass.

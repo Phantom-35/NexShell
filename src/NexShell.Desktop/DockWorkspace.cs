@@ -40,13 +40,10 @@ internal sealed class DockWorkspace(string profile, OutputAudio outputAudio, Act
         foreach (var dock in _docks.Values) dock.SetFocus(active);
     }
 
-    // True when a button has to appear or disappear, so the caller lays the docks out again.
-    public bool SetMedia(MediaItem? media)
+    public void SetMedia(MediaItem? media)
     {
         _media = media;
-        bool moved = false;
-        foreach (var dock in _docks.Values) moved |= dock.SetMedia(media);
-        return moved;
+        foreach (var dock in _docks.Values) dock.SetMedia(media);
     }
 
     private bool _menuBar;

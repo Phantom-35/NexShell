@@ -265,7 +265,7 @@ public partial class NotchWindow : OverlayWindow
         DropZone.Visibility = LinkVisibility(view.FileDrag);
         SourcesPanel.Visibility = LinkVisibility(_showSources && !view.FileDrag && !moduleVisible);
         NotchContent.Visibility = LinkVisibility(!view.FileDrag && !_showSources && !moduleVisible);
-        Surface.Margin = new Thickness(shadow, shadow, shadow, 0);
+        Surface.Margin = new Thickness(shadow, settings.MenuBar ? 0 : shadow, shadow, 0);
         HeaderRow.Height = new GridLength(layout.CompactHeight + RailRoom - 2 * material.BorderWidth);
         Details.Width = width - 2 * IslandParts.Inset - 2;
         if (_showSources && !ReferenceEquals(_listedSources, sources)) PaintSources();
@@ -310,10 +310,16 @@ public partial class NotchWindow : OverlayWindow
     private void FitCorners()
     {
         if (Surface.ActualHeight <= 0) return;
-        double radius = GlassBody.Fit(Surface, _radius), inner = Math.Max(0, radius - Surface.BorderThickness.Left);
-        if (Surface.CornerRadius.TopLeft != radius) Surface.CornerRadius = new CornerRadius(radius);
-        var clip = new RectangleGeometry(new Rect(0, 0, Math.Max(0, Surface.ActualWidth - 2 * Surface.BorderThickness.Left),
-            Math.Max(0, Surface.ActualHeight - 2 * Surface.BorderThickness.Top)), inner, inner);
+        // In the menu bar it hangs from the edge of the display: straight above, round below.
+        bool hangs = _settings.MenuBar;
+        double radius = hangs ? Math.Min(_radius, Surface.ActualHeight * .38) : GlassBody.Fit(Surface, _radius);
+        double line = Surface.BorderThickness.Left, inner = Math.Max(0, radius - line), above = hangs ? inner : 0;
+        var corners = hangs ? new CornerRadius(0, 0, radius, radius) : new CornerRadius(radius);
+        if (Surface.CornerRadius != corners) Surface.CornerRadius = corners;
+        var border = new Thickness(line, hangs ? 0 : line, line, line);
+        if (Surface.BorderThickness != border) Surface.BorderThickness = border;
+        var clip = new RectangleGeometry(new Rect(0, -above, Math.Max(0, Surface.ActualWidth - 2 * line),
+            Math.Max(0, Surface.ActualHeight - border.Top - line) + above), inner, inner);
         clip.Freeze();
         Body.Clip = clip;
     }
@@ -436,7 +442,7 @@ public partial class NotchWindow : OverlayWindow
         HeaderTitle.ToolTip = HeaderTitle.Text;
         HeaderValue.Text = notice is null || _view.FileDrag ? "" : notice.Kind == NotchNoticeKind.Volume ? Ui.Text(notice.Detail) : notice.Detail;
         ShelfBadge.Visibility = LinkVisibility(_view.ShelfCount > 0 && !_view.Expanded && notice is null);
-        ShelfBadge.Text = Ui.Format("↥ {0}", _view.ShelfCount);
+        ShelfCount.Text = _view.ShelfCount.ToString(CultureInfo.CurrentCulture);
         ShelfBadge.ToolTip = Ui.Format("{0} Dateien in der Ablage", _view.ShelfCount);
         // Muted keeps the empty meter, and the number has room for 100 %. The shape stays still while the level moves.
         bool isLevel = notice?.Kind == NotchNoticeKind.Volume;
