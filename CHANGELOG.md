@@ -1,10 +1,13 @@
 # Changelog
 
-## 0.22.0 · Klares Glas, neue Schnellsteuerung · Beta
+## 0.22.0 · Klares Glas, neue Schnellsteuerung, Start und Menüleiste · Beta
 
 - Ruhigeres, neutraleres Glas in allen Oberflächen. Harte Farbflächen hinter dem Glas laufen weich ineinander. [Liquid Glass](docs/LIQUID_GLASS_DESIGN.md)
 - Schnellsteuerung aus einzelnen schwebenden Bausteinen: WLAN, Bluetooth, Fokus, Musik, Helligkeit, Ton. Ein Baustein wächst beim Öffnen an Ort und Stelle zu seiner Seite. [Control Center](docs/NATIVE_CONTROL_CENTER.md)
 - Neu in der Schnellsteuerung: Fokus ein- und ausschalten, laufende Musik mit Cover steuern.
+- Start als ein großes App-Raster mit gleich großen Symbolen. Oben die Suche, darunter Gruppen wie Arbeit, Spiele, Medien und Internet, die NexShell lokal am Programm erkennt. [NexShell Start](docs/INTELLIGENT_LAUNCHER.md)
+- Kleine Programmsymbole mit leerem Rahmen erscheinen in voller Größe.
+- Menüleiste oben, einschaltbar unter Smart Dock und im Tray-Menü: NexShell-Menü mit Neustart und Herunterfahren, aktives Programm, Fensterbefehle, Status und Uhr. Die Island sitzt in der Mitte. [Menüleiste](docs/MENU_BAR.md)
 
 ## 0.21.0 · Einsaugeffekt und schlankes Dock · Beta
 

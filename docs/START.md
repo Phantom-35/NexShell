@@ -11,6 +11,7 @@ Das ist der Einstieg in den Obsidian-Vault. [Projektstatus](PROJECT_STATUS.md) z
 | --- | --- |
 | [Liquid Glass · Gestaltungsvorgabe](LIQUID_GLASS_DESIGN.md) | Material, Gestaltungsregeln und Bildprüfung ab 0.17.0 |
 | [Dock als Windows-Taskleiste](TASKBAR.md) | Dauerhafter Ersatz, Rückwege, Funktionen, Auswerfen und Prüfung |
+| [Menüleiste oben](MENU_BAR.md) | Aufbau, Menüs, reservierter Platz, Grenzen, Rückweg und Prüfung |
 | [Einsaugeffekt und Dock-Aufbau](WINDOW_SUCTION.md) | Weg der Fenster ins Dock, Maße, Papierkorb, Grenzen und Prüfung |
 | [Fensterknöpfe, Vollbild und Dock](WINDOW_BUTTONS.md) | Drei Punkte statt Windows-Knöpfen, Vollbild, Grenzen und Prüfung |
 | [Modi: Fokus und Zocken](MODES.md) | Aktionen, Rücknahme, Spotify-Weg, Grenzen und Prüfung |

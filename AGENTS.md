@@ -43,6 +43,8 @@
 - Flache Settings-Abschnitte, direkte Modulziele und eingebettete Dock-Aktionen haben Vorrang. Bevorzuge kompakte Standardzustände und vergrößere Ansichten bei konkretem Listen-, Editor- oder Bestätigungsbedarf. [UX-Polish-Bericht](docs/UX_POLISH.md)
 - Neutrales Liquid Glass, kompakte Informationshierarchie und sofortiger Beginn beider Hover-Übergänge gelten phasenübergreifend. Aktive Eingabe, Datei-Drops und absichtlich fixierte Ansichten bleiben geschützt. [Produktspezifikation](docs/PRODUCT_SPEC.md) · [Designsystem](docs/DESIGN_SYSTEM.md)
 
+- Die [Menüleiste oben](docs/MENU_BAR.md) ist eine freigegebene, einschaltbare Ausnahme von der Regel gegen eigene Modulfenster. Ist sie an, zeigen Dock und Island nichts doppelt, was die Leiste schon zeigt. Reservierter Bildschirmplatz braucht einen geprüften Rückweg, auch nach einem Absturz.
+
 - Phone Connect verwendet die bestehende Island-Hülle. Die Browseransicht auf dem Smartphone ist der ausdrücklich vorgesehene zweite Endpunkt. TLS-Vertrauen und die Bestätigung am PC sind Voraussetzungen für Transfers und Fernsteuerung. Die Bestätigung zeigt die Rechte an, die sie erteilt. Die Einrichtung verlangt weder Port noch Adresse. [Sicherheitsmodell](docs/PHONE_CONNECT_SECURITY.md)
 
 - Gaming- und Performance-Ansichten bleiben in der bestehenden Dynamic Island. Messungen sind passiv, lokal, zeitlich begrenzt und respektieren vorhandene Windows-Rechte. [Messquellen](docs/HARDWARE_MONITORING.md)
