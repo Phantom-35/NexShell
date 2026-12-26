@@ -1310,16 +1310,8 @@ static void IslandInteraction()
     Equal(true, IslandLayout.IsExpanded(false, false, true, true));
     Equal(true, IslandLayout.IsExpanded(false, true, false, false));
     Equal(false, IslandLayout.IsExpanded(true, false, false, false));
-    Equal(true, IslandLayout.For(ProductivityModule.Notes, 430).BodyHeight > IslandLayout.For(ProductivityModule.Shelf, 430).BodyHeight);
-    foreach (var module in new[] { ProductivityModule.Notes, ProductivityModule.Tasks })
-    {
-        var overview = IslandLayout.For(module, 430);
-        var editor = IslandLayout.For(module, 430, editing: true);
-        Equal(true, editor.Width > overview.Width && editor.BodyHeight > overview.BodyHeight);
-    }
-    Equal(IslandLayout.For(ProductivityModule.Clipboard, 430), IslandLayout.For(ProductivityModule.Clipboard, 430, editing: true));
-    Equal(560, IslandLayout.WidgetWidth(WidgetView.WorldClock, 560));
-    Equal(true, IslandLayout.WidgetWidth(WidgetView.WorldClock, 430) < IslandLayout.WidgetWidth(WidgetView.Weather, 430));
+    Equal(500, IslandLayout.Width(444));
+    Equal(true, IslandLayout.Width(560) > IslandLayout.Width(422));
 }
 
 static void DockLens()
@@ -1696,7 +1688,6 @@ static void WidgetNotch()
     Equal<NotchNotice?>(null, notch.Present(8001, true).Notice);
     Equal(media, notch.Present(8001, true).Media);
     Equal(true, IslandLayout.IsExpanded(false, false, true, true));
-    Equal(true, IslandLayout.WidgetWidth(WidgetView.Weather, 422) > IslandLayout.WidgetWidth(WidgetView.Focus, 422));
 }
 
 static void Expect<T>(Action action) where T : Exception

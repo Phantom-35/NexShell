@@ -10,7 +10,6 @@ namespace NexShell.Desktop;
 public partial class NotchWindow
 {
     private IslandActivity _activity;
-    private bool _showPlayer;
     private IModes? _modes;
     private WidgetWorkspace? _activityWidgets;
     private ProductivityWorkspace? _activityProductivity;
@@ -22,15 +21,20 @@ public partial class NotchWindow
         _modes = modes;
         _activityWidgets = widgets;
         _activityProductivity = productivity;
-        if (!_view.Expanded) { _showPlayer = false; return; }
-        _activity = NotchState.Activity(modes?.Current?.Profile.Kind, gaming.Active, _view.MediaRests ? _view.Media is null ? null : Playback.Stopped : _view.Media?.Status, _showPlayer);
+        if (!_view.Expanded) { _music = null; return; }
+        // Opened by itself the Island shows what is going on. A chosen tab stays until it closes.
+        if (_view.Media is null) _music = null;
+        _activity = NotchState.Activity(modes?.Current?.Profile.Kind, gaming.Active,
+            _view.Media is null || _music == false || _view.MediaRests && _music is null ? null : _view.Media.Status, _music == true);
         bool home = _activity == IslandActivity.Home;
         MediaPanel.Visibility = LinkVisibility(_activity == IslandActivity.Media);
         var weather = widgets.Options.Shows(WidgetView.Weather) && widgets.Weather is { } report && report.Matches(report.Place, DateTimeOffset.UtcNow) ? widgets.Weather : null;
         // The menu bar shows the time already, so the weather takes the place of the large clock.
         bool clock = !_settings.MenuBar;
         ClockPanel.Visibility = LinkVisibility(home && (clock || weather is not null));
-        ClockPanel.Height = clock ? 86 : 60;
+        ClockPanel.Height = clock ? 90 : 60;
+        ClockSide.HorizontalAlignment = clock ? HorizontalAlignment.Right : HorizontalAlignment.Left;
+        HomeDate.Visibility = LinkVisibility(clock);
         ExpandedTime.Visibility = LinkVisibility(clock);
         HomeWeather.Visibility = LinkVisibility(weather is not null);
         HomeWeather.HorizontalAlignment = clock ? HorizontalAlignment.Right : HorizontalAlignment.Left;
@@ -49,7 +53,7 @@ public partial class NotchWindow
         PaintDay(widgets, productivity);
         PaintModeTiles(home);
 
-        bool showMode = _view.Expanded && !_view.FileDrag && !HasModule && !_showModuleLinks && !_showSources &&
+        bool showMode = _view.Expanded && !_view.FileDrag && !HasModule && !_showSources &&
             _activity is IslandActivity.Gaming or IslandActivity.Focus;
         ModeActivityHost.Visibility = LinkVisibility(showMode);
         if (!showMode) return;
@@ -96,7 +100,6 @@ public partial class NotchWindow
         Day.Added += entry => EntryAdded?.Invoke(entry);
         Day.InviteOpened += view => WidgetRequested?.Invoke(view);
         Day.InviteDismissed += view => InviteDismissed?.Invoke(view);
-        Day.MediaOpened += () => ActivityMediaClicked(this, new RoutedEventArgs());
         Day.DownloadOpened += () =>
         {
             if (_download is not { } path) return;
@@ -127,18 +130,18 @@ public partial class NotchWindow
 
     private void PaintDay(WidgetWorkspace widgets, ProductivityWorkspace productivity)
     {
-        bool home = _activity == IslandActivity.Home, player = _activity == IslandActivity.Media;
-        Day.Visibility = LinkVisibility(home || player);
-        if (!home && !player) return;
+        bool home = _activity == IslandActivity.Home;
+        Day.Visibility = LinkVisibility(home);
+        if (!home) return;
         bool tasks = _settings.Productivity.Tasks && productivity.Ready(ProductivityModule.Tasks), timer = widgets.Options.Shows(WidgetView.Focus);
         bool calendar = widgets.Options.Shows(WidgetView.Calendar), weather = widgets.Options.Shows(WidgetView.Weather);
-        var rows = IslandDay.Plan(calendar ? widgets.Agenda?.Events ?? [] : [], tasks ? productivity.Tasks : [], DateTimeOffset.Now, home ? 3 : 1);
+        var rows = IslandDay.Plan(calendar ? widgets.Agenda?.Events ?? [] : [], tasks ? productivity.Tasks : [], DateTimeOffset.Now, 4);
         if (_download is not null && Environment.TickCount64 > _downloadUntil) _download = null;
-        // One invitation at a time, and never beside the music.
-        WidgetView? invite = !home ? null : weather && widgets.Options is { Location: null, WeatherInvite: true } ? WidgetView.Weather
+        // One invitation at a time.
+        WidgetView? invite = weather && widgets.Options is { Location: null, WeatherInvite: true } ? WidgetView.Weather
             : calendar && widgets.Options is { HasCalendar: false, CalendarInvite: true } ? WidgetView.Calendar : null;
         Day.Paint(new(rows, _download is { } path ? System.IO.Path.GetFileName(path) : null,
-            home && _view.Media is { } media ? media.Title ?? _sourceName(media) : null, invite, tasks || timer, widgets.TimerActive, tasks, timer));
+            invite, tasks || timer, widgets.TimerActive, tasks, timer));
     }
 
     private IslandGlance? ReadGlance() => _activityWidgets is not { } widgets || _activityProductivity is not { } productivity ? null
@@ -170,19 +173,6 @@ public partial class NotchWindow
 
     internal bool GlanceStale => !_view.Expanded && !_view.Hidden && ReadGlance() != _glance;
 
-    private void ActivityMediaClicked(object sender, RoutedEventArgs e)
-    {
-        _showPlayer = true;
-        ModuleLayoutChanged?.Invoke();
-    }
-
-    private void LeavePlayerClicked(object sender, RoutedEventArgs e)
-    {
-        _showPlayer = false;
-        KeepAfterNavigation();
-        ModuleLayoutChanged?.Invoke();
-    }
-
     private void PaintModeTiles(bool home)
     {
         var profiles = home && _modes is { } modes ? modes.Profiles.Take(4).ToArray() : [];
@@ -200,27 +190,6 @@ public partial class NotchWindow
 
     private ModePanel? _modePanel;
     internal bool ModeOpen => _modePanel is not null;
-
-    internal void ShowMode(ModeProfile profile)
-    {
-        if (_modes is not { } modes) return;
-        if (_panel is { } current)
-        {
-            current.RequestLeave(() => { DismissModule(); ShowMode(profile); });
-            return;
-        }
-        if (HasModule) DismissModule();
-        _showSources = _showModuleLinks = _returnToLinks = false;
-        _modePanel = new ModePanel(modes, profile, id =>
-        {
-            RequestModuleClose();
-            if (modes.Current?.Profile.Id != id) _ = modes.Activate(id);
-        }, () => modes.OpenSettings(profile.Id));
-        _modePanel.LayoutChanged += WidgetLayoutChanged;
-        ModuleHost.Content = _modePanel;
-        KeepAfterNavigation();
-        WidgetLayoutChanged();
-    }
 
     private void PaintRun(GamingWorkspace gaming)
     {

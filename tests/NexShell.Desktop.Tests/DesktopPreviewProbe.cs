@@ -169,15 +169,13 @@ internal static partial class DesktopPreviewProbe
             PresentIsland(false, settings);
             var focusBadge = (TextBlock)island.FindName("FocusBadge");
             var focusMoment = (FrameworkElement)island.FindName("FocusMoment");
-            var focusAction = (Button)island.FindName("QuickFocus");
             if (!focusBadge.IsVisible) throw new InvalidOperationException("The compact Island lost its focus countdown.");
             PresentIsland(true, settings);
-            if (focusBadge.IsVisible || !focusMoment.IsVisible || !focusAction.IsVisible ||
-                AutomationProperties.GetName(focusAction).Contains(':'))
-                throw new InvalidOperationException("An independent timer belongs to the activity area, not to the quick action.");
+            if (focusBadge.IsVisible || !focusMoment.IsVisible || !AutomationProperties.GetName(focusMoment).Contains(':'))
+                throw new InvalidOperationException("The first page does not show the running timer.");
             widgets.Stop();
             PresentIsland(true, settings);
-            if (focusMoment.IsVisible || AutomationProperties.GetName(focusAction).Contains(':'))
+            if (focusMoment.IsVisible)
                 throw new InvalidOperationException("The focus countdown survived a stopped session.");
             Console.WriteLine("PASS one focus countdown per Island state and correct cleanup.");
         }

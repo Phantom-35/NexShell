@@ -461,40 +461,6 @@
             </Setter.Value>
         </Setter>
     </Style>
-    <Style x:Key="TextFilter" TargetType="ToggleButton">
-        <Setter Property="Foreground" Value="{DynamicResource Muted}" />
-        <Setter Property="FocusVisualStyle" Value="{x:Null}" />
-        <Setter Property="Padding" Value="11,4" />
-        <Setter Property="Cursor" Value="Hand" />
-        <Setter Property="Template">
-            <Setter.Value>
-                <ControlTemplate TargetType="ToggleButton">
-                    <Border x:Name="FocusRing" Background="Transparent" BorderBrush="Transparent" BorderThickness="1" CornerRadius="12">
-                        <Grid>
-                            <ContentPresenter Margin="{TemplateBinding Padding}" VerticalAlignment="Center"/>
-                        </Grid>
-                    </Border>
-                    <ControlTemplate.Triggers>
-                        <Trigger Property="IsChecked" Value="True">
-                            <Setter TargetName="FocusRing" Property="Background" Value="{DynamicResource Hover}" />
-                            <Setter Property="Foreground" Value="{DynamicResource Text}" />
-                        </Trigger>
-                        <Trigger Property="IsMouseOver" Value="True"><Setter Property="Foreground" Value="{DynamicResource Text}" /></Trigger>
-                        <Trigger Property="IsPressed" Value="True"><Setter TargetName="FocusRing" Property="Opacity" Value=".72" /></Trigger>
-                        <MultiDataTrigger>
-                            <MultiDataTrigger.Conditions>
-                                <Condition Binding="{Binding IsKeyboardFocused, RelativeSource={RelativeSource Self}}" Value="True"/>
-                                <Condition Binding="{Binding Keyboard, Source={x:Static local:FocusCue.Current}}" Value="True"/>
-                            </MultiDataTrigger.Conditions>
-                            <Setter TargetName="FocusRing" Property="BorderBrush" Value="{DynamicResource Accent}" />
-                        </MultiDataTrigger>
-                        <Trigger Property="IsEnabled" Value="False"><Setter TargetName="FocusRing" Property="Opacity" Value=".48" /></Trigger>
-                    </ControlTemplate.Triggers>
-                </ControlTemplate>
-            </Setter.Value>
-        </Setter>
-    </Style>
-    <Style x:Key="TaskFilter" TargetType="RadioButton" BasedOn="{StaticResource TextFilter}" />
     <Style x:Key="AccentButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
         <Setter Property="Background" Value="{DynamicResource AccentFill}" />
         <Setter Property="Foreground" Value="{DynamicResource Accent}" />
@@ -577,12 +543,41 @@
         </Setter>
     </Style>
     <!-- A module is an icon with a name, like an app. Only the icon sits on a surface. -->
-    <Style x:Key="IslandModule" TargetType="Button" BasedOn="{StaticResource IslandTile}">
-        <Setter Property="Background" Value="Transparent" />
-        <Setter Property="BorderBrush" Value="Transparent" />
-        <Setter Property="Height" Value="88" />
-        <Setter Property="Padding" Value="0" />
-        <Setter Property="Margin" Value="2" />
+    <!-- Quiet capsule for quick choices. -->
+    <Style x:Key="IslandChip" TargetType="Button" BasedOn="{StaticResource DockIconButton}">
+        <Setter Property="Background" Value="{DynamicResource IslandDisc}" />
+        <Setter Property="Foreground" Value="{DynamicResource Text}" />
+        <Setter Property="MinHeight" Value="0" />
+        <Setter Property="Height" Value="32" />
+        <Setter Property="FontSize" Value="13" />
+        <Setter Property="Padding" Value="13,0" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Grid x:Name="Hit" Background="Transparent">
+                        <local:IslandPress Pressed="{TemplateBinding IsPressed}" MotionMode="{DynamicResource InterfaceMotion}" Depth=".94">
+                            <Grid>
+                                <Border Background="{TemplateBinding Background}" CornerRadius="16" />
+                                <Border x:Name="Shade" Background="{DynamicResource ListHover}" CornerRadius="16" Opacity="0" />
+                                <ContentPresenter Margin="{TemplateBinding Padding}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                            </Grid>
+                        </local:IslandPress>
+                        <Border x:Name="Focus" Margin="-2" BorderBrush="Transparent" BorderThickness="2" CornerRadius="18" />
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Shade" Property="Opacity" Value="1" /></Trigger>
+                        <Trigger Property="IsEnabled" Value="False"><Setter TargetName="Hit" Property="Opacity" Value=".48" /></Trigger>
+                        <MultiDataTrigger>
+                            <MultiDataTrigger.Conditions>
+                                <Condition Binding="{Binding IsKeyboardFocused, RelativeSource={RelativeSource Self}}" Value="True"/>
+                                <Condition Binding="{Binding Keyboard, Source={x:Static local:FocusCue.Current}}" Value="True"/>
+                            </MultiDataTrigger.Conditions>
+                            <Setter TargetName="Focus" Property="BorderBrush" Value="{DynamicResource Accent}" />
+                        </MultiDataTrigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
     </Style>
     <!-- Solid pill or disc in the text colour: the one thing to press. -->
     <Style x:Key="IslandPill" TargetType="Button" BasedOn="{StaticResource DockIconButton}">

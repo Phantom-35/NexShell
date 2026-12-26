@@ -1,85 +1,72 @@
 using System.ComponentModel;
 using System.Diagnostics;
 using System.Globalization;
-using System.IO;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Documents;
 using System.Windows.Input;
+using System.Windows.Shapes;
 using Microsoft.Win32;
 using NexShell.Core;
 
 namespace NexShell.Desktop;
 
-internal sealed class WidgetPanel : UserControl, IDisposable
+/// <summary>Weather, calendar, timer and world clock. Setting something up is one line on the page itself.</summary>
+internal sealed class WidgetPanel : UserControl, IDisposable, IIslandPage
 {
     private readonly WidgetWorkspace _work;
     private readonly ProductivityWorkspace _productivity;
     private readonly Action _back;
     private readonly Action _keyboard;
+    private readonly StackPanel _setup = new();
     private readonly StackPanel _data = new();
-    private readonly StackPanel _tools = new();
     private readonly StackPanel _root;
     private readonly ScrollViewer _scroll;
-    private TextBlock? _timer;
-    private ProgressBar? _progress;
-    private Button? _toggle;
-    private TextBlock? _phase;
-    private FocusPhase _selectedPhase;
-    private StackPanel? _phaseButtons;
-    private FrameworkElement? _header;
-    private Button? _forget, _reload;
-    private StackPanel? _connect;
-    private TextBox? _minutes;
-    private Button? _end;
-    private Button? _reset;
-    private bool _disposed;
-    private bool _built;
-    private int _textSize;
-    private int _preferredHeight;
-    private int _width = 434;
-    private TextBlock _title = new SoftText();
-    private TextBlock _status = new SoftText();
+    private bool _disposed, _built, _adding;
+    private int _width = 500, _height;
+    private TextBlock? _time, _name;
+    private IslandRing? _ring;
+    private Button? _play, _end;
+    private WrapPanel? _choices;
+    private (FocusPhase Phase, int Minutes) _choice;
     public WidgetView View { get; private set; }
     public event Action? ViewChanged;
+    public event Action<QuickEntry>? EntryAdded;
+
+    public string? Detail => View == WidgetView.Weather ? _adding ? Ui.Text("Ort ändern") : City(_work.Options.Location?.Name) ?? Ui.Text("Wetter")
+        : View == WidgetView.WorldClock && _adding ? Ui.Text("Stadt hinzufügen") : null;
+    public UIElement? Actions { get; private set; }
 
     public WidgetPanel(WidgetWorkspace work, ProductivityWorkspace productivity, Action back, Action keyboard)
     {
-        _work = work;
-        _productivity = productivity;
-        _back = back;
-        _keyboard = keyboard;
-        _textSize = 100;
+        (_work, _productivity, _back, _keyboard) = (work, productivity, back, keyboard);
         _root = new StackPanel { Margin = IslandParts.Insets };
-        _scroll = new ScrollViewer { Content = _root, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
-        Content = _scroll;
+        _root.Children.Add(_setup);
+        _root.Children.Add(_data);
+        Content = _scroll = new ScrollViewer { Content = _root, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Focusable = false };
         _work.DataChanged += PaintData;
         _work.TimerChanged += PaintTimer;
         _productivity.Changed += ChangedProductivity;
-        PreviewKeyDown += (_, e) =>
+        KeyDown += (_, e) =>
         {
             if (e.Key != Key.Escape) return;
             e.Handled = true;
-            GoBack();
+            Up();
         };
         AddHandler(PreviewMouseLeftButtonDownEvent, new MouseButtonEventHandler((_, e) =>
         {
-            if (e.OriginalSource is DependencyObject node)
-            {
-                while (node is not null && node != this)
-                {
-                    if (node is TextBox) { _keyboard(); break; }
-                    node = node is System.Windows.Media.Visual ? System.Windows.Media.VisualTreeHelper.GetParent(node) : LogicalTreeHelper.GetParent(node);
-                }
-            }
+            for (var node = e.OriginalSource as DependencyObject; node is not null && node != this;
+                 node = node is System.Windows.Media.Visual ? System.Windows.Media.VisualTreeHelper.GetParent(node) : LogicalTreeHelper.GetParent(node))
+                if (node is TextBox) { _keyboard(); break; }
         }), true);
     }
 
     public static string Title(WidgetView view) => view switch
     {
         WidgetView.Weather => "Wetter", WidgetView.Calendar => "Kalender", WidgetView.WorldClock => "Weltuhr",
-        WidgetView.Focus => "Fokus-Timer", _ => "Widgets"
+        WidgetView.Focus => "Timer", _ => "Heute"
     };
 
     public static string PhaseName(FocusPhase phase) => phase switch
@@ -91,55 +78,52 @@ internal sealed class WidgetPanel : UserControl, IDisposable
 
     public void FocusNavigation()
     {
-        MoveFocus(new TraversalRequest(FocusNavigationDirection.First));
+        if (Boxes(_setup).FirstOrDefault() is { } box) box.Focus();
+        else MoveFocus(new TraversalRequest(FocusNavigationDirection.First));
+    }
+
+    public void Up()
+    {
+        if (_adding && (View != WidgetView.Weather || _work.Options.Location is not null)) { _adding = false; Rebuild(); }
+        else _back();
     }
 
     public void Show(WidgetView view)
     {
         if (!_work.Options.Shows(view) || _built && View == view) return;
         _built = true;
+        _adding = false;
         View = view;
-        _timer = _phase = null;
-        _progress = null;
-        _toggle = _end = _reset = null;
-        _selectedPhase = _work.TimerPhase;
-        _phaseButtons = null;
-        _forget = _reload = null;
-        _connect = null;
-        _minutes = null;
-        _root.Children.Clear();
+        _work.Show(view);
+        Rebuild();
+    }
+
+    private void Rebuild()
+    {
+        if (_disposed) return;
+        _setup.Children.Clear();
         _data.Children.Clear();
-        _tools.Children.Clear();
-        _title = IslandParts.Title(Ui.Text(Title(View)));
-        _title.Tag = 15d;
-        _title.FontSize = 15 * _textSize / 100d;
-        _status = IslandParts.Muted("");
-        _status.Tag = 12d;
-        _status.MaxWidth = 220;
-        _status.TextWrapping = TextWrapping.NoWrap;
-        _status.TextTrimming = TextTrimming.CharacterEllipsis;
-        // The Island header already shows this name and the local time.
-        _header = IslandParts.Header(_title, _status);
-        if (View != WidgetView.WorldClock) _root.Children.Add(_header);
+        Actions = null;
+        (_time, _name, _ring, _play, _end, _choices) = (null, null, null, null, null, null);
         switch (View)
         {
-            case WidgetView.Weather: WeatherTools(); break;
-            case WidgetView.Calendar: CalendarTools(); break;
-            case WidgetView.WorldClock: ClockTools(); break;
-            case WidgetView.Focus: FocusTools(); break;
+            case WidgetView.Weather: WeatherSetup(); break;
+            case WidgetView.Calendar: CalendarSetup(); break;
+            case WidgetView.WorldClock: ClockSetup(); break;
+            case WidgetView.Focus: TimerPage(); break;
         }
-        // Keep focused controls apart from refreshed data and preserve their selection.
-        if (View == WidgetView.WorldClock) { _root.Children.Add(_data); _root.Children.Add(_tools); }
-        else { _root.Children.Add(_tools); _root.Children.Add(_data); }
+        _configured = Configured;
         _scroll.ScrollToTop();
-        _work.Show(view);
         PaintData();
         PaintTimer();
-        _preferredHeight = MeasuredHeight(_width);
         ViewChanged?.Invoke();
     }
 
-    private void GoBack() => _back();
+    private object? _configured;
+    private object? Configured => View switch
+    {
+        WidgetView.Weather => _work.Options.Location, WidgetView.Calendar => _work.Options.HasCalendar, _ => null
+    };
 
     private void ChangedProductivity(ProductivityModule module)
     {
@@ -149,203 +133,204 @@ internal sealed class WidgetPanel : UserControl, IDisposable
     private void PaintData()
     {
         if (_disposed || !_built || View == WidgetView.Focus) return;
+        // A chosen city or a connected calendar turns the setup into the page.
+        if (!Equals(_configured, Configured)) { _adding = false; Rebuild(); return; }
         _data.Children.Clear();
         switch (View)
         {
-            case WidgetView.Overview: PaintOverview(); break;
             case WidgetView.Weather: PaintWeather(); break;
             case WidgetView.Calendar: PaintCalendar(); break;
             case WidgetView.WorldClock: PaintClocks(); break;
         }
-        FoldHeader();
         Resize();
-    }
-
-    // The Island header above already names the module, so an empty second line would only be a gap.
-    private void FoldHeader()
-    {
-        if (_header is null) return;
-        bool title = _title.Visibility == Visibility.Visible && _title.Text.Length > 0;
-        _header.Visibility = title || _status.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
-        if (_forget is not null) _forget.Visibility = View == WidgetView.Weather && _work.Options.Location is null ||
-            View == WidgetView.Calendar && !_work.Options.HasCalendar ? Visibility.Collapsed : Visibility.Visible;
-        if (_reload is not null) _reload.Visibility = _work.Options.HasCalendar ? Visibility.Visible : Visibility.Collapsed;
-        if (_connect is not null) _connect.Visibility = _work.Options.HasCalendar ? Visibility.Collapsed : Visibility.Visible;
     }
 
     private void Resize()
     {
-        var height = MeasuredHeight(_width);
-        if (height != _preferredHeight)
-        {
-            _preferredHeight = height;
-            ViewChanged?.Invoke();
-        }
+        int height = MeasuredHeight(_width);
+        if (height == _height) return;
+        _height = height;
+        ViewChanged?.Invoke();
     }
 
-    internal int MeasuredHeight(int width)
+    public int MeasuredHeight(int width)
     {
         _width = width;
-        return IslandParts.Height(_root, width, 96, 425);
+        return IslandParts.Height(_root, width, 150, IslandParts.Tallest);
     }
 
-    private void PaintOverview()
+    // Weather
+
+    private void WeatherSetup()
     {
-        _title.Text = DateTime.Today.ToString("D");
-        var rows = IslandParts.Group(_data);
-        foreach (var view in _work.Options.Order.Where(_work.Options.Shows))
+        if (_work.Options.Location is not null && !_adding)
         {
-            var value = Label(Summary(view), 12, muted: true);
-            var row = IslandParts.Row(IslandParts.Icon(IconKey(view)), Label(Ui.Text(Title(view)), 13, strong: true), value);
-            var button = new Button { Content = row, HorizontalContentAlignment = HorizontalAlignment.Stretch, MinHeight = 40, Padding = new Thickness(10, 2, 10, 2) };
-            button.SetResourceReference(StyleProperty, "TextAction");
-            AutomationProperties.SetName(button, Ui.Text(Title(view)));
-            button.Click += (_, _) => Show(view);
-            rows.Children.Add(button);
-            if (view == WidgetView.Focus) _timer = value;
+            Actions = IslandParts.IconButton(null, Ui.Text("Ort ändern"), IslandParts.Icon("IconSearch"), () => { _adding = true; Rebuild(); FocusNavigation(); });
+            return;
         }
-        if (_work.Options.Shows(WidgetView.Weather)) WeatherCredit(_data);
-    }
-
-    public static string IconKey(WidgetView view) => view switch
-    {
-        WidgetView.Calendar => "IconCalendar", WidgetView.WorldClock => "IconWorld", WidgetView.Focus => "IconFocus",
-        WidgetView.Weather => "IconAppearance", _ => "IconOverview"
-    };
-
-    private string Summary(WidgetView view) => view switch
-    {
-        WidgetView.Weather => _work.Weather is { } w && w.Matches(w.Place, DateTimeOffset.UtcNow) ? $"{Temperature(w.Celsius)} · {Ui.Text(WeatherName(w.Code))}" + (w.Stale(DateTimeOffset.UtcNow) ? " · " + Ui.Text("Veraltet") : "")
-            : Ui.Text(_work.Options.Location is null ? "Stadt auswählen" : "Keine Wetterdaten"),
-        WidgetView.Calendar => _work.Agenda?.Events.FirstOrDefault(e => e.End > DateTimeOffset.Now) is { } e ? $"{EventTime(e)} · {EventTitle(e)}"
-            : Ui.Text(_work.Options.HasCalendar ? "Keine anstehenden Termine" : "Kalender verbinden"),
-        WidgetView.WorldClock => string.Join("  ·  ", _work.Options.Zones.Take(2).Select(id =>
-            WidgetClock.FindZone(id) is { } zone ? $"{ClockLabel(id, zone)} {ReadClock(zone).Format(_work.Options.ClockFormat, CultureInfo.CurrentCulture)}" : "—")),
-        WidgetView.Focus => _work.TimerActive ? Duration(_work.TimerSeconds) : Ui.Format("{0} min", _work.Options.FocusMinutes),
-        _ => ""
-    };
-
-    private void WeatherTools()
-    {
-        var group = IslandParts.Group(_tools);
-        var row = Horizontal(group);
-        Text(row, Ui.Text("Stadt"), 12, muted: true).Margin = new Thickness(10, 0, 10, 0);
-        var query = Input(row, "Stadt suchen", "", 180, 80);
+        _adding = true;
+        var query = new IslandField(Ui.Text("Stadt suchen"), 80, "IconSearch") { Margin = new Thickness(0, 4, 0, 6) };
+        _setup.Children.Add(query);
         var results = new StackPanel();
-        var button = Button(row, "Suchen", () => { });
-        button.Click += async (_, _) => await Search();
-        query.KeyDown += async (_, e) =>
+        _setup.Children.Add(results);
+        var note = Note(_setup, Ui.Text("Die Städtesuche sendet den Suchtext an Open-Meteo. Für Vorhersagen werden die gewählten Koordinaten gesendet."));
+        note.Margin = new Thickness(0, 10, 0, 0);
+        if (_work.Options.Location is not null)
         {
-            if (e.Key == Key.Enter && button.IsEnabled) { e.Handled = true; await Search(); }
-        };
-        _forget = Button(row, "Standort entfernen", () =>
+            var forget = IslandParts.Chip(_setup, Ui.Text("Standort entfernen"), () => { _work.Set(_work.Options with { Location = null }); _work.ClearWeather(); });
+            forget.HorizontalAlignment = HorizontalAlignment.Left;
+            forget.Margin = new Thickness(0, 12, 0, 0);
+        }
+        bool busy = false;
+        query.Box.KeyDown += async (_, e) =>
         {
-            _work.Set(_work.Options with { Location = null });
-            _work.ClearWeather();
-        });
-        var note = Text(group, Ui.Text("Die Städtesuche sendet den Suchtext an Open-Meteo. Für Vorhersagen werden die gewählten Koordinaten gesendet."), 11, muted: true);
-        note.Margin = new Thickness(8, 2, 8, 6);
-        group.Children.Add(results);
-
-        async Task Search()
-        {
-            if (query.Text.Trim().Length < 2) return;
-            var input = query.Text;
-            button.IsEnabled = false;
-            results.Children.Clear();
-            Text(results, Ui.Text("Städte werden gesucht …"), 11, muted: true);
+            if (e.Key != Key.Enter || busy) return;
+            e.Handled = true;
+            string input = query.Box.Text;
+            if (input.Trim().Length < 2) return;
+            busy = true;
+            query.Answer = Ui.Text("Sucht …");
             try
             {
                 var places = await _work.Search(input);
-                if (_disposed || View != WidgetView.Weather || !group.Children.Contains(results)) return;
+                if (Gone()) return;
                 results.Children.Clear();
-                if (places is null || places.Length == 0) Text(results, Ui.Text(places is null ? "Suche abgebrochen." : "Keine passenden Städte."), 11, muted: true);
+                if (places is null || places.Length == 0) Note(results, Ui.Text(places is null ? "Suche abgebrochen." : "Keine passenden Städte."));
                 foreach (var place in places ?? [])
-                    Button(results, place.Name, () =>
+                {
+                    var parts = place.Name.Split(',', 2, StringSplitOptions.TrimEntries);
+                    results.Children.Add(new IslandRow(parts[0], note: parts.Length > 1 ? parts[1] : "", open: () =>
                     {
-                        results.Children.Clear();
-                        query.Clear();
                         _work.Set(_work.Options with { Location = place });
-                    }, translated: true);
+                        if (_adding) { _adding = false; Rebuild(); }
+                    }));
+                }
             }
             catch (Exception ex) when (WidgetWorkspace.Recoverable(ex))
             {
-                if (_disposed || View != WidgetView.Weather) return;
+                if (Gone()) return;
                 results.Children.Clear();
-                Text(results, Ui.Text("Städtesuche nicht verfügbar."), 11, muted: true);
+                Note(results, Ui.Text("Städtesuche nicht verfügbar."));
             }
-            finally { button.IsEnabled = true; Resize(); }
-        }
+            finally { busy = false; if (!Gone()) { query.Answer = ""; Resize(); } }
+
+            bool Gone() => _disposed || !_setup.Children.Contains(results);
+        };
     }
 
     private void PaintWeather()
     {
+        if (_adding) { WeatherCredit(_data); return; }
         var now = DateTimeOffset.UtcNow;
-        // Without a city the header above already says it all.
-        _title.Text = _work.Options.Location?.Name ?? "";
-        _title.Visibility = _title.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
-        _status.Text = "";
         if (_work.Weather is not { } report || !report.Matches(report.Place, now))
         {
-            Text(_data, Ui.Text(_work.WeatherMessage ?? (_work.Options.Location is null ? "Stadt auswählen" : "Keine Wetterdaten")), 12, muted: true)
-                .Margin = new Thickness(0, 8, 0, 0);
+            Note(_data, Ui.Text(_work.WeatherMessage ?? "Keine Wetterdaten")).Margin = new Thickness(0, 8, 0, 0);
             WeatherCredit(_data);
             return;
         }
-        if (report.Stale(now)) _status.Text = Ui.Text("Veraltet");
-        if (_work.WeatherMessage is { } message) Text(_data, Ui.Text(message), 11, muted: true);
         var zone = WidgetClock.FindZone(report.Zone) ?? TimeZoneInfo.Utc;
-        var current = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 8, 0, 0) };
-        current.Children.Add(WeatherIcon(report.Code, 30));
-        Text(current, Temperature(report.Celsius), 26, strong: true).Margin = new Thickness(12, 0, 12, 0);
-        Text(current, Ui.Text(WeatherName(report.Code)), 13);
+        var today = report.Days.FirstOrDefault(day => day.Date == DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(now, zone).DateTime));
+
+        var current = new Grid { Height = 78 };
+        var side = new StackPanel { VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Right };
+        var left = new StackPanel { Orientation = Orientation.Horizontal };
+        var degrees = Label($"{report.Celsius:0}°", 64, strong: true);
+        degrees.SetResourceReference(TextBlock.FontFamilyProperty, "DisplayFont");
+        degrees.Margin = new Thickness(0, -10, 18, 0);
+        left.Children.Add(degrees);
+        left.Children.Add(WeatherIcon(report.Code, 40));
+        current.Children.Add(left);
+        foreach (var (line, strong) in new (string?, bool)[]
+        {
+            (Ui.Text(WeatherName(report.Code)), true),
+            (today is null ? null : Ui.Format("{0}° bis {1}°, gefühlt {2}°", $"{today.Low:0}", $"{today.High:0}", $"{report.Feels:0}"), false),
+            (Ui.Format("Wind {0} km/h", $"{report.Wind:0}"), false)
+        })
+        {
+            if (line is null) continue;
+            var text = Label(line, strong ? 15 : 13, muted: !strong, strong: strong);
+            text.HorizontalAlignment = HorizontalAlignment.Right;
+            text.Margin = new Thickness(0, 1, 0, 1);
+            side.Children.Add(text);
+        }
+        current.Children.Add(side);
         _data.Children.Add(current);
-        string direction = report.Direction is int degrees ? $" · {degrees}°" : "";
-        Text(_data, Ui.Format("Gefühlt {0} · Wind {1:0} km/h{2}", Temperature(report.Feels), report.Wind, direction), 12, muted: true);
-        var hours = report.Hours.Where(h => h.Time >= now.AddHours(-1)).Take(6).ToArray();
+
+        var hours = report.Hours.Where(h => h.Time >= now.AddHours(-1)).Take(7).ToArray();
         if (hours.Length > 0)
         {
-            Caption(_data, "Stündlich");
-            var strip = new System.Windows.Controls.Primitives.UniformGrid { Rows = 1, Margin = new Thickness(0, 6, 0, 6) };
-            IslandParts.Group(_data).Children.Add(strip);
+            var strip = new UniformGrid { Rows = 1, Margin = new Thickness(-12, 14, -12, 12) };
+            _data.Children.Add(strip);
             foreach (var hour in hours)
             {
                 var cell = new StackPanel();
                 strip.Children.Add(cell);
-                Text(cell, TimeZoneInfo.ConvertTime(hour.Time, zone).ToString("t"), 11, muted: true).HorizontalAlignment = HorizontalAlignment.Center;
-                var icon = WeatherIcon(hour.Code, 16);
-                icon.Margin = new Thickness(0, 3, 0, 3);
+                Center(cell, TimeZoneInfo.ConvertTime(hour.Time, zone).ToString("t"), 12, muted: true);
+                var icon = WeatherIcon(hour.Code, 20);
+                icon.Margin = new Thickness(0, 8, 0, 6);
                 cell.Children.Add(icon);
-                Text(cell, Temperature(hour.Celsius), 12).HorizontalAlignment = HorizontalAlignment.Center;
-                if (hour.Rain is int rain) Text(cell, $"{rain} %", 11, muted: true).HorizontalAlignment = HorizontalAlignment.Center;
+                Center(cell, $"{hour.Celsius:0}°", 14);
+                Center(cell, hour.Rain is int rain and >= 10 ? $"{rain} %" : "", 12, accent: true);
             }
         }
-        Caption(_data, "Tage");
-        var days = IslandParts.Group(_data);
+
+        // One shared scale from the coldest to the warmest day.
+        double low = report.Days.Select(day => day.Low).DefaultIfEmpty().Min(), high = report.Days.Select(day => day.High).DefaultIfEmpty().Max();
         foreach (var day in report.Days)
         {
-            var row = IslandParts.Row(WeatherGeometry(day.Code), Label(day.Date.ToString(Ui.German ? "ddd, d. MMM" : "ddd, d MMM"), 13),
-                Label($"{Temperature(day.Low)} / {Temperature(day.High)}{(day.Rain is int rain ? $" · {rain} %" : "")}", 12, muted: true));
-            row.Margin = new Thickness(10, 0, 10, 0);
-            days.Children.Add(row);
+            var row = new Grid { Height = 34 };
+            foreach (double width in new double[] { 96, 34, 52, 40, 0, 40 })
+                row.ColumnDefinitions.Add(new ColumnDefinition { Width = width == 0 ? new GridLength(1, GridUnitType.Star) : new GridLength(width) });
+            Put(Label(day.Date == today?.Date ? Ui.Text("Heute") : day.Date.ToString("dddd", CultureInfo.CurrentCulture), 14), 0);
+            var sign = WeatherIcon(day.Code, 18);
+            sign.HorizontalAlignment = HorizontalAlignment.Left;
+            Put(sign, 1);
+            var wet = Label(day.Rain is int rain and >= 10 ? $"{rain} %" : "", 12);
+            wet.SetResourceReference(TextBlock.ForegroundProperty, "Accent");
+            Put(wet, 2);
+            Put(Right(Label($"{day.Low:0}°", 14, muted: true)), 3);
+            Put(new RangeBar(low, high, day.Low, day.High) { Margin = new Thickness(12, 0, 8, 0) }, 4);
+            Put(Right(Label($"{day.High:0}°", 14)), 5);
+            _data.Children.Add(row);
+
+            void Put(UIElement element, int column) { Grid.SetColumn(element, column); row.Children.Add(element); }
         }
-        Text(_data, Ui.Format("Aktualisiert {0:g}", TimeZoneInfo.ConvertTime(report.Fetched, zone)), 11, muted: true);
+        var when = Note(_data, (report.Stale(now) ? Ui.Text("Veraltet") + ", " : "") + Ui.Format("Aktualisiert {0:g}", TimeZoneInfo.ConvertTime(report.Fetched, zone)), 12);
+        when.Margin = new Thickness(0, 12, 0, 0);
+        if (_work.WeatherMessage is { } message) Note(_data, Ui.Text(message), 12);
         WeatherCredit(_data);
+
+        static TextBlock Right(TextBlock text) { text.HorizontalAlignment = HorizontalAlignment.Right; text.Typography.NumeralAlignment = FontNumeralAlignment.Tabular; return text; }
+        static void Center(Panel cell, string value, double size, bool muted = false, bool accent = false)
+        {
+            var text = Label(value, size, muted);
+            text.HorizontalAlignment = HorizontalAlignment.Center;
+            if (accent) text.SetResourceReference(TextBlock.ForegroundProperty, "Accent");
+            cell.Children.Add(text);
+        }
     }
 
-    private void Caption(Panel parent, string key)
+    /// <summary>The span of one day inside the span of the whole week.</summary>
+    private sealed class RangeBar(double low, double high, double from, double to) : FrameworkElement
     {
-        var caption = Text(parent, Ui.Text(key), 12, muted: true, strong: true);
-        caption.Margin = new Thickness(0, 10, 0, 4);
+        protected override void OnRender(System.Windows.Media.DrawingContext dc)
+        {
+            if (ActualWidth < 8) return;
+            double span = Math.Max(1, high - low), y = ActualHeight / 2 - 2.5;
+            double start = (from - low) / span * ActualWidth, end = (to - low) / span * ActualWidth;
+            if (end - start < 8) { start = Math.Clamp((start + end) / 2 - 4, 0, ActualWidth - 8); end = start + 8; }
+            dc.DrawRoundedRectangle(TryFindResource("IslandTrack") as System.Windows.Media.Brush, null, new Rect(0, y, ActualWidth, 5), 2.5, 2.5);
+            dc.DrawRoundedRectangle(TryFindResource("Accent") as System.Windows.Media.Brush, null, new Rect(start, y, end - start, 5), 2.5, 2.5);
+        }
     }
 
     private void WeatherCredit(Panel parent)
     {
         // Links carry their own colours, so this line stays a plain TextBlock.
-        var credit = new TextBlock { FontSize = 11 * _textSize / 100.0, Tag = 11.0 };
+        var credit = new TextBlock { FontSize = 12 };
         credit.SetResourceReference(TextBlock.ForegroundProperty, "Muted");
         parent.Children.Add(credit);
-        credit.Margin = new Thickness(0, 6, 0, 0);
+        credit.Margin = new Thickness(0, 14, 0, 0);
         credit.Inlines.Add(Link("Open-Meteo", "https://open-meteo.com/"));
         credit.Inlines.Add(" · ");
         credit.Inlines.Add(Link("GeoNames", "https://www.geonames.org/"));
@@ -367,7 +352,7 @@ internal sealed class WidgetPanel : UserControl, IDisposable
         }
     }
 
-    private static string Temperature(double value) => $"{value:0}°C";
+    private static string? City(string? place) => place?.Split(',')[0].Trim() is { Length: > 0 } city ? city : null;
     private const string Cloud = "M 6,17 H 16 A 4,4 0 0 0 16.5,9 A 5.5,5.5 0 0 0 6,10 A 3.5,3.5 0 0 0 6,17 Z";
     private static readonly System.Windows.Media.Geometry CloudShape = IslandParts.Parse(Cloud),
         FogShape = IslandParts.Parse("M 3,7 H 19 M 5,11 H 17 M 3,15 H 19"),
@@ -381,11 +366,12 @@ internal sealed class WidgetPanel : UserControl, IDisposable
         <= 67 => RainShape, <= 77 => SnowShape, <= 82 => RainShape, <= 86 => SnowShape, _ => StormShape
     };
 
-    private static System.Windows.Shapes.Path WeatherIcon(int code, double size)
+    private static Path WeatherIcon(int code, double size)
     {
         var icon = IslandParts.Glyph(WeatherGeometry(code), size);
-        icon.SetResourceReference(System.Windows.Shapes.Shape.StrokeProperty, "Accent");
+        icon.SetResourceReference(Shape.StrokeProperty, "Text");
         icon.VerticalAlignment = VerticalAlignment.Center;
+        icon.HorizontalAlignment = HorizontalAlignment.Center;
         return icon;
     }
 
@@ -395,121 +381,115 @@ internal sealed class WidgetPanel : UserControl, IDisposable
         <= 57 => "Nieselregen", <= 67 => "Regen", <= 77 => "Schnee", <= 82 => "Regenschauer", <= 86 => "Schneeschauer", _ => "Gewitter"
     };
 
-    private void CalendarTools()
+    // Calendar
+
+    private void CalendarSetup()
     {
-        var group = IslandParts.Group(_tools);
-        _connect = new StackPanel();
-        group.Children.Add(_connect);
-        Text(_connect, Ui.Text("Kalender-Adresse"), 13, strong: true).Margin = new Thickness(10, 6, 10, 4);
-        var line = Horizontal(_connect);
-        var address = Input(line, "Kalender-Adresse", "", 330, CalendarAddress.Limit);
-        Button? join = null;
-        join = Button(line, "Verbinden", () => _ = Join());
-        address.KeyDown += (_, e) => { if (e.Key == Key.Enter && join.IsEnabled) { e.Handled = true; _ = Join(); } };
-        Text(_connect, Ui.Text("Füge die geheime iCal-Adresse deines Kalenders ein. Google Kalender: Einstellungen, dein Kalender, Privatadresse im iCal-Format. Outlook: Einstellungen, Freigegebene Kalender, Kalender veröffentlichen, ICS."), 12, muted: true)
-            .Margin = new Thickness(10, 2, 10, 4);
+        if (_work.Options.HasCalendar)
+        {
+            var bar = new StackPanel { Orientation = Orientation.Horizontal };
+            IslandParts.IconButton(bar, Ui.Text("Neu laden"), IslandParts.Icon("IconRefresh"), _work.RefreshCalendar);
+            IslandParts.Sure(bar, Ui.Text("Kalender trennen"), "IconDelete", Ui.Text("Trennen"), _work.ForgetCalendar);
+            Actions = bar;
+            return;
+        }
+        Heading(_setup, Ui.Text("Kalender verbinden")).Margin = new Thickness(0, 6, 0, 0);
+        Note(_setup, Ui.Text("Füge die geheime iCal-Adresse ein. Google: Einstellungen, dein Kalender, Privatadresse im iCal-Format. Outlook: Einstellungen, Freigegebene Kalender, Kalender veröffentlichen, ICS.")).Margin = new Thickness(0, 4, 0, 10);
+        var address = new IslandField(Ui.Text("Kalender-Adresse"), CalendarAddress.Limit, "IconCalendar");
+        _setup.Children.Add(address);
+        var actions = IslandParts.Actions(_setup, 10);
+        Button join = null!;
+        join = IslandParts.Primary(Ui.Text("Verbinden"), () => _ = Join());
+        join.Height = 32;
+        join.Padding = new Thickness(16, 0, 16, 0);
+        join.Margin = new Thickness(0, 0, 8, 6);
+        join.IsEnabled = false;
+        actions.Children.Add(join);
+        IslandParts.Chip(actions, Ui.Text("ICS-Datei auswählen"), () =>
+        {
+            var picker = new OpenFileDialog { Filter = "iCalendar (*.ics)|*.ics", CheckFileExists = true, Multiselect = false };
+            if (picker.ShowDialog(Window.GetWindow(this)) != true) return;
+            _work.ForgetCalendar();
+            _work.Set(_work.Options with { CalendarPath = picker.FileName, CalendarOnline = false });
+        });
+        address.Box.TextChanged += (_, _) => join.IsEnabled = address.Box.Text.Trim().Length > 0;
+        address.Box.KeyDown += (_, e) => { if (e.Key == Key.Enter && join.IsEnabled) { e.Handled = true; _ = Join(); } };
 
         async Task Join()
         {
-            if (address.Text.Trim().Length == 0) return;
-            join!.IsEnabled = false;
-            bool joined = await _work.Subscribe(address.Text);
+            join.IsEnabled = false;
+            address.Answer = Ui.Text("Verbindet …");
+            bool joined = await _work.Subscribe(address.Box.Text);
             if (_disposed) return;
+            address.Answer = "";
             join.IsEnabled = true;
-            if (joined) address.Clear();
+            if (joined) address.Box.Clear();
         }
-
-        var row = Horizontal(group);
-        Button(row, "ICS-Datei auswählen", () =>
-        {
-            var picker = new OpenFileDialog { Filter = "iCalendar (*.ics)|*.ics", CheckFileExists = true, Multiselect = false };
-            if (picker.ShowDialog(Window.GetWindow(this)) == true)
-                {
-                _work.ForgetCalendar();
-                _work.Set(_work.Options with { CalendarPath = picker.FileName, CalendarOnline = false });
-            }
-        });
-        _reload = Button(row, "Neu laden", _work.RefreshCalendar);
-        _forget = Button(row, "Quelle entfernen", _work.ForgetCalendar);
     }
 
     private void PaintCalendar()
     {
         var today = DateTime.Today;
-        _title.Text = today.ToString("D");
-        _status.Text = _work.Options.CalendarOnline ? Ui.Text("Verbunden") : _work.Options.CalendarPath is { } path ? Path.GetFileName(path) : "";
-        if (_work.CalendarMessage is { } problem) Text(_data, Ui.Text(problem), 12, muted: true);
+        if (_work.CalendarMessage is { } problem) Note(_data, Ui.Text(problem)).Margin = new Thickness(0, 8, 0, 0);
         var events = _work.Agenda?.Events ?? [];
         var tasks = _productivity.Enabled(ProductivityModule.Tasks) ? _productivity.Tasks
             .Where(item => !item.Done && item.Due is { } due && due >= DateOnly.FromDateTime(today) && due < DateOnly.FromDateTime(today.AddDays(14))) : [];
         var agenda = events.Select(item => (Day: item.Start.LocalDateTime.Date < today ? today : item.Start.LocalDateTime.Date,
-            Title: EventTitle(item), Detail: EventTime(item), Location: item.Location, Icon: "IconCalendar"))
-            .Concat(tasks.Select(task => (Day: task.Due!.Value.ToDateTime(TimeOnly.MinValue), Title: task.Title,
-                Detail: Ui.Text("Aufgabe"), Location: (string?)null, Icon: "IconTasks"))).OrderBy(row => row.Day).Take(100).ToArray();
-        if (agenda.Length == 0 && _work.Options.HasCalendar) Text(_data, Ui.Text(_work.Agenda is null && _work.CalendarMessage is null ? "Kalender wird geladen …" : "Keine anstehenden Termine"), 12, muted: true)
-            .Margin = new Thickness(0, 8, 0, 0);
+            Title: item.Title.Length == 0 ? Ui.Text("Ohne Titel") : item.Title, Time: EventTime(item), item.Location, Task: false))
+            .Concat(tasks.Select(task => (Day: task.Due!.Value.ToDateTime(TimeOnly.MinValue), task.Title,
+                Time: task.RemindAt is { } at && at.LocalDateTime.Date == task.Due.Value.ToDateTime(TimeOnly.MinValue) ? at.LocalDateTime.ToString("t") : "", Location: (string?)null, Task: true)))
+            .OrderBy(row => row.Day).Take(100).ToArray();
+        if (agenda.Length == 0 && _work.Options.HasCalendar && _work.CalendarMessage is null)
+            IslandParts.Empty(_data, "IconCalendar", Ui.Text(_work.Agenda is null ? "Kalender wird geladen …" : "Nichts geplant"), _work.Agenda is null ? "" : Ui.Text("In den nächsten zwei Wochen ist alles frei."));
         foreach (var day in agenda.GroupBy(row => row.Day))
         {
-            var caption = Text(_data, day.Key == today ? Ui.Text("Heute") : day.Key.ToString(Ui.German ? "ddd, d. MMM" : "ddd, d MMM"), 12, muted: true, strong: true);
-            caption.Margin = new Thickness(0, 8, 0, 4);
-            var rows = IslandParts.Group(_data);
+            IslandParts.Caption(_data, day.Key == today ? Ui.Text("Heute") : day.Key == today.AddDays(1) ? Ui.Text("Morgen") : day.Key.ToString(Ui.German ? "dddd, d. MMMM" : "dddd, d MMMM"));
             foreach (var item in day)
             {
-                var row = IslandParts.Row(IslandParts.Icon(item.Icon), Label(item.Title, 13, strong: true), Label(item.Detail, 12, muted: true));
-                row.Margin = new Thickness(10, 0, 10, 0);
-                row.ToolTip = item.Location is { Length: > 0 } location ? $"{item.Title} · {location}" : item.Title;
-                rows.Children.Add(row);
-                if (item.Location is { Length: > 0 } place) Text(rows, place, 11, muted: true).Margin = new Thickness(38, 0, 10, 4);
+                var row = new IslandRow(item.Title, item.Location is { Length: > 0 } place ? place : null, item.Time);
+                row.ToolTip = item.Title;
+                _data.Children.Add(row.Lead(item.Task ? "IconTasks" : "IconCalendar"));
             }
         }
-        if (_work.Agenda?.Limited == true || agenda.Length == 100)
-            Text(_data, Ui.Text("Weitere Termine wurden begrenzt."), 11, muted: true);
+        if (_work.Agenda?.Limited == true || agenda.Length == 100) Note(_data, Ui.Text("Weitere Termine wurden begrenzt."), 12);
     }
 
-    private static string EventTitle(AgendaEvent item) => item.Title.Length == 0 ? Ui.Text("Ohne Titel") : item.Title;
     private static string EventTime(AgendaEvent item) => item.AllDay ? Ui.Text("Ganztägig")
         : item.Start.LocalDateTime.Date != item.End.LocalDateTime.Date
-            ? $"{item.Start.LocalDateTime:g} – {item.End.LocalDateTime:g}" : $"{item.Start.LocalDateTime:t}–{item.End.LocalDateTime:t}";
+            ? $"{item.Start.LocalDateTime:g} – {item.End.LocalDateTime:g}" : $"{item.Start.LocalDateTime:t} – {item.End.LocalDateTime:t}";
 
-    private void ClockTools()
+    // World clock
+
+    private void ClockSetup()
     {
-        var group = IslandParts.Group(_tools, 10);
-        var row = Horizontal(group);
-        Text(row, Ui.Text("Zeitzone"), 12, muted: true).Margin = new Thickness(10, 0, 10, 0);
-        var query = Input(row, "Zeitzone suchen", "", 200, 90);
-        var results = new StackPanel();
-        group.Children.Add(results);
-        var zones = TimeZoneInfo.GetSystemTimeZones();
-        Button(row, "Suchen", Find);
-        query.KeyDown += (_, e) =>
+        if (!_adding)
         {
-            if (e.Key != Key.Enter) return;
-            e.Handled = true;
-            Find();
-        };
-        Text(group, Ui.Text("Suche nach einer Stadt oder Windows-Zeitzone."), 11, muted: true).Margin = new Thickness(8, 2, 8, 4);
+            if (_work.Options.Zones.Length < 8)
+                Actions = IslandParts.IconButton(null, Ui.Text("Stadt hinzufügen"), IslandParts.Icon("IconPlus"), () => { _adding = true; Rebuild(); FocusNavigation(); });
+            return;
+        }
+        var query = new IslandField(Ui.Text("Stadt oder Zeitzone"), 90, "IconSearch") { Margin = new Thickness(0, 4, 0, 6) };
+        _setup.Children.Add(query);
+        var results = new StackPanel();
+        _setup.Children.Add(results);
+        var zones = TimeZoneInfo.GetSystemTimeZones();
+        query.Box.TextChanged += (_, _) => Find();
+        query.Box.KeyDown += (_, e) => { if (e.Key == Key.Enter && results.Children.OfType<IslandRow>().FirstOrDefault() is { } first) { e.Handled = true; first.Surface.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent)); } };
 
         void Find()
         {
             results.Children.Clear();
-            if (_work.Options.Zones.Length >= 8)
-            {
-                Text(results, Ui.Text("Bis zu acht Weltuhren sind möglich."), 11, muted: true);
-                Resize();
-                return;
-            }
-            var value = query.Text.Trim();
-            if (value.Length == 0) return;
-            var found = zones.Where(zone => Match(zone.DisplayName) || Match(zone.Id) || Iana(zone.Id) is { } mapped && Match(mapped)).Take(6).ToArray();
-            if (found.Length == 0) Text(results, Ui.Text("Keine passende Zeitzone."), 11, muted: true);
+            string value = query.Box.Text.Trim();
+            var found = value.Length < 2 ? [] : zones.Where(zone => Match(zone.DisplayName) || Match(zone.Id) || Iana(zone.Id) is { } mapped && Match(mapped)).Take(6).ToArray();
+            if (found.Length == 0 && value.Length >= 2) Note(results, Ui.Text("Keine passende Zeitzone."));
             foreach (var zone in found)
-                Button(results, zone.DisplayName, () =>
+                results.Children.Add(new IslandRow(ClockLabel(zone.Id, zone), zone.DisplayName, ReadClock(zone).Format(_work.Options.ClockFormat, CultureInfo.CurrentCulture), () =>
                 {
+                    _adding = false;
                     if (!_work.Options.Zones.Any(id => (Iana(id) ?? id).Equals(Iana(zone.Id) ?? zone.Id, StringComparison.OrdinalIgnoreCase)))
                         _work.Set(_work.Options with { Zones = [.. _work.Options.Zones, zone.Id] });
-                    query.Clear();
-                    results.Children.Clear();
-                }, translated: true);
+                    Rebuild();
+                }));
             Resize();
 
             bool Match(string text) => CultureInfo.CurrentCulture.CompareInfo.IndexOf(text.Replace('_', ' '), value,
@@ -522,57 +502,39 @@ internal sealed class WidgetPanel : UserControl, IDisposable
 
     private void PaintClocks()
     {
-        _status.Text = Ui.Format("Lokal · {0}", ReadClock(TimeZoneInfo.Local).Format(_work.Options.ClockFormat, CultureInfo.CurrentCulture));
-        if (_work.Options.Zones.Length == 0)
+        if (_adding) return;
+        var options = _work.Options;
+        if (options.Zones.Length == 0)
         {
-            Text(_data, Ui.Text("Keine Weltuhren ausgewählt."), 12, muted: true);
+            IslandParts.Empty(_data, "IconWorld", Ui.Text("Keine Weltuhren ausgewählt."), Ui.Text("Füge oben rechts eine Stadt hinzu."));
             return;
         }
-        var options = _work.Options;
-        var rows = IslandParts.Group(_data);
         for (int i = 0; i < options.Zones.Length; i++)
         {
-            var id = options.Zones[i];
+            string id = options.Zones[i];
+            int index = i;
             if (WidgetClock.FindZone(id) is not { } zone) continue;
             var reading = ReadClock(zone);
-            string label = ClockLabel(id, zone);
-            string detail = reading.Format(options.ClockFormat, CultureInfo.CurrentCulture);
-            string sign = reading.Difference < TimeSpan.Zero ? "−" : "+";
-            string diff = $"{(int)reading.Difference.Duration().TotalHours:00}:{reading.Difference.Duration().Minutes:00}";
-            var row = new Grid { Margin = new Thickness(10, 0, 4, 0), MinHeight = 40 };
-            row.ColumnDefinitions.Add(new ColumnDefinition());
-            row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            var names = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
-            Text(names, label, 13, strong: true).Margin = new Thickness(0);
-            Text(names, $"{sign}{diff}" + (reading.DifferentDay ? $" · {reading.Time:d MMM}" : ""), 11, muted: true).Margin = new Thickness(0);
-            row.Children.Add(names);
-            var time = Label(detail, 20, strong: true);
-            time.Margin = new Thickness(8, 0, 12, 0);
-            time.Typography.NumeralAlignment = FontNumeralAlignment.Tabular;
-            Grid.SetColumn(time, 1);
-            row.Children.Add(time);
-            var commands = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
-            Grid.SetColumn(commands, 2);
-            row.Children.Add(commands);
-            int index = i;
-            var up = IslandParts.IconButton(commands, Ui.Text("Nach oben"), MoveUp, () => Move(index, -1));
-            up.IsEnabled = i > 0;
-            var down = IslandParts.IconButton(commands, Ui.Text("Nach unten"), IslandParts.Icon("IconChevron"), () => Move(index, 1));
-            down.IsEnabled = i < options.Zones.Length - 1;
-            IslandParts.IconButton(commands, Ui.Text("Zeitzone entfernen"), IslandParts.Icon("IconClose"),
-                () => _work.Set(_work.Options with { Zones = _work.Options.Zones.Where(z => z != id).ToArray() }));
-            rows.Children.Add(row);
+            var gap = reading.Difference.Duration();
+            string hours = gap.Minutes == 0 ? $"{(int)gap.TotalHours}" : $"{(int)gap.TotalHours}:{gap.Minutes:00}";
+            string detail = gap == TimeSpan.Zero ? Ui.Text("Gleiche Zeit wie hier")
+                : Ui.Format(reading.Difference < TimeSpan.Zero ? "{0} Std. zurück" : "{0} Std. voraus", hours);
+            if (reading.DifferentDay) detail += ", " + reading.Time.ToString("dddd", CultureInfo.CurrentCulture);
+            var row = new IslandRow(ClockLabel(id, zone), detail, reading.Format(options.ClockFormat, CultureInfo.CurrentCulture)) { Height = 58 };
+            row.Note.FontSize = 28;
+            row.Note.SetResourceReference(TextBlock.FontFamilyProperty, "DisplayFont");
+            row.Note.SetResourceReference(TextBlock.ForegroundProperty, "Text");
+            if (i > 0) row.Tool(Ui.Text("Nach oben"), "IconChevron", () => Move(index)).RenderTransform = new System.Windows.Media.RotateTransform(180, 16, 16);
+            row.Tool(Ui.Text("Zeitzone entfernen"), "IconClose", () => _work.Set(_work.Options with { Zones = _work.Options.Zones.Where(z => z != id).ToArray() }));
+            _data.Children.Add(row);
         }
     }
 
-    private static readonly System.Windows.Media.Geometry MoveUp = IslandParts.Parse("M 4,14 L 11,7 18,14");
-
-    private void Move(int index, int delta)
+    private void Move(int index)
     {
         var zones = _work.Options.Zones.ToArray();
-        if (index >= zones.Length || index + delta < 0 || index + delta >= zones.Length) return;
-        (zones[index], zones[index + delta]) = (zones[index + delta], zones[index]);
+        if (index < 1 || index >= zones.Length) return;
+        (zones[index], zones[index - 1]) = (zones[index - 1], zones[index]);
         _work.Set(_work.Options with { Zones = zones });
     }
 
@@ -581,126 +543,116 @@ internal sealed class WidgetPanel : UserControl, IDisposable
 
     private static ClockReading ReadClock(TimeZoneInfo zone) => WidgetClock.Read(DateTimeOffset.UtcNow, TimeZoneInfo.Local, zone);
 
-    private void FocusTools()
+    // Timer
+
+    private void TimerPage()
     {
-        _phase = _title;
-        _timer = Text(_tools, "", 40, strong: true);
-        _timer.Margin = new Thickness(0);
-        _timer.SetResourceReference(TextBlock.FontFamilyProperty, "DisplayFont");
-        _timer.Typography.NumeralAlignment = FontNumeralAlignment.Tabular;
-        _progress = new ProgressBar { Height = 4, Minimum = 0, Maximum = 1, Margin = new Thickness(0, 4, 0, 10), IsHitTestVisible = false };
-        _progress.SetResourceReference(StyleProperty, "IslandWidgetProgress");
-        AutomationProperties.SetName(_progress, Ui.Text("Timer-Fortschritt"));
-        _tools.Children.Add(_progress);
-        var group = IslandParts.Group(_tools);
-        _phaseButtons = Horizontal(group);
-        foreach (var phase in Enum.GetValues<FocusPhase>())
-            Button(_phaseButtons, PhaseName(phase), () =>
-            {
-                _selectedPhase = phase;
-                if (_minutes is not null) _minutes.Text = (_work.Options.Seconds(phase) / 60).ToString();
-                PaintTimer();
-            }).Tag = phase;
-        var row = Horizontal(group);
-        Text(row, Ui.Text("Minuten"), 12, muted: true).Margin = new Thickness(10, 0, 10, 0);
-        _minutes = Input(row, "Dauer in Minuten", (_work.Options.Seconds(_selectedPhase) / 60).ToString(), 56, 3);
-        _minutes.TextChanged += (_, _) => PaintTimer();
-        _toggle = IslandParts.IconButton(row, Ui.Text("Timer starten"), IslandParts.Icon("IconPlay"), () =>
+        if (_choice.Minutes == 0) _choice = (FocusPhase.Focus, _work.Options.FocusMinutes);
+        var page = new Grid { Margin = new Thickness(0, 6, 0, 0) };
+        page.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(196) });
+        page.ColumnDefinitions.Add(new ColumnDefinition());
+        _setup.Children.Add(page);
+
+        var dial = new Grid { Width = 172, Height = 172, HorizontalAlignment = HorizontalAlignment.Left };
+        _ring = new IslandRing { Stroke = 9 };
+        _ring.SetResourceReference(IslandRing.BrushProperty, "Accent");
+        _ring.SetResourceReference(IslandRing.TrackProperty, "IslandTrack");
+        dial.Children.Add(_ring);
+        var inside = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+        _time = Label("", 38, strong: true);
+        _time.SetResourceReference(TextBlock.FontFamilyProperty, "DisplayFont");
+        _time.Typography.NumeralAlignment = FontNumeralAlignment.Tabular;
+        _name = Label("", 13, muted: true);
+        _name.MaxWidth = 116;
+        _time.HorizontalAlignment = _name.HorizontalAlignment = HorizontalAlignment.Center;
+        inside.Children.Add(_time);
+        inside.Children.Add(_name);
+        dial.Children.Add(inside);
+        page.Children.Add(dial);
+
+        var side = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+        Grid.SetColumn(side, 1);
+        page.Children.Add(side);
+        _choices = new WrapPanel();
+        side.Children.Add(_choices);
+        var options = _work.Options;
+        foreach (var choice in new[] { (FocusPhase.Focus, options.FocusMinutes), (FocusPhase.ShortBreak, options.ShortMinutes), (FocusPhase.LongBreak, options.LongMinutes),
+                     (FocusPhase.Timer, 5), (FocusPhase.Timer, 10), (FocusPhase.Timer, 30), (FocusPhase.Timer, 60) })
         {
-            if (_work.TimerActive) _work.Toggle();
-            else if (_minutes is not null && int.TryParse(_minutes.Text, out int amount) && amount is >= 1 and <= 180)
-                _work.Start(_selectedPhase, amount * 60);
-        });
-        InterfaceIcon.Fill(_toggle);
-        var actions = IslandParts.Actions(_tools);
-        _end = Button(actions, "Beenden", _work.Stop);
-        _reset = Button(actions, "Neu starten", _work.Reset);
+            string label = choice.Item1 == FocusPhase.Timer ? Ui.Format("{0} min", choice.Item2) : $"{Ui.Text(PhaseName(choice.Item1))} {choice.Item2}";
+            IslandParts.Chip(_choices, label, () => { _choice = choice; PaintTimer(); }).Tag = choice;
+        }
+        var actions = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 10, 0, 0) };
+        side.Children.Add(actions);
+        _play = new Button { Width = 48, Height = 48 };
+        _play.SetResourceReference(StyleProperty, "IslandPlay");
+        var sign = new Path { Width = 18, Height = 18, Stretch = System.Windows.Media.Stretch.Uniform };
+        sign.SetResourceReference(Shape.FillProperty, "IslandInk");
+        _play.Content = sign;
+        _play.Click += (_, _) => { if (_work.TimerActive) _work.Toggle(); else _work.Start(_choice.Phase, _choice.Minutes * 60); };
+        actions.Children.Add(_play);
+        _end = IslandParts.Chip(actions, Ui.Text("Beenden"), _work.Stop);
+        _end.Margin = new Thickness(12, 0, 0, 0);
+        _end.VerticalAlignment = VerticalAlignment.Center;
+
+        var own = new QuickLine { Margin = new Thickness(0, 16, 0, 0) };
+        own.Allow(tasks: false, timer: true, busy: false);
+        own.KeyboardWanted += _keyboard;
+        own.KeyboardDone += _back;
+        own.Added += entry => EntryAdded?.Invoke(entry);
+        _setup.Children.Add(own);
+        _own = own;
     }
+
+    private QuickLine? _own;
 
     private void PaintTimer()
     {
-        if (_disposed || _timer is null) return;
-        if (View == WidgetView.Overview) { _timer.Text = Summary(WidgetView.Focus); return; }
-        if (View != WidgetView.Focus || _phase is null || _toggle is null || _progress is null) return;
-        var phase = _work.TimerActive ? _work.TimerPhase : _selectedPhase;
-        // The segments below name the phase already.
-        _phase.Text = _work.TimerActive ? _work.TimerName : Ui.Text(PhaseName(phase));
-        _phase.Visibility = _phaseButtons is null || _work.TimerActive && _work.TimerLabel is not null ? Visibility.Visible : Visibility.Collapsed;
-        _status.Text = _work.TimerActive && !_work.TimerRunning ? Ui.Text("Pausiert") : "";
-        FoldHeader();
-        bool valid = int.TryParse(_minutes?.Text, out int amount) && amount is >= 1 and <= 180;
-        _timer.Text = _work.TimerActive ? Duration(_work.TimerSeconds) : valid ? Duration(amount * 60) : "—:—";
-        _progress.Value = _work.Progress;
-        string action = Ui.Text(_work.TimerRunning ? "Pausieren" : _work.TimerActive ? "Fortsetzen" : "Timer starten");
-        ((System.Windows.Shapes.Path)_toggle.Content).Data = IslandParts.Icon(_work.TimerRunning ? "IconPause" : "IconPlay");
-        _toggle.ToolTip = action;
-        _toggle.IsEnabled = _work.TimerActive || valid;
-        AutomationProperties.SetName(_toggle, action);
-        if (_phaseButtons is not null)
-        {
-            _phaseButtons.IsEnabled = !_work.TimerActive;
-            foreach (var button in _phaseButtons.Children.OfType<Button>())
-                IslandParts.Select(button, Equals(button.Tag, phase));
-        }
-        if (_minutes is not null) _minutes.IsEnabled = !_work.TimerActive;
-        if (_end is not null) _end.IsEnabled = _work.TimerActive;
-        if (_reset is not null) _reset.IsEnabled = _work.TimerActive;
+        if (_disposed || View != WidgetView.Focus || _time is null || _name is null || _ring is null || _play is null || _end is null || _choices is null) return;
+        bool active = _work.TimerActive;
+        _time.Text = Duration(active ? _work.TimerSeconds : _choice.Minutes * 60);
+        _name.Text = active ? _work.TimerRunning ? _work.TimerName : Ui.Text("Pausiert") : Ui.Text(PhaseName(_choice.Phase));
+        _ring.Set(active ? _work.Progress : 0, active && !_work.TimerRunning);
+        string action = Ui.Text(_work.TimerRunning ? "Pausieren" : active ? "Fortsetzen" : "Timer starten");
+        ((Path)_play.Content).Data = IslandParts.Icon(_work.TimerRunning ? "IconPause" : "IconPlay");
+        _play.ToolTip = action;
+        AutomationProperties.SetName(_play, action);
+        var show = active ? Visibility.Collapsed : Visibility.Visible;
+        bool changed = _choices.Visibility != show;
+        _choices.Visibility = show;
+        _end.Visibility = active ? Visibility.Visible : Visibility.Collapsed;
+        if (_own is not null) _own.Visibility = show;
+        if (!active) foreach (Button chip in _choices.Children) IslandParts.Choose(chip, Equals(chip.Tag, _choice));
+        if (changed) Resize();
     }
 
-    private static StackPanel Horizontal(Panel parent)
+    private static TextBlock Heading(Panel parent, string text)
     {
-        var row = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 2, 0, 2) };
-        parent.Children.Add(row);
-        return row;
+        var title = IslandParts.Title(text);
+        parent.Children.Add(title);
+        return title;
     }
 
-    private TextBlock Text(Panel parent, string value, double size, bool muted = false, bool strong = false)
+    private static TextBlock Note(Panel parent, string text, double size = 13)
     {
-        var label = Label(value, size, muted, strong);
-        label.TextWrapping = TextWrapping.Wrap;
-        label.Margin = parent is StackPanel { Orientation: Orientation.Horizontal } ? new Thickness(0, 2, 8, 3) : new Thickness(0, 2, 0, 3);
-        parent.Children.Add(label);
-        return label;
+        var note = IslandParts.Muted(text, size);
+        parent.Children.Add(note);
+        return note;
     }
 
-    private TextBlock Label(string value, double size, bool muted = false, bool strong = false)
+    private static TextBlock Label(string value, double size, bool muted = false, bool strong = false)
     {
-        var label = new SoftText { Text = value, FontSize = size * _textSize / 100, Tag = size,
-            FontWeight = strong ? FontWeights.SemiBold : FontWeights.Normal, TextTrimming = TextTrimming.CharacterEllipsis,
-            VerticalAlignment = VerticalAlignment.Center };
+        var label = new SoftText { Text = value, FontSize = size, FontWeight = strong ? FontWeights.SemiBold : FontWeights.Normal,
+            TextWrapping = TextWrapping.NoWrap, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center };
         if (muted) label.SetResourceReference(TextBlock.ForegroundProperty, "Muted");
         return label;
     }
 
-    private static Button Button(Panel parent, string title, Action run, bool translated = false) =>
-        IslandParts.Button(parent, translated ? title : Ui.Text(title), run);
-
-    private static TextBox Input(Panel parent, string title, string value, int width, int limit)
+    private static IEnumerable<TextBox> Boxes(DependencyObject root)
     {
-        var field = new TextBox { Text = value, Width = width, MaxLength = limit, MinHeight = 32, VerticalContentAlignment = VerticalAlignment.Center,
-            Margin = new Thickness(0, 0, 8, 0) };
-        AutomationProperties.SetName(field, Ui.Text(title));
-        field.ToolTip = Ui.Text(title);
-        parent.Children.Add(field);
-        return field;
-    }
-
-    public void RefreshAppearance(int percent)
-    {
-        if (_textSize == percent) return;
-        _textSize = percent;
-        FontSize = 12 * percent / 100d;
-        foreach (var label in Descendants(_root))
-            if (label.Tag is double size) label.FontSize = size * percent / 100;
-
-        static IEnumerable<TextBlock> Descendants(DependencyObject root)
-        {
-            foreach (var child in LogicalTreeHelper.GetChildren(root).OfType<DependencyObject>())
-            {
-                if (child is TextBlock label) yield return label;
-                else foreach (var nested in Descendants(child)) yield return nested;
-            }
-        }
+        foreach (var child in LogicalTreeHelper.GetChildren(root).OfType<DependencyObject>())
+            if (child is TextBox box) yield return box;
+            else foreach (var nested in Boxes(child)) yield return nested;
     }
 
     public void Dispose()

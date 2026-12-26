@@ -42,7 +42,8 @@ internal static partial class DesktopPreviewProbe
         var now = DateTimeOffset.Now;
         var utc = DateTimeOffset.UtcNow;
         new ProductivityStore<WeatherReport>(Path.Combine(profile, "weather-cache.json"), 192 * 1024, items => items).Write([new(place, utc, "Europe/Berlin", 7.4, 5, 12, 200, 3,
-            [new(utc, 7, 3, 10)], [new(DateOnly.FromDateTime(DateTime.Today), 9, 3, 61, 40)])]);
+            [.. Enumerable.Range(0, 8).Select(i => new WeatherHour(utc.AddHours(i), 7 - i * .6, i < 4 ? 3 : 61, i * 8))],
+            [.. Enumerable.Range(0, 4).Select(i => new WeatherDay(DateOnly.FromDateTime(DateTime.Today.AddDays(i)), 9 - i * 2, 3 - i, i == 0 ? 61 : 2, i == 0 ? 40 : 0))])]);
         var server = new CalendarServer();
         var options = new WidgetOptions();
         WidgetWorkspace? work = null;
@@ -148,6 +149,13 @@ internal static partial class DesktopPreviewProbe
                 await Save($"day-glance-clock-{theme}");
                 Present(view with { Expanded = true });
                 await Save($"day-clock-{theme}");
+                foreach (var (page, name) in new[] { (WidgetView.Weather, "weather"), (WidgetView.Calendar, "agenda") })
+                {
+                    island.ShowWidget(widgets, productivity, page, keyboard: false);
+                    Present();
+                    await Save($"day-{name}-{theme}");
+                    island.DismissModule(restoreFocus: false);
+                }
                 widgets.ForgetCalendar();
                 island.ShowWidget(widgets, productivity, WidgetView.Calendar, keyboard: false);
                 Present();

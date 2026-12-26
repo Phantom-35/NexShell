@@ -9,16 +9,28 @@ using NexShell.Windows;
 
 namespace NexShell.Desktop;
 
-internal sealed class PrivacyPanel : UserControl, IDisposable
+internal sealed class PrivacyPanel : UserControl, IDisposable, IIslandPage
 {
+    internal static readonly string[] PageNames = ["Datenschutz", "Kamera", "Streaming", "Livechat"];
+    internal static bool Offers(PrivacyOptions options, int page) => page switch
+    {
+        0 => true, 1 => options.Camera, 2 => options.Obs, _ => options.Twitch || options.YouTube
+    };
+
+    public string? Detail => null;
+    public UIElement? Actions => null;
+    public void Up() => _back();
+    internal int PageOpen => _page;
+    private readonly Action _back;
+
     private readonly PrivacyWorkspace _work;
     private readonly StackPanel _body = new() { Margin = IslandParts.Insets };
     private readonly StackPanel _privacy = new(), _camera = new(), _stream = new(), _obsControls = new(), _chat = new();
     private readonly TextBlock _mic = Label(), _obs = Label(), _cameraMessage = Label(), _confirmation = Label();
     private readonly TextBlock _chatState = Label();
     private readonly StackPanel _chatMessages = new();
-    private readonly List<Button> _tabs = [];
-    private int _width = 535;
+    private readonly System.Windows.Shapes.Path _micSign = InterfaceIcon.Create("IconMic", 26);
+    private int _width = 500;
     private readonly ScrollViewer _chatScroll;
     private readonly DispatcherTimer _chatRefresh = new(DispatcherPriority.Background) { Interval = TimeSpan.FromMilliseconds(400) };
     private readonly Button _pause;
@@ -39,49 +51,38 @@ internal sealed class PrivacyPanel : UserControl, IDisposable
     private string[]? _shownScenes, _shownInputs;
     public event Action? LayoutChanged;
     public int PreferredHeight => MeasuredHeight(_width);
-    internal int MeasuredHeight(int width)
+    public int MeasuredHeight(int width)
     {
         _width = width;
-        return IslandParts.Height(_body, width, 120, 425);
+        return IslandParts.Height(_body, width, 150, IslandParts.Tallest);
     }
     internal bool ProtectOutsideDismiss => _allow.Visibility == Visibility.Visible;
 
     public PrivacyPanel(PrivacyWorkspace work, Action close)
     {
-        _work = work;
+        (_work, _back) = (work, close);
         Content = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Content = _body };
-        var tabs = new WrapPanel();
-        Tab(0, "Datenschutz");
-        if (work.Options.Camera) Tab(1, "Kamera");
-        if (work.Options.Obs) Tab(2, "Streaming");
-        if (work.Options.Twitch || work.Options.YouTube) Tab(3, "Livechat");
-        // With a single page there is nothing to switch.
-        if (_tabs.Count > 1)
-        {
-            tabs.Margin = new Thickness(-2, 0, 0, 6);
-            _body.Children.Add(tabs);
-        }
-        void Tab(int page, string name)
-        {
-            var button = Button(tabs, name, () => Open(page));
-            button.Tag = page;
-            _tabs.Add(button);
-        }
-
         _body.Children.Add(_privacy);
         var endpoint = IslandParts.Group(_privacy);
-        _micToggle = IslandParts.Button(null, Ui.Text("Mikrofon umschalten"), work.ToggleMic);
-        _mic.FontSize = 13;
+        var head = new DockPanel { Margin = new Thickness(0, 8, 0, 0) };
+        _micToggle = IslandParts.Chip(null, Ui.Text("Stummschalten"), work.ToggleMic);
+        _micToggle.Margin = new Thickness(12, 0, 0, 0);
+        _micToggle.VerticalAlignment = VerticalAlignment.Center;
+        DockPanel.SetDock(_micToggle, Dock.Right);
+        head.Children.Add(_micToggle);
+        _micSign.StrokeThickness = 1.7;
+        _micSign.SetResourceReference(System.Windows.Shapes.Shape.StrokeProperty, "Text");
+        _micSign.Margin = new Thickness(0, 0, 14, 0);
+        head.Children.Add(_micSign);
+        _mic.FontSize = 16;
         _mic.FontWeight = FontWeights.SemiBold;
-        var micRow = IslandParts.Row(IslandParts.Icon("IconMic"), _mic, _micToggle);
-        micRow.Margin = new Thickness(8, 2, 0, 2);
-        endpoint.Children.Add(micRow);
-        foreach (var note in new[] { "Mikrofon-, Kamera- und Bildschirmaufnahme anderer Apps: unbekannt", "Windows-Endpunkt und OBS-Audio wirken getrennt." })
-        {
-            var label = IslandParts.Muted(Ui.Text(note));
-            label.Margin = new Thickness(36, 2, 8, 6);
-            endpoint.Children.Add(label);
-        }
+        _mic.Margin = new Thickness(0);
+        _mic.VerticalAlignment = VerticalAlignment.Center;
+        head.Children.Add(_mic);
+        endpoint.Children.Add(head);
+        var limits = IslandParts.Muted(Ui.Text("Der Schalter gilt für das Mikrofon in Windows. OBS mischt seinen Ton getrennt. Ob andere Apps gerade aufnehmen, verrät Windows NexShell nicht."), 13);
+        limits.Margin = new Thickness(0, 14, 0, 0);
+        endpoint.Children.Add(limits);
         _body.Children.Add(_camera);
         SoftText.SetMember(_cameraChoice, nameof(CameraDevice.Name));
         var cameraGroup = IslandParts.Group(_camera);
@@ -95,14 +96,14 @@ internal sealed class PrivacyPanel : UserControl, IDisposable
             else _ = StartCamera();
         });
         Button(cameraRow, "Kameras aktualisieren", () => _ = ListCameras());
-        _cameraMessage.Margin = new Thickness(10, 2, 10, 4);
+        _cameraMessage.Margin = new Thickness(0, 4, 0, 4);
         cameraGroup.Children.Add(_cameraMessage);
         _camera.Children.Add(_preview);
         _frame.Tick += ReadFrame;
 
         _body.Children.Add(_stream);
         var connection = IslandParts.Group(_stream);
-        _obs.Margin = new Thickness(10, 6, 10, 0);
+        _obs.Margin = new Thickness(0, 6, 0, 8);
         connection.Children.Add(_obs);
         _connect = Button(Row(connection), "Mit OBS verbinden", () =>
         {
@@ -145,10 +146,10 @@ internal sealed class PrivacyPanel : UserControl, IDisposable
         _pause = Button(chatControls, "Scrollen pausieren", () =>
         {
             _chatPaused = !_chatPaused;
-            _pause!.Content = Ui.Text(_chatPaused ? "Scrollen fortsetzen" : "Scrollen pausieren");
+            Say(_pause!, Ui.Text(_chatPaused ? "Scrollen fortsetzen" : "Scrollen pausieren"));
             if (!_chatPaused) _chatScroll!.ScrollToEnd();
         });
-        _chatState.Margin = new Thickness(10, 4, 10, 4);
+        _chatState.Margin = new Thickness(0, 6, 0, 6);
         chatGroup.Children.Add(_chatState);
         _chatScroll = new ScrollViewer { Height = 190, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Content = _chatMessages };
         _chat.Children.Add(_chatScroll);
@@ -172,7 +173,7 @@ internal sealed class PrivacyPanel : UserControl, IDisposable
         return row;
     }
 
-    private static Button Button(Panel parent, string title, Action run) => IslandParts.Button(parent, Ui.Text(title), run);
+    private static Button Button(Panel parent, string title, Action run) => IslandParts.Chip(parent, Ui.Text(title), run);
 
     private Expander Choice(Panel parent, ListBox list, string label, Func<object?, string?> name)
     {
@@ -187,7 +188,7 @@ internal sealed class PrivacyPanel : UserControl, IDisposable
         selected.Margin = new Thickness(0);
         selected.TextTrimming = TextTrimming.CharacterEllipsis;
         selected.TextWrapping = TextWrapping.NoWrap;
-        var expander = new Expander { Header = selected, Content = list, Margin = new Thickness(10, 4, 10, 4) };
+        var expander = new Expander { Header = selected, Content = list, Margin = new Thickness(0, 6, 0, 6) };
         expander.SetResourceReference(ForegroundProperty, "Text");
         parent.Children.Add(expander);
         list.SelectionChanged += (_, _) =>
@@ -200,8 +201,9 @@ internal sealed class PrivacyPanel : UserControl, IDisposable
         return expander;
     }
 
-    private void Open(int page)
+    internal void Open(int page)
     {
+        if (!Offers(_work.Options, page)) page = 0;
         if (page != 1)
         {
             StopCamera();
@@ -214,8 +216,6 @@ internal sealed class PrivacyPanel : UserControl, IDisposable
         }
         if (page != 3 && _page == 3) StopChat();
         _page = page;
-        foreach (var tab in _tabs)
-            IslandParts.Select(tab, Equals(tab.Tag, page));
         _privacy.Visibility = page == 0 ? Visibility.Visible : Visibility.Collapsed;
         _camera.Visibility = page == 1 ? Visibility.Visible : Visibility.Collapsed;
         _stream.Visibility = page == 2 ? Visibility.Visible : Visibility.Collapsed;
@@ -266,9 +266,12 @@ internal sealed class PrivacyPanel : UserControl, IDisposable
     {
         if (_closing) return;
         _mic.Text = Ui.Text(MicLabel(_work.Mic));
-        _micToggle.IsEnabled = _work.Options.Microphone && _work.Mic is MicrophoneState.Muted or MicrophoneState.Unmuted;
+        bool muted = _work.Mic == MicrophoneState.Muted;
+        InterfaceIcon.Set(_micSign, muted ? "IconMicOff" : "IconMic");
+        Say(_micToggle, Ui.Text(muted ? "Mikrofon einschalten" : "Stummschalten"));
+        _micToggle.Visibility = _work.Options.Microphone && _work.Mic is MicrophoneState.Muted or MicrophoneState.Unmuted ? Visibility.Visible : Visibility.Collapsed;
         _previewToggle.IsEnabled = _cameraRun is not null || (!_cameraStarting && !_cameraStopping && _cameraChoice.SelectedItem is CameraDevice);
-        _previewToggle.Content = Ui.Text(_cameraRun is null ? "Vorschau starten" : "Vorschau stoppen");
+        Say(_previewToggle, Ui.Text(_cameraRun is null ? "Vorschau starten" : "Vorschau stoppen"));
         _obs.Text = Ui.Text(_work.Error ?? (_work.Connected ? "OBS verbunden" : _work.Opening ? "OBS verbindet" : "OBS getrennt"));
         if (_work.Connected)
         {
@@ -284,7 +287,7 @@ internal sealed class PrivacyPanel : UserControl, IDisposable
                 _obs.Text += "  ·  " + Ui.Text("Ausgelassene Frames") + $" {skipped:0}";
         }
         else ResetConfirmation();
-        _connect.Content = Ui.Text(_work.Connected || _work.Opening ? "OBS trennen" : "Mit OBS verbinden");
+        Say(_connect, Ui.Text(_work.Connected || _work.Opening ? "OBS trennen" : "Mit OBS verbinden"));
         _connect.IsEnabled = _work.Options.Obs;
         bool resized = _connectedLayout != _work.Connected;
         _connectedLayout = _work.Connected;
@@ -307,7 +310,7 @@ internal sealed class PrivacyPanel : UserControl, IDisposable
         if (!_connectedLayout) _scenePicker.IsExpanded = _inputPicker.IsExpanded = false;
         _sceneChange.IsEnabled = _work.Connected && _scenes.SelectedItem is string;
         _inputMute.IsEnabled = _work.Connected && _work.InputIsMuted is not null;
-        _inputMute.Content = Ui.Text(_work.InputIsMuted switch { true => "OBS-Quelle aktivieren", false => "OBS-Quelle stummschalten", _ => "OBS-Audio unbekannt" });
+        Say(_inputMute, Ui.Text(_work.InputIsMuted switch { true => "OBS-Quelle aktivieren", false => "OBS-Quelle stummschalten", _ => "OBS-Audio unbekannt" }));
         foreach (var (action, button) in _actions)
             button.IsEnabled = _work.Connected && action switch
             {
@@ -319,12 +322,18 @@ internal sealed class PrivacyPanel : UserControl, IDisposable
         if (resized && _page == 2) LayoutChanged?.Invoke();
     }
 
+    private static void Say(Button chip, string text)
+    {
+        if (chip.Content is SoftText label) label.Text = text;
+        System.Windows.Automation.AutomationProperties.SetName(chip, text);
+    }
+
     internal static string Duration(System.Text.Json.JsonElement state) => ObsClient.Number(state, "outputDuration") is double ms && ms < TimeSpan.MaxValue.TotalMilliseconds
         ? TimeSpan.FromMilliseconds(ms).ToString(@"hh\:mm\:ss") : "—";
 
     internal static string MicLabel(MicrophoneState state) => state switch
     {
-        MicrophoneState.Muted => "Windows-Mikrofon stumm", MicrophoneState.Unmuted => "Windows-Mikrofon nicht stumm",
+        MicrophoneState.Muted => "Mikrofon ist stumm", MicrophoneState.Unmuted => "Mikrofon ist an",
         MicrophoneState.NoDevice => "Kein Standardmikrofon", _ => "Mikrofonstatus unbekannt"
     };
 

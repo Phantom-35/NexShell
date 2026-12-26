@@ -425,15 +425,7 @@ internal static partial class DesktopPreviewProbe
                 presentation = presentation with { Media = null };
                 PresentIsland();
 
-                if (island.FindName("MoreLink") is Button more)
-                {
-                    Click(more);
-                    await IslandShot($"island-menu-{theme}");
-                    Click(more);
-                }
-                else Skip($"island-menu-{theme}", "menu button not found");
-
-                foreach (var view in Enum.GetValues<WidgetView>().Where(widgets.Options.Shows))
+                foreach (var view in Enum.GetValues<WidgetView>().Where(view => view != WidgetView.Overview && widgets.Options.Shows(view)))
                     await Module($"island-{view.ToString().ToLowerInvariant()}-{theme}",
                         () => island.ShowWidget(widgets, productivity, view, keyboard: false));
                 foreach (var module in Enum.GetValues<ProductivityModule>())
@@ -441,8 +433,17 @@ internal static partial class DesktopPreviewProbe
                     Seed();
                     await Module($"island-{module.ToString().ToLowerInvariant()}-{theme}",
                         () => island.ShowModule(productivity, module, create: false));
+                    if (module is not (ProductivityModule.Tasks or ProductivityModule.Notes)) continue;
+                    await Module($"island-{module.ToString().ToLowerInvariant()}-open-{theme}", () =>
+                    {
+                        island.ShowModule(productivity, module, create: false);
+                        PresentIsland();
+                        island.UpdateLayout();
+                        Click(Descendants<IslandRow>(island).First().Surface);
+                    });
                 }
                 gaming.Update(new() { Monitor = true }, island: true);
+                for (int i = 0; gaming.Latest?.Cpu.Usage is null && i < 60; i++) await Task.Delay(50);
                 await Module($"island-gaming-{theme}", () => island.ShowGaming(gaming));
                 gaming.Update(new(), island: true);
                 await Module($"island-privacy-{theme}", () => island.ShowPrivacy(privacy));
@@ -494,6 +495,9 @@ internal static partial class DesktopPreviewProbe
                 var now = DateTimeOffset.Now;
                 productivity.SaveNote(QuickNote.New(now) with { Title = "Einkauf", Text = "Kaffee, Hafermilch, Brot" });
                 productivity.SaveNote(QuickNote.New(now) with { Title = "Ideen", Text = "Glas etwas klarer, Abstände prüfen." });
+                productivity.AddFiles([Environment.GetFolderPath(Environment.SpecialFolder.Windows) + @"\win.ini", Environment.SystemDirectory]);
+                typeof(ProductivityWorkspace).GetMethod("ReplaceClipboard", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(productivity,
+                    [new[] { "Musterstraße 12, 12345 Musterstadt", "https://example.com/bericht" }.Select(text => new ClipboardItem(Guid.NewGuid(), now, false, text, null)).ToArray()]);
                 foreach (var title in new[] { "Entwurf ansehen", "Paket abholen", "Sicherung prüfen" })
                     productivity.SaveTask(new QuickTask(Guid.NewGuid(), title, "", now, title == "Paket abholen",
                         TaskPriority.Normal, null, null, null, false));
