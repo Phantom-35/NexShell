@@ -34,7 +34,7 @@ internal sealed class MenuPanel : OverlayWindow
         ShowActivated = ShowInTaskbar = false;
         AllowsTransparency = Topmost = UseLayoutRounding = true;
         Background = Brushes.Transparent;
-        FontWeight = FontWeights.Medium;
+        FontWeight = FontWeights.Normal;
         FontSize = 13;
         SetResourceReference(FontFamilyProperty, "InterfaceFont");
         SetResourceReference(ForegroundProperty, "Text");
@@ -161,12 +161,12 @@ internal sealed class MenuList : StackPanel
         }
         if (detail is not null)
         {
-            var note = new TextBlock { Text = detail, FontSize = 12, Margin = new Thickness(20, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
+            var note = new SoftText { Text = detail, FontSize = 12, Margin = new Thickness(20, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
             note.Opacity = .85;
             DockPanel.SetDock(note, Dock.Right);
             content.Children.Add(note);
         }
-        content.Children.Add(new TextBlock { Text = text, MaxWidth = 300, VerticalAlignment = VerticalAlignment.Center,
+        content.Children.Add(new SoftText { Text = text, MaxWidth = 300, VerticalAlignment = VerticalAlignment.Center,
             TextWrapping = TextWrapping.NoWrap, TextTrimming = TextTrimming.CharacterEllipsis });
         var button = new Button { Content = content, Height = 24, Padding = new Thickness(10, 0, 10, 0), FontSize = 13, IsEnabled = enabled };
         button.SetResourceReference(StyleProperty, "MenuRow");
@@ -185,14 +185,14 @@ internal sealed class MenuList : StackPanel
 
     public void Title(string text)
     {
-        var title = new TextBlock { Text = text, FontSize = 12, FontWeight = FontWeights.SemiBold, Margin = new Thickness(10, 6, 10, 6) };
+        var title = new SoftText { Text = text, FontSize = 12, FontWeight = FontWeights.SemiBold, Margin = new Thickness(10, 6, 10, 6) };
         title.SetResourceReference(TextBlock.ForegroundProperty, "Muted");
         Children.Add(title);
     }
 
     public void Note(string text)
     {
-        var note = new TextBlock { Text = text, FontSize = 12, MaxWidth = 250, Margin = new Thickness(10, 2, 10, 8), TextWrapping = TextWrapping.Wrap };
+        var note = new SoftText { Text = text, FontSize = 12, MaxWidth = 250, Margin = new Thickness(10, 2, 10, 8), TextWrapping = TextWrapping.Wrap };
         note.SetResourceReference(TextBlock.ForegroundProperty, "Muted");
         Children.Add(note);
     }

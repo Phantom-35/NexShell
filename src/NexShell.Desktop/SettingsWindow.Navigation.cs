@@ -267,7 +267,7 @@ public partial class SettingsWindow
         foreach (var match in matches)
         {
             var label = new StackPanel();
-            label.Children.Add(new TextBlock { Text = match.Target.Label, TextWrapping = TextWrapping.Wrap });
+            label.Children.Add(new SoftText { Text = match.Target.Label, TextWrapping = TextWrapping.Wrap });
             var category = new SettingsNote { Text = PathLabel(AreaName(match.Area), match.Target.Context), Margin = new Thickness(0, 1, 0, 0) };
             label.Children.Add(category);
             var button = RowButton(match.Target.Label, label, () => Reveal(match.Area, match.Target.Element));

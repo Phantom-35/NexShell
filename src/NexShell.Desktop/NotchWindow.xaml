@@ -4,7 +4,7 @@
     xmlns:local="clr-namespace:NexShell.Desktop"
     Title="NexShell Dynamic Notch" WindowStyle="None" ResizeMode="NoResize"
     ShowActivated="False" ShowInTaskbar="False" AllowsTransparency="True" Background="Transparent"
-    Topmost="True" FontFamily="{StaticResource InterfaceFont}" FontWeight="Medium">
+    Topmost="True" FontFamily="{StaticResource InterfaceFont}" FontWeight="Normal">
     <local:OverlayWindow.Resources>
         <SolidColorBrush x:Key="RecordingDot" Color="#E5484D"/>
         <LinearGradientBrush x:Key="CoverFade" StartPoint="0,0" EndPoint="1,1">
@@ -162,9 +162,9 @@
                             <Border x:Name="HeaderCover" Width="24" Height="24" CornerRadius="10" Background="Transparent">
                                 <Path x:Name="HeaderGlyph" Style="{StaticResource InterfaceGlyph}" Width="17" Height="17" StrokeThickness="1.8" />
                             </Border>
-                            <TextBlock x:Name="CompactTime" Grid.Column="1" FontFamily="{StaticResource DisplayFont}" FontSize="26" FontWeight="SemiBold" Visibility="Collapsed"
+                            <local:SoftText x:Name="CompactTime" Grid.Column="1" FontFamily="{StaticResource DisplayFont}" FontSize="26" FontWeight="SemiBold" Visibility="Collapsed"
                                        TextWrapping="NoWrap" VerticalAlignment="Center" />
-                            <TextBlock x:Name="HeaderTitle" Grid.Column="2" Margin="9,0,8,0" FontSize="14" FontWeight="SemiBold"
+                            <local:SoftText x:Name="HeaderTitle" Grid.Column="2" Margin="9,0,8,0" FontSize="14" FontWeight="SemiBold"
                                        TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
                             <StackPanel x:Name="GamingValues" Grid.Column="2" Orientation="Horizontal" Visibility="Collapsed"
                                         VerticalAlignment="Center" Margin="8,0,0,0" />
@@ -173,22 +173,22 @@
                                     Background="{DynamicResource IslandTrack}">
                                 <Border x:Name="NoticeMeter" HorizontalAlignment="Left" CornerRadius="3" Background="{DynamicResource Text}" />
                             </Border>
-                            <TextBlock x:Name="HeaderValue" Grid.Column="3" FontSize="13" FontWeight="Medium" TextWrapping="NoWrap" VerticalAlignment="Center"
+                            <local:SoftText x:Name="HeaderValue" Grid.Column="3" FontSize="13" FontWeight="Normal" TextWrapping="NoWrap" VerticalAlignment="Center"
                                        Foreground="{DynamicResource Muted}" Typography.NumeralAlignment="Tabular" />
-                            <TextBlock x:Name="ShelfBadge" Grid.Column="4" Margin="8,0,0,0" FontSize="12" FontWeight="SemiBold"
+                            <local:SoftText x:Name="ShelfBadge" Grid.Column="4" Margin="8,0,0,0" FontSize="12" FontWeight="SemiBold"
                                        Foreground="{DynamicResource Accent}" VerticalAlignment="Center" Visibility="Collapsed" />
-                            <TextBlock x:Name="PhoneBadge" Grid.Column="5" Margin="8,0,0,0" FontSize="12" FontWeight="SemiBold"
+                            <local:SoftText x:Name="PhoneBadge" Grid.Column="5" Margin="8,0,0,0" FontSize="12" FontWeight="SemiBold"
                                        Foreground="{DynamicResource Accent}" VerticalAlignment="Center" Visibility="Collapsed" />
-                            <TextBlock x:Name="PrivacyBadge" Grid.Column="6" Margin="8,0,0,0" FontSize="12" VerticalAlignment="Center" Visibility="Collapsed" />
+                            <local:SoftText x:Name="PrivacyBadge" Grid.Column="6" Margin="8,0,0,0" FontSize="12" VerticalAlignment="Center" Visibility="Collapsed" />
                             <StackPanel x:Name="FocusSlot" Grid.Column="7" Orientation="Horizontal" Margin="10,0,0,0" VerticalAlignment="Center">
-                                <TextBlock x:Name="FocusBadge" FontSize="14" FontWeight="SemiBold" VerticalAlignment="Center" Visibility="Collapsed"
+                                <local:SoftText x:Name="FocusBadge" FontSize="14" FontWeight="SemiBold" VerticalAlignment="Center" Visibility="Collapsed"
                                            Typography.NumeralAlignment="Tabular" />
                                 <local:IslandRing x:Name="FocusRing" Width="20" Height="20" Margin="8,0,0,0" Visibility="Collapsed" IsHitTestVisible="False"
                                                   Brush="{DynamicResource Accent}" Track="{DynamicResource IslandTrack}" />
                             </StackPanel>
                             <Path x:Name="CompactMode" Grid.Column="8" Style="{StaticResource InterfaceGlyph}" Width="17" Height="17" StrokeThickness="1.8"
                                   Stroke="{DynamicResource Accent}" Margin="10,0,0,0" Visibility="Collapsed" />
-                            <TextBlock x:Name="CompactDate" Grid.Column="9" FontSize="14" FontWeight="Medium" VerticalAlignment="Center"
+                            <local:SoftText x:Name="CompactDate" Grid.Column="9" FontSize="14" FontWeight="Normal" VerticalAlignment="Center"
                                        Foreground="{DynamicResource Muted}" Margin="12,0,1,0" Visibility="Collapsed" />
                             <local:IslandBars x:Name="PlayingBars" Grid.Column="10" Width="19" Height="17" Margin="12,0,2,0" Visibility="Collapsed"
                                               VerticalAlignment="Center" Brush="{DynamicResource IslandTone}" />
@@ -267,21 +267,21 @@
                                     Click="WidgetsClicked" Tag="Focus" AutomationProperties.Name="{DynamicResource Ui.WidgetText4}">
                                 <Path Style="{StaticResource InterfaceGlyph}" Data="{StaticResource IconFocus}" />
                             </Button>
-                            <TextBlock x:Name="FocusMomentLabel" FontFamily="{StaticResource DisplayFont}" FontSize="20" FontWeight="SemiBold" VerticalAlignment="Center"
+                            <local:SoftText x:Name="FocusMomentLabel" FontFamily="{StaticResource DisplayFont}" FontSize="20" FontWeight="SemiBold" VerticalAlignment="Center"
                                        Typography.NumeralAlignment="Tabular"/>
                         </DockPanel>
                         <Border x:Name="DropZone" Visibility="Collapsed" Height="69" Margin="0,8,0,0" CornerRadius="18"
                                 Background="{DynamicResource AccentFill}" BorderBrush="{DynamicResource Accent}" BorderThickness="1">
-                            <TextBlock Text="{DynamicResource Ui.DropFilesHere}" Foreground="{DynamicResource Accent}"
+                            <local:SoftText Text="{DynamicResource Ui.DropFilesHere}" Foreground="{DynamicResource Accent}"
                                        FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center" />
                         </Border>
                         <StackPanel x:Name="SourcesPanel" Visibility="Collapsed" />
                         <StackPanel x:Name="NotchContent">
                         <Grid x:Name="ClockPanel" Height="86">
-                            <TextBlock x:Name="ExpandedTime" FontFamily="{StaticResource DisplayFont}" FontSize="76" FontWeight="SemiBold" VerticalAlignment="Center" HorizontalAlignment="Left"
+                            <local:SoftText x:Name="ExpandedTime" FontFamily="{StaticResource DisplayFont}" FontSize="76" FontWeight="SemiBold" VerticalAlignment="Center" HorizontalAlignment="Left"
                                        Margin="-1,-12,0,0" TextWrapping="NoWrap" />
                             <StackPanel x:Name="HomeAside" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
-                                <Button x:Name="HomeWeather" Style="{StaticResource TextAction}" Click="WidgetsClicked" Tag="Weather" FontSize="22" FontWeight="Medium" />
+                                <Button x:Name="HomeWeather" Style="{StaticResource TextAction}" Click="WidgetsClicked" Tag="Weather" FontSize="22" FontWeight="Normal" />
                                 <Button x:Name="HomeMedia" Style="{StaticResource DockIconButton}" Width="40" Height="40"
                                         Click="ActivityMediaClicked" AutomationProperties.Name="{DynamicResource Ui.Media}">
                                     <Path Style="{StaticResource InterfaceGlyph}" Data="{StaticResource IconMusic}" Width="20" Height="20" />
@@ -293,8 +293,8 @@
                                 <DockPanel>
                                     <Border Width="4" CornerRadius="2" Background="{DynamicResource Accent}" Margin="0,2,12,2" />
                                     <StackPanel>
-                                        <TextBlock x:Name="HomeNextValue" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" FontSize="15" FontWeight="SemiBold" />
-                                        <TextBlock x:Name="HomeNextHeading" Style="{StaticResource SecondaryText}" FontSize="12" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
+                                        <local:SoftText x:Name="HomeNextValue" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" FontSize="15" FontWeight="SemiBold" />
+                                        <local:SoftText x:Name="HomeNextHeading" Style="{StaticResource SecondaryText}" FontSize="12" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
                                     </StackPanel>
                                 </DockPanel>
                             </Button>
@@ -313,9 +313,9 @@
                                     </Grid>
                                 </Border>
                                 <StackPanel x:Name="MediaText" Grid.Column="1" VerticalAlignment="Center">
-                                    <TextBlock x:Name="MediaTitle" FontFamily="{StaticResource DisplayFont}" FontSize="24" FontWeight="SemiBold" LineHeight="28" MaxHeight="56"
+                                    <local:SoftText x:Name="MediaTitle" FontFamily="{StaticResource DisplayFont}" FontSize="24" FontWeight="SemiBold" LineHeight="28" MaxHeight="56"
                                                LineStackingStrategy="BlockLineHeight" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" />
-                                    <TextBlock x:Name="MediaArtist" Style="{StaticResource SecondaryText}" FontSize="15" Margin="0,4,0,0"
+                                    <local:SoftText x:Name="MediaArtist" Style="{StaticResource SecondaryText}" FontSize="15" Margin="0,4,0,0"
                                                TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
                                 </StackPanel>
                             </Grid>
@@ -326,8 +326,8 @@
                                 <ProgressBar x:Name="Progress" Height="8" Visibility="Collapsed" Minimum="0" Maximum="1"
                                              Style="{StaticResource IslandWidgetProgress}" Foreground="{DynamicResource IslandTone}" Background="{DynamicResource IslandTrack}"
                                              BorderThickness="0" VerticalAlignment="Center" />
-                                <TextBlock Grid.Row="1" x:Name="Elapsed" FontSize="12" FontWeight="Medium" Foreground="{DynamicResource Muted}" HorizontalAlignment="Left" Typography.NumeralAlignment="Tabular" />
-                                <TextBlock Grid.Row="1" x:Name="Duration" FontSize="12" FontWeight="Medium" Foreground="{DynamicResource Muted}" HorizontalAlignment="Right" Typography.NumeralAlignment="Tabular" />
+                                <local:SoftText Grid.Row="1" x:Name="Elapsed" FontSize="12" FontWeight="Normal" Foreground="{DynamicResource Muted}" HorizontalAlignment="Left" Typography.NumeralAlignment="Tabular" />
+                                <local:SoftText Grid.Row="1" x:Name="Duration" FontSize="12" FontWeight="Normal" Foreground="{DynamicResource Muted}" HorizontalAlignment="Right" Typography.NumeralAlignment="Tabular" />
                             </Grid>
                             <Grid x:Name="MediaKeys" Height="60" Margin="0,0,0,4">
                                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
@@ -360,7 +360,7 @@
                                     Click="MuteClicked" AutomationProperties.Name="{DynamicResource Ui.Mute}" />
                             <Slider x:Name="Volume" Grid.Column="1" Minimum="0" Maximum="100" TickFrequency="1" IsMoveToPointEnabled="True"
                                     AutomationProperties.Name="{DynamicResource Ui.SystemVolume}" VerticalAlignment="Center" ValueChanged="VolumeChanged" />
-                            <TextBlock x:Name="VolumeValue" Grid.Column="2" FontSize="12" TextAlignment="Right" VerticalAlignment="Center" />
+                            <local:SoftText x:Name="VolumeValue" Grid.Column="2" FontSize="12" TextAlignment="Right" VerticalAlignment="Center" />
                         </Grid>
                         <Grid x:Name="BrightnessPanel" Height="40" Visibility="Collapsed">
                             <Grid.ColumnDefinitions><ColumnDefinition Width="40" /><ColumnDefinition Width="*" /><ColumnDefinition Width="44" /></Grid.ColumnDefinitions>
@@ -368,13 +368,13 @@
                                   Stroke="{DynamicResource Accent}" HorizontalAlignment="Left" Margin="7,0,0,0" VerticalAlignment="Center" />
                             <Slider x:Name="Brightness" Minimum="0" Maximum="100" TickFrequency="1" Grid.Column="1"
                                     AutomationProperties.Name="{DynamicResource Ui.DisplayBrightness}" VerticalAlignment="Center" IsMoveToPointEnabled="True" />
-                            <TextBlock x:Name="BrightnessValue" Grid.Column="2" FontSize="12" TextAlignment="Right" VerticalAlignment="Center" />
+                            <local:SoftText x:Name="BrightnessValue" Grid.Column="2" FontSize="12" TextAlignment="Right" VerticalAlignment="Center" />
                         </Grid>
                         <Grid x:Name="StatusPanel" Height="32" Visibility="Collapsed">
                             <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
-                            <TextBlock x:Name="BatteryText" Foreground="{DynamicResource Muted}" FontSize="12" VerticalAlignment="Center"
+                            <local:SoftText x:Name="BatteryText" Foreground="{DynamicResource Muted}" FontSize="12" VerticalAlignment="Center"
                                        TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
-                            <TextBlock x:Name="BluetoothText" Grid.Column="1" Foreground="{DynamicResource Muted}" FontSize="12" VerticalAlignment="Center"
+                            <local:SoftText x:Name="BluetoothText" Grid.Column="1" Foreground="{DynamicResource Muted}" FontSize="12" VerticalAlignment="Center"
                                        TextAlignment="Right" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
                         </Grid>
                         </StackPanel>

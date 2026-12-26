@@ -127,8 +127,8 @@
             </Setter.Value>
         </Setter>
     </Style>
-    <!-- WPF smooths letters in see-through windows only sideways, which leaves steps in every curve.
-         Drawn at twice the size and scaled down, they are smooth in both directions. -->
+    <!-- Text is drawn from its outlines, see SoftText. The cache keeps them as a picture, at twice the size for clean motion. -->
+    <DataTemplate DataType="{x:Type sys:String}"><local:SoftText Text="{Binding}"/></DataTemplate>
     <BitmapCache x:Key="SmoothText" RenderAtScale="2"/>
     <Style TargetType="TextBlock">
         <Setter Property="CacheMode" Value="{StaticResource SmoothText}"/>

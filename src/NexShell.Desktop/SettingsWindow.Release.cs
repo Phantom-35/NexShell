@@ -26,7 +26,7 @@ public partial class SettingsWindow
         installed.Hint = Ui.Text("Installierte Version");
         var previews = new CheckBox { Content = Ui.Text("Vorabversionen einbeziehen") };
         card.Children.Add(previews);
-        var status = new TextBlock { Text = "", TextWrapping = TextWrapping.Wrap, Margin = new Thickness(14, 12, 14, 12) };
+        var status = new SoftText { Text = "", TextWrapping = TextWrapping.Wrap, Margin = new Thickness(14, 12, 14, 12) };
         card.Children.Add(status);
         status.Visibility = Visibility.Collapsed;
         System.Windows.Automation.AutomationProperties.SetLiveSetting(status, System.Windows.Automation.AutomationLiveSetting.Polite);

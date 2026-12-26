@@ -145,7 +145,7 @@ internal sealed class ModePanel : UserControl
             // The chosen app keeps its own colours; ring and check mark carry the state.
             tile.SetResourceReference(BorderBrushProperty, on ? "ControlTileOn" : "IslandTileEdge");
             tile.BorderThickness = new Thickness(on ? 2 : 1);
-            label.FontWeight = on ? FontWeights.SemiBold : FontWeights.Medium;
+            label.FontWeight = on ? FontWeights.SemiBold : FontWeights.Normal;
             label.SetResourceReference(TextBlock.ForegroundProperty, on ? "Text" : "Muted");
             check.Visibility = on ? Visibility.Visible : Visibility.Hidden;
             AutomationProperties.SetName(tile, name);

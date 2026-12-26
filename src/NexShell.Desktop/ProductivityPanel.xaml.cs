@@ -510,7 +510,7 @@ public partial class ProductivityPanel : UserControl, IDisposable
         }
         if (clip.Text is { } text)
         {
-            var preview = new TextBlock
+            var preview = new SoftText
             {
                 Text = FirstLine(text, 128),
                 TextWrapping = TextWrapping.Wrap, TextTrimming = TextTrimming.CharacterEllipsis,
@@ -607,7 +607,7 @@ public partial class ProductivityPanel : UserControl, IDisposable
     private void TaskSummary()
     {
         int completed = _work.Tasks.Count(item => item.Done);
-        var summary = new TextBlock { Text = Ui.Format("{0} von {1} erledigt", completed, _work.Tasks.Length) };
+        var summary = new SoftText { Text = Ui.Format("{0} von {1} erledigt", completed, _work.Tasks.Length) };
         summary.SetResourceReference(StyleProperty, "SecondaryText");
         Details.Children.Add(summary);
         if (_work.Tasks.Length > 0)
@@ -798,14 +798,14 @@ public partial class ProductivityPanel : UserControl, IDisposable
 
     private void TitleText(string title)
     {
-        var text = new TextBlock { Text = title, Margin = new Thickness(0, 5, 0, 5) };
+        var text = new SoftText { Text = title, Margin = new Thickness(0, 5, 0, 5) };
         text.SetResourceReference(StyleProperty, "SectionTitle");
         Details.Children.Add(text);
     }
 
     private void Text(string value, bool translated = false)
     {
-        var text = new TextBlock { Text = translated ? value : Ui.Text(value), Margin = new Thickness(0, 0, 0, 7) };
+        var text = new SoftText { Text = translated ? value : Ui.Text(value), Margin = new Thickness(0, 0, 0, 7) };
         text.SetResourceReference(StyleProperty, "SecondaryText");
         Details.Children.Add(text);
     }

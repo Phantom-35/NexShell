@@ -41,7 +41,7 @@ public partial class SettingsWindow
         var icon = AppPicture(key, label, 22);
         icon.Margin = new Thickness(0, 0, 11, 0);
         row.Children.Add(icon);
-        row.Children.Add(new TextBlock { Text = label, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis });
+        row.Children.Add(new SoftText { Text = label, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis });
         return row;
     }
 
@@ -79,14 +79,14 @@ public partial class SettingsWindow
         var stage = new Border { Child = desktop, Margin = new Thickness(0, 0, 0, 20), CornerRadius = new CornerRadius(20) };
         stage.SetResourceReference(Border.BackgroundProperty, "SettingsWallpaper");
         root.Children.Add(stage);
-        _overviewStatus = new TextBlock
+        _overviewStatus = new SoftText
         {
             Text = Ui.Text("Desktop-Oberflächen ausgeblendet"), FontWeight = FontWeights.SemiBold, Foreground = Brushes.White,
             HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center
         };
         desktop.Children.Add(_overviewStatus);
 
-        _overviewClock = new TextBlock { FontSize = 18, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center };
+        _overviewClock = new SoftText { FontSize = 18, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center };
         _overviewClock.Typography.NumeralAlignment = FontNumeralAlignment.Tabular;
         var face = new DockPanel { MinWidth = 132 };
         var pulse = InterfaceIcon.Create("IconPulse", 14);
@@ -152,7 +152,7 @@ public partial class SettingsWindow
             items.Children.Add(Tile(AppPicture(key, _catalog?.FirstOrDefault(app => app.Key == key)?.Name ?? DockModel.Label(key), 24)));
         items.Children.Add(Tile(InterfaceIcon.Create("IconSettings", 17)));
         if (settings.Customization.Dock.ShowClock)
-            items.Children.Add(new TextBlock
+            items.Children.Add(new SoftText
             {
                 Text = DateTime.Now.ToString("t", CultureInfo.CurrentCulture), FontSize = 13, FontWeight = FontWeights.SemiBold,
                 VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 6, 0)

@@ -482,7 +482,7 @@ public partial class NotchWindow : OverlayWindow
         CompactTime.Visibility = LinkVisibility(clockFirst && (!_settings.MenuBar || _gamingCompact));
         CompactTime.FontSize = Math.Clamp(_settings.Customization.Notch.CompactHeight * (mediaCompact ? .44 : .54), 19, 32);
         HeaderTitle.Visibility = LinkVisibility(!clockFirst || mediaCompact && !string.IsNullOrWhiteSpace(media?.Title));
-        HeaderTitle.FontWeight = mediaCompact ? FontWeights.Medium : FontWeights.SemiBold;
+        HeaderTitle.FontWeight = mediaCompact ? FontWeights.Normal : FontWeights.SemiBold;
         HeaderTitle.Margin = new Thickness(homeHeader ? 0 : mediaCompact ? 12 : 9, 0, 0, 0);
         HeaderValue.Visibility = LinkVisibility(!clockFirst);
         // Right live slots: running mode beside music, focus ring, playback.
@@ -667,7 +667,7 @@ public partial class NotchWindow : OverlayWindow
         {
             panel = new StackPanel { Orientation = inline ? Orientation.Horizontal : Orientation.Vertical };
             panel.Children.Add(InterfaceIcon.Create(glyph, inline ? 16 : 17));
-            panel.Children.Add(new TextBlock { FontSize = inline ? 13 : 11, TextAlignment = TextAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
+            panel.Children.Add(new SoftText { FontSize = inline ? 13 : 11, TextAlignment = TextAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
                 TextWrapping = TextWrapping.NoWrap, TextTrimming = TextTrimming.CharacterEllipsis, Margin = inline ? new Thickness(8, 0, 0, 0) : new Thickness(0, 4, 0, 0) });
             button.Content = panel;
         }
@@ -675,7 +675,7 @@ public partial class NotchWindow : OverlayWindow
         ((TextBlock)panel.Children[1]).Text = title;
         if (active) button.SetResourceReference(Control.ForegroundProperty, "Accent");
         else button.ClearValue(Control.ForegroundProperty);
-        ((TextBlock)panel.Children[1]).FontWeight = active ? FontWeights.SemiBold : FontWeights.Medium;
+        ((TextBlock)panel.Children[1]).FontWeight = active ? FontWeights.SemiBold : FontWeights.Normal;
         AutomationProperties.SetName(button, title);
         AutomationProperties.SetHelpText(button, help);
         button.ToolTip = help;
@@ -827,7 +827,7 @@ public partial class NotchWindow : OverlayWindow
             GamingValues.Children.Clear();
             foreach (var _ in metrics)
             {
-                var cell = new TextBlock { Width = 64, FontSize = 11, FontWeight = FontWeights.SemiBold,
+                var cell = new SoftText { Width = 64, FontSize = 11, FontWeight = FontWeights.SemiBold,
                     TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center };
                 cell.Typography.NumeralAlignment = FontNumeralAlignment.Tabular;
                 GamingValues.Children.Add(cell);
@@ -1178,7 +1178,7 @@ public partial class NotchWindow : OverlayWindow
                 plate.SetResourceReference(Border.BackgroundProperty, "IslandTileFill");
                 plate.SetResourceReference(Border.BorderBrushProperty, "IslandTileEdge");
                 row.Children.Add(plate);
-                row.Children.Add(new TextBlock { FontSize = 12, FontWeight = FontWeights.Medium, HorizontalAlignment = HorizontalAlignment.Center,
+                row.Children.Add(new SoftText { FontSize = 12, FontWeight = FontWeights.Normal, HorizontalAlignment = HorizontalAlignment.Center,
                     TextWrapping = TextWrapping.NoWrap, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 6, 0, 0) });
                 button.Content = row;
             }
@@ -1450,7 +1450,7 @@ public partial class NotchWindow : OverlayWindow
             choice.MinHeight = 40;
             choice.Margin = new Thickness(0);
             choice.HorizontalContentAlignment = HorizontalAlignment.Left;
-            choice.Content = new TextBlock { Text = label, TextWrapping = TextWrapping.NoWrap, TextTrimming = TextTrimming.CharacterEllipsis };
+            choice.Content = new SoftText { Text = label, TextWrapping = TextWrapping.NoWrap, TextTrimming = TextTrimming.CharacterEllipsis };
         }
     }
 

@@ -888,12 +888,12 @@ public partial class DockWindow : OverlayWindow
         _windowGroupData = entry;
         var body = new StackPanel();
         // Fixed heights: Position() adds them up before the content is measured.
-        body.Children.Add(new TextBlock { Text = entry.Name, FontWeight = FontWeights.SemiBold, FontSize = 14, Height = 28,
+        body.Children.Add(new SoftText { Text = entry.Name, FontWeight = FontWeights.SemiBold, FontSize = 14, Height = 28,
             Padding = new Thickness(0, 3, 0, 0), Margin = new Thickness(10, 0, 10, 6), TextWrapping = TextWrapping.NoWrap,
             TextTrimming = TextTrimming.CharacterEllipsis });
         if (entry.Windows.Length == 0)
         {
-            var empty = new TextBlock { Text = Ui.Text("Keine geöffneten Fenster"), Height = 40, Padding = new Thickness(0, 10, 0, 0),
+            var empty = new SoftText { Text = Ui.Text("Keine geöffneten Fenster"), Height = 40, Padding = new Thickness(0, 10, 0, 0),
                 Margin = new Thickness(10, 0, 10, 0) };
             empty.SetResourceReference(TextBlock.ForegroundProperty, "Muted");
             body.Children.Add(empty);
@@ -959,12 +959,12 @@ public partial class DockWindow : OverlayWindow
         content.Children.Add(icon);
         if (state is not null)
         {
-            var detail = new TextBlock { Text = state, FontSize = 12, Margin = new Thickness(12, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
+            var detail = new SoftText { Text = state, FontSize = 12, Margin = new Thickness(12, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
             detail.Opacity = .85;
             DockPanel.SetDock(detail, System.Windows.Controls.Dock.Right);
             content.Children.Add(detail);
         }
-        content.Children.Add(new TextBlock { Text = title, VerticalAlignment = VerticalAlignment.Center,
+        content.Children.Add(new SoftText { Text = title, VerticalAlignment = VerticalAlignment.Center,
             TextWrapping = TextWrapping.NoWrap, TextTrimming = TextTrimming.CharacterEllipsis });
         var button = InlineButton(state is null ? title : title + " · " + state, click, content, localized: true);
         button.Height = height;

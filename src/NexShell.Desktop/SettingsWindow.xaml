@@ -1,4 +1,4 @@
-<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:local="clr-namespace:NexShell.Desktop" x:Class="NexShell.Desktop.SettingsWindow" Title="NexShell" Width="1120" Height="800" MinWidth="730" MinHeight="510" WindowStartupLocation="CenterScreen" Background="{DynamicResource SettingsRail}" Foreground="{DynamicResource Text}" FontFamily="{StaticResource InterfaceFont}" FontWeight="Medium" FontSize="14" UseLayoutRounding="True">
+<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:local="clr-namespace:NexShell.Desktop" x:Class="NexShell.Desktop.SettingsWindow" Title="NexShell" Width="1120" Height="800" MinWidth="730" MinHeight="510" WindowStartupLocation="CenterScreen" Background="{DynamicResource SettingsRail}" Foreground="{DynamicResource Text}" FontFamily="{StaticResource InterfaceFont}" FontWeight="Normal" FontSize="14" UseLayoutRounding="True">
     <Window.Resources>
         <!-- Structure: section, group, row, note -->
         <Style TargetType="ContentControl">
@@ -28,11 +28,11 @@
                 <Setter.Value>
                     <ControlTemplate TargetType="local:SettingsSection">
                         <StackPanel>
-                            <TextBlock x:Name="Title" Text="{TemplateBinding Header}" FontSize="{DynamicResource SecondaryTextSize}" FontWeight="SemiBold" Foreground="{DynamicResource Muted}" TextWrapping="Wrap" Margin="14,0,14,7"/>
+                            <local:SoftText x:Name="Title" Text="{TemplateBinding Header}" FontSize="{DynamicResource SecondaryTextSize}" FontWeight="SemiBold" Foreground="{DynamicResource Muted}" TextWrapping="Wrap" Margin="14,0,14,7"/>
                             <Border Style="{StaticResource SettingsGroup}">
                                 <ContentPresenter/>
                             </Border>
-                            <TextBlock x:Name="Footer" Text="{TemplateBinding Note}" Style="{StaticResource SettingsNote}" Margin="14,8,14,0"/>
+                            <local:SoftText x:Name="Footer" Text="{TemplateBinding Note}" Style="{StaticResource SettingsNote}" Margin="14,8,14,0"/>
                         </StackPanel>
                         <ControlTemplate.Triggers>
                             <Trigger Property="Header" Value="{x:Null}"><Setter TargetName="Title" Property="Visibility" Value="Collapsed"/></Trigger>
@@ -54,8 +54,8 @@
                                 <ColumnDefinition Width="Auto"/>
                             </Grid.ColumnDefinitions>
                             <StackPanel VerticalAlignment="Center" Margin="0,0,16,0">
-                                <TextBlock Text="{TemplateBinding Label}" TextWrapping="Wrap"/>
-                                <TextBlock Text="{TemplateBinding Hint}" Style="{StaticResource SettingsNote}" Margin="0,2,0,0"/>
+                                <local:SoftText Text="{TemplateBinding Label}" TextWrapping="Wrap"/>
+                                <local:SoftText Text="{TemplateBinding Hint}" Style="{StaticResource SettingsNote}" Margin="0,2,0,0"/>
                             </StackPanel>
                             <ContentPresenter Grid.Column="1" VerticalAlignment="Center"/>
                         </Grid>
@@ -88,7 +88,7 @@
                                 <Border x:Name="Tile" DockPanel.Dock="Left" Width="26" Height="26" CornerRadius="7" Background="{TemplateBinding Background}">
                                     <Path x:Name="Glyph" Data="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}" Width="14" Height="14" Stretch="Uniform" Stroke="White" StrokeThickness="1.5" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"/>
                                 </Border>
-                                <TextBlock Text="{TemplateBinding Content}" Foreground="{TemplateBinding Foreground}" VerticalAlignment="Center" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" Margin="10,0,0,0" Visibility="{DynamicResource SettingsNavText}"/>
+                                <local:SoftText Text="{TemplateBinding Content}" Foreground="{TemplateBinding Foreground}" VerticalAlignment="Center" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" Margin="10,0,0,0" Visibility="{DynamicResource SettingsNavText}"/>
                             </DockPanel>
                         </Border>
                         <ControlTemplate.Triggers>
@@ -135,7 +135,7 @@
                 <Setter.Value>
                     <ControlTemplate TargetType="ListBoxItem">
                         <Border x:Name="Tab" CornerRadius="13" MinHeight="27" Padding="13,3" Background="Transparent" BorderBrush="Transparent" BorderThickness="1">
-                            <TextBlock Text="{TemplateBinding Content}" Foreground="{TemplateBinding Foreground}" FontSize="{DynamicResource SettingsTabSize}" TextWrapping="NoWrap" VerticalAlignment="Center"/>
+                            <local:SoftText Text="{TemplateBinding Content}" Foreground="{TemplateBinding Foreground}" FontSize="{DynamicResource SettingsTabSize}" TextWrapping="NoWrap" VerticalAlignment="Center"/>
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
@@ -358,7 +358,7 @@
                                 <Border x:Name="Mark" Width="16" Height="16" CornerRadius="8" BorderThickness="1.5" BorderBrush="{DynamicResource Muted}" VerticalAlignment="Center" Margin="0,0,7,0">
                                     <Ellipse x:Name="Dot" Width="6" Height="6" Fill="{DynamicResource SettingsOnFill}" Visibility="Hidden"/>
                                 </Border>
-                                <TextBlock Text="{TemplateBinding Content}" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                                <local:SoftText Text="{TemplateBinding Content}" TextWrapping="Wrap" VerticalAlignment="Center"/>
                             </StackPanel>
                         </StackPanel>
                         <ControlTemplate.Triggers>
@@ -454,7 +454,7 @@
                                     </ControlTemplate>
                                 </ToggleButton.Template>
                             </ToggleButton>
-                            <TextBlock x:Name="Placeholder" Text="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}" Foreground="{DynamicResource Muted}" Margin="12,5,30,5" VerticalAlignment="Center" IsHitTestVisible="False" Visibility="Hidden"/>
+                            <local:SoftText x:Name="Placeholder" Text="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}" Foreground="{DynamicResource Muted}" Margin="12,5,30,5" VerticalAlignment="Center" IsHitTestVisible="False" Visibility="Hidden"/>
                             <ContentPresenter Margin="12,5,30,5" VerticalAlignment="Center" IsHitTestVisible="False" Content="{TemplateBinding SelectionBoxItem}" ContentTemplate="{TemplateBinding SelectionBoxItemTemplate}"/>
                             <Border x:Name="FocusRing" IsHitTestVisible="False" CornerRadius="{StaticResource RowRadius}" BorderBrush="Transparent" BorderThickness="1.5"/>
                             <Popup x:Name="PART_Popup" IsOpen="{TemplateBinding IsDropDownOpen}" Placement="Bottom" Focusable="False" AllowsTransparency="True" PopupAnimation="Fade">
@@ -588,7 +588,7 @@
                                             <Border x:Name="Shade" Margin="4" CornerRadius="12" Background="Transparent" BorderBrush="Transparent" BorderThickness="1"/>
                                             <DockPanel Margin="14,6">
                                                 <Path x:Name="Arrow" DockPanel.Dock="Right" Data="{StaticResource IconChevron}" Width="10" Height="5" Stretch="Fill" Stroke="{DynamicResource Muted}" StrokeThickness="1.5" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" VerticalAlignment="Center" Margin="12,0,1,0" RenderTransformOrigin=".5,.5"/>
-                                                <TextBlock Text="{TemplateBinding Content}" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                                                <local:SoftText Text="{TemplateBinding Content}" TextWrapping="Wrap" VerticalAlignment="Center"/>
                                             </DockPanel>
                                         </Grid>
                                         <ControlTemplate.Triggers>
@@ -657,7 +657,7 @@
                                 <Path Data="{StaticResource IconApp}" Style="{StaticResource InterfaceGlyph}"/>
                                 <Image Loaded="SettingsAppIconLoaded" DataContextChanged="SettingsAppIconChanged"/>
                             </Grid>
-                            <TextBlock Text="{Binding Name}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                            <local:SoftText Text="{Binding Name}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
                         </DockPanel>
                     </DataTemplate>
                 </Setter.Value>
@@ -687,8 +687,8 @@
                 <Grid x:Name="SearchField">
                     <TextBox x:Name="SettingsSearch" Padding="31,5,8,5" MinHeight="34" ToolTip="{DynamicResource Ui.SettingsSearchHint}" AutomationProperties.Name="{DynamicResource Ui.SearchSettings}" TextChanged="Search_Settings"/>
                     <Path Data="{StaticResource IconSearch}" IsHitTestVisible="False" Stroke="{DynamicResource Muted}" StrokeThickness="1.6" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Stretch="Uniform" Width="13" Height="13" HorizontalAlignment="Left" Margin="12,0,0,0"/>
-                    <TextBlock Text="{DynamicResource Ui.WidgetText87}" IsHitTestVisible="False" VerticalAlignment="Center" Margin="34,0,8,0" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis">
-                        <TextBlock.Style>
+                    <local:SoftText Text="{DynamicResource Ui.WidgetText87}" IsHitTestVisible="False" VerticalAlignment="Center" Margin="34,0,8,0" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis">
+                        <local:SoftText.Style>
                             <Style TargetType="TextBlock">
                                 <Setter Property="CacheMode" Value="{StaticResource SmoothText}"/>
                                 <Setter Property="Foreground" Value="{DynamicResource Muted}"/>
@@ -697,15 +697,15 @@
                                     <DataTrigger Binding="{Binding Text, ElementName=SettingsSearch}" Value=""><Setter Property="Visibility" Value="Visible"/></DataTrigger>
                                 </Style.Triggers>
                             </Style>
-                        </TextBlock.Style>
-                    </TextBlock>
+                        </local:SoftText.Style>
+                    </local:SoftText>
                 </Grid>
             </Border>
             <DockPanel DockPanel.Dock="Bottom" Margin="0,6,0,0">
                 <Button x:Name="HeaderUpdates" DockPanel.Dock="Right" Style="{StaticResource SettingsIconButton}" Margin="6,0" Background="Transparent" ToolTip="{DynamicResource Ui.Beta0}" AutomationProperties.Name="{DynamicResource Ui.Beta0}" Click="HeaderUpdates_Click">
                     <Path Data="{StaticResource IconRefresh}" Style="{StaticResource InterfaceGlyph}" Width="14" Height="14"/>
                 </Button>
-                <TextBlock x:Name="VersionLabel" FontSize="{DynamicResource SecondaryTextSize}" Foreground="{DynamicResource Text}" Opacity=".8" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" Margin="9,0,0,0" Visibility="{DynamicResource SettingsNavText}"/>
+                <local:SoftText x:Name="VersionLabel" FontSize="{DynamicResource SecondaryTextSize}" Foreground="{DynamicResource Text}" Opacity=".8" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" Margin="9,0,0,0" Visibility="{DynamicResource SettingsNavText}"/>
             </DockPanel>
             <ListBox x:Name="Navigation" SelectionChanged="Navigation_Changed" ItemContainerStyle="{StaticResource SettingsTab}" AutomationProperties.Name="{DynamicResource Ui.SettingsPages}" BorderThickness="0" Padding="0" Background="Transparent" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
                 <ListBoxItem x:Name="Nav0" Background="#0E8585" Content="{DynamicResource Ui.Overview}" Tag="{StaticResource IconOverview}" ToolTip="{DynamicResource Ui.Overview}" AutomationProperties.Name="{DynamicResource Ui.Overview}"/>
@@ -724,21 +724,21 @@
                 <Border x:Name="ContentSearch" DockPanel.Dock="Top" MaxWidth="780" Margin="24,16,24,0" Visibility="Collapsed"/>
                 <ContentControl x:Name="SettingsPageHeader" DockPanel.Dock="Top" Margin="24,20,24,0" MaxWidth="780"/>
                 <Border x:Name="Status" DockPanel.Dock="Bottom" MaxWidth="780" Margin="24,8,24,14" Padding="14,10" CornerRadius="14" Background="{DynamicResource SettingsField}" BorderBrush="{DynamicResource SettingsEdge}" BorderThickness="1" Visibility="Collapsed">
-                    <TextBlock x:Name="StatusText" Foreground="{DynamicResource Warning}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
+                    <local:SoftText x:Name="StatusText" Foreground="{DynamicResource Warning}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
                 </Border>
                 <ScrollViewer x:Name="PageScroll" Focusable="False" PanningMode="VerticalOnly" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Margin="0,16,2,12">
                 <Grid x:Name="SettingsPageBody" Margin="24,2,22,14" MaxWidth="780">
                     <StackPanel x:Name="OverviewPage">
                         <local:SettingsSection x:Name="Welcome" Header="{DynamicResource Ui.BetaWelcome}" Visibility="Collapsed">
                             <local:SettingsRows>
-                                <TextBlock Text="{DynamicResource Ui.BetaWelcomeBody}" TextWrapping="Wrap" Margin="14,12,14,4"/>
+                                <local:SoftText Text="{DynamicResource Ui.BetaWelcomeBody}" TextWrapping="Wrap" Margin="14,12,14,4"/>
                                 <Button HorizontalAlignment="Right" Margin="14,4,14,12" Style="{StaticResource SettingsPrimary}" Content="{DynamicResource Ui.BetaWelcomeDismiss}" Click="Welcome_Click"/>
                             </local:SettingsRows>
                         </local:SettingsSection>
                         <ContentControl x:Name="OverviewHost"/>
                     </StackPanel>
                     <StackPanel x:Name="NotchPage" Visibility="Collapsed">
-                        <TextBlock Text="Dynamic Island" Style="{StaticResource SettingsPageTitle}"/>
+                        <local:SoftText Text="Dynamic Island" Style="{StaticResource SettingsPageTitle}"/>
                         <StackPanel x:Name="IslandLook">
                             <Border Style="{StaticResource SettingsStage}" Height="116">
                                 <Border x:Name="IslandMaterialSample" HorizontalAlignment="Center" VerticalAlignment="Center" Padding="14,7">
@@ -746,7 +746,7 @@
                                         <ScaleTransform x:Name="IslandSampleScale"/>
                                     </Border.LayoutTransform>
                                     <StackPanel Orientation="Horizontal">
-                                        <TextBlock x:Name="IslandPreviewClock" FontSize="20" FontWeight="SemiBold" Typography.NumeralAlignment="Tabular" VerticalAlignment="Center"/>
+                                        <local:SoftText x:Name="IslandPreviewClock" FontSize="20" FontWeight="SemiBold" Typography.NumeralAlignment="Tabular" VerticalAlignment="Center"/>
                                         <Path Data="{StaticResource IconPulse}" Stroke="{DynamicResource Accent}" StrokeThickness="1.6" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Width="16" Height="13" Stretch="Uniform" Margin="40,0,0,0" VerticalAlignment="Center"/>
                                     </StackPanel>
                                 </Border>
@@ -772,7 +772,7 @@
                                     </local:SettingsRow>
                                     <local:SettingsRow Label="{DynamicResource Ui.SettingsScale}">
                                         <DockPanel>
-                                            <TextBlock DockPanel.Dock="Right" Text="{Binding Value, ElementName=NotchScale, StringFormat={}{0:0} %}" Style="{StaticResource SettingsValue}"/>
+                                            <local:SoftText DockPanel.Dock="Right" Text="{Binding Value, ElementName=NotchScale, StringFormat={}{0:0} %}" Style="{StaticResource SettingsValue}"/>
                                             <Slider x:Name="NotchScale" AutomationProperties.Name="{DynamicResource Ui.NotchSize}" ValueChanged="Scale_Changed"/>
                                         </DockPanel>
                                     </local:SettingsRow>
@@ -814,7 +814,7 @@
                         </StackPanel>
                     </StackPanel>
                     <StackPanel x:Name="DockPage" Visibility="Collapsed">
-                        <TextBlock Text="Smart Dock" Style="{StaticResource SettingsPageTitle}"/>
+                        <local:SoftText Text="Smart Dock" Style="{StaticResource SettingsPageTitle}"/>
                         <StackPanel x:Name="DockLook">
                             <Border Style="{StaticResource SettingsStage}" Height="116">
                                 <Border x:Name="DockMaterialSample" HorizontalAlignment="Center" VerticalAlignment="Center" Padding="8">
@@ -834,7 +834,7 @@
                                 <local:SettingsRows>
                                     <local:SettingsRow Label="{DynamicResource Ui.Size}">
                                         <DockPanel>
-                                            <TextBlock DockPanel.Dock="Right" Text="{Binding Value, ElementName=DockScale, StringFormat={}{0:0} %}" Style="{StaticResource SettingsValue}"/>
+                                            <local:SoftText DockPanel.Dock="Right" Text="{Binding Value, ElementName=DockScale, StringFormat={}{0:0} %}" Style="{StaticResource SettingsValue}"/>
                                             <Slider x:Name="DockScale" AutomationProperties.Name="{DynamicResource Ui.DockSize}" ValueChanged="Scale_Changed"/>
                                         </DockPanel>
                                     </local:SettingsRow>
@@ -846,7 +846,7 @@
                         <StackPanel x:Name="DockApps">
                             <local:SettingsSection Header="{DynamicResource Ui.PinnedApps}" Note="{DynamicResource Ui.DragAppsInTheDock}">
                                 <local:SettingsRows>
-                                    <TextBlock x:Name="NoPins" Text="{DynamicResource Ui.NoAdditionalAppsPinned}" Foreground="{DynamicResource Muted}" Margin="14,13"/>
+                                    <local:SoftText x:Name="NoPins" Text="{DynamicResource Ui.NoAdditionalAppsPinned}" Foreground="{DynamicResource Muted}" Margin="14,13"/>
                                     <ListBox x:Name="Pins" Style="{StaticResource SettingsList}" AutomationProperties.Name="{DynamicResource Ui.PinnedApps}" SelectionChanged="Pins_SelectionChanged" MouseDoubleClick="Pins_MouseDoubleClick"/>
                                     <DockPanel Margin="14,8" LastChildFill="False">
                                         <Button x:Name="MoveUp" Style="{StaticResource SettingsIconButton}" ToolTip="{DynamicResource Ui.MoveUp}" AutomationProperties.Name="{DynamicResource Ui.MoveUp}" Click="MoveUp_Click">
@@ -891,7 +891,7 @@
                         </StackPanel>
                     </StackPanel>
                     <StackPanel x:Name="ThemePage" Visibility="Collapsed">
-                        <TextBlock Text="{DynamicResource Ui.Design14}" Style="{StaticResource SettingsPageTitle}"/>
+                        <local:SoftText Text="{DynamicResource Ui.Design14}" Style="{StaticResource SettingsPageTitle}"/>
                         <StackPanel x:Name="ThemeLook">
                             <ContentControl x:Name="QuickDesignHost"/>
                             <local:SettingsSection Header="{DynamicResource Ui.SettingsColors}">
@@ -920,7 +920,7 @@
                         </StackPanel>
                     </StackPanel>
                     <StackPanel x:Name="ModesPage" Visibility="Collapsed">
-                        <TextBlock Text="{DynamicResource Ui.Modes14}" Style="{StaticResource SettingsPageTitle}"/>
+                        <local:SoftText Text="{DynamicResource Ui.Modes14}" Style="{StaticResource SettingsPageTitle}"/>
                         <StackPanel x:Name="ModesProfiles">
                             <ContentControl x:Name="ModesHost"/>
                         </StackPanel>
@@ -932,7 +932,7 @@
                         </StackPanel>
                     </StackPanel>
                     <StackPanel x:Name="ProductivityPage" Visibility="Collapsed">
-                        <TextBlock Text="{DynamicResource Ui.Modules14}" Style="{StaticResource SettingsPageTitle}"/>
+                        <local:SoftText Text="{DynamicResource Ui.Modules14}" Style="{StaticResource SettingsPageTitle}"/>
                         <StackPanel x:Name="ProductivityTools">
                             <ContentControl x:Name="ProductivityHost"/>
                         </StackPanel>
@@ -944,7 +944,7 @@
                         </StackPanel>
                     </StackPanel>
                     <StackPanel x:Name="GeneralPage" Visibility="Collapsed">
-                        <TextBlock Text="{DynamicResource Ui.WidgetText89}" Style="{StaticResource SettingsPageTitle}"/>
+                        <local:SoftText Text="{DynamicResource Ui.WidgetText89}" Style="{StaticResource SettingsPageTitle}"/>
                         <StackPanel x:Name="GeneralBasics">
                             <ContentControl x:Name="GeneralHost"/>
                         </StackPanel>
@@ -959,7 +959,7 @@
                         </StackPanel>
                     </StackPanel>
                     <StackPanel x:Name="DisplayPage" Visibility="Collapsed">
-                        <TextBlock Text="{DynamicResource Ui.Displays}" Style="{StaticResource SettingsPageTitle}"/>
+                        <local:SoftText Text="{DynamicResource Ui.Displays}" Style="{StaticResource SettingsPageTitle}"/>
                         <ContentControl x:Name="DisplayTargetsHost"/>
                         <local:SettingsSection>
                             <Expander Style="{StaticResource SettingsDisclosure}" Header="{DynamicResource Ui.SettingsAutomaticDisplay}">
@@ -972,7 +972,7 @@
                         </local:SettingsSection>
                     </StackPanel>
                     <StackPanel x:Name="PrivacyPage" Visibility="Collapsed">
-                        <TextBlock Text="{DynamicResource Ui.Privacy654}" Style="{StaticResource SettingsPageTitle}"/>
+                        <local:SoftText Text="{DynamicResource Ui.Privacy654}" Style="{StaticResource SettingsPageTitle}"/>
                         <StackPanel x:Name="PrivacyDevices">
                             <ContentControl x:Name="PrivacyHost"/>
                         </StackPanel>
@@ -984,7 +984,7 @@
                         </StackPanel>
                     </StackPanel>
                     <StackPanel x:Name="SearchPage" Visibility="Collapsed">
-                        <TextBlock Text="{DynamicResource Ui.SearchSettings}" Style="{StaticResource SettingsPageTitle}"/>
+                        <local:SoftText Text="{DynamicResource Ui.SearchSettings}" Style="{StaticResource SettingsPageTitle}"/>
                         <Border Style="{StaticResource SettingsGroup}" VerticalAlignment="Top">
                             <local:SettingsRows x:Name="SearchResults"/>
                         </Border>

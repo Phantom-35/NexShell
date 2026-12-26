@@ -10,7 +10,7 @@ public partial class SettingsWindow
     private void BuildStartPins()
     {
         var card = Card(Host(StartPinsHost), "Start-Pins", "NexShell Start und das Smart Dock speichern ihre Pins separat.");
-        var empty = new TextBlock { Text = Ui.Text("Noch keine Apps an Start angeheftet."), Margin = new Thickness(14, 13, 14, 13) };
+        var empty = new SoftText { Text = Ui.Text("Noch keine Apps an Start angeheftet."), Margin = new Thickness(14, 13, 14, 13) };
         empty.SetResourceReference(ForegroundProperty, "Muted");
         card.Children.Add(empty);
         var list = new ListBox();

@@ -114,7 +114,7 @@ internal sealed class DockPreviewHost : IDisposable
         _images.Add(icon);
         DockPanel.SetDock(appIcon, Dock.Left);
         labelRow.Children.Add(appIcon);
-        var title = new TextBlock { Text = source.Title, TextTrimming = TextTrimming.CharacterEllipsis,
+        var title = new SoftText { Text = source.Title, TextTrimming = TextTrimming.CharacterEllipsis,
             VerticalAlignment = VerticalAlignment.Center, FontSize = 12 };
         title.SetResourceReference(TextBlock.ForegroundProperty, "Text");
         labelRow.Children.Add(title);
@@ -123,7 +123,7 @@ internal sealed class DockPreviewHost : IDisposable
         image.SetResourceReference(FrameworkElement.StyleProperty, "DockIconButton");
         image.VerticalAlignment = VerticalAlignment.Stretch;
         image.HorizontalAlignment = HorizontalAlignment.Stretch;
-        var fallbackLabel = new TextBlock { Text = Ui.Text(source.Minimized ? "Minimiert · Wiederherstellen" : "Livebild nicht verfügbar"),
+        var fallbackLabel = new SoftText { Text = Ui.Text(source.Minimized ? "Minimiert · Wiederherstellen" : "Livebild nicht verfügbar"),
             FontSize = 10, TextAlignment = TextAlignment.Center, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(4) };
         fallbackLabel.SetResourceReference(TextBlock.ForegroundProperty, "Muted");
         image.Content = fallbackLabel;
