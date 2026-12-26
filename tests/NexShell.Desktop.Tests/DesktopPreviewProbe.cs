@@ -124,7 +124,7 @@ internal static partial class DesktopPreviewProbe
                 var options = settings with { Theme = mode };
                 new Theme(app.Resources).Apply(options, signals.IsDark, signals.AccentColor);
                 dock.Update(display, options, [], animate: false, fullscreen: false, icons, reloadIcons: false);
-                if (Descendants<Slider>(controls.Pieces.Single()).SingleOrDefault() is not { IsSnapToTickEnabled: false } slider ||
+                if (Descendants<Slider>(controls.Sheet).SingleOrDefault(level => level.IsEnabled) is not { IsSnapToTickEnabled: false } slider ||
                     slider.Foreground is not SolidColorBrush fill ||
                     Descendants<TextBlock>(panel).SingleOrDefault(item => item.Text == Ui.Text("Ausgabegeräte"))?.Foreground is not SolidColorBrush ink)
                     throw new InvalidOperationException("The real audio view did not resolve its heading and precise slider.");
@@ -403,6 +403,14 @@ internal static partial class DesktopPreviewProbe
             await Task.Delay(75);
         }
         throw new InvalidOperationException(failure);
+    }
+
+    /// <summary>Every visible text is drawn from its outlines. Only a line with links keeps the text of WPF.</summary>
+    internal static void RequireSoftText(string surface, DependencyObject root)
+    {
+        var plain = Descendants<TextBlock>(root).Where(text => text is not SoftText && text.IsVisible && text.Text.Length > 0 &&
+            !text.Inlines.OfType<System.Windows.Documents.Hyperlink>().Any()).Select(text => text.Text).Distinct().ToArray();
+        if (plain.Length > 0) throw new InvalidOperationException($"{surface} shows text with hard steps: {string.Join(" | ", plain.Take(12))}");
     }
 
     private static IEnumerable<T> Descendants<T>(DependencyObject obj) where T : DependencyObject

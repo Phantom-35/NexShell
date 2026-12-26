@@ -30,7 +30,7 @@ internal static class ModeText
 
     public static TextBlock Label(double size, bool strong = false, bool muted = false)
     {
-        var text = new TextBlock { FontSize = size, TextWrapping = TextWrapping.NoWrap, TextTrimming = TextTrimming.CharacterEllipsis,
+        var text = new SoftText { FontSize = size, TextWrapping = TextWrapping.NoWrap, TextTrimming = TextTrimming.CharacterEllipsis,
             VerticalAlignment = VerticalAlignment.Center };
         if (strong) text.FontWeight = FontWeights.SemiBold;
         if (muted) text.SetResourceReference(TextBlock.ForegroundProperty, "Muted");

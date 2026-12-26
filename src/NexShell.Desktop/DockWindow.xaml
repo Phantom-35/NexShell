@@ -4,7 +4,7 @@
     xmlns:local="clr-namespace:NexShell.Desktop"
     Title="NexShell Smart Dock" WindowStyle="None" ResizeMode="NoResize"
     ShowActivated="False" ShowInTaskbar="False" AllowsTransparency="True" Background="Transparent"
-    Topmost="True" FontFamily="{StaticResource InterfaceFont}" FontWeight="Medium" RenderOptions.BitmapScalingMode="HighQuality">
+    Topmost="True" FontFamily="{StaticResource InterfaceFont}" FontWeight="Normal" RenderOptions.BitmapScalingMode="HighQuality">
     <local:PixelHost x:Name="Stage" Bottom="True">
         <StackPanel x:Name="DockFrame" UseLayoutRounding="True">
             <Border x:Name="InlinePanel" Visibility="Collapsed" HorizontalAlignment="Left"
@@ -15,7 +15,7 @@
             <Border x:Name="HoverLabel" Visibility="Hidden" HorizontalAlignment="Left" IsHitTestVisible="False"
                     Height="30" CornerRadius="{StaticResource CapsuleRadius}" Padding="13,4" Margin="8,2,8,0" Background="{DynamicResource GlassHint}"
                     BorderBrush="{DynamicResource Outline}" BorderThickness="1">
-                <TextBlock x:Name="HoverText" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" FontSize="12" />
+                <local:SoftText x:Name="HoverText" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" FontSize="12" />
             </Border>
             <StackPanel x:Name="Row" Orientation="Horizontal" HorizontalAlignment="Center">
             <Border x:Name="Surface" Background="{DynamicResource Overlay}" BorderBrush="{DynamicResource Outline}" BorderThickness="1"

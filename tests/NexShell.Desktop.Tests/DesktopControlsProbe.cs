@@ -33,23 +33,23 @@ internal static partial class DesktopPreviewProbe
             HoldOpen(dock);
             await Task.Delay(400);
             var controls = (DockUtilities)((ContentControl)panel.Child).Content;
-            int tiles = controls.Pieces.Count(piece => piece.IsVisible);
-            if (tiles < 9) throw new InvalidOperationException($"The overview shows only {tiles} glass tiles.");
+            Require(controls.Pieces.Single() == controls.Sheet, "The overview does not stand on one glass panel.");
             var whole = ScreenBounds(panel);
             var detail = Descendants<Button>(panel).Single(button => AutomationProperties.GetName(button) == Ui.Format("{0} · Details", Ui.Text("Bluetooth")));
-            var origin = controls.Pieces.Select(ScreenBounds).Single(bounds => bounds.Contains(detail.PointToScreen(new Point(4, 4))));
+            var home = ScreenBounds(controls.Sheet);
+            Require(Descendants<Button>(controls.Sheet).Where(button => button.IsVisible).Select(ScreenBounds).All(home.Contains), "A control stands outside the panel.");
 
             var opening = await Follow("open", () => Click(detail));
-            Require(Near(opening[0], origin), $"The page did not start at its tile: {opening[0]} instead of {origin}.");
-            Require(opening[^1].Height > origin.Height * 2 && Math.Abs(opening[^1].Bottom - whole.Bottom) <= 3 && opening[^1].Width >= whole.Width - 4,
+            Require(Near(opening[0], home), $"The page did not start from the panel: {opening[0]} instead of {home}.");
+            Require(Math.Abs(opening[^1].Bottom - whole.Bottom) <= 3 && opening[^1].Width >= whole.Width - 4,
                 "The page did not reach its full size above the Dock.");
-            Require(opening.Zip(opening.Skip(1)).All(pair => pair.Second.Height >= pair.First.Height - 1), "The page shrank while it opened.");
+            Require(opening.All(bounds => Math.Abs(bounds.Bottom - home.Bottom) <= 1), "The panel left its place above the Dock.");
             Require(controls.Pieces.Single() == controls.Sheet, "The page did not turn back into glass.");
             var closing = await Follow("close", () => Click(Descendants<Button>(panel).Single(button => AutomationProperties.GetName(button) == Ui.Text("Zurück"))));
-            Require(!controls.Sheet.IsVisible && Near(closing[^1], origin), "The page did not return into its tile.");
-            Require(controls.Pieces.Count(piece => piece.IsVisible) == tiles, "The overview did not return with all of its tiles.");
+            Require(Near(closing[^1], home), "The panel did not return to its size.");
+            Require(controls.Pieces.Single() == controls.Sheet && Descendants<Button>(panel).Any(button => button.IsVisible && AutomationProperties.GetName(button) == Ui.Format("{0} · Details", Ui.Text("Bluetooth"))), "The overview did not return as glass.");
             Require(ScreenBounds(panel) == whole, "Opening a page moved the panel.");
-            Console.WriteLine($"PASS a tile grows into its page and back; {tiles} glass tiles.");
+            Console.WriteLine("PASS one glass panel turns from the overview into a page and back.");
 
             async Task<List<Rect>> Follow(string name, Action start)
             {

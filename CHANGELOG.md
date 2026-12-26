@@ -6,7 +6,9 @@
 - Menüs in Leiste, Start, Dock und am grünen Fensterpunkt: Die Zeile unter dem Zeiger wird blau mit weißer Schrift. Menüs unter der Leiste sind enger und haben Rand und Schatten.
 - Ein Blau für alles Eingeschaltete und Ausgewählte. Wer die Akzentquelle Windows wählt, bekommt überall die Windows-Farbe.
 - Einstellungen: farbige Symbole in der Seitenleiste, die gewählte Seite ist blau hinterlegt.
-- Schnellsteuerung: gefüllte Musiktasten, Regler in Blau auf hellem und Weiß auf dunklem Glas.
+- Schnellsteuerung: ein gemeinsames Glas-Panel hinter allen Bausteinen, gefüllte Musiktasten, Regler in Blau auf hellem und Weiß auf dunklem Glas. [Control Center](docs/NATIVE_CONTROL_CENTER.md)
+- Weichere Schrift: Buchstaben werden aus ihren Umrissen gezeichnet, ohne harte Stufen, in ruhigerer Grundstärke.
+- NexShell-Menü in der Reihenfolge des Mac. „Zuletzt benutzt“ öffnet sich daneben, Neustart, Herunterfahren und Abmelden fragen vorher nach. [Menüleiste](docs/MENU_BAR.md)
 
 ## 0.22.0 · Klares Glas, neue Schnellsteuerung, Start und Menüleiste · Beta
 

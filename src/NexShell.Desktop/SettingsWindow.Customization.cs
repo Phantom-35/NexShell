@@ -156,7 +156,7 @@ public partial class SettingsWindow
             scene.Children.Add(Bar(sample, s => s.Customization.Dock.Surface, 62 * sample.DockScale / 100d, 14, VerticalAlignment.Bottom));
             var label = new StackPanel();
             label.Children.Add(scene);
-            label.Children.Add(new TextBlock { Text = choice.Label, TextAlignment = TextAlignment.Center, Margin = new Thickness(0, 6, 0, 2) });
+            label.Children.Add(new SoftText { Text = choice.Label, TextAlignment = TextAlignment.Center, Margin = new Thickness(0, 6, 0, 2) });
             var button = new Button { Content = label };
             button.SetResourceReference(StyleProperty, "SettingsStageButton");
             AutomationProperties.SetName(button, choice.Label);
@@ -402,7 +402,7 @@ public partial class SettingsWindow
     private void BuildTaskbarSpaceChoices(Panel host)
     {
         var block = new StackPanel { Margin = new Thickness(14, 11, 14, 12) };
-        block.Children.Add(new TextBlock { Text = Ui.Text("Maximierte Fenster"), TextWrapping = TextWrapping.Wrap });
+        block.Children.Add(new SoftText { Text = Ui.Text("Maximierte Fenster"), TextWrapping = TextWrapping.Wrap });
         var choices = new UniformGrid { Columns = 2, Margin = new Thickness(-5, 7, -5, 0) };
         block.Children.Add(choices);
         host.Children.Add(block);
@@ -504,7 +504,7 @@ public partial class SettingsWindow
                 var body = new Grid();
                 var label = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(6, 0, 6, 0) };
                 label.Children.Add(Caption(display.Name.Split('·')[0].Trim(), 13, FontWeights.SemiBold));
-                if (display.Primary) label.Children.Add(Caption(Ui.Text("Hauptbildschirm"), 12, FontWeights.Medium));
+                if (display.Primary) label.Children.Add(Caption(Ui.Text("Hauptbildschirm"), 12, FontWeights.Normal));
                 if (hasIsland) body.Children.Add(Marker(VerticalAlignment.Top, .17));
                 if (hasDock) body.Children.Add(Marker(VerticalAlignment.Bottom, .36));
                 body.Children.Add(label);
@@ -530,7 +530,7 @@ public partial class SettingsWindow
         });
 
         // White on the drawn scene, with a soft shadow so that it holds over the bright horizon.
-        static TextBlock Caption(string text, double size, FontWeight weight) => new()
+        static TextBlock Caption(string text, double size, FontWeight weight) => new SoftText()
         {
             Text = text, FontSize = size, FontWeight = weight, Foreground = SystemParameters.HighContrast ? SystemColors.WindowTextBrush : Brushes.White,
             TextAlignment = TextAlignment.Center, TextWrapping = TextWrapping.NoWrap, TextTrimming = TextTrimming.CharacterEllipsis,
@@ -647,7 +647,7 @@ public partial class SettingsWindow
 
         var profiles = Card(root, "Gespeicherte Profile");
         var selection = ChoiceBox("Gespeicherte Profile");
-        selection.DisplayMemberPath = nameof(AppearanceProfile.Name);
+        SoftText.SetMember(selection, nameof(AppearanceProfile.Name));
         selection.Tag = Ui.Text("Keine Profile gespeichert");
         SettingRow(profiles, "Profil", selection);
         AppearanceProfile[] current = [];
@@ -767,7 +767,7 @@ public partial class SettingsWindow
         DockPanel.SetDock(emblem, Dock.Left);
         signature.Children.Add(emblem);
         var words = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
-        words.Children.Add(new TextBlock { Text = $"NexShell {typeof(App).Assembly.GetName().Version?.ToString(3)}" });
+        words.Children.Add(new SoftText { Text = $"NexShell {typeof(App).Assembly.GetName().Version?.ToString(3)}" });
         words.Children.Add(new SettingsNote { Text = "PhanDev Studios", Margin = new Thickness(0, 1, 0, 0) });
         signature.Children.Add(words);
         Card(support, "Über NexShell").Children.Add(signature);
@@ -844,7 +844,8 @@ public partial class SettingsWindow
 
     private static ComboBox ChoiceBox(string title)
     {
-        var box = new ComboBox { DisplayMemberPath = "Label", Tag = Ui.Text("Auswählen") };
+        var box = new ComboBox { Tag = Ui.Text("Auswählen") };
+        SoftText.SetMember(box, "Label");
         AutomationProperties.SetName(box, Ui.Text(title));
         return box;
     }
@@ -890,11 +891,11 @@ public partial class SettingsWindow
             tile.SetResourceReference(Border.BackgroundProperty, "SettingsTile");
             content.Children.Add(tile);
         }
-        var value = new TextBlock { VerticalAlignment = VerticalAlignment.Center, TextAlignment = TextAlignment.Right, Margin = new Thickness(12, 0, 0, 0) };
+        var value = new SoftText { VerticalAlignment = VerticalAlignment.Center, TextAlignment = TextAlignment.Right, Margin = new Thickness(12, 0, 0, 0) };
         value.SetResourceReference(ForegroundProperty, "Muted");
         DockPanel.SetDock(value, Dock.Right);
         content.Children.Add(value);
-        content.Children.Add(new TextBlock { Text = Ui.Text(title), TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center });
+        content.Children.Add(new SoftText { Text = Ui.Text(title), TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center });
         panel.Children.Add(RowButton(Ui.Text(title), content, run));
         return value;
     }
@@ -940,7 +941,7 @@ public partial class SettingsWindow
         var slider = new Slider { Minimum = minimum, Maximum = maximum, TickFrequency = step, SmallChange = step,
             LargeChange = step * 3 };
         AutomationProperties.SetName(slider, Ui.Text(title));
-        var display = new TextBlock();
+        var display = new SoftText();
         display.SetResourceReference(StyleProperty, "SettingsValue");
         var row = new DockPanel();
         DockPanel.SetDock(display, Dock.Right);

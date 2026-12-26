@@ -179,7 +179,7 @@
                     <Image Width="52" Height="52" RenderOptions.BitmapScalingMode="HighQuality"
                            Loaded="IconReady" DataContextChanged="IconDataChanged" />
                 </Grid>
-                <TextBlock Text="{Binding Name}" FontSize="12" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"
+                <local:SoftText Text="{Binding Name}" FontSize="12" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"
                            Margin="0,7,0,0" HorizontalAlignment="Center" />
             </StackPanel>
         </DataTemplate>
@@ -229,7 +229,7 @@
         </Grid.RowDefinitions>
         <StackPanel x:Name="CatalogSections" Visibility="Collapsed">
             <StackPanel x:Name="PinnedSection" Visibility="Collapsed">
-                <TextBlock Text="{DynamicResource Ui.StartPinned}" Style="{StaticResource StartHeading}" Margin="10,2,0,6" />
+                <local:SoftText Text="{DynamicResource Ui.StartPinned}" Style="{StaticResource StartHeading}" Margin="10,2,0,6" />
                 <ItemsControl x:Name="PinnedApps" ItemsPanel="{StaticResource StartGrid}">
                     <ItemsControl.ItemTemplate>
                         <DataTemplate>
@@ -243,15 +243,15 @@
                 <Border Style="{StaticResource StartLine}" />
             </StackPanel>
             <StackPanel x:Name="SuggestionSection" Visibility="Collapsed">
-                <TextBlock x:Name="SuggestionTitle" Style="{StaticResource StartHeading}" Margin="10,0,0,6" />
+                <local:SoftText x:Name="SuggestionTitle" Style="{StaticResource StartHeading}" Margin="10,0,0,6" />
                 <ItemsControl x:Name="Suggestions" ItemsPanel="{StaticResource StartGrid}" ItemTemplate="{StaticResource StartAppCell}" />
                 <Border Style="{StaticResource StartLine}" />
             </StackPanel>
-            <TextBlock x:Name="ListTitle" Style="{StaticResource StartHeading}" Margin="10,0,8,6" />
+            <local:SoftText x:Name="ListTitle" Style="{StaticResource StartHeading}" Margin="10,0,8,6" />
             <StackPanel x:Name="EmptyState" Visibility="Collapsed" Margin="24,96,24,24">
                 <Path Style="{StaticResource InterfaceGlyph}" Data="{StaticResource IconSearch}" Width="32" Height="32"
                       Stroke="{DynamicResource Muted}" />
-                <TextBlock x:Name="EmptyText" FontSize="14" TextAlignment="Center" Margin="0,14,0,0" AutomationProperties.LiveSetting="Polite" />
+                <local:SoftText x:Name="EmptyText" FontSize="14" TextAlignment="Center" Margin="0,14,0,0" AutomationProperties.LiveSetting="Polite" />
             </StackPanel>
         </StackPanel>
         <DockPanel Margin="0,0,0,10">
@@ -288,9 +288,9 @@
                         <Path Style="{StaticResource InterfaceGlyph}" Data="{StaticResource IconClose}" Width="9" Height="9" />
                     </Button>
                     <Grid VerticalAlignment="Center">
-                        <TextBlock Text="{DynamicResource Ui.SearchApps}" FontSize="16" Margin="2,0,0,0" TextWrapping="NoWrap"
+                        <local:SoftText Text="{DynamicResource Ui.SearchApps}" FontSize="16" Margin="2,0,0,0" TextWrapping="NoWrap"
                                    IsHitTestVisible="False" Foreground="{DynamicResource Muted}">
-                            <TextBlock.Style>
+                            <local:SoftText.Style>
                                 <Style TargetType="TextBlock">
                                     <Setter Property="CacheMode" Value="{StaticResource SmoothText}"/>
                                     <Setter Property="Visibility" Value="Collapsed" />
@@ -300,8 +300,8 @@
                                         </DataTrigger>
                                     </Style.Triggers>
                                 </Style>
-                            </TextBlock.Style>
-                        </TextBlock>
+                            </local:SoftText.Style>
+                        </local:SoftText>
                         <TextBox x:Name="Query" MaxLength="120" FontSize="16" Padding="0" BorderThickness="0" Background="Transparent"
                                  Foreground="{DynamicResource Text}" CaretBrush="{DynamicResource Accent}"
                                  AutomationProperties.Name="{DynamicResource Ui.SearchApps}" TextChanged="FilterChanged" PreviewKeyDown="SearchKey" />
@@ -312,15 +312,15 @@
         <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="4,0,0,12">
             <ToggleButton x:Name="EveryApp" Style="{StaticResource StartSegment}" IsChecked="True" Click="EveryAppClicked"
                           AutomationProperties.Name="{DynamicResource Ui.AllLauncherApps}">
-                <TextBlock Style="{x:Null}" Text="{DynamicResource Ui.StartEvery17}" />
+                <local:SoftText Style="{x:Null}" Text="{DynamicResource Ui.StartEvery17}" />
             </ToggleButton>
             <ToggleButton x:Name="PinnedOnly" Style="{StaticResource StartSegment}" Checked="FilterChanged" Unchecked="FilterChanged"
                           AutomationProperties.Name="{DynamicResource Ui.PinnedAppsOnly}" ToolTip="{DynamicResource Ui.PinnedAppsOnly}">
-                <TextBlock Style="{x:Null}" Text="{DynamicResource Ui.StartPinned}" />
+                <local:SoftText Style="{x:Null}" Text="{DynamicResource Ui.StartPinned}" />
             </ToggleButton>
             <ToggleButton x:Name="RunningOnly" Style="{StaticResource StartSegment}" Checked="FilterChanged" Unchecked="FilterChanged"
                           AutomationProperties.Name="{DynamicResource Ui.RunningAppsOnly}" ToolTip="{DynamicResource Ui.RunningAppsOnly}">
-                <TextBlock Style="{x:Null}" Text="{DynamicResource Ui.StartRunning17}" />
+                <local:SoftText Style="{x:Null}" Text="{DynamicResource Ui.StartRunning17}" />
             </ToggleButton>
             <StackPanel x:Name="Groups" Orientation="Horizontal" />
         </StackPanel>
@@ -353,12 +353,12 @@
                                 <Image Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality"
                                        Loaded="IconReady" DataContextChanged="IconDataChanged" />
                             </Grid>
-                            <TextBlock x:Name="AppName" Grid.Column="1" Text="{Binding Name}" Margin="12,0,0,0" VerticalAlignment="Center"
+                            <local:SoftText x:Name="AppName" Grid.Column="1" Text="{Binding Name}" Margin="12,0,0,0" VerticalAlignment="Center"
                                        TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
-                            <TextBlock Grid.Column="2" Text="{Binding Detail}" Foreground="{DynamicResource Muted}" FontSize="12"
+                            <local:SoftText Grid.Column="2" Text="{Binding Detail}" Foreground="{DynamicResource Muted}" FontSize="12"
                                        VerticalAlignment="Center" Margin="12,0,0,0" />
                             <StackPanel x:Name="OpenHint" Grid.Column="3" Orientation="Horizontal" Margin="16,0,4,0" Visibility="Collapsed">
-                                <TextBlock Text="{DynamicResource Ui.Open}" VerticalAlignment="Center" />
+                                <local:SoftText Text="{DynamicResource Ui.Open}" VerticalAlignment="Center" />
                                 <Border Width="28" Height="24" CornerRadius="7" Margin="8,0,0,0" Background="{DynamicResource Raised}">
                                     <Path Style="{StaticResource InterfaceGlyph}" Data="{StaticResource StartIconEnter}" Width="12" Height="11" />
                                 </Border>
@@ -394,7 +394,7 @@
             </ListBox.ItemTemplate>
         </ListBox>
         <ListBox Grid.Row="2" x:Name="Group" Tag="active" Visibility="Collapsed" Background="Transparent" Foreground="{DynamicResource Text}"
-                 BorderThickness="0" Padding="0" DisplayMemberPath="Title" ItemContainerStyle="{StaticResource StartRow}"
+                 BorderThickness="0" Padding="0" local:SoftText.Member="Title" ItemContainerStyle="{StaticResource StartRow}"
                  PreviewKeyDown="GroupKey" MouseDoubleClick="GroupDoubleClick" />
         <DockPanel Grid.Row="3" Margin="0,8,0,0">
             <Button x:Name="PowerButton" DockPanel.Dock="Right" Style="{StaticResource StartRound}"
@@ -416,10 +416,10 @@
                     <Border DockPanel.Dock="Left" Width="34" Height="34" CornerRadius="17" Margin="0,0,10,0" Background="{DynamicResource ControlTile}">
                         <Path Style="{StaticResource InterfaceGlyph}" Data="{StaticResource IconUser}" Width="15" Height="16" />
                     </Border>
-                    <TextBlock x:Name="AccountLabel" VerticalAlignment="Center" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" Margin="0,0,14,0" />
+                    <local:SoftText x:Name="AccountLabel" VerticalAlignment="Center" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" Margin="0,0,14,0" />
                 </DockPanel>
             </Button>
-            <TextBlock x:Name="Feedback" VerticalAlignment="Center" Margin="0,0,12,0" FontSize="12"
+            <local:SoftText x:Name="Feedback" VerticalAlignment="Center" Margin="0,0,12,0" FontSize="12"
                        Style="{StaticResource SecondaryText}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
         </DockPanel>
         <!-- Shadow and surface are separate, so the shadow never blurs the menu text. -->

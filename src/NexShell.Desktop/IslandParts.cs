@@ -22,7 +22,7 @@ internal static class IslandParts
         return geometry;
     }
 
-    public static TextBlock Title(string text) => new()
+    public static TextBlock Title(string text) => new SoftText()
     {
         Text = text, FontSize = 15, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center,
         TextWrapping = TextWrapping.NoWrap, TextTrimming = TextTrimming.CharacterEllipsis
@@ -30,7 +30,7 @@ internal static class IslandParts
 
     public static TextBlock Muted(string text, double size = 12)
     {
-        var label = new TextBlock { Text = text, FontSize = size, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
+        var label = new SoftText { Text = text, FontSize = size, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
         label.SetResourceReference(TextBlock.ForegroundProperty, "Muted");
         return label;
     }
@@ -81,7 +81,7 @@ internal static class IslandParts
             var glyph = InterfaceIcon.Create(icon, 14);
             glyph.Margin = new Thickness(0, 0, 8, 0);
             content.Children.Add(glyph);
-            content.Children.Add(new TextBlock { Text = label });
+            content.Children.Add(new SoftText { Text = label });
             button.Content = content;
         }
         AutomationProperties.SetName(button, label);
@@ -93,7 +93,7 @@ internal static class IslandParts
     /// <summary>The one main action of a view, in the confirmed Windows accent.</summary>
     public static Button Primary(string label, Action run)
     {
-        var text = new TextBlock { Text = label, FontSize = 14, FontWeight = FontWeights.SemiBold };
+        var text = new SoftText { Text = label, FontSize = 14, FontWeight = FontWeights.SemiBold };
         text.SetResourceReference(TextBlock.ForegroundProperty, "ControlTileText");
         var button = new Button { Content = text };
         button.SetResourceReference(FrameworkElement.StyleProperty, "IslandPrimary");
@@ -124,7 +124,7 @@ internal static class IslandParts
     {
         if (selected) button.SetResourceReference(Control.ForegroundProperty, "Accent");
         else button.ClearValue(Control.ForegroundProperty);
-        button.FontWeight = selected ? FontWeights.SemiBold : FontWeights.Medium;
+        button.FontWeight = selected ? FontWeights.SemiBold : FontWeights.Normal;
         AutomationProperties.SetItemStatus(button, selected ? Ui.Text("aktiv") : "");
     }
 

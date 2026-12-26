@@ -19,6 +19,12 @@ public static class MenuPointer
     public static bool GetLeads(DependencyObject row) => (bool)row.GetValue(LeadsProperty);
     public static void SetLeads(DependencyObject row, bool value) => row.SetValue(LeadsProperty, value);
 
+    /// <summary>The submenu of this row is open, so the row stays lit while the pointer is in it.</summary>
+    public static readonly DependencyProperty OpenProperty = DependencyProperty.RegisterAttached("Open", typeof(bool), typeof(MenuPointer), new PropertyMetadata(false));
+
+    public static bool GetOpen(DependencyObject row) => (bool)row.GetValue(OpenProperty);
+    public static void SetOpen(DependencyObject row, bool value) => row.SetValue(OpenProperty, value);
+
     private static void Moved(object sender, MouseEventArgs e)
     {
         if (sender is not UIElement row || PresentationSource.FromVisual(row) is null) return;

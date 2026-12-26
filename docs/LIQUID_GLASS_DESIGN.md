@@ -12,8 +12,8 @@ Geometrische Brechung ist auf diesem Weg gesperrt. Windows lehnt einen Transform
 
 ## Regeln
 
-1. **Eine Glasfläche je Panel** oder mehrere freie Bausteine ohne Panel dahinter. Auf einem Panel liegen Gruppen (`GlassGroup`, Radius 16) mit Zeilen. Keine Gruppe in einer Gruppe, kein Rahmen um jedes Element.
-2. **Konzentrische Rundungen.** Panel 26, Gruppe 16, Zeile oder Knopf darin 10 bis 12, runde Symbolknöpfe voll rund.
+1. **Eine Glasfläche je Panel.** Bausteine liegen als hellere Felder darauf und schweben nie einzeln über dem Desktop (26. Dezember 2026, Bens Vorgabe). Auf einem Panel liegen Gruppen (`GlassGroup`, Radius 16) mit Zeilen. Keine Gruppe in einer Gruppe, kein Rahmen um jedes Element.
+2. **Konzentrische Rundungen.** Panel 26 bis 28, Gruppe oder Baustein 16, Zeile oder Knopf darin 10 bis 12, runde Symbolknöpfe voll rund.
 3. **Größe nach Wichtigkeit.** Was oft benutzt wird, ist groß und trägt Name und Zustand in derselben Fläche. Seltenes steht kleiner darunter.
 4. **Höhe nach Inhalt.** Keine leeren Restflächen.
 5. **Raster 4 px.** Panel-Innenabstand 16, zwischen Gruppen 10 bis 12, Zeilenhöhe 44, Klickziel mindestens 32.

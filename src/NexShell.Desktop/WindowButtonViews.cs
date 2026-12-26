@@ -499,9 +499,9 @@ internal sealed class ArrangeMenu : IDisposable
         return strip;
     }
 
-    private UIElement Row(string text, Action run) => Item(new TextBlock
+    private UIElement Row(string text, Action run) => Item(new SoftText
     {
-        Text = text, FontFamily = CaptionColors.Font, FontSize = 13, FontWeight = FontWeights.Medium, CacheMode = new BitmapCache(2), Foreground = _dark ? CaptionColors.DarkText : CaptionColors.LightText
+        Text = text, FontFamily = CaptionColors.Font, FontSize = 13, FontWeight = FontWeights.Normal, CacheMode = new BitmapCache(2), Foreground = _dark ? CaptionColors.DarkText : CaptionColors.LightText
     }, text, run, new Thickness(8, 6, 8, 7));
 
     private Border Item(UIElement content, string name, Action run, Thickness padding)

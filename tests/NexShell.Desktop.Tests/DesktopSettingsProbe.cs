@@ -24,6 +24,7 @@ internal static partial class DesktopPreviewProbe
 
     public static void SaveScreen(Window window, string path)
     {
+        RequireSoftText(Path.GetFileName(path), window);
         if (!GetWindowRect(new WindowInteropHelper(window).Handle, out var bounds)) return;
         if (CopyScreen(bounds.Left - 24, bounds.Top - 24, bounds.Right - bounds.Left + 48, bounds.Bottom - bounds.Top + 48) is not { } image || IsBlack(image))
         {

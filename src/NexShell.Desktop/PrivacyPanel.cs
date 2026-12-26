@@ -83,7 +83,7 @@ internal sealed class PrivacyPanel : UserControl, IDisposable
             endpoint.Children.Add(label);
         }
         _body.Children.Add(_camera);
-        _cameraChoice.DisplayMemberPath = nameof(CameraDevice.Name);
+        SoftText.SetMember(_cameraChoice, nameof(CameraDevice.Name));
         var cameraGroup = IslandParts.Group(_camera);
         _cameraPicker = Choice(cameraGroup, _cameraChoice, "Kamera auswählen", static item => (item as CameraDevice)?.Name);
         _cameraPicker.Visibility = Visibility.Collapsed;
@@ -160,7 +160,7 @@ internal sealed class PrivacyPanel : UserControl, IDisposable
         Open(0);
     }
 
-    private static TextBlock Label(string? text = null) => new()
+    private static TextBlock Label(string? text = null) => new SoftText()
     {
         Text = text is null ? "" : Ui.Text(text), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 7)
     };

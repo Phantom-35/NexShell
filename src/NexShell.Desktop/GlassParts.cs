@@ -32,9 +32,9 @@ internal static class GlassParts
 
     public static TextBlock Text(string text, double size = 13, string ink = "Text", bool strong = false, bool wrap = false)
     {
-        var block = new TextBlock
+        var block = new SoftText
         {
-            Text = text, FontSize = size, FontWeight = strong ? FontWeights.SemiBold : FontWeights.Medium,
+            Text = text, FontSize = size, FontWeight = strong ? FontWeights.SemiBold : FontWeights.Normal,
             TextWrapping = wrap ? TextWrapping.Wrap : TextWrapping.NoWrap, TextTrimming = TextTrimming.CharacterEllipsis,
             VerticalAlignment = VerticalAlignment.Center
         };

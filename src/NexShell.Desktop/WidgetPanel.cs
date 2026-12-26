@@ -36,8 +36,8 @@ internal sealed class WidgetPanel : UserControl, IDisposable
     private int _textSize;
     private int _preferredHeight;
     private int _width = 434;
-    private TextBlock _title = new();
-    private TextBlock _status = new();
+    private TextBlock _title = new SoftText();
+    private TextBlock _status = new SoftText();
     public WidgetView View { get; private set; }
     public event Action? ViewChanged;
 
@@ -320,7 +320,10 @@ internal sealed class WidgetPanel : UserControl, IDisposable
 
     private void WeatherCredit(Panel parent)
     {
-        var credit = Text(parent, "", 11, muted: true);
+        // Links carry their own colours, so this line stays a plain TextBlock.
+        var credit = new TextBlock { FontSize = 11 * _textSize / 100.0, Tag = 11.0 };
+        credit.SetResourceReference(TextBlock.ForegroundProperty, "Muted");
+        parent.Children.Add(credit);
         credit.Margin = new Thickness(0, 6, 0, 0);
         credit.Inlines.Add(Link("Open-Meteo", "https://open-meteo.com/"));
         credit.Inlines.Add(" · ");
@@ -614,8 +617,8 @@ internal sealed class WidgetPanel : UserControl, IDisposable
 
     private TextBlock Label(string value, double size, bool muted = false, bool strong = false)
     {
-        var label = new TextBlock { Text = value, FontSize = size * _textSize / 100, Tag = size,
-            FontWeight = strong ? FontWeights.SemiBold : FontWeights.Medium, TextTrimming = TextTrimming.CharacterEllipsis,
+        var label = new SoftText { Text = value, FontSize = size * _textSize / 100, Tag = size,
+            FontWeight = strong ? FontWeights.SemiBold : FontWeights.Normal, TextTrimming = TextTrimming.CharacterEllipsis,
             VerticalAlignment = VerticalAlignment.Center };
         if (muted) label.SetResourceReference(TextBlock.ForegroundProperty, "Muted");
         return label;

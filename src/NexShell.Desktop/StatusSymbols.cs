@@ -17,7 +17,7 @@ internal static class StatusSymbols
 
     public static TextBlock Create(string glyph)
     {
-        var symbol = new TextBlock
+        var symbol = new SoftText
         {
             Text = glyph, FontFamily = Symbols, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center
         };

@@ -231,7 +231,7 @@ internal sealed class PhonePanel : UserControl, IDisposable
     {
         var title = localize ? Ui.Text(label) : label;
         var button = IslandParts.Button(parent, title, run);
-        button.Content = new TextBlock { Text = title, TextTrimming = TextTrimming.CharacterEllipsis };
+        button.Content = new SoftText { Text = title, TextTrimming = TextTrimming.CharacterEllipsis };
         button.MaxWidth = 448;
         button.HorizontalAlignment = HorizontalAlignment.Left;
         return button;
@@ -256,8 +256,8 @@ internal sealed class PhonePanel : UserControl, IDisposable
 
     private TextBlock Text(Panel parent, string value, int size, bool muted = false, bool strong = false)
     {
-        var block = new TextBlock { Text = value, FontSize = size * _scale, Tag = size,
-            FontWeight = strong ? FontWeights.SemiBold : FontWeights.Medium, TextWrapping = TextWrapping.Wrap,
+        var block = new SoftText { Text = value, FontSize = size * _scale, Tag = size,
+            FontWeight = strong ? FontWeights.SemiBold : FontWeights.Normal, TextWrapping = TextWrapping.Wrap,
             Margin = parent is WrapPanel ? new Thickness(0, 0, 8, 0) : new Thickness(10, 3, 10, 3), VerticalAlignment = VerticalAlignment.Center };
         if (muted) block.SetResourceReference(TextBlock.ForegroundProperty, "Muted");
         parent.Children.Add(block);

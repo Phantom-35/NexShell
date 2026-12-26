@@ -33,8 +33,8 @@ public partial class DockWindow : OverlayWindow
     private readonly DispatcherTimer _collapse = new() { Interval = TimeSpan.FromMilliseconds(650) };
     private readonly DispatcherTimer _reveal = new();
     private readonly DispatcherTimer _clock = new(DispatcherPriority.Background);
-    private readonly TextBlock _time = new() { FontSize = 14, FontWeight = FontWeights.SemiBold, TextAlignment = TextAlignment.Right };
-    private readonly TextBlock _date = new() { FontSize = 12, TextAlignment = TextAlignment.Right, TextWrapping = TextWrapping.NoWrap };
+    private readonly TextBlock _time = new SoftText() { FontSize = 14, FontWeight = FontWeights.SemiBold, TextAlignment = TextAlignment.Right };
+    private readonly TextBlock _date = new SoftText() { FontSize = 12, TextAlignment = TextAlignment.Right, TextWrapping = TextWrapping.NoWrap };
     private DockEntry[] _shown = [];
     private int _languageRevision;
     private DockEntry[] _entries = [];
@@ -350,9 +350,9 @@ public partial class DockWindow : OverlayWindow
         bool library = _libraryPanel is not null;
         bool utilities = _utilities is not null;
         InlinePanel.MaxWidth = Math.Min(library ? 652 : 420, Math.Max(100, available - 16));
-        InlinePanel.MaxHeight = Math.Max(100, Math.Min(library ? 680 : utilities ? 580 : 320, _display.WorkArea.Height / (dpiScale * scale) - 115));
-        int width = library ? 636 : utilities ? 350 : _windowGroup is not null || _devicePanel is not null ? 340 : 0;
-        int height = library ? 656 : utilities ? 580 : _windowGroupData is { } group
+        InlinePanel.MaxHeight = Math.Max(100, Math.Min(library ? 680 : utilities ? 604 : 320, _display.WorkArea.Height / (dpiScale * scale) - 115));
+        int width = library ? 636 : utilities ? 368 : _windowGroup is not null || _devicePanel is not null ? 340 : 0;
+        int height = library ? 656 : utilities ? 604 : _windowGroupData is { } group
             ? 60 + 40 * Math.Max(1, group.Windows.Length) + (_windowActions ? 8 + 36 * WindowActionCount(group) : 0) : 0;
         InlinePanel.Width = width > 0 ? Math.Min(width, InlinePanel.MaxWidth) : double.NaN;
         InlinePanel.Height = height > 0 ? Math.Min(height, InlinePanel.MaxHeight) : double.NaN;
@@ -888,12 +888,12 @@ public partial class DockWindow : OverlayWindow
         _windowGroupData = entry;
         var body = new StackPanel();
         // Fixed heights: Position() adds them up before the content is measured.
-        body.Children.Add(new TextBlock { Text = entry.Name, FontWeight = FontWeights.SemiBold, FontSize = 14, Height = 28,
+        body.Children.Add(new SoftText { Text = entry.Name, FontWeight = FontWeights.SemiBold, FontSize = 14, Height = 28,
             Padding = new Thickness(0, 3, 0, 0), Margin = new Thickness(10, 0, 10, 6), TextWrapping = TextWrapping.NoWrap,
             TextTrimming = TextTrimming.CharacterEllipsis });
         if (entry.Windows.Length == 0)
         {
-            var empty = new TextBlock { Text = Ui.Text("Keine geöffneten Fenster"), Height = 40, Padding = new Thickness(0, 10, 0, 0),
+            var empty = new SoftText { Text = Ui.Text("Keine geöffneten Fenster"), Height = 40, Padding = new Thickness(0, 10, 0, 0),
                 Margin = new Thickness(10, 0, 10, 0) };
             empty.SetResourceReference(TextBlock.ForegroundProperty, "Muted");
             body.Children.Add(empty);
@@ -959,12 +959,12 @@ public partial class DockWindow : OverlayWindow
         content.Children.Add(icon);
         if (state is not null)
         {
-            var detail = new TextBlock { Text = state, FontSize = 12, Margin = new Thickness(12, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
+            var detail = new SoftText { Text = state, FontSize = 12, Margin = new Thickness(12, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
             detail.Opacity = .85;
             DockPanel.SetDock(detail, System.Windows.Controls.Dock.Right);
             content.Children.Add(detail);
         }
-        content.Children.Add(new TextBlock { Text = title, VerticalAlignment = VerticalAlignment.Center,
+        content.Children.Add(new SoftText { Text = title, VerticalAlignment = VerticalAlignment.Center,
             TextWrapping = TextWrapping.NoWrap, TextTrimming = TextTrimming.CharacterEllipsis });
         var button = InlineButton(state is null ? title : title + " · " + state, click, content, localized: true);
         button.Height = height;
@@ -1125,7 +1125,7 @@ public partial class DockWindow : OverlayWindow
     private SurfaceStyle InlineMaterial => new()
     {
         Material = SurfaceMaterial.Glass, Opacity = _settings.Customization.Dock.Surface.Opacity,
-        Radius = 26, BorderWidth = 1
+        Radius = 28, BorderWidth = 1
     };
 
     private void CloseInline(bool reposition = true)

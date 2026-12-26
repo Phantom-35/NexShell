@@ -291,7 +291,7 @@ public partial class AppLibrary : UserControl
             {
                 AppGroup.Work => "Arbeit", AppGroup.Games => "Spiele", AppGroup.Media => "Medien", AppGroup.Internet => "Internet", _ => "System"
             });
-            chip.Content = new TextBlock { Style = null, Text = name };
+            chip.Content = new SoftText { Style = null, Text = name };
             AutomationProperties.SetName(chip, name);
         }
     }
@@ -442,7 +442,7 @@ public partial class AppLibrary : UserControl
             Width = 16, Height = 16, Margin = new(0, 0, 12, 0) };
         DockPanel.SetDock(icon, Dock.Left);
         row.Children.Add(icon);
-        row.Children.Add(new TextBlock { Text = Ui.Text(title), VerticalAlignment = VerticalAlignment.Center,
+        row.Children.Add(new SoftText { Text = Ui.Text(title), VerticalAlignment = VerticalAlignment.Center,
             TextWrapping = TextWrapping.NoWrap, TextTrimming = TextTrimming.CharacterEllipsis });
         button.Content = row;
         AutomationProperties.SetName(button, Ui.Text(title));

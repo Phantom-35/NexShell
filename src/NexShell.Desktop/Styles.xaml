@@ -127,14 +127,15 @@
             </Setter.Value>
         </Setter>
     </Style>
-    <!-- WPF smooths letters in see-through windows only sideways, which leaves steps in every curve.
-         Drawn at twice the size and scaled down, they are smooth in both directions. -->
+    <!-- Text is drawn from its outlines, see SoftText. The cache keeps them as a picture, at twice the size for clean motion. -->
+    <DataTemplate DataType="{x:Type sys:String}"><local:SoftText Text="{Binding}"/></DataTemplate>
     <BitmapCache x:Key="SmoothText" RenderAtScale="2"/>
     <Style TargetType="TextBlock">
         <Setter Property="CacheMode" Value="{StaticResource SmoothText}"/>
         <Setter Property="Foreground" Value="{DynamicResource Text}" />
         <Setter Property="TextWrapping" Value="Wrap" />
     </Style>
+    <Style TargetType="local:SoftText" BasedOn="{StaticResource {x:Type TextBlock}}"/>
     <Style x:Key="SecondaryText" TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
         <Setter Property="Foreground" Value="{DynamicResource Muted}" />
         <Setter Property="FontSize" Value="{DynamicResource SecondaryTextSize}" />
@@ -414,6 +415,7 @@
             <Style TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
                 <Setter Property="Foreground" Value="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
             </Style>
+            <Style TargetType="local:SoftText" BasedOn="{StaticResource {x:Type TextBlock}}"/>
         </Style.Resources>
         <Setter Property="FocusVisualStyle" Value="{x:Null}" />
         <Setter Property="Foreground" Value="{DynamicResource Text}" />
@@ -444,6 +446,10 @@
                             <Setter TargetName="Hit" Property="Background" Value="{DynamicResource MenuHighlight}" />
                             <Setter Property="Foreground" Value="{DynamicResource MenuHighlightText}" />
                         </MultiDataTrigger>
+                        <Trigger Property="local:MenuPointer.Open" Value="True">
+                            <Setter TargetName="Hit" Property="Background" Value="{DynamicResource MenuHighlight}" />
+                            <Setter Property="Foreground" Value="{DynamicResource MenuHighlightText}" />
+                        </Trigger>
                         <Trigger Property="IsEnabled" Value="False">
                             <Setter TargetName="Hit" Property="Opacity" Value=".45" />
                         </Trigger>
