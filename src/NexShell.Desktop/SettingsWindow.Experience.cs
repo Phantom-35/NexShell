@@ -18,7 +18,6 @@ public partial class SettingsWindow
     private bool _clearingSearch;
     private Guid? _runningMode;
     private string? _runningModeName;
-    private TextBlock? _overviewMode;
     private Button? _stopModeButton;
 
     internal Func<string, string?, Task<ImageSource?>>? AppIcon { get; set; }
@@ -61,8 +60,8 @@ public partial class SettingsWindow
         return picture;
     }
 
-    private TextBlock? _overviewStatus, _overviewDisplays;
-    private CheckBox? _overviewIslandToggle, _overviewDockToggle;
+    private TextBlock? _overviewStatus;
+    private CheckBox? _overviewIslandToggle, _overviewDockToggle, _overviewBarToggle;
     private StackPanel? _overviewDockItems;
     private string? _dockPreviewContent;
 
@@ -105,11 +104,11 @@ public partial class SettingsWindow
             visible => _value with { ShowNotch = visible });
         _overviewDockToggle = Surface("Smart Dock", "IconDock", "Dock anzeigen", () => Reveal(SettingsArea.Dock, DockLook),
             visible => _value with { ShowDock = visible });
+        _overviewBarToggle = Surface("Menüleiste oben", "IconDisplay", "Menüleiste oben zeigen", () => Reveal(SettingsArea.Dock, DockMenuBar),
+            visible => _value with { MenuBar = visible });
         var places = Card(root, null);
         places.Inset = iconInset;
-        _overviewDisplays = LinkRow(places, "Bildschirme", () => NavigateTo(SettingsArea.Displays), "IconDisplay");
         _overviewTheme = LinkRow(places, "Erscheinungsbild", () => Reveal(SettingsArea.Design, ThemeLook), "IconAppearance");
-        _overviewMode = LinkRow(places, "Arbeitsprofile", () => Reveal(SettingsArea.Activities, ModesProfiles), "IconProfiles");
         LinkRow(places, "Windows-Taskleiste wiederherstellen", OpenTaskbarRecovery, "IconRefresh");
         SetPreviewClock();
 
@@ -171,8 +170,6 @@ public partial class SettingsWindow
         _runningMode = run?.Profile.Id;
         _runningModeName = run is null ? null : ModeWorkspace.Name(run.Profile);
         if (_stopModeButton is not null) _stopModeButton.IsEnabled = run is not null;
-        if (_overviewMode is not null)
-            _overviewMode.Text = _runningModeName ?? "";
     }
 
     private void RefreshOverview(AppSettings settings, Display? island, Display? dock)
@@ -182,7 +179,7 @@ public partial class SettingsWindow
             ? Visibility.Collapsed : Visibility.Visible;
         _overviewIslandToggle!.IsChecked = settings.ShowNotch;
         _overviewDockToggle!.IsChecked = settings.ShowDock;
-        _overviewDisplays!.Text = _availableTargets.Length.ToString(CultureInfo.CurrentCulture);
+        _overviewBarToggle!.IsChecked = settings.MenuBar;
         string content = string.Join('|', settings.Pins.Append(settings.Customization.Dock.ShowClock.ToString()));
         if (_dockPreviewContent != content)
         {
@@ -207,7 +204,6 @@ public partial class SettingsWindow
         {
             AppearanceMode.Dark => "Dunkel", AppearanceMode.Light => "Hell", AppearanceMode.Custom => "Benutzerdefiniert", _ => "Windows übernehmen"
         })}""";
-        if (_overviewMode is not null) _overviewMode.Text = _runningModeName ?? "";
     }
 
     private void SetPreviewClock()

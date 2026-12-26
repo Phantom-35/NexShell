@@ -131,6 +131,8 @@ internal static partial class DesktopPreviewProbe
                 AutomationProperties.GetName(button) == Ui.Text("System-Schnellzugriffe"));
             panelAction.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
             var controlPanel = (ContentControl)other.FindName("InlineContent");
+            // The other panel fades out before it lets go of its content.
+            await Task.Delay(350);
             if (controlPanel.Content is not DockUtilities || (other != onTarget && panel.Content is not null) ||
                 windows.Any(window => !window.IsVisible))
                 throw new InvalidOperationException("Control Center must be reachable and dismiss only the other panel.");

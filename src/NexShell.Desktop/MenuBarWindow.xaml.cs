@@ -40,8 +40,8 @@ public partial class MenuBarWindow
     {
         InitializeComponent();
         _chrome.TrackBackdrop(Surface, this);
-        TrayButton.Content = StatusSymbols.Create(StatusSymbols.Chevron);
-        DeviceButton.Content = StatusSymbols.Create(StatusSymbols.Usb);
+        TrayButton.Content = StatusSymbols.Create(StatusSymbol.Chevron);
+        DeviceButton.Content = StatusSymbols.Create(StatusSymbol.Stick);
         _buttons = new()
         {
             [BarMenu.Logo] = LogoButton, [BarMenu.App] = AppButton, [BarMenu.Window] = WindowButton, [BarMenu.Arrange] = ArrangeButton,
@@ -93,7 +93,7 @@ public partial class MenuBarWindow
 
         Place();
         foreach (var button in new[] { TrayButton, DeviceButton })
-            ((TextBlock)button.Content).FontSize = StatusSymbols.Size(button == TrayButton ? 11 : 15, ScreenScale);
+            ((StatusGlyph)button.Content).Fit(16, ScreenScale);
         PaintStatus();
         RefreshClock();
         _chrome.PresentBackdrop();
@@ -141,7 +141,7 @@ public partial class MenuBarWindow
     }
 
     private void PaintStatus() =>
-        AutomationProperties.SetHelpText(StatusButton, StatusSymbols.Paint(StatusIcons, _status, StatusSymbols.Size(16, ScreenScale)));
+        AutomationProperties.SetHelpText(StatusButton, StatusSymbols.Paint(StatusIcons, _status, 16, ScreenScale));
 
     internal void RefreshClock()
     {

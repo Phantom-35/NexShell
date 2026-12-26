@@ -403,6 +403,8 @@ internal sealed class DockWorkspace(string profile, OutputAudio outputAudio, Act
     private void Arrived(nint window) => System.Windows.Application.Current?.Dispatcher.BeginInvoke(DispatcherPriority.Render, () =>
     {
         foreach (var dock in _docks.Values) dock.ShowArrived();
+        // Behind the next picture of the Dock itself, so its frame around the window is there as well.
+        System.Windows.Application.Current?.Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () => WindowSuction.Settled(window));
         if (!_disposed) OnWindowEvent();
     });
 
@@ -456,6 +458,8 @@ internal sealed class DockWorkspace(string profile, OutputAudio outputAudio, Act
         window.LibraryClosed += library =>
         {
             if (_library != library) return;
+            // Kept for the next time, so Start stands at once.
+            (_resting, _restingRevision) = (library, Ui.Revision);
             _library = null;
             _libraryOwner = null;
             if (_disposed) return;
@@ -486,6 +490,18 @@ internal sealed class DockWorkspace(string profile, OutputAudio outputAudio, Act
         if (_libraryOwner is not null && _libraryOwner != owner) _libraryOwner.DismissPanel();
         if (_library is null)
         {
+            var library = _resting is { Parent: null } rested && _restingRevision == Ui.Revision ? rested : NewLibrary();
+            _resting = null;
+            _library = library;
+            _libraryOwner = owner;
+            UpdateTracking();
+            Render();
+        }
+        Offer();
+        return;
+
+        AppLibrary NewLibrary()
+        {
             var library = new AppLibrary();
             library.RefreshRequested += () => _ = LoadCatalog();
             library.LaunchProgram += key =>
@@ -508,24 +524,27 @@ internal sealed class DockWorkspace(string profile, OutputAudio outputAudio, Act
                 _libraryOwner?.DismissPanel();
                 UseWindow(window, minimize);
             };
-            _library = library;
-            _libraryOwner = owner;
-            UpdateTracking();
-            Render();
+            return library;
         }
-        var candidates = Catalog.Prepend(new InstalledApp(LocalProgram.Explorer, Ui.Text("Datei-Explorer"), LocalProgram.Explorer));
-        _library.SetSuggestions(_learning.Recommend(candidates, _settings.StartPins),
-            _settings.LauncherLearning, _learning.CanExclude);
-        if (_library is { } current && _libraryOwner?.PresentLibrary(current, overflow) != true)
+
+        void Offer()
         {
-            _library = null;
-            _libraryOwner = null;
-            UpdateTracking();
-            Render();
-            return;
+            var candidates = Catalog.Prepend(new InstalledApp(LocalProgram.Explorer, Ui.Text("Datei-Explorer"), LocalProgram.Explorer));
+            _library.SetSuggestions(_learning.Recommend(candidates, _settings.StartPins),
+                _settings.LauncherLearning, _learning.CanExclude);
+            if (_library is { } current && _libraryOwner?.PresentLibrary(current, overflow) != true)
+            {
+                _library = null;
+                _libraryOwner = null;
+                UpdateTracking();
+                Render();
+                return;
+            }
+            if (!_loaded && !_loading) _ = LoadCatalog();
         }
-        if (!_loaded && !_loading) _ = LoadCatalog();
     }
+    private AppLibrary? _resting;
+    private int _restingRevision;
 
     private async Task LoadCatalog()
     {

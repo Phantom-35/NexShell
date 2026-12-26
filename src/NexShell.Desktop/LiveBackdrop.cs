@@ -33,6 +33,7 @@ internal sealed class LiveBackdrop(Border surface, Window owner, Action<bool> ch
     private bool _stopping;
     private bool _scheduled;
     private int _radius;
+    private float _opacity = 1;
 
     // Nested rounded shapes. Light and color gather toward the rim like in a thick
     // glass edge. Windows rejects any transform of a backdrop brush, so the rim
@@ -124,6 +125,22 @@ internal sealed class LiveBackdrop(Border surface, Window owner, Action<bool> ch
         });
     }
 
+    /// <summary>Fades the glass together with its content. The compositor runs it, so it never waits for a layout pass.</summary>
+    public void Fade(float from, float to, double milliseconds)
+    {
+        _opacity = to;
+        if (_root is null) return;
+        _root.StopAnimation("Opacity");
+        _root.Opacity = to;
+        if (milliseconds <= 0) return;
+        var compositor = LiveBackdropRuntime.Get(surface.Dispatcher);
+        using var fade = compositor.CreateScalarKeyFrameAnimation();
+        fade.InsertKeyFrame(0, from);
+        fade.InsertKeyFrame(1, to, compositor.CreateCubicBezierEasingFunction(new Vector2(.33f, 1), new Vector2(.68f, 1)));
+        fade.Duration = TimeSpan.FromMilliseconds(milliseconds);
+        _root.StartAnimation("Opacity", fade);
+    }
+
     public void Prepare()
     {
         if (!_tracking || _host is not null || !owner.IsVisible) return;
@@ -171,7 +188,7 @@ internal sealed class LiveBackdrop(Border surface, Window owner, Action<bool> ch
     }
 
     // The glass ends one pixel inside the border, so no blurred seam shows outside the rounded edge.
-    private static Piece? Measure(FrameworkElement element, double radius)
+    private Piece? Measure(FrameworkElement element, double radius)
     {
         if (element.ActualWidth < 2 || element.ActualHeight < 2) return null;
         var start = element.PointToScreen(new Point());
@@ -187,7 +204,7 @@ internal sealed class LiveBackdrop(Border surface, Window owner, Action<bool> ch
         {
             double opacity = 1;
             for (DependencyObject? item = element; item is UIElement visual && item is not Window; item = System.Windows.Media.VisualTreeHelper.GetParent(item))
-                opacity *= visual.Opacity;
+                if (!ReferenceEquals(visual, surface)) opacity *= visual.Opacity; // Fade covers the surface itself.
             return (float)Math.Round(opacity, 2);
         }
     }
@@ -337,6 +354,7 @@ internal sealed class LiveBackdrop(Border surface, Window owner, Action<bool> ch
         finally { if (target != 0) _ = Marshal.Release(target); }
         _brush = compositor.CreateHostBackdropBrush();
         _root = compositor.CreateContainerVisual();
+        _root.Opacity = _opacity;
         _target.Root = _root;
     }
 

@@ -12,10 +12,8 @@ namespace NexShell.Desktop;
 /// <summary>A small glass capsule beside the Dock: symbols, network, sound and the clock.</summary>
 public partial class DockWindow
 {
-    private const string PlayGlyph = "\uF5B0", PauseGlyph = "\uF8AE";
-
     private readonly StackPanel _statusItems = new() { Orientation = Orientation.Horizontal };
-    private readonly TextBlock _mediaGlyph = StatusSymbols.Create("");
+    private readonly StatusGlyph _mediaGlyph = StatusSymbols.Create();
     private readonly Border _mediaVeil = new() { CornerRadius = new CornerRadius(9), Background = new SolidColorBrush(Color.FromArgb(120, 0, 0, 0)) };
     private Border? _mediaCover;
     private Button? _mediaButton;
@@ -25,8 +23,8 @@ public partial class DockWindow
 
     private void CreateStatus()
     {
-        _trayButton = StatusButton(StatusSymbols.Create(StatusSymbols.Chevron), (_, _) => _ = OpenTray());
-        _deviceButton = StatusButton(StatusSymbols.Create(StatusSymbols.Usb), (sender, _) => ShowDevices((Button)sender));
+        _trayButton = StatusButton(StatusSymbols.Create(StatusSymbol.Chevron), (_, _) => _ = OpenTray());
+        _deviceButton = StatusButton(StatusSymbols.Create(StatusSymbol.Stick), (sender, _) => ShowDevices((Button)sender));
         _quickButton = StatusButton(_statusIcons, (sender, _) => ShowUtilities((Button)sender));
         _quickButton.PreviewMouseWheel += (_, e) =>
         {
@@ -91,12 +89,12 @@ public partial class DockWindow
         return wanted.Count > 0;
     }
 
+    private double SymbolScale => ScreenScale * _settings.DockScale / 100d;
+
     private void SizeStatus()
     {
-        double size = StatusSymbols.Size(16.5, ScreenScale * _settings.DockScale / 100d);
-        foreach (var symbol in new[] { (TextBlock)_trayButton!.Content, (TextBlock)_deviceButton!.Content, _mediaGlyph }
-                     .Concat(_statusIcons.Children.Cast<TextBlock>())) symbol.FontSize = size;
-        ((TextBlock)_trayButton.Content).FontSize = size * .75;
+        foreach (var symbol in new[] { (StatusGlyph)_trayButton!.Content, (StatusGlyph)_deviceButton!.Content, _mediaGlyph }
+                     .Concat(_statusIcons.Children.Cast<StatusGlyph>())) symbol.Fit(16, SymbolScale);
         double height = Math.Min(44, _layout.Height - 4);
         foreach (var button in new[] { _trayButton, _deviceButton, _quickButton!, _clockButton! }) button.Height = height;
         _trayButton.Width = 28;
@@ -113,7 +111,7 @@ public partial class DockWindow
     private void PaintStatus()
     {
         if (_quickButton is null) return;
-        AutomationProperties.SetHelpText(_quickButton, StatusSymbols.Paint(_statusIcons, _status, ((TextBlock)_deviceButton!.Content).FontSize));
+        AutomationProperties.SetHelpText(_quickButton, StatusSymbols.Paint(_statusIcons, _status, 16, SymbolScale));
         if (ReferenceEquals(_hoverButton, _quickButton)) RefreshLabel();
     }
 
@@ -156,9 +154,9 @@ public partial class DockWindow
         bool symbol = !cover || !playing || _mediaButton.IsMouseOver;
         _mediaVeil.Visibility = cover && symbol ? Visibility.Visible : Visibility.Collapsed;
         _mediaGlyph.Visibility = symbol ? Visibility.Visible : Visibility.Collapsed;
-        _mediaGlyph.Text = playing ? PauseGlyph : PlayGlyph;
+        _mediaGlyph.Show(playing ? StatusSymbol.Pause : StatusSymbol.Play);
         if (cover) _mediaGlyph.Foreground = Brushes.White;
-        else _mediaGlyph.SetResourceReference(TextBlock.ForegroundProperty, "Text");
+        else _mediaGlyph.SetResourceReference(StatusGlyph.ForegroundProperty, "Text");
         AutomationProperties.SetName(_mediaButton, Ui.Text(playing ? "Pause" : "Wiedergabe"));
         AutomationProperties.SetHelpText(_mediaButton, string.Join(" · ", new[] { media.Title, media.Artist }.Where(part => !string.IsNullOrWhiteSpace(part))));
         if (ReferenceEquals(_hoverButton, _mediaButton)) RefreshLabel();

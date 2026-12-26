@@ -122,13 +122,14 @@ public partial class DockWindow
         {
             bool flying = WindowSuction.Busy(item.Window.Handle);
             item.Artwork.Opacity = flying ? 0 : 1;
-            if (flying) { item.Picture?.Hide(); continue; }
+            // Its size is known before it arrives, so the movement ends exactly on it.
             if (item.Picture is null && !item.Tried)
             {
                 item.Tried = true;
                 item.Picture = WindowThumbnail.Rest(OverlayHandle, item.Window);
                 if (item.Picture is { } picture) Frame(item, picture);
             }
+            if (flying) { item.Picture?.Hide(); continue; }
             if (item.Picture is null || Place(item.Artwork) is not { } area) continue;
             item.Picture.Move(area);
         }

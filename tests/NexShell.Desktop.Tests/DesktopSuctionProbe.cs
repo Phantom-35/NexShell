@@ -59,7 +59,9 @@ internal static partial class DesktopPreviewProbe
                 bool shots = pictures is not null && round == 4;
                 // Slow for the pictures only.
                 if (shots) WindowSuction.Duration = 4000;
+                bool reel = pictures is not null && round == 2;
                 var free = Sample(before.X + 8, before.Y - 30);
+                if (reel) { Reel("reel-in"); await Task.Delay(60); }
                 buttons.Press(target, CaptionButton.Minimize);
                 if (round == 0)
                 {
@@ -78,6 +80,7 @@ internal static partial class DesktopPreviewProbe
                     throw new InvalidOperationException($"The tile must show the window, not {seen}.");
                 if (shots) Shot("tile", area.X, area.Y + area.Height - 260, area.Width, 260);
                 if (shots) WindowSuction.Duration = 4000;
+                if (reel) { await Task.Delay(700); Reel("reel-out"); await Task.Delay(60); }
                 tile!.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
                 if (shots) await Film("out");
                 await Until(() => !CaptionWindows.IsMinimized(target) && !WindowSuction.Busy(target), "The window must return.");
@@ -124,6 +127,33 @@ internal static partial class DesktopPreviewProbe
 
         Button? Tile(DockWindow window, nint target) => window.Landing()?.Tiles.ContainsKey(target) == true
             ? ((Panel)window.FindName("Items")).Children.OfType<Button>().FirstOrDefault(button => AutomationProperties.GetName(button) is FirstTitle or SecondTitle) : null;
+        void Reel(string name)
+        {
+            // Real speed: the lower middle of the display, frame by frame.
+            Directory.CreateDirectory(pictures!);
+            var region = new Rectangle(area.X + area.Width / 2 - 480, area.Y + area.Height - 420, 960, 420);
+            var clock = Stopwatch.StartNew();
+            _ = Task.Run(() =>
+            {
+                var reel = new List<(double, Bitmap)>();
+                while (clock.ElapsedMilliseconds < 900)
+                {
+                    var image = new Bitmap(region.Width, region.Height, PixelFormat.Format32bppRgb);
+                    using (var graphics = Graphics.FromImage(image)) graphics.CopyFromScreen(region.X, region.Y, 0, 0, image.Size);
+                    reel.Add((clock.Elapsed.TotalMilliseconds, image));
+                    _ = DwmFlushFilm();
+                }
+                using var sheet = new Bitmap(region.Width / 2 * 6, region.Height / 2 * (reel.Count / 6 + 1));
+                using (var graphics = Graphics.FromImage(sheet))
+                    for (int i = 0; i < reel.Count; i++)
+                    {
+                        graphics.DrawImage(reel[i].Item2, i % 6 * region.Width / 2, i / 6 * region.Height / 2, region.Width / 2 - 2, region.Height / 2 - 2);
+                        graphics.DrawString($"{reel[i].Item1:F0}", System.Drawing.SystemFonts.DefaultFont, System.Drawing.Brushes.Red, i % 6 * region.Width / 2 + 4, i / 6 * region.Height / 2 + 4);
+                        reel[i].Item2.Dispose();
+                    }
+                sheet.Save(Path.Combine(pictures!, name + ".png"), ImageFormat.Png);
+            });
+        }
         async Task Film(string name)
         {
             for (int i = 0; i < 9; i++)

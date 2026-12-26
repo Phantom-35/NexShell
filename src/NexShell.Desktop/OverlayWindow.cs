@@ -109,11 +109,11 @@ public class OverlayWindow : Window
         _alignment = alignment;
         if (!IsVisible)
         {
-            Opacity = 0;
+            // Windows would show the last picture of this window until the new one is drawn.
+            if (_handle != 0) NativeWindows.ForgetPicture(_handle);
             Show();
         }
         Place();
-        Opacity = 1;
     }
 
     private void Place()

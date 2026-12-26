@@ -194,11 +194,8 @@ public partial class AppLibrary : UserControl
         _dockOverflow = overflow;
         _group = null;
         PinnedOnly.IsChecked = overflow;
-        if (overflow)
-        {
-            RunningOnly.IsChecked = false;
-            Query.Clear();
-        }
+        RunningOnly.IsChecked = false;
+        Query.Clear();
         ClearGroup();
         Filter(resetScroll: true);
         Query.Focus();
@@ -255,12 +252,20 @@ public partial class AppLibrary : UserControl
             : Ui.Text(RunningOnly.IsChecked == true ? "Gerade läuft keine passende App." : "Noch keine App angeheftet.");
         EmptyState.Visibility = matches.Length == 0 && (search || filtered) ? Visibility.Visible : Visibility.Collapsed;
         if (resetScroll) FluidScroll.Reset(Results, toTop: true);
-        Results.ItemsSource = new[] { CatalogHeader }.Concat(rows).ToArray();
+        // The same programs keep their tiles. Building them again is the slowest part of opening Start.
+        if (Results.ItemsSource is null || _shownSearch != search || !_shownRows.SequenceEqual(matches))
+        {
+            (_shownRows, _shownSearch) = (matches, search);
+            Results.ItemsSource = new[] { CatalogHeader }.Concat(rows).ToArray();
+        }
         Results.SelectedItem = !search ? null : resetScroll ? matches.FirstOrDefault() :
             matches.FirstOrDefault(row => row.Key == current?.Key) ?? matches.FirstOrDefault();
         Message(_loadStatus ?? "");
         PaintSuggestions();
     }
+
+    private Row[] _shownRows = [];
+    private bool _shownSearch;
 
     // At rest the arrow keys have a target that is not shown, so Enter must not launch it.
     private bool Searching => !string.IsNullOrWhiteSpace(Query.Text);
