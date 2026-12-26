@@ -32,24 +32,10 @@ public partial class NotchWindow
         // The menu bar shows the time already, so the weather takes the place of the large clock.
         bool clock = !_settings.MenuBar;
         ClockPanel.Visibility = LinkVisibility(home && (clock || weather is not null));
-        ClockPanel.Height = clock ? 90 : 60;
-        ClockSide.HorizontalAlignment = clock ? HorizontalAlignment.Right : HorizontalAlignment.Left;
-        HomeDate.Visibility = LinkVisibility(clock);
-        ExpandedTime.Visibility = LinkVisibility(clock);
+        ClockSide.Visibility = LinkVisibility(clock);
         HomeWeather.Visibility = LinkVisibility(weather is not null);
-        HomeWeather.HorizontalAlignment = clock ? HorizontalAlignment.Right : HorizontalAlignment.Left;
-        WeatherDetails.Visibility = LinkVisibility(!clock);
-        if (weather is not null)
-        {
-            WeatherGlyph.Data = WidgetPanel.WeatherGeometry(weather.Code);
-            WeatherGlyph.Width = WeatherGlyph.Height = clock ? 22 : 30;
-            WeatherValue.FontSize = clock ? 22 : 34;
-            WeatherValue.Text = $"{weather.Celsius:0}°";
-            WeatherText.Text = Ui.Text(WidgetPanel.WeatherName(weather.Code));
-            var today = weather.Days.FirstOrDefault(day => day.Date == DateOnly.FromDateTime(DateTime.Today));
-            WeatherRange.Text = today is null ? "" : $"{today.Low:0}° / {today.High:0}°" + (today.Rain is int rain and > 0 ? Ui.Format(" · Regen {0} %", rain) : "");
-            AutomationProperties.SetName(HomeWeather, $"{Ui.Text("Wetter")} · {weather.Celsius:0} °C · {WeatherText.Text}");
-        }
+        WeatherNow.Visibility = LinkVisibility(!clock);
+        if (home && weather is not null) PaintWeather(weather, clock);
         PaintDay(widgets, productivity);
         PaintModeTiles(home);
 
@@ -73,6 +59,52 @@ public partial class NotchWindow
             ModeActivityHost.Content = _runView;
         }
         PaintRun(gaming);
+    }
+
+    private string? _weatherShown;
+
+    /// <summary>Now on the left, the next hours beside it. The large clock takes the left place where no menu bar shows the time.</summary>
+    private void PaintWeather(WeatherReport weather, bool clock)
+    {
+        var now = DateTimeOffset.UtcNow;
+        var zone = WidgetClock.FindZone(weather.Zone) ?? TimeZoneInfo.Utc;
+        var today = weather.Days.FirstOrDefault(day => day.Date == DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(now, zone).DateTime));
+        var hours = weather.Hours.Where(hour => hour.Time > now).Take(clock ? 3 : 5).ToArray();
+        string name = Ui.Text(WidgetPanel.WeatherName(weather.Code));
+        string shown = $"{Ui.Revision}|{clock}|{weather.Fetched.Ticks}|{today?.Date}|{hours.FirstOrDefault()?.Time.Ticks}";
+        if (shown == _weatherShown) return;
+        _weatherShown = shown;
+        WeatherValue.Text = $"{weather.Celsius:0}°";
+        WeatherText.Text = today is null ? name : Ui.Format("{0}, bis {1}°", name, $"{today.High:0}");
+        AutomationProperties.SetName(HomeWeather, $"{Ui.Text("Wetter")} · {weather.Celsius:0} °C · {name}");
+        HomeWeather.ToolTip = today is null ? name : $"{name}, {today.Low:0}° / {today.High:0}°" + (today.Rain is int rain and > 0 ? Ui.Format(" · Regen {0} %", rain) : "");
+        WeatherHours.Children.Clear();
+        // Beside the clock nothing else says how warm it is now.
+        if (clock) Hour(Ui.Text("Jetzt"), weather.Code, weather.Celsius);
+        string pattern = System.Globalization.CultureInfo.CurrentCulture.DateTimeFormat.ShortTimePattern.Contains('H') ? "HH:mm" : "h tt";
+        foreach (var hour in hours) Hour(TimeZoneInfo.ConvertTime(hour.Time, zone).ToString(pattern, System.Globalization.CultureInfo.CurrentCulture), hour.Code, hour.Celsius);
+
+        void Hour(string time, int code, double celsius)
+        {
+            var cell = new StackPanel { Width = 50 };
+            Line(IslandParts.Muted(time, 12), 0);
+            var icon = InterfaceIcon.Create("IconAppearance", 20);
+            icon.Data = WidgetPanel.WeatherGeometry(code);
+            icon.HorizontalAlignment = HorizontalAlignment.Center;
+            icon.Margin = new Thickness(0, 8, 0, 7);
+            cell.Children.Add(icon);
+            Line(new SoftText { Text = $"{celsius:0}°", FontSize = 14, FontWeight = FontWeights.SemiBold }, 2);
+            WeatherHours.Children.Add(cell);
+
+            void Line(TextBlock text, double left)
+            {
+                text.HorizontalAlignment = HorizontalAlignment.Center;
+                text.TextWrapping = TextWrapping.NoWrap;
+                text.Margin = new Thickness(left, 0, 0, 0);
+                text.Typography.NumeralAlignment = FontNumeralAlignment.Tabular;
+                cell.Children.Add(text);
+            }
+        }
     }
 
     private string? _download;

@@ -44,10 +44,9 @@ internal static class ModeText
 /// </summary>
 internal sealed class ModeTile : Grid
 {
-    private readonly TextBlock _title = ModeText.Label(17, strong: true);
+    private readonly TextBlock _title = ModeText.Label(14, strong: true);
     private readonly TextBlock _detail = ModeText.Label(12, muted: true);
-    private readonly Path _icon = InterfaceIcon.Create("IconGame", 21);
-    private readonly Border _plate;
+    private readonly Path _icon = InterfaceIcon.Create("IconGame", 18);
     private readonly Button _start = new();
     private readonly Button _edit;
     private readonly Action<ModeProfile> _run, _setup;
@@ -57,24 +56,26 @@ internal sealed class ModeTile : Grid
     {
         (_run, _setup) = (run, setup);
         Margin = new Thickness(4);
-        Height = 108;
-        _icon.StrokeThickness = 1.9;
-        _plate = new Border { Width = 38, Height = 38, CornerRadius = new CornerRadius(19), Child = _icon,
-            HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top };
-        var text = new StackPanel { VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(2, 0, 0, 0) };
-        text.Children.Add(_title);
-        text.Children.Add(_detail);
-        var content = new Grid();
-        content.Children.Add(_plate);
-        content.Children.Add(text);
+        Height = 44;
+        _icon.Margin = new Thickness(0, 0, 11, 0);
+        _icon.VerticalAlignment = _title.VerticalAlignment = _detail.VerticalAlignment = VerticalAlignment.Center;
+        _title.TextWrapping = _detail.TextWrapping = TextWrapping.NoWrap;
+        _title.TextTrimming = _detail.TextTrimming = TextTrimming.CharacterEllipsis;
+        _title.MaxWidth = 118;
+        _detail.Margin = new Thickness(9, 1, 0, 0);
+        var content = new DockPanel();
+        content.Children.Add(_icon);
+        content.Children.Add(_title);
+        content.Children.Add(_detail);
         _start.Content = content;
         _start.SetResourceReference(StyleProperty, "IslandTile");
+        _start.BorderThickness = new Thickness(0);
         _start.Click += (_, _) => { if (_profile is { } profile) { if (profile.Configured) _run(profile); else _setup(profile); } };
         Children.Add(_start);
         _edit = IslandParts.IconButton(null, Ui.Text("Bearbeiten"), IslandParts.Icon("IconSettings"), () => { if (_profile is { } profile) _setup(profile); });
         _edit.HorizontalAlignment = HorizontalAlignment.Right;
-        _edit.VerticalAlignment = VerticalAlignment.Top;
-        _edit.Margin = new Thickness(0, 8, 8, 0);
+        _edit.VerticalAlignment = VerticalAlignment.Center;
+        _edit.Margin = new Thickness(0, 0, 6, 0);
         Children.Add(_edit);
     }
 
@@ -84,20 +85,18 @@ internal sealed class ModeTile : Grid
         string name = ModeWorkspace.Name(profile);
         InterfaceIcon.Set(_icon, ModeText.Icon(profile.Kind));
         _title.Text = name;
-        _detail.Text = active ? Ui.Text("Läuft") : profile.Configured ? detail.Length > 0 ? detail : Ui.Text("Noch leer") : Ui.Text("Einmal einrichten");
-        _edit.Visibility = profile.Configured && !active ? Visibility.Visible : Visibility.Collapsed;
-        if (active) _start.SetResourceReference(Control.BackgroundProperty, "ControlTileOn");
-        else if (profile.Configured) _start.ClearValue(Control.BackgroundProperty);
-        else _start.Background = Brushes.Transparent;
-        if (active || profile.Configured) _start.ClearValue(Control.BorderBrushProperty);
-        else _start.SetResourceReference(Control.BorderBrushProperty, "IslandTrack");
-        _plate.SetResourceReference(Border.BackgroundProperty, active || !profile.Configured ? "IslandDisc" : "AccentFill");
-        _icon.SetResourceReference(Shape.StrokeProperty, active ? "ControlTileText" : profile.Configured ? "Accent" : "Muted");
+        bool editable = profile.Configured && !active;
+        _detail.Text = active ? Ui.Text("Läuft") : profile.Configured ? "" : Ui.Text("Einrichten");
+        _start.Padding = new Thickness(14, 0, editable ? 40 : 14, 0);
+        _edit.Visibility = editable ? Visibility.Visible : Visibility.Collapsed;
+        _start.SetResourceReference(Control.BackgroundProperty, active ? "ControlTileOn" : "IslandDisc");
+        _icon.SetResourceReference(Shape.StrokeProperty, active ? "ControlTileText" : "Text");
         _title.SetResourceReference(TextBlock.ForegroundProperty, active ? "ControlTileText" : "Text");
         _detail.SetResourceReference(TextBlock.ForegroundProperty, active ? "ControlTileText" : "Muted");
-        _start.ToolTip = profile.Configured && detail.Length > 0 ? detail : null;
+        string help = _detail.Text.Length > 0 ? _detail.Text : detail.Length > 0 ? detail : Ui.Text("Noch leer");
+        _start.ToolTip = profile.Configured ? help : null;
         AutomationProperties.SetName(_start, name);
-        AutomationProperties.SetHelpText(_start, _detail.Text);
+        AutomationProperties.SetHelpText(_start, help);
         AutomationProperties.SetItemStatus(_start, active ? Ui.Text("aktiv") : "");
         AutomationProperties.SetName(_edit, Ui.Format("{0} bearbeiten", name));
     }

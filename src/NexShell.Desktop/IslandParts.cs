@@ -272,14 +272,22 @@ internal sealed class IslandField : Grid
     private readonly double _left;
     public TextBox Box { get; }
 
-    public IslandField(string hint, int limit, string? icon = null)
+    public IslandField(string hint, int limit, string? icon = null, bool plain = false)
     {
-        Height = 38;
-        _left = icon is null ? 13 : 37;
+        Height = plain ? 36 : 38;
+        // As a row it keeps the columns of the other rows.
+        _left = icon is null ? 13 : plain ? 39 : 37;
         // The shared text field applies its padding inside and outside of the text, so each side counts twice.
         Box = new TextBox { MaxLength = limit, FontSize = 14, Padding = new Thickness(_left / 2 - 1.5, 0, 5, 0), VerticalContentAlignment = VerticalAlignment.Center,
             BorderBrush = Brushes.Transparent };
-        Box.SetResourceReference(Control.BackgroundProperty, "IslandDisc");
+        if (plain)
+        {
+            Box.Background = Brushes.Transparent;
+            Box.MouseEnter += (_, _) => Lit();
+            Box.MouseLeave += (_, _) => Lit();
+            Box.IsKeyboardFocusedChanged += (_, _) => Lit();
+        }
+        else Box.SetResourceReference(Control.BackgroundProperty, "IslandDisc");
         AutomationProperties.SetName(Box, hint);
         Children.Add(Box);
         if (icon is not null)
@@ -287,7 +295,8 @@ internal sealed class IslandField : Grid
             var sign = InterfaceIcon.Create(icon, 14);
             sign.HorizontalAlignment = HorizontalAlignment.Left;
             sign.VerticalAlignment = VerticalAlignment.Center;
-            sign.Margin = new Thickness(13, 0, 0, 0);
+            sign.Margin = new Thickness(plain ? 12 : 13, 0, 0, 0);
+            sign.IsHitTestVisible = false;
             sign.SetResourceReference(Shape.StrokeProperty, "Muted");
             Children.Add(sign);
         }
@@ -306,6 +315,12 @@ internal sealed class IslandField : Grid
         Children.Add(_answer);
         Box.TextChanged += (_, _) => Paint();
         Paint();
+
+        void Lit()
+        {
+            if (Box.IsMouseOver || Box.IsKeyboardFocused) Box.SetResourceReference(Control.BackgroundProperty, "ListHover");
+            else Box.Background = Brushes.Transparent;
+        }
     }
 
     public string Hint { set { _hint.Text = value; } }
@@ -445,7 +460,7 @@ internal sealed class IslandRow : Grid
 /// <summary>One typed line that becomes a task, a reminder or a timer.</summary>
 internal sealed class QuickLine : Grid
 {
-    private readonly IslandField _field = new(Ui.Text("Aufgabe oder Timer hinzufügen"), QuickEntry.Limit, "IconPlus");
+    private readonly IslandField _field;
     private readonly DispatcherTimer _confirm = new(DispatcherPriority.Background) { Interval = TimeSpan.FromSeconds(2.2) };
     private bool _tasks, _timer, _busy;
 
@@ -454,8 +469,10 @@ internal sealed class QuickLine : Grid
     public event Action? KeyboardWanted, KeyboardDone;
     public bool Typing => _field.Box.IsKeyboardFocusWithin;
 
-    public QuickLine()
+    /// <param name="plain">The line is the last row of a list and looks like one.</param>
+    public QuickLine(bool plain = false)
     {
+        _field = new(Ui.Text("Aufgabe oder Timer hinzufügen"), QuickEntry.Limit, "IconPlus", plain);
         Children.Add(_field);
         _field.Box.PreviewMouseLeftButtonDown += (_, _) => KeyboardWanted?.Invoke();
         _field.Box.TextChanged += (_, _) => { _confirm.Stop(); Paint(); };
