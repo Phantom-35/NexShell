@@ -1,5 +1,7 @@
 # Smart Dock · Entwicklungsbericht Phase 2
 
+**Seit 0.30.1 (26. Dezember 2026)** zeigt das Dock keine Musik-Kachel mehr. Grund: Ben empfand sie als doppelte App. Musik bleibt in der [Island](ISLAND_REWORK.md) und in den Schnelleinstellungen.
+
 **Seit dem 25. Dezember 2026 ersetzt das Dock die Windows-Taskleiste auf Wunsch dauerhaft.** Es gilt [Dock als Windows-Taskleiste](TASKBAR.md). Die folgenden Absätze beschreiben frühere Stände.
 
 **Namen und Vorschau, 27. Dezember 2026.** Auslöser war Bens Kritik am Schriftzug über den Symbolen. `DockLabel` zeichnet eine 28 Punkte hohe Kapsel mit kleiner Spitze, mittig über dem vergrößerten Symbol und immer 5 bis 6 Punkte darüber. Von Symbol zu Symbol wechselt sie sofort und blendet nur am Anfang und Ende. Die Fläche ist fast deckend. Alternative war Glas wie bisher, verworfen, weil es seinem Inhalt einige Bilder hinterherläuft und auf hellen Hintergründen schlechter lesbar ist. Minimierte Fenster neben dem Papierkorb zeigen dieselbe Vorschau wie laufende Programme, mit Zurückholen und Schließen. Neu bewerten, wenn Ben Glas wünscht. Prüfung: `--desktop-dock-label [Bildordner]`.

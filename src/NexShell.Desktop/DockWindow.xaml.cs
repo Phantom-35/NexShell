@@ -28,7 +28,7 @@ public partial class DockWindow : OverlayWindow
         public string? IconKey { get; set; }
     }
     private readonly record struct Metrics(int Icon, int Gap, int Padding, bool System, bool Clock, bool Overflow,
-        bool TaskView, bool Tray, bool Devices, bool Desktop, bool Seconds, bool Media, double Pixel)
+        bool TaskView, bool Tray, bool Devices, bool Desktop, bool Seconds, double Pixel)
     {
         // Tiles nearly touch, so the Dock is only as long as its programs need.
         public double Width => Snap(Math.Max(26, Icon + 4));
@@ -250,8 +250,8 @@ public partial class DockWindow : OverlayWindow
             _collapse.Interval = TimeSpan.FromMilliseconds(dock.CollapseDelay);
         var candidates = entries.Where(entry => dock.ShowRunning || entry.Pin is not null || entry.Key == LocalProgram.Explorer).ToArray();
         var metrics = new Metrics(dock.IconSize, dock.ItemSpacing, dock.Padding, dock.ShowSystem, dock.ShowClock, false,
-            dock.ShowTaskView, dock.ShowTray && ReplacesTaskbar, dock.ShowDevices && _devices.Length > 0, dock.ShowDesktop, dock.ShowSeconds, _playing is not null, 1 / Math.Max(.1, ScreenScale * settings.DockScale / 100d));
-        int extras = (metrics.TaskView ? 1 : 0) + (metrics.Media ? 1 : 0);
+            dock.ShowTaskView, dock.ShowTray && ReplacesTaskbar, dock.ShowDevices && _devices.Length > 0, dock.ShowDesktop, dock.ShowSeconds, 1 / Math.Max(.1, ScreenScale * settings.DockScale / 100d));
+        int extras = metrics.TaskView ? 1 : 0;
         double width = display.WorkArea.Width / ScreenScale / (settings.DockScale / 100d);
         int visible = DockCapacity.Fit(width, candidates.Length, (int)Math.Ceiling(metrics.Width) + metrics.Gap,
             (int)Math.Ceiling(StatusWidth(metrics)
@@ -501,7 +501,6 @@ public partial class DockWindow : OverlayWindow
         }
 
         if (_layout.Overflow) children.Add(_overflowButton!);
-        if (_playing is not null) children.Add(_mediaButton!);
         children.Add(_restDivider!);
         foreach (var item in _resting) { SizeButton(item.Button); children.Add(item.Button); }
         children.Add(_trashButton!);
@@ -661,7 +660,7 @@ public partial class DockWindow : OverlayWindow
             _searchButton.PreviewMouseRightButtonUp += (sender, e) => { e.Handled = true; ShowDockMenu((Button)sender); };
             ((WpfPath)_taskViewButton.Content).SetResourceReference(WpfPath.StrokeProperty, "Text");
             _startDivider = Divider();
-            foreach (var control in new[] { _searchButton, _overflowButton, _quickButton!, _clockButton!, _taskViewButton, _trayButton!, _deviceButton!, _desktopButton, _mediaButton! }) WatchLabel(control);
+            foreach (var control in new[] { _searchButton, _overflowButton, _quickButton!, _clockButton!, _taskViewButton, _trayButton!, _deviceButton!, _desktopButton }) WatchLabel(control);
         }
         AutomationProperties.SetName(_searchButton, Ui.Text("NexShell Start"));
         AutomationProperties.SetName(_trashButton!, Ui.Text("Papierkorb"));
@@ -672,7 +671,6 @@ public partial class DockWindow : OverlayWindow
         AutomationProperties.SetName(_deviceButton!, Ui.Text("Geräte auswerfen"));
         AutomationProperties.SetName(_desktopButton!, Ui.Text("Desktop anzeigen"));
         PaintStatus();
-        PaintMedia();
         foreach (var button in new[] { _searchButton, _overflowButton!, _taskViewButton!, _desktopButton!, _trashButton! })
         {
             SizeButton(button);

@@ -49,8 +49,9 @@ internal sealed class MenuBarWorkspace : IDisposable
     internal MenuPanel? Panel => _panel;
 
     // With the bar the Island sits in its middle, at the very top of the display.
+    // It hangs from the edge and ends with the bar at every size the user picked, so nothing stands out below it.
     public static AppSettings Island(AppSettings settings) => !settings.MenuBar ? settings : settings with { Customization = settings.Customization with
-        { Notch = settings.Customization.Notch with { CompactHeight = 36, EdgeGap = 1 } } };
+        { Notch = settings.Customization.Notch with { CompactHeight = (int)(MenuBarWindow.BarHeight * 100 / settings.NotchScale), EdgeGap = 0 } } };
 
     public static Display? Island(AppSettings settings, Display? display) => settings.MenuBar && display is { Bounds: { } bounds, WorkArea: var work }
         ? display with { WorkArea = work with { Y = bounds.Y, Height = work.Y + work.Height - bounds.Y } } : display;
