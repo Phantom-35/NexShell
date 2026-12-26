@@ -128,6 +128,14 @@ internal static partial class DesktopPreviewProbe
                     HoldOpen(bar.Panel!);
                     Require(bar.Panel!.IsOpen && GetWindowRect(bar.Panel.Handle, out var panel) && panel.Top > top + 30 && panel.Left >= left && panel.Right <= left + width,
                         $"The menu {name} is not under the bar.");
+                    if (menu != BarMenu.Status)
+                    {
+                        var row = Descendants<Button>(bar.Panel!).Where(button => button.IsEnabled).ElementAt(1);
+                        row.Focus();
+                        FocusCue.Current.ShowForKeyboard(true);
+                        await Task.Delay(60);
+                        Require(!row.IsKeyboardFocused || Descendants<TextBlock>(row).All(text => text.Foreground is System.Windows.Media.SolidColorBrush { Color: var ink } && ink == System.Windows.Media.Colors.White), $"The lit row of {name} has no white text.");
+                    }
                     _ = GetWindowRect(bar.Panel.Handle, out var sheet);
                     Save($"menu-{name}-{theme}", menu == BarMenu.Status ? new(left + width - 460, top, 460, 660) : new(left, top, 760, Math.Max(200, sheet.Bottom - top + 30)));
                 }

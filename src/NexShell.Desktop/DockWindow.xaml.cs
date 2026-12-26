@@ -916,7 +916,6 @@ public partial class DockWindow : OverlayWindow
             }
             string? state = window.Active ? Ui.Text("aktiv") : window.Minimized ? Ui.Text("minimiert") : null;
             var restore = MenuRow(window.Title, "IconApp", () => Act(window, false), 40, state);
-            if (window.Active) restore.SetResourceReference(Control.ForegroundProperty, "Accent");
             row.Children.Add(restore);
             body.Children.Add(row);
         }
@@ -961,7 +960,7 @@ public partial class DockWindow : OverlayWindow
         if (state is not null)
         {
             var detail = new TextBlock { Text = state, FontSize = 12, Margin = new Thickness(12, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
-            detail.SetResourceReference(TextBlock.ForegroundProperty, "Muted");
+            detail.Opacity = .85;
             DockPanel.SetDock(detail, System.Windows.Controls.Dock.Right);
             content.Children.Add(detail);
         }
@@ -1286,8 +1285,8 @@ public partial class DockWindow : OverlayWindow
     private static Button InlineButton(string label, Action click, object? content = null, bool localized = false)
     {
         string name = localized ? label : Ui.Text(label);
-        var button = new Button { Content = content ?? name, MinHeight = 36, Padding = new Thickness(10, 3, 10, 3), FontSize = 13 };
-        button.SetResourceReference(StyleProperty, "TextAction");
+        var button = new Button { Content = content ?? name, MinHeight = 28, Padding = new Thickness(10, 3, 10, 3), FontSize = 13 };
+        button.SetResourceReference(StyleProperty, "MenuRow");
         AutomationProperties.SetName(button, name);
         button.Click += (_, _) => click();
         return button;

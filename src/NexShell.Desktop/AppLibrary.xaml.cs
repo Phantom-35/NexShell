@@ -436,7 +436,7 @@ public partial class AppLibrary : UserControl
 
     private void AddMenuRow(string title, string glyph, Action run)
     {
-        var button = new Button { Height = 36, HorizontalContentAlignment = HorizontalAlignment.Stretch, Padding = new(10, 0, 10, 0) };
+        var button = new Button { Height = 28, FontSize = 13, Padding = new(10, 0, 10, 0) };
         var row = new DockPanel();
         var icon = new System.Windows.Shapes.Path { Style = (Style)FindResource("InterfaceGlyph"), Data = (Geometry)FindResource(glyph),
             Width = 16, Height = 16, Margin = new(0, 0, 12, 0) };
@@ -446,7 +446,7 @@ public partial class AppLibrary : UserControl
             TextWrapping = TextWrapping.NoWrap, TextTrimming = TextTrimming.CharacterEllipsis });
         button.Content = row;
         AutomationProperties.SetName(button, Ui.Text(title));
-        button.SetResourceReference(StyleProperty, "TextAction");
+        button.SetResourceReference(StyleProperty, "MenuRow");
         button.Click += (_, _) => run();
         SessionContent.Children.Add(button);
     }

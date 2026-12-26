@@ -50,8 +50,15 @@ internal sealed class Theme(ResourceDictionary resources)
         Set("ListSelected", Mix(surface, text, .105), SystemColors.HighlightColor);
         Set("ControlTile", raised, SystemColors.ControlColor);
         var windowsAccent = Parse(systemAccent);
-        Set("ControlTileOn", windowsAccent, SystemColors.HighlightColor);
-        Set("ControlTileText", Contrast(Colors.White, windowsAccent) >= 4.5 ? Colors.White : Readable(windowsAccent), SystemColors.HighlightTextColor);
+        // One blue for everything that is on or chosen. Whoever picks the Windows accent gets that one instead.
+        var signal = choice.AccentSource == AccentSource.Windows ? WithContrast(windowsAccent, Colors.White, 4.5) : Parse("#0A64E4");
+        Set("ControlTileOn", signal, SystemColors.HighlightColor);
+        // Sliders on dark glass stay white, blue would sink into it.
+        Set("SliderFill", dark ? text : signal, SystemColors.HighlightColor);
+        Set("ControlTileText", Colors.White, SystemColors.HighlightTextColor);
+        // Menus mark the row under the pointer, with white text at 5.3 to 1 or better than 4.5.
+        Set("MenuHighlight", signal, SystemColors.HighlightColor);
+        Set("MenuHighlightText", Colors.White, SystemColors.HighlightTextColor);
         Set("MenuSurface", dark ? Mix(surface, text, .10) : Mix(surface, canvas, .35), SystemColors.WindowColor);
         Set("Outline", customCanvas is not null ? Mix(surface, text, .24) : Parse(dark ? "#3B3E49" : "#C5CAD6"), SystemColors.WindowTextColor);
         Set("Text", text, SystemColors.WindowTextColor);
@@ -90,10 +97,10 @@ internal sealed class Theme(ResourceDictionary resources)
         Set("SettingsSelection", Color.FromArgb(dark ? (byte)30 : (byte)22, text.R, text.G, text.B), Colors.Transparent);
         Set("SettingsSegment", dark ? Mix(settingsField, text, .20) : settingsPanel, SystemColors.HighlightColor);
         Set("SettingsSegmentText", text, SystemColors.HighlightTextColor);
-        // Switches, primary buttons and the selected page: the Windows accent, deep enough to carry white.
-        Set("SettingsFill", WithContrast(windowsAccent, Colors.White, 4.5), SystemColors.HighlightColor);
+        // Switches, primary buttons and the selected page.
+        Set("SettingsFill", signal, SystemColors.HighlightColor);
         Set("SettingsOnFill", Colors.White, SystemColors.HighlightTextColor);
-        Set("SettingsSignal", WithContrast(windowsAccent, settingsPanel, 4.5), SystemColors.HighlightColor);
+        Set("SettingsSignal", WithContrast(signal, settingsPanel, 4.5), SystemColors.HighlightColor);
         Set("SettingsDanger", WithContrast(Parse(dark ? "#FF8A80" : "#B3261E"), settingsField, 4.5), SystemColors.WindowTextColor);
         // The miniature desktops share one drawn scene; it rests a little darker beside dark pages.
         Set("SettingsStageShade", Color.FromArgb(dark ? (byte)72 : (byte)0, 6, 12, 20), SystemColors.WindowColor);

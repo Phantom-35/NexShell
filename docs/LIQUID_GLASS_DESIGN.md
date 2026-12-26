@@ -17,7 +17,7 @@ Geometrische Brechung ist auf diesem Weg gesperrt. Windows lehnt einen Transform
 3. **Größe nach Wichtigkeit.** Was oft benutzt wird, ist groß und trägt Name und Zustand in derselben Fläche. Seltenes steht kleiner darunter.
 4. **Höhe nach Inhalt.** Keine leeren Restflächen.
 5. **Raster 4 px.** Panel-Innenabstand 16, zwischen Gruppen 10 bis 12, Zeilenhöhe 44, Klickziel mindestens 32.
-6. **Schrift.** Instrument Sans. Paneltitel 20 halbfett in `DisplayFont`, Gruppentitel 12 halbfett in `Muted`, Zeilen 13 bis 14, Nebentext 12. Nichts unter 11.
+6. **Schrift.** Inter, große Titel und Uhren in Inter Display. Paneltitel 20 halbfett in `DisplayFont`, Gruppentitel 12 halbfett in `Muted`, Zeilen 13 bis 14, Nebentext 12. Nichts unter 11.
 7. **Farbe hat Bedeutung.** `ControlTileOn` heißt eingeschaltet oder ausgewählt. Sonst neutral.
 8. **Trennung durch Abstand.** Eine feine Linie nur zwischen Zeilen derselben Gruppe, eingerückt bis zum Text.
 9. **Bewegung.** Seitenwechsel gleiten 12 px in Laufrichtung und blenden in 160 bis 220 ms ein. Reduzierte Bewegung schaltet sie ab.
