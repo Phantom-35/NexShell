@@ -1,6 +1,22 @@
 namespace NexShell.Core;
 
-public sealed record InstalledApp(string Key, string Name, string? Executable);
+public sealed record InstalledApp(string Key, string Name, string? Executable)
+{
+    /// <summary>What Windows starts: a file, an address or a shell object. Null for packaged programs.</summary>
+    public string? Target { get; init; }
+    public string? Arguments { get; init; }
+    /// <summary>First-level Start menu folder, null when unknown and empty at the top.</summary>
+    public string? Folder { get; init; }
+    public string? FolderName { get; init; }
+    /// <summary>Windows knows the package as a game.</summary>
+    public bool Game { get; init; }
+    /// <summary>Changes whenever the picture of the program may have changed.</summary>
+    public string Stamp { get; init; } = "";
+    /// <summary>Further app identities of the same program.</summary>
+    public string[] Aliases { get; init; } = [];
+
+    public bool Answers(string key) => StringComparer.OrdinalIgnoreCase.Equals(Key, key) || Aliases.Contains(key, StringComparer.OrdinalIgnoreCase);
+}
 public sealed record TrackedWindow(nint Handle, uint ProcessId, string Title, string? AppId,
     string? Executable, string Name, bool Active, bool Minimized);
 public sealed record DockEntry(string Key, string Name, string? Executable, bool CanLaunch, string? Pin,
@@ -25,8 +41,12 @@ public static class DockModel
         IReadOnlyList<TrackedWindow> windows, string explorer)
     {
         var byKey = catalog.ToDictionary(app => app.Key, Keys);
+        foreach (var app in catalog)
+            foreach (string alias in app.Aliases) byKey.TryAdd(alias, app);
+        // Several entries may share a file. The one that starts it plainly stands for it.
         var byPath = catalog.Where(app => app.Executable is not null).GroupBy(app => app.Executable!, Keys)
-            .Where(group => group.Count() == 1).ToDictionary(group => group.Key, group => group.Single(), Keys);
+            .Select(group => (group.Key, Apps: group.Count() == 1 ? group.ToArray() : group.Where(app => string.IsNullOrEmpty(app.Arguments)).ToArray()))
+            .Where(group => group.Apps.Length == 1).ToDictionary(group => group.Key, group => group.Apps[0], Keys);
         InstalledApp? Resolve(string? key, string? executable)
         {
             if (key is not null && byKey.TryGetValue(key, out var exact))
@@ -48,6 +68,8 @@ public static class DockModel
         Add(explorer, "Datei-Explorer", explorer, true, null);
         foreach (string pin in pins)
         {
+            // The File Explorer always stands in the Dock already.
+            if (Keys.Equals(pin, StartCatalog.ExplorerKey)) continue;
             var installed = Resolve(pin, IsCatalogKey(pin) || Keys.Equals(pin, explorer) ? null : pin);
             Add(installed?.Key ?? pin, installed?.Name ?? Label(pin), installed?.Executable ?? (IsCatalogKey(pin) ? null : pin),
                 installed is not null || !IsCatalogKey(pin), pin);

@@ -221,12 +221,31 @@ internal static partial class DesktopPreviewProbe
                 await Task.Delay(300);
                 await Shot($"start-home-{theme}", dock, panel, surface);
 
+                // Both ways of closing have to leave the grid as it was.
+                var results = (ListBox)launcher.FindName("Results");
+                int lines = results.Items.Count;
+                if (Descendants<Button>(results).FirstOrDefault(button => AutomationProperties.GetName(button).StartsWith("Diagnose", StringComparison.Ordinal)) is { } folder)
+                {
+                    // One run with the movement and one without it.
+                    FluidScroll.Animate = theme == "light";
+                    Click(folder);
+                    await Shot($"start-folder-{theme}", dock, panel, surface);
+                    if (results.Items.Count != lines + 1) throw new InvalidOperationException("The folder did not open below its line.");
+                    launcher.DismissFlyout();
+                    await Task.Delay(300);
+                    if (results.Items.Count != lines) throw new InvalidOperationException("Escape did not close the folder.");
+                    FluidScroll.Animate = false;
+                }
+                else Skip($"start-folder-{theme}", "folder not found");
+
+                launcher.Update(catalog, entries, startPins, icons, "", [catalog[^1].Key]);
                 if (((Panel)launcher.FindName("Groups")).Children.OfType<ToggleButton>().LastOrDefault() is { } chip)
                 {
                     chip.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
                     await Shot($"start-group-{theme}", dock, panel, surface);
                     ((ToggleButton)launcher.FindName("EveryApp")).RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
                 }
+                launcher.Update(catalog, entries, startPins, icons, "");
 
                 if (launcher.FindName("Query") is TextBox query)
                 {
@@ -569,7 +588,7 @@ internal static partial class DesktopPreviewProbe
             buttons.FirstOrDefault(button => AutomationProperties.GetName(button).Contains(label, StringComparison.Ordinal));
     }
 
-    private static InstalledApp[] CaptureCatalog()
+    internal static InstalledApp[] CaptureCatalog()
     {
         string system = Environment.GetFolderPath(Environment.SpecialFolder.System);
         string windows = Environment.GetFolderPath(Environment.SpecialFolder.Windows);
@@ -591,7 +610,13 @@ internal static partial class DesktopPreviewProbe
             ("Windows-Sicherung", Path.Combine(system, "sdclt.exe")), ("Anzeigeskalierung", Path.Combine(system, "DpiScaling.exe"))
         ];
         return programs.Where(program => File.Exists(program.Path))
-            .Select(program => new InstalledApp(program.Path, program.Name, program.Path)).ToArray();
+            .Select((program, index) => new InstalledApp(program.Path, program.Name, program.Path)
+            {
+                // Two folders as Windows has them, and programs of every kind for the filter.
+                Folder = index is >= 13 and < 19 ? StartCatalog.ToolsFolder : index is >= 19 and < 22 ? "Diagnose" : null,
+                FolderName = index is >= 13 and < 19 ? StartCatalog.ToolsFolder : index is >= 19 and < 22 ? "Diagnose" : "",
+                Target = index is >= 13 and < 19 ? program.Path : null, Game = index is 9 or 25
+            }).ToArray();
     }
 
     private static Rect ScreenBounds(FrameworkElement element) => new(element.PointToScreen(new Point()),

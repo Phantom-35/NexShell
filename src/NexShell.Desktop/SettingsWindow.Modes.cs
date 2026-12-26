@@ -50,24 +50,16 @@ public partial class SettingsWindow
         var task = ChoiceBox("Aktuelle Aufgabe");
         task.SelectedValuePath = "Value";
         SettingRow(details, "Aktuelle Aufgabe", task);
-        var app = ChoiceBox("Apps beim Profilstart öffnen");
         var chosen = new List<string>();
-        var pickApp = new StackPanel { Orientation = Orientation.Horizontal };
-        pickApp.Children.Add(app);
-        SettingRow(details, "Apps beim Profilstart öffnen", pickApp);
         var apps = new SettingsRows();
-        details.Children.Add(apps);
-        var addApp = Pill("App hinzufügen", () =>
+        Action<IReadOnlyList<string>> choose = _ => { };
+        choose = AppPicker(details, "Apps beim Profilstart öffnen", 8, keys =>
         {
-            if (app.SelectedItem is Choice<string> picked && chosen.Count < 8 &&
-                !chosen.Contains(picked.Value, StringComparer.OrdinalIgnoreCase))
-            {
-                chosen.Add(picked.Value);
-                RenderApps();
-            }
-        });
-        addApp.Margin = new Thickness(8, 0, 0, 0);
-        pickApp.Children.Add(addApp);
+            chosen.Clear();
+            chosen.AddRange(keys);
+            RenderApps();
+        }, title: "Apps beim Profilstart öffnen");
+        details.Children.Add(apps);
         var media = Disclosure(details, "Spotify-Aktionen");
         var resume = new CheckBox { Content = Ui.Text("Vorhandene Spotify-Wiedergabe starten oder fortsetzen") };
         media.Children.Add(resume);
@@ -90,11 +82,7 @@ public partial class SettingsWindow
             if (!ReferenceEquals(appCatalog, _catalog))
             {
                 appCatalog = _catalog;
-                var candidates = (appCatalog ?? []).Concat(settings.Pins.Where(AppSettings.IsExecutablePath)
-                    .Select(key => new InstalledApp(key, DockModel.Label(key), key)));
-                app.ItemsSource = candidates.DistinctBy(item => item.Key, StringComparer.OrdinalIgnoreCase)
-                    .OrderBy(item => item.Name, StringComparer.CurrentCultureIgnoreCase)
-                    .Select(item => new Choice<string>(item.Key, item.Name)).ToArray();
+                RenderApps();
             }
             if (ProfileTasks?.Invoke() is { } tasks && !ReferenceEquals(taskCatalog, tasks))
             {
@@ -146,7 +134,7 @@ public partial class SettingsWindow
             }.OfType<string>());
             profileApps.Children.Clear();
             foreach (var key in profile.Apps)
-                profileApps.Children.Add(AppRow(key, _catalog?.FirstOrDefault(item => item.Key == key)?.Name ?? DockModel.Label(key)));
+                profileApps.Children.Add(AppRow(key, AppName(key)));
             name.Text = ModeWorkspace.Name(profile);
             kind.SelectedValue = profile.Kind;
             kind.IsEnabled = remove.IsEnabled = Custom(profile.Id);
@@ -168,10 +156,11 @@ public partial class SettingsWindow
 
         void RenderApps()
         {
+            choose(chosen);
             apps.Children.Clear();
             foreach (string key in chosen)
             {
-                var label = _catalog?.FirstOrDefault(item => item.Key == key)?.Name ?? DockModel.Label(key);
+                var label = AppName(key);
                 var row = AppRow(key, label);
                 var drop = Pill("Entfernen", () => { chosen.Remove(key); RenderApps(); });
                 System.Windows.Automation.AutomationProperties.SetName(drop, Ui.Format("{0} entfernen", label));

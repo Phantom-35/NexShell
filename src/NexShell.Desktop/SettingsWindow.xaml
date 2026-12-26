@@ -664,6 +664,64 @@
                 </Setter.Value>
             </Setter>
         </Style>
+        <!-- The same rows without a selection: a click adds or takes out, the mark at the end tells which. -->
+        <Style x:Key="SettingsAppPicker" TargetType="ListBox" BasedOn="{StaticResource SettingsList}">
+            <Setter Property="Padding" Value="0,0,8,10"/>
+            <Setter Property="Margin" Value="-10,0,0,0"/>
+            <Setter Property="MaxHeight" Value="368"/>
+            <Setter Property="VirtualizingPanel.ScrollUnit" Value="Pixel"/>
+            <Setter Property="ItemContainerStyle">
+                <Setter.Value>
+                    <Style TargetType="ListBoxItem">
+                        <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+                        <Setter Property="Foreground" Value="{DynamicResource Text}"/>
+                        <Setter Property="Cursor" Value="Hand"/>
+                        <Setter Property="AutomationProperties.Name" Value="{Binding Action}"/>
+                        <Setter Property="Template">
+                            <Setter.Value>
+                                <ControlTemplate TargetType="ListBoxItem">
+                                    <Border x:Name="Row" CornerRadius="12" MinHeight="42" Padding="10,4" Background="Transparent" BorderBrush="Transparent" BorderThickness="1">
+                                        <ContentPresenter VerticalAlignment="Center"/>
+                                    </Border>
+                                    <ControlTemplate.Triggers>
+                                        <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Row" Property="Background" Value="{DynamicResource SettingsRowHover}"/></Trigger>
+                                        <MultiDataTrigger>
+                                            <MultiDataTrigger.Conditions>
+                                                <Condition Binding="{Binding IsKeyboardFocused, RelativeSource={RelativeSource Self}}" Value="True"/>
+                                                <Condition Binding="{Binding Keyboard, Source={x:Static local:FocusCue.Current}}" Value="True"/>
+                                            </MultiDataTrigger.Conditions>
+                                            <Setter TargetName="Row" Property="BorderBrush" Value="{DynamicResource Accent}"/>
+                                        </MultiDataTrigger>
+                                    </ControlTemplate.Triggers>
+                                </ControlTemplate>
+                            </Setter.Value>
+                        </Setter>
+                    </Style>
+                </Setter.Value>
+            </Setter>
+            <Setter Property="ItemTemplate">
+                <Setter.Value>
+                    <DataTemplate>
+                        <DockPanel>
+                            <Grid DockPanel.Dock="Left" Width="28" Height="28" Margin="0,0,12,0">
+                                <Path Data="{StaticResource IconApp}" Width="18" Height="18">
+                                    <Path.Style>
+                                        <Style TargetType="Path" BasedOn="{StaticResource InterfaceGlyph}">
+                                            <Setter Property="Visibility" Value="Hidden"/>
+                                            <Style.Triggers><DataTrigger Binding="{Binding Source, ElementName=Picture}" Value="{x:Null}"><Setter Property="Visibility" Value="Visible"/></DataTrigger></Style.Triggers>
+                                        </Style>
+                                    </Path.Style>
+                                </Path>
+                                <Image x:Name="Picture" RenderOptions.BitmapScalingMode="HighQuality" Loaded="SettingsAppIconLoaded" DataContextChanged="SettingsAppIconChanged"/>
+                            </Grid>
+                            <local:PickMark DockPanel.Dock="Right" Margin="12,0,2,0" Chosen="{Binding Chosen}"/>
+                            <local:SoftText DockPanel.Dock="Right" Text="{Binding Place}" FontSize="{DynamicResource SecondaryTextSize}" Foreground="{DynamicResource Muted}" Margin="12,0,0,0" VerticalAlignment="Center"/>
+                            <local:SoftText Text="{Binding Name}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                        </DockPanel>
+                    </DataTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
         <Style x:Key="SettingsPageTitle" TargetType="TextBlock">
             <Setter Property="CacheMode" Value="{StaticResource SmoothText}"/>
             <Setter Property="FontFamily" Value="{StaticResource DisplayFont}"/>
@@ -839,9 +897,9 @@
                                         <Button x:Name="RemovePin" Style="{StaticResource SettingsIconButton}" ToolTip="{DynamicResource Ui.Remove}" AutomationProperties.Name="{DynamicResource Ui.Remove}" Click="RemovePin_Click">
                                             <Path Data="{StaticResource IconDelete}" Style="{StaticResource InterfaceGlyph}" Width="13" Height="13"></Path>
                                         </Button>
-                                        <Button DockPanel.Dock="Right" Content="{DynamicResource Ui.SearchInstalledApps}" Click="OpenLibrary_Click"/>
-                                        <Button x:Name="AddPin" DockPanel.Dock="Right" Content="{DynamicResource Ui.AddEXE}" Click="AddPin_Click" Margin="0,0,8,0"/>
+                                        <Button x:Name="AddPin" DockPanel.Dock="Right" Content="{DynamicResource Ui.AddEXE}" Click="AddPin_Click"/>
                                     </DockPanel>
+                                    <ContentControl x:Name="DockPickerHost"/>
                                 </local:SettingsRows>
                             </local:SettingsSection>
                             <ContentControl x:Name="StartPinsHost"/>
