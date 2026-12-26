@@ -47,6 +47,7 @@ internal static class Program
         if (args is ["--desktop-menubar", ..]) return DesktopPreviewProbe.RunMenuBar(application, args.ElementAtOrDefault(1));
         if (args is ["--desktop-menubar-owner"]) return DesktopPreviewProbe.RunMenuBarOwner(application);
         if (args is ["--desktop-tidy"]) return DesktopPreviewProbe.RunTidy(application);
+        if (args is ["--desktop-layout", ..]) return DesktopPreviewProbe.RunLayout(application, args.ElementAtOrDefault(1));
         if (args is ["--desktop-smooth", ..]) return DesktopPreviewProbe.RunSmooth(application, args.ElementAtOrDefault(1));
         if (args is ["--symbols", var symbolSheet]) { StatusSymbolSheet.Save(symbolSheet); return 0; }
         if (args is ["--desktop-phone"]) return DesktopPreviewProbe.RunPhone(application);
@@ -64,6 +65,7 @@ internal static class Program
         }
         VerifyTiles();
         StatusSymbolSheet.Check();
+        LayoutAudit.CheckItself();
         VerifySwitch(application);
         VerifyLauncher(application);
         VerifySettings(application);

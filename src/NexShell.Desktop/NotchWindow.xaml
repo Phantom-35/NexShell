@@ -168,13 +168,16 @@
                                        TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
                             <StackPanel x:Name="GamingValues" Grid.Column="2" Orientation="Horizontal" Visibility="Collapsed"
                                         VerticalAlignment="Center" Margin="8,0,0,0" />
-                            <Border x:Name="NoticeLevel" Grid.Column="2" Visibility="Collapsed" Width="76" Height="6" CornerRadius="3"
-                                    HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,12,0" IsHitTestVisible="False"
+                            <StackPanel Grid.Column="3" Orientation="Horizontal" VerticalAlignment="Center">
+                            <Border x:Name="NoticeLevel" Visibility="Collapsed" Width="76" Height="6" CornerRadius="3"
+                                    VerticalAlignment="Center" Margin="0,0,10,0" IsHitTestVisible="False"
                                     Background="{DynamicResource IslandTrack}">
                                 <Border x:Name="NoticeMeter" HorizontalAlignment="Left" CornerRadius="3" Background="{DynamicResource Text}" />
                             </Border>
-                            <local:SoftText x:Name="HeaderValue" Grid.Column="3" FontSize="13" FontWeight="Normal" TextWrapping="NoWrap" VerticalAlignment="Center"
+                            <local:SoftText x:Name="HeaderValue" FontSize="13" FontWeight="Normal" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" MaxWidth="210"
+                                       VerticalAlignment="Center" TextAlignment="Right"
                                        Foreground="{DynamicResource Muted}" Typography.NumeralAlignment="Tabular" />
+                            </StackPanel>
                             <local:SoftText x:Name="ShelfBadge" Grid.Column="4" Margin="8,0,0,0" FontSize="12" FontWeight="SemiBold"
                                        Foreground="{DynamicResource Accent}" VerticalAlignment="Center" Visibility="Collapsed" />
                             <local:SoftText x:Name="PhoneBadge" Grid.Column="5" Margin="8,0,0,0" FontSize="12" FontWeight="SemiBold"

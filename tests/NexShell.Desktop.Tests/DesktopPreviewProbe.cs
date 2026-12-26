@@ -411,6 +411,13 @@ internal static partial class DesktopPreviewProbe
         var plain = Descendants<TextBlock>(root).Where(text => text is not SoftText && text.IsVisible && text.Text.Length > 0 &&
             !text.Inlines.OfType<System.Windows.Documents.Hyperlink>().Any()).Select(text => text.Text).Distinct().ToArray();
         if (plain.Length > 0) throw new InvalidOperationException($"{surface} shows text with hard steps: {string.Join(" | ", plain.Take(12))}");
+        if (root is FrameworkElement element)
+        {
+            var faults = LayoutAudit.Check(element);
+            // The open power menu is a solid sheet that covers the apps behind it on purpose.
+            if (faults.Count > 0 && !surface.StartsWith("start-power", StringComparison.Ordinal))
+                throw new InvalidOperationException($"{surface} shows overlapping or cut text: {string.Join(" | ", faults.Take(8))}");
+        }
     }
 
     private static IEnumerable<T> Descendants<T>(DependencyObject obj) where T : DependencyObject
