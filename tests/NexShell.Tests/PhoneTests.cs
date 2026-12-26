@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Sockets;
+using System.Net.WebSockets;
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 using System.Text;
@@ -106,8 +107,11 @@ internal static class PhoneTests
 
     internal static void Commands()
     {
-        Check(PhoneServer.Valid(PhonePermission.Trackpad, new("move", 120, -120)), "Bounded move accepted.");
-        Check(!PhoneServer.Valid(PhonePermission.Trackpad, new("move", 121, 0)), "Large delta rejected.");
+        Check(PhoneServer.Valid(PhonePermission.Trackpad, new("move", 1000, -1000)), "Bounded move accepted.");
+        Check(!PhoneServer.Valid(PhonePermission.Trackpad, new("move", 1001, 0)), "Large delta rejected.");
+        Check(!PhoneServer.Valid(PhonePermission.Trackpad, new("scroll", 21, 0)), "Large scroll rejected.");
+        foreach (var action in new[] { "down", "up", "hold", "double", "taskview", "nextdesk", "prevdesk" })
+            Check(PhoneServer.Valid(PhonePermission.Trackpad, new(action)) && !PhoneServer.Valid(PhonePermission.Media, new(action)), "Gesture allowlist.");
         Check(!PhoneServer.Valid(PhonePermission.Trackpad, new("scroll", 0, double.NaN)), "NaN rejected.");
         Check(!PhoneServer.Valid(PhonePermission.Trackpad, new("keyboard")), "No keyboard endpoint.");
         Check(PhoneServer.Valid(PhonePermission.Slides, new("next")) && !PhoneServer.Valid(PhonePermission.Slides, new("start")), "Presentation allowlist.");
@@ -115,6 +119,170 @@ internal static class PhoneTests
         Check(PhoneServer.HostAllowed(new HostString("PHONE.EXAMPLE.TEST", 56831), "phone.example.test", 56831), "Exact TLS host and port.");
         Check(!PhoneServer.HostAllowed(new HostString("other.example.test", 56831), "phone.example.test", 56831), "Different host rejected.");
     }
+
+    internal static void Pointer()
+    {
+        var clock = new TestClock();
+        var controls = new TestControls();
+        var pad = new PhonePad((command, allowed) => controls.Send(command, PhonePermission.Trackpad, allowed), controls.Release, clock);
+        bool granted = true;
+        Task Do(string action, double x = 0, double y = 0) => pad.Apply(new(action, x, y), () => granted);
+        for (int i = 0; i < 10; i++) Do("move", .3, -.15);
+        Check(controls.Sent.Sum(c => c.X) == 3 && controls.Sent.Sum(c => c.Y) == -1 && controls.Sent.All(c => c.X == Math.Truncate(c.X)),
+            "Parts of a pixel add up and are not lost.");
+        Do("move", .5);
+        Check(controls.Sent.Sum(c => c.Y) == -1 && controls.Sent.Sum(c => c.X) == 3, "Half a pixel waits.");
+        Do("move", .5);
+        Check(controls.Sent.Sum(c => c.X) == 4, "The second half completes it.");
+        controls.Sent.Clear();
+        for (int i = 0; i < 100; i++) Do("scroll", 0, .004);
+        Check(Math.Abs(controls.Sent.Sum(c => c.Y) * 120 - 48) < 1e-6, "Fine scrolling keeps every wheel unit.");
+
+        Do("down");
+        Check(pad.Held && controls.Sent[^1].Action == "down", "Dragging holds the button.");
+        clock.Advance(TimeSpan.FromSeconds(1));
+        Do("hold");
+        clock.Advance(TimeSpan.FromSeconds(1));
+        pad.Watch();
+        Check(pad.Held, "A sign of life keeps the button.");
+        clock.Advance(PhonePad.Silence);
+        pad.Watch();
+        Check(!pad.Held && controls.Releases == 1, "Silence releases the button.");
+        Do("up");
+        Check(controls.Releases == 1, "Nothing is released twice.");
+        Do("down");
+        granted = false;
+        pad.Watch();
+        Check(!pad.Held && controls.Releases == 2, "A withdrawn right releases the button.");
+        granted = true;
+        Do("down");
+        Do("right");
+        Check(!pad.Held && controls.Releases == 3, "Another click lets go first.");
+        Do("down");
+        controls.Refuse = true;
+        pad.Release();
+        Check(pad.Held, "A refused release is remembered.");
+        controls.Refuse = false;
+        clock.Advance(PhonePad.Silence);
+        pad.Watch();
+        Check(!pad.Held && controls.Releases == 4, "It is tried again.");
+    }
+
+    internal static void PadChannel() => WithFolder(async folder =>
+    {
+        var controls = new TestControls();
+        await using var server = PhoneServer.Local(IPAddress.Loopback, "192.168.77.77", new PhoneOptions { LimitMiB = 8 },
+            Path.Combine(folder, "staging"), IPAddress.IsLoopback, controls);
+        await server.Start(default);
+        string origin = $"http://192.168.77.77:{server.LocalPort}";
+        server.BeginPairing();
+        var link = server.PairLink!.Split("#wlan=")[1].Split('.');
+        var key = System.Buffers.Text.Base64Url.DecodeFromChars(link[0]);
+        var claim = server.Pairing.RequestAccess(link[1], "QA", "iPhone")!;
+        server.Pairing.Approve(claim.Code);
+        string session = server.Pairing.Claim(claim.Ticket).Session!;
+        using var cipher = new ChaCha20Poly1305(key);
+        using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+
+        async Task<(ClientWebSocket Socket, byte[] Challenge)> Open(string? from = null)
+        {
+            var socket = new ClientWebSocket();
+            socket.Options.SetRequestHeader("Host", origin[7..]);
+            socket.Options.SetRequestHeader("Origin", from ?? origin);
+            socket.Options.Proxy = null;
+            await socket.ConnectAsync(new Uri($"ws://127.0.0.1:{server.LocalPort}/pad"), limit.Token);
+            var buffer = new byte[64];
+            var got = await socket.ReceiveAsync(buffer, limit.Token);
+            Check(got.Count == PhoneSeal.Name, "Every connection starts with its own value.");
+            return (socket, buffer[..got.Count]);
+        }
+        byte[] Frame(byte[] challenge, long number, string action, double x = 0, string? with = null, ChaCha20Poly1305? other = null) =>
+            PhoneSeal.Close(other ?? cipher, JsonSerializer.SerializeToUtf8Bytes(new { s = number, k = with, a = action, x, y = 0 }), PhoneSeal.ToComputer, challenge);
+        // The number of the acknowledged frame, or null once the PC has closed the connection.
+        async Task<long?> Say(ClientWebSocket socket, byte[] challenge, byte[] frame)
+        {
+            var buffer = new byte[256];
+            try
+            {
+                await socket.SendAsync(frame, WebSocketMessageType.Binary, true, limit.Token);
+                var got = await socket.ReceiveAsync(buffer, limit.Token);
+                if (got.MessageType == WebSocketMessageType.Close) return null;
+                var open = PhoneSeal.Open(cipher, buffer.AsSpan(0, got.Count), PhoneSeal.ToPhone, challenge);
+                Check(open is not null, "The answer is sealed for this connection.");
+                using var json = JsonDocument.Parse(open!);
+                return json.RootElement.GetProperty("s").GetInt64();
+            }
+            catch (WebSocketException) { return null; }
+        }
+        async Task Until(Func<bool> done, string scenario)
+        {
+            for (int i = 0; !done(); i++, await Task.Delay(20)) if (i > 200) throw new InvalidOperationException(scenario);
+        }
+
+        try { await Open("http://other.test"); throw new InvalidOperationException("Foreign page opened the trackpad."); }
+        catch (WebSocketException) { }
+        var (early, first) = await Open();
+        Check(await Say(early, first, Frame(first, 1, "move", 5, session)) is null && controls.Sent.Count == 0, "No pointer without the right.");
+        server.Grant(PhonePermission.Trackpad);
+
+        var (socket, challenge) = await Open();
+        var moved = Frame(challenge, 2, "move", 5);
+        Check(await Say(socket, challenge, Frame(challenge, 1, "ping", with: session)) == 1, "The first frame proves the session.");
+        Check(await Say(socket, challenge, moved) == 2 && controls.Sent is [{ Action: "move", X: 5 }], "A step arrives.");
+        Check(await Say(socket, challenge, moved) is null && controls.Sent.Count == 1, "A frame counts once.");
+
+        var (again, fresh) = await Open();
+        Check(!fresh.SequenceEqual(challenge), "A new value for every connection.");
+        Check(await Say(again, fresh, Frame(challenge, 1, "ping", with: session)) is null, "A recording of another connection does not open.");
+
+        foreach (var (bad, reason) in new (Func<byte[], byte[]>, string)[]
+        {
+            (c => { var f = Frame(c, 2, "left"); f[^1] ^= 1; return f; }, "A changed frame."),
+            (c => { var f = Frame(c, 2, "left"); f[13] ^= 1; return f; }, "Changed content."),
+            (c => { using var foreign = new ChaCha20Poly1305(RandomNumberGenerator.GetBytes(32)); return Frame(c, 2, "left", other: foreign); }, "A foreign key."),
+            (c => Frame(c, 1, "left"), "An old number."),
+            (c => Frame(c, 2, "format"), "An unknown action."),
+            (c => new byte[600], "An oversized message.")
+        })
+        {
+            var (next, value) = await Open();
+            Check(await Say(next, value, Frame(value, 1, "ping", with: session)) == 1, "Connected.");
+            int before = controls.Sent.Count;
+            Check(await Say(next, value, bad(value)) is null && controls.Sent.Count == before, reason);
+            next.Dispose();
+        }
+        try { Check(await Say(socket, challenge, Frame(challenge, 9, "move", 1)) is null, "Closed stays closed."); }
+        catch (InvalidOperationException) { }
+
+        // Dragging, then the phone disappears in every possible way.
+        async Task<(ClientWebSocket Socket, byte[] Challenge)> Drag()
+        {
+            var (next, value) = await Open();
+            await Say(next, value, Frame(value, 1, "ping", with: session));
+            Check(await Say(next, value, Frame(value, 2, "down")) == 2, "The button is down.");
+            return (next, value);
+        }
+        int released = controls.Releases;
+        var (gone, _) = await Drag();
+        gone.Abort();
+        await Until(() => controls.Releases == released + 1, "A lost connection releases the button.");
+        var (silent, _) = await Drag();
+        await Until(() => controls.Releases == released + 2, "Silence releases the button while the connection stays.");
+        var (old, _) = await Drag();
+        var (successor, value2) = await Open();
+        await Say(successor, value2, Frame(value2, 1, "ping", with: session));
+        await Until(() => controls.Releases == released + 3, "A new connection releases what the old one held.");
+        await Say(successor, value2, Frame(value2, 2, "down"));
+        server.Grant(PhonePermission.None);
+        await Until(() => controls.Releases == released + 4, "Withdrawing the right releases the button.");
+        server.Grant(PhonePermission.Trackpad);
+        var (last, _) = await Drag();
+        server.Disconnect();
+        await Until(() => controls.Releases == released + 5, "The end of the session releases the button.");
+        var (after, value3) = await Open();
+        Check(await Say(after, value3, Frame(value3, 1, "move", 1, session)) is null, "The ended session opens nothing.");
+        foreach (var each in new[] { early, socket, again, gone, silent, old, successor, last, after }) each.Dispose();
+    });
 
     internal static void Tunnel()
     {
@@ -435,7 +603,16 @@ internal static class PhoneTests
         public Task<PhoneMedia?> Media(Func<bool> allowed) => Task.FromResult<PhoneMedia?>(null);
         public Task<byte[]?> Cover(Func<bool> allowed) => Task.FromResult<byte[]?>(null);
         public Task<bool> Send(PhoneCommand cmd, PhonePermission permission, Func<bool> allowed)
-        { if (!allowed()) return Task.FromResult(false); Commands++; return Task.FromResult(true); }
+        {
+            if (!allowed()) return Task.FromResult(false);
+            Commands++;
+            lock (Sent) Sent.Add(cmd);
+            return Task.FromResult(true);
+        }
+        public List<PhoneCommand> Sent { get; } = [];
+        public int Releases { get; private set; }
+        public bool Refuse { get; set; }
+        public bool Release() { if (Refuse) return false; Releases++; return true; }
     }
 
     private sealed class WaitingStream : MemoryStream

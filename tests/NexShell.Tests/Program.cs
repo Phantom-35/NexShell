@@ -91,6 +91,8 @@ using NexShell.Core;
     ("Phone share reads the own Tailscale identity and leaves other shares alone", PhoneTests.Tunnel),
     ("Phone share admits only the own account over HTTPS and still requires pairing", PhoneTests.Shared),
     ("Phone in the home network seals every message and refuses foreign keys, replays and changes", PhoneTests.Sealed),
+    ("Phone trackpad adds up parts of a pixel and never leaves a button down", PhoneTests.Pointer),
+    ("Phone trackpad channel is sealed, ordered, single-use and releases on every ending", PhoneTests.PadChannel),
     ("Phone Windows commands have fixed actions and finite, bounded arguments", PhoneTests.Commands),
     ("Real Kestrel TLS handles paired upload, download, host/origin checks and disconnect", PhoneTests.Https),
     ("Gaming options normalize and only opt-in activates an application", GamingTests.Options),

@@ -24,9 +24,11 @@ public interface IPhoneControls
     Task<PhoneMedia?> Media(Func<bool> allowed);
     Task<byte[]?> Cover(Func<bool> allowed);
     Task<bool> Send(PhoneCommand command, PhonePermission permission, Func<bool> allowed);
+    /// <summary>Lets go of a mouse button that the phone held down. Needs no right and must always be tried.</summary>
+    bool Release();
 }
 
-public sealed class PhoneServer : IAsyncDisposable
+public sealed partial class PhoneServer : IAsyncDisposable
 {
     public const string Cookie = "__Host-nexshell-phone";
     private readonly WebApplication _app;
@@ -46,6 +48,8 @@ public sealed class PhoneServer : IAsyncDisposable
     private readonly RequestBudget _pairTraffic = new(12, 30);
     private readonly RequestBudget _actions = new(42, 70);
     private readonly PhonePermission _available;
+    private readonly PhonePad _pad;
+    private Timer? _watch;
     private int _connected;
     private int _closed;
     public Uri Origin { get; private set; }
@@ -95,6 +99,7 @@ public sealed class PhoneServer : IAsyncDisposable
         _certificate = certificate;
         _inSubnet = inSubnet;
         _controls = controls;
+        _pad = new((command, allowed) => controls.Send(command, PhonePermission.Trackpad, allowed), controls.Release, TimeProvider.System);
         _available = options.Available;
         _limit = options.LimitMiB * 1024L * 1024L;
         Pairing = new(TimeProvider.System, TimeSpan.FromMinutes(options.SessionMinutes));
@@ -110,6 +115,7 @@ public sealed class PhoneServer : IAsyncDisposable
         {
             server.AddServerHeader = false;
             server.Limits.MaxConcurrentConnections = 16;
+            server.Limits.MaxConcurrentUpgradedConnections = 8;
             server.Limits.MaxRequestBodySize = seal ? _limit + _limit / 1024 + 8192 : _limit;
             server.Limits.MaxRequestHeadersTotalSize = 8192;
             server.Limits.MaxRequestHeaderCount = 40;
@@ -128,12 +134,15 @@ public sealed class PhoneServer : IAsyncDisposable
             });
         });
         _app = builder.Build();
+        // A phone that vanishes without closing is noticed within seconds.
+        _app.UseWebSockets(new WebSocketOptions { KeepAliveInterval = TimeSpan.FromSeconds(4), KeepAliveTimeout = TimeSpan.FromSeconds(8) });
         _app.Run(Handle);
     }
 
     public async Task Start(CancellationToken token)
     {
         await _app.StartAsync(token);
+        _watch = new(_ => _pad.Watch(), null, 250, 250);
         if (!_sealed) return;
         _port = LocalPort;
         Origin = new UriBuilder(Uri.UriSchemeHttp, _host, _port).Uri;
@@ -167,6 +176,7 @@ public sealed class PhoneServer : IAsyncDisposable
         var after = permissions & _available;
         Pairing.Grant(after);
         var removed = before & ~after;
+        if (removed.HasFlag(PhonePermission.Trackpad)) DropPad();
         if (removed.HasFlag(PhonePermission.Upload)) Transfers.Revoke(TransferDirection.Incoming);
         if (removed.HasFlag(PhonePermission.Download)) Transfers.Revoke(TransferDirection.Outgoing);
     }
@@ -174,6 +184,7 @@ public sealed class PhoneServer : IAsyncDisposable
     public void Disconnect()
     {
         Pairing.Revoke();
+        DropPad();
         Transfers.Revoke();
     }
 
@@ -228,7 +239,8 @@ public sealed class PhoneServer : IAsyncDisposable
         response.Headers["X-Content-Type-Options"] = "nosniff";
         response.Headers["X-Frame-Options"] = "DENY";
         response.Headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=(), display-capture=()";
-        response.Headers.ContentSecurityPolicy = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'";
+        // Older Safari does not count a WebSocket as 'self', so the address is named.
+        response.Headers.ContentSecurityPolicy = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob:; connect-src 'self' " + (Origin.Scheme == Uri.UriSchemeHttps ? "wss://" : "ws://") + Origin.Authority + "; frame-ancestors 'none'; base-uri 'none'; form-action 'self'";
 
         if (Volatile.Read(ref _closed) != 0 || Visitor(context) is not { } address || !_inSubnet(address)
             || !HostAllowed(request.Host, _host, _port))
@@ -242,12 +254,13 @@ public sealed class PhoneServer : IAsyncDisposable
             || request.Headers["Sec-Fetch-Site"].ToString() is "cross-site" or "same-site")
         { Fail(context, 403); return; }
 
-        if (get && path is "/" or "/app.css" or "/app.js" or "/seal.js")
+        if (get && path is "/" or "/app.css" or "/app.js" or "/seal.js" or "/pad.js")
         {
             var (resource, type) = path switch
             {
                 "/app.js" => ("app.js", "text/javascript; charset=utf-8"),
                 "/seal.js" => ("seal.js", "text/javascript; charset=utf-8"),
+                "/pad.js" => ("pad.js", "text/javascript; charset=utf-8"),
                 "/app.css" => ("app.css", "text/css; charset=utf-8"),
                 _ => ("index.html", "text/html; charset=utf-8")
             };
@@ -258,6 +271,16 @@ public sealed class PhoneServer : IAsyncDisposable
             return;
         }
 
+        if (path == "/pad")
+        {
+            // A browser names the page that opens a WebSocket and cannot be made to hide it.
+            var cookie = _sealed ? null : request.Cookies[Cookie];
+            if (!get || origin.Count != 1 || !context.WebSockets.IsWebSocketRequest
+                || !_sealed && Pairing.Authorize(cookie, PhonePermission.Trackpad, touch: false) is null) { Fail(context, 403); return; }
+            if (!_actions.Take(address)) { Fail(context, 429); return; }
+            await PadChannel(context, address, cookie);
+            return;
+        }
         if (!_sealed) { await Api(context, address, request.Cookies[Cookie]); return; }
         if (!post || path != "/sealed" || origin.Count != 1 || request.Headers["X-NexShell"] != "1") { Fail(context, 403); return; }
         await Unseal(context, address);
@@ -424,7 +447,9 @@ public sealed class PhoneServer : IAsyncDisposable
             if (!_actions.Take(address)) { Fail(context, 429); return; }
             var action = await Read<PhoneCommand>(context);
             if (action is null || !Valid(permission, action)) { Fail(context, 400); return; }
-            if (await _controls.Send(action, permission, () => Can(permission))) response.StatusCode = 204;
+            var done = permission == PhonePermission.Trackpad ? _pad.Apply(action, () => Can(permission))
+                : _controls.Send(action, permission, () => Can(permission));
+            if (await done) response.StatusCode = 204;
             else Fail(context, 409);
         }
         else Fail(context, 403);
@@ -437,9 +462,10 @@ public sealed class PhoneServer : IAsyncDisposable
         {
             PhonePermission.Media => input.Action is "play" or "pause" or "next" or "previous"
                 || input.Action == "seek" && input.X is >= 0 and <= 86400,
-            PhonePermission.Trackpad => input.Action is "left" or "right" or "double"
-                || input.Action == "move" && Math.Abs(input.X) <= 120 && Math.Abs(input.Y) <= 120
-                || input.Action == "scroll" && Math.Abs(input.Y) <= 3,
+            PhonePermission.Trackpad => input.Action is "left" or "right" or "double" or "down" or "up" or "hold"
+                    or "taskview" or "nextdesk" or "prevdesk"
+                || input.Action == "move" && Math.Abs(input.X) <= 1000 && Math.Abs(input.Y) <= 1000
+                || input.Action == "scroll" && Math.Abs(input.X) <= 20 && Math.Abs(input.Y) <= 20,
             PhonePermission.Slides => input.Action is "next" or "previous" or "end",
             _ => false
         };
@@ -465,6 +491,7 @@ public sealed class PhoneServer : IAsyncDisposable
     public async ValueTask DisposeAsync()
     {
         if (Interlocked.Exchange(ref _closed, 1) != 0) return;
+        if (_watch is { } watch) await watch.DisposeAsync().ConfigureAwait(false);
         Disconnect();
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(4));
         try { await _app.StopAsync(timeout.Token).ConfigureAwait(false); }
