@@ -183,6 +183,10 @@ static void IconPlaces()
     Equal(true, TaskbarIntegration.IconsFit([(0, 43), (1800, 875)], areas, 104));
     Equal(false, TaskbarIntegration.IconsFit([(0, 43), (0, 960)], areas, 104));
     Equal(false, TaskbarIntegration.IconsFit([(0, 5)], areas, 104));
+    (PixelRect, int, int)[] moved = [(new(0, 0, 1920, 1080), 0, 38), (new(1920, 0, 1920, 1200), 0, 0)];
+    Equal((120, 43), TaskbarIntegration.IconPlace((120, 5), moved));
+    Equal((2000, 5), TaskbarIntegration.IconPlace((2000, 5), moved));
+    Equal(true, TaskbarIntegration.SpaceChanges(new(), new() { MenuBar = true }));
     var before = new AppSettings { ReplaceTaskbar = true, ShowDock = true };
     Equal(true, TaskbarIntegration.SpaceChanges(before, before with { DockOnAllDisplays = true }));
     Equal(true, TaskbarIntegration.SpaceChanges(before, before with { ExtraDockMonitors = ["b"] }));

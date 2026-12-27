@@ -53,6 +53,7 @@ public static class DesktopIcons
             // A display that came, went or changed its size has its own arrangement.
             if (!known.Select(item => item.Bounds).SequenceEqual(before.Select(item => item.Bounds))) return;
             // An icon behind the Dock would be worse than one at another place.
+            places.Aim(before.Zip(known, (old, now) => (old.Bounds ?? old.Work, old.Work.Y, now.Work.Y)).ToArray());
             if (!TaskbarIntegration.IconsFit(places.Points, known.Select(item => item.Work), places.Spacing)) return;
             if (!places.Moved() || NativeWindows.PointerButtonDown) continue;
             places.Restore();
@@ -104,11 +105,18 @@ public static class DesktopIcons
     {
         private readonly nint _spacing = SpacingOf(list);
         private readonly List<nint> _items = [];
-        private readonly List<Point> _points = [];
+        private readonly List<Point> _noted = [];
+        private Point[] _points = [];
 
         public int Spacing => _spacing == 0 ? 100 : (int)(_spacing >> 16) & 0xFFFF;
         public IEnumerable<(int X, int Y)> Points => _points.Select(point => (point.X, point.Y));
-        public void Add(nint item, Point point) { _items.Add(item); _points.Add(point); }
+        public void Add(nint item, Point point) { _items.Add(item); _noted.Add(point); }
+        public void Aim((PixelRect Bounds, int Before, int Now)[] displays) => _points = _noted.Select(point =>
+        {
+            var (x, y) = TaskbarIntegration.IconPlace((point.X, point.Y), displays);
+            return new Point { X = x, Y = y };
+        }).ToArray();
+
 
         public bool Moved()
         {
@@ -123,7 +131,7 @@ public static class DesktopIcons
             // Explorer stretches its grid to the free space. The icons would land on other rows.
             if (_spacing != 0) _ = SendMessageTimeoutW(list, 0x1035, 0, _spacing, 2, 500, out _);
             // SVSI_POSITIONITEM moves without touching the selection.
-            _ = view.SelectAndPositionItems(_items.Count, _items.ToArray(), _points.ToArray(), 0x80);
+            _ = view.SelectAndPositionItems(_items.Count, _items.ToArray(), _points, 0x80);
         }
 
         public void Dispose()

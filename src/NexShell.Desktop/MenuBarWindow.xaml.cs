@@ -174,11 +174,19 @@ public partial class MenuBarWindow
 
     protected override void OnEffectiveDpiChanged() => Place();
 
+    protected override void OnClosing(System.ComponentModel.CancelEventArgs e)
+    {
+        base.OnClosing(e);
+        if (e.Cancel) return;
+        // Windows only accepts this from a window that still exists. Afterwards the strip would stay empty.
+        _suspended = true;
+        _space?.Dispose();
+        _space = null;
+    }
+
     protected override void OnClosed(EventArgs e)
     {
         _clock.Stop();
-        _space?.Dispose();
-        _space = null;
         if (_status is not null) _status.Changed -= PaintStatus;
         _status = null;
         _chrome.Dispose();

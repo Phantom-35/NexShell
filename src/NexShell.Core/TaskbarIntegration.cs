@@ -20,9 +20,18 @@ public static class TaskbarIntegration
             point.Y >= area.Y && point.Y + height * 3 / 4 <= area.Y + area.Height));
     }
 
+    /// <summary>A bar at the upper edge pushes the icons of its display down by its height, and lets them up again.</summary>
+    public static (int X, int Y) IconPlace((int X, int Y) point, IEnumerable<(PixelRect Bounds, int Before, int Now)> displays)
+    {
+        foreach (var (bounds, before, now) in displays)
+            if (point.X >= bounds.X && point.X < bounds.X + bounds.Width && point.Y >= bounds.Y && point.Y < bounds.Y + bounds.Height)
+                return (point.X, point.Y + now - before);
+        return point;
+    }
+
     /// <summary>Settings that change how much space the Dock reserves, and where.</summary>
     public static bool SpaceChanges(AppSettings before, AppSettings after) =>
-        (before.ReplaceTaskbar && before.ShowDock || after.ReplaceTaskbar && after.ShowDock) &&
+        before.MenuBar != after.MenuBar || (before.ReplaceTaskbar && before.ShowDock || after.ReplaceTaskbar && after.ShowDock) &&
         ((before.ReplaceTaskbar, before.ShowDock, before.DockOnAllDisplays, before.DockAutoHide, before.ReserveReplacementDockSpace, before.DockScale, before.DockMonitorId, before.MonitorId)
             != (after.ReplaceTaskbar, after.ShowDock, after.DockOnAllDisplays, after.DockAutoHide, after.ReserveReplacementDockSpace, after.DockScale, after.DockMonitorId, after.MonitorId)
             || !before.ExtraDockMonitors.SequenceEqual(after.ExtraDockMonitors));
