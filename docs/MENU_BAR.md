@@ -52,6 +52,8 @@ Menüs stehen sofort und blenden kurz aus, wie auf dem Mac. Start und Schnellein
 
 Ausschalten in den Einstellungen oder im Tray-Menü entfernt die Leiste sofort. Kapsel, Island-Höhe und Arbeitsfläche kehren zurück. Die Windows-Taskleiste ist davon unabhängig. [Dock als Taskleiste](TASKBAR.md)
 
+**27. Dezember 2026, für 0.33.11.** Beim Ausschalten blieb der reservierte Streifen leer, auf jedem Bildschirm 38 Pixel. Ursache: NexShell meldete ihn erst ab, als das Fenster der Leiste schon weg war. Windows nimmt die Abmeldung nur von einem vorhandenen Fenster an. Sie kommt jetzt vor dem Schließen. Die Desktop-Symbole rücken mit der Leiste um deren Höhe und behalten Reihen und Abstände. Gemessen mit 65 Symbolen auf zwei Bildschirmen: aus, an, beendet, abgestürzt und neu gestartet.
+
 ## Prüfung
 
 `NexShell.Desktop.Tests.exe --desktop-smooth [Ordner]` filmt Öffnen und Schließen von Menüs, Schnelleinstellungen, Dock-Menü und Start und zählt Bildpunkte, die weder zum Bild davor noch zum Bild danach gehören. `--symbols <Datei>` zeichnet alle Statussymbole vergrößert.
