@@ -65,3 +65,16 @@ Offen: Alltag im installierten Build, höhere und gemischte DPI, echte Vollbilds
 **27. Dezember 2026.** Die Frage vor Herunterfahren, Neustart, Abmelden und sofortigem Beenden steht in der Mitte des Bildschirms statt klein unter dem Logo. Ben fand sie „noch nicht so schön“. Oben steht das Zeichen der Aktion oder das Symbol des Programms, darunter die Symbole der offenen Programme, höchstens sieben und danach die Zahl der übrigen. Abbrechen schließt die Frage ganz. Sie bleibt im Fenster des Menüs, ein weiteres Fenster gibt es nicht. Eine Frist wie am Mac, nach der der PC von selbst herunterfährt, gibt es bewusst nicht: Ein versehentlicher Klick soll nichts beenden.
 
 Die Reihenfolge des NexShell-Menüs entspricht weiter der des Mac und blieb unverändert.
+
+## Fenster unter der Leiste
+
+**27. Dezember 2026, 0.33.7.** Ben: „auf dem Laptop […] sind die drei bunten Punkte zum schließen immer oben unter der Leiste verschwunden“. **Ursache:** Die Einstellungen öffneten mittig mit fester Höhe von 800 Einheiten. Ein Laptop mit 1920 × 1080 und 150 % hat nur 720, die Titelzeile lag über dem oberen Rand. Andere Programme merken sich außerdem Plätze aus der Zeit ohne Leiste.
+
+**Entscheidung:**
+- Die Einstellungen werden beim Öffnen so klein wie nötig und stehen zwischen Leiste und Dock.
+- `TopClearance` holt Fenster einmal herunter, wenn sie erscheinen, nach vorn kommen, losgelassen werden oder die Leiste neu dazukommt. Zu hohe Fenster mit veränderbarer Größe werden dabei auf den freien Platz gekürzt.
+- Unberührt bleiben Vollbild, maximierte und minimierte Fenster, Fenster ohne Titelzeile und solche, deren Titelzeile auf dem Bildschirm darüber zu sehen ist. Programme mit Administratorrechten lehnen das Verschieben ab.
+
+**Alternative:** Fenster ständig verfolgen. Verworfen, weil NexShell dann mit Programmen um die Lage streiten könnte.
+
+**Geprüft** mit `--desktop-menubar` und der Zeichentabelle bei laufendem NexShell. Der kleine Bildschirm wurde über einen kleineren Arbeitsbereich nachgestellt, nicht auf dem Laptop.

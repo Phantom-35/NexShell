@@ -155,6 +155,15 @@ public static class NativeWindows
         return new(rect.Left, rect.Top, rect.Right - rect.Left, rect.Bottom - rect.Top);
     }
 
+    /// <summary>The part of the window's display that bars leave free.</summary>
+    public static PixelRect? WorkArea(nint window)
+    {
+        var info = new MonitorInfo { Size = Marshal.SizeOf<MonitorInfo>() };
+        if (!GetMonitorInfoW(MonitorFromWindow(window, 2), ref info)) return null;
+        var rect = info.Work;
+        return new(rect.Left, rect.Top, rect.Right - rect.Left, rect.Bottom - rect.Top);
+    }
+
     /// <summary>Reads the data of WM_WINDOWPOSCHANGED.</summary>
     public static bool MovedOrResized(nint data) => (Marshal.ReadInt32(data, 2 * nint.Size + 4 * sizeof(int)) & 3) != 3; // SWP_NOSIZE, SWP_NOMOVE
 

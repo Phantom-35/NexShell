@@ -74,6 +74,7 @@ internal sealed class MenuBarWorkspace : IDisposable
         if (!settings.MenuBar) { Clear(); return; }
         if (moved) _panel?.Dismiss();
         Render();
+        _ = KeepClear();
     }
 
     private void Clear()
@@ -83,6 +84,32 @@ internal sealed class MenuBarWorkspace : IDisposable
         foreach (var bar in _bars.Values) bar.Close();
         _bars.Clear();
         _front = null;
+        _clearance?.Dispose();
+        _clearance = null;
+    }
+
+    private TopClearance? _clearance;
+
+    // Windows from before the bar, and those a program opens under it, come down so their title bar can be reached.
+    private async Task KeepClear()
+    {
+        if (!_reserve || _clearance is not null) return;
+        var clearance = _clearance = new TopClearance();
+        clearance.Appeared += window => _ = Look(window);
+        // Windows needs a moment to take over the reserved strip.
+        await Task.Delay(600);
+        if (_clearance == clearance) TopClearance.ClearAll();
+
+        async Task Look(nint window)
+        {
+            // Many programs show a window first and put it in its remembered place afterwards.
+            foreach (int pause in new[] { 60, 440 })
+            {
+                await Task.Delay(pause);
+                if (_clearance != clearance) return;
+                _ = TopClearance.Clear(window);
+            }
+        }
     }
 
     public void SetMedia(MediaItem? media)

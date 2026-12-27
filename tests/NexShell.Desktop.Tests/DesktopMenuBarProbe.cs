@@ -34,6 +34,55 @@ internal static partial class DesktopPreviewProbe
             () => { }, () => { }, () => { }, _ => { }, (text, _) => said.Add(text));
     }
 
+    /// <summary>The bar never keeps a title bar out of reach, whatever place or size a window asks for.</summary>
+    private static async Task TitleBars(string? folder)
+    {
+        static void Require(bool right, string wrong) { if (!right) throw new InvalidOperationException(wrong); }
+        var display = NativeWindows.GetDisplays().First(item => item.Primary);
+        var (bounds, work) = (display.Bounds!.Value, display.WorkArea);
+        async Task Opens(string what, Window window, bool stays = false, Action<nint>? prepare = null)
+        {
+            window.WindowStartupLocation = WindowStartupLocation.Manual;
+            (window.Title, window.ShowInTaskbar, window.Topmost) = ("NexShell QA", false, true);
+            try
+            {
+                window.Show();
+                nint handle = new WindowInteropHelper(window).Handle;
+                prepare?.Invoke(handle);
+                var asked = CaptionWindows.Place(handle)!.Value.Bounds;
+                await Task.Delay(900);
+                var got = CaptionWindows.Place(handle)!.Value.Bounds;
+                Require(stays ? got == asked : got.Y >= work.Y && got.Y + got.Height <= Math.Max(work.Y + work.Height, work.Y + asked.Height) && got.Height <= work.Height,
+                    $"{what}: asked for {asked}, got {got}, free is {work}.");
+            }
+            finally { window.Close(); }
+        }
+        await Opens("Behind the bar", new Window { Width = 500, Height = 300 }, prepare: handle => CaptionWindows.Move(handle, new(bounds.X + 300, bounds.Y, 500, 300), false));
+        await Opens("Taller than the display", new Window { Width = 500, Height = 300 }, prepare: handle => CaptionWindows.Move(handle, new(bounds.X + 300, bounds.Y - 60, 500, bounds.Height + 100), false));
+        await Opens("Below the bar", new Window { Width = 500, Height = 300 }, stays: true, prepare: handle => CaptionWindows.Move(handle, new(bounds.X + 300, work.Y + 50, 500, 300), false));
+        await Opens("Full screen", new Window { WindowStyle = WindowStyle.None, ResizeMode = ResizeMode.NoResize }, stays: true, prepare: handle => CaptionWindows.Move(handle, bounds, false));
+
+        var settings = new SettingsWindow(preview: true) { Height = 2000, DockSpace = 84, ShowActivated = false, Topmost = true };
+        try
+        {
+            settings.Show();
+            nint handle = new WindowInteropHelper(settings).Handle;
+            var place = CaptionWindows.Place(handle)!.Value.Bounds;
+            Require(place.Y >= work.Y && place.Y + place.Height <= work.Y + work.Height, $"The settings do not fit: {place} in {work}.");
+            // A laptop with 1920 × 1080 at 150 %, and a very small one.
+            foreach (var room in new PixelRect[] { new(work.X, work.Y, 1280, 692), new(work.X, work.Y, 1024, 560) })
+            {
+                settings.FitInto(room);
+                await Task.Delay(500);
+                place = CaptionWindows.Place(handle)!.Value.Bounds;
+                Require(place.Y >= room.Y && place.Y + place.Height <= room.Y + room.Height && place.Width <= room.Width, $"The settings do not fit: {place} in {room}.");
+                if (folder is not null) SaveScreen(settings, Path.Combine(folder, $"settings-{room.Height}.png"));
+            }
+        }
+        finally { settings.Close(); }
+        Console.WriteLine("PASS title bars stay below the bar: remembered place, oversized window, full screen untouched, settings on a small display.");
+    }
+
     public static int RunMenuBar(Application app, string? folder) => Run(app, async () =>
     {
         _ = SetProcessDpiAwarenessContext(-4);
@@ -284,6 +333,7 @@ internal static partial class DesktopPreviewProbe
                 _ = GetWindowRect(guestHandle, out var half);
                 Require(half.Top >= shown.WorkArea.Y - 1 && Math.Abs(half.Right - half.Left - width / 2) < 40, $"The window was not arranged under the bar: {half.Top}, {half.Right - half.Left}.");
             }
+            await TitleBars(folder);
             dock.Update(new AppSettings { MenuBar = true }, primary, true, false, before);
             await Task.Delay(300);
             var capsule = app.Windows.OfType<DockWindow>().Select(window => (Border)window.FindName("StatusSurface")).ToArray();

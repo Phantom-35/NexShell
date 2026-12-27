@@ -95,6 +95,7 @@ using NexShell.Core;
     ("Phone in the home network seals every message and refuses foreign keys, replays and changes", PhoneTests.Sealed),
     ("Phone trackpad adds up parts of a pixel and never leaves a button down", PhoneTests.Pointer),
     ("Phone trackpad channel is sealed, ordered, single-use and releases on every ending", PhoneTests.PadChannel),
+    ("Windows under a bar at the upper edge come down and fit small displays", WindowsBelowBar),
     ("Phone Connect limits places per device and turns foreign networks away unread", PhoneTests.Places),
     ("Phone Windows commands have fixed actions and finite, bounded arguments", PhoneTests.Commands),
     ("Real Kestrel TLS handles paired upload, download, host/origin checks and disconnect", PhoneTests.Https),
@@ -1610,6 +1611,21 @@ static void CalendarRecurrence()
     Equal(true, result.Events[3].AllDay);
     Equal(new DateTime(2026,10,26), result.Events[3].Start.LocalDateTime.Date);
     Equal(false, result.Limited);
+}
+
+static void WindowsBelowBar()
+{
+    PixelRect bounds = new(0, 0, 1920, 1080), work = new(0, 42, 1920, 1038);
+    PixelRect? Move(PixelRect frame, bool sizable = true, PixelRect? free = null) =>
+        OverlayPlacement.BelowTop(new(frame.X - 7, frame.Y, frame.Width + 14, frame.Height + 7), frame, bounds, free ?? work, sizable);
+    Equal<PixelRect?>(new(93, 42, 814, 607), Move(new(100, 0, 800, 600)));
+    Equal<PixelRect?>(new(93, 42, 1694, 1045), Move(new(100, -60, 1680, 1200)));
+    Equal<PixelRect?>(new(93, 42, 1694, 1207), Move(new(100, -60, 1680, 1200), sizable: false));
+    Equal<PixelRect?>(null, Move(new(100, 42, 800, 600)));
+    Equal<PixelRect?>(null, Move(bounds));
+    Equal<PixelRect?>(null, Move(new(100, 0, 800, 600), free: bounds));
+    Equal(new PixelRect(80, 50, 1120, 600), OverlayPlacement.Fit(1120, 800, new(0, 50, 1280, 600)));
+    Equal(new PixelRect(10, 50, 700, 600), OverlayPlacement.Fit(1120, 800, new(10, 50, 700, 600)));
 }
 
 static void CalendarLimits()

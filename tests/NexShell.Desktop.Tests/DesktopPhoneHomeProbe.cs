@@ -82,6 +82,23 @@ internal static partial class DesktopPreviewProbe
                 for (int i = 0; i < 100; i++) { if (await Page(code) == "true") return; await Task.Delay(100); }
                 throw new InvalidOperationException(failure + " · " + await Page("document.body.innerText"));
             }
+            // What the PC shows at this step.
+            async Task Panel(string title)
+            {
+                if (pictures is null) return;
+                Ui.Apply(app.Resources, UiLanguage.German);
+                new Theme(app.Resources).Apply(new AppSettings { Theme = AppearanceMode.Dark }, true, "#0078D4");
+                using var panel = new PhonePanel(phone, productivity, () => { }, () => { });
+                var window = new System.Windows.Window { Content = panel, Width = 520, Height = 560, WindowStyle = System.Windows.WindowStyle.None, Topmost = true,
+                    ShowActivated = false, ShowInTaskbar = false, Background = System.Windows.Media.Brushes.Black, Foreground = System.Windows.Media.Brushes.White };
+                try
+                {
+                    window.Show();
+                    await Task.Delay(500);
+                    SaveScreen(window, Path.Combine(pictures, title + ".png"));
+                }
+                finally { window.Content = null; window.Close(); }
+            }
             async Task Picture(string title)
             {
                 if (pictures is null) return;
@@ -97,6 +114,7 @@ internal static partial class DesktopPreviewProbe
             await Until(() => phone.Pending is not null, "The PC did not see the request.");
             if ((await Page("document.getElementById('code').textContent")).Replace(" ", "") != phone.Pending!.Code) throw new InvalidOperationException("Different codes.");
             await Picture("handy-code");
+            await Panel("pc-code");
             phone.Approve(phone.Pending!.Code);
             await Until(() => phone.Device is not null, "The confirmed phone did not connect.");
             await Wait("!document.getElementById('session').hidden && allowed('files')", "The phone did not open its session.");
@@ -127,6 +145,12 @@ internal static partial class DesktopPreviewProbe
             if (!File.ReadAllBytes(Path.Combine(saves, "vom PC.bin")).SequenceEqual(content)) throw new InvalidOperationException("The download was changed.");
             Console.WriteLine("PASS a file from the PC reaches the phone unchanged.");
 
+            if (phone.Device!.Permissions.HasFlag(PhonePermission.Trackpad) || await Page("allowed('trackpad')") != "false")
+                throw new InvalidOperationException("The home network gave the pointer away with the first confirmation.");
+            await Panel("pc-trackpad");
+            phone.ChangeGrant(PhonePermission.Trackpad, true);
+            await Wait("allowed('trackpad') && [...document.querySelectorAll('#sections button')].some(b=>b.textContent===t('trackpad'))", "The phone did not learn of the trackpad.");
+            Console.WriteLine("PASS the trackpad needs its own confirmation on the PC in the home network.");
             await Trackpad(Tell, Page, Wait, Picture, pointer, wlan);
 
             await Page("location.reload()");

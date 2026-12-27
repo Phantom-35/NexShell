@@ -166,7 +166,7 @@ internal sealed class PhonePanel : UserControl, IDisposable, IIslandPage
         Text(group, request.Code.Insert(3, " "), 48, strong: true);
         Text(group, Ui.Text("Nur bestätigen, wenn dein Telefon denselben Code zeigt."), 13, muted: true);
         // Confirming grants these rights at once, so they belong next to the button.
-        var rights = Rights.Where(item => item.Permission != PhonePermission.Slides && _work.Options.Available.HasFlag(item.Permission)).ToArray();
+        var rights = Rights.Where(item => !_work.Later.HasFlag(item.Permission) && _work.Options.Available.HasFlag(item.Permission)).ToArray();
         if (rights.Length > 0)
         {
             Caption(_body, "Das Handy darf danach");
@@ -174,6 +174,8 @@ internal sealed class PhonePanel : UserControl, IDisposable, IIslandPage
             foreach (var (_, label) in rights) Text(list, Ui.Text(label), 14);
             group = list;
         }
+        if ((_work.Later & _work.Options.Available).HasFlag(PhonePermission.Trackpad))
+            Text(group, Ui.Text("Das Trackpad gibst du danach hier am PC frei."), 13, muted: true);
         var row = ButtonRow(group);
         row.Margin = new Thickness(0, 12, 0, 0);
         Lead(row, "Gerät bestätigen", () => _work.Approve(request.Code));
@@ -192,7 +194,10 @@ internal sealed class PhonePanel : UserControl, IDisposable, IIslandPage
         var session = Group(_body);
         Text(session, Label(device.Name, device.Browser), 16, strong: true);
         _lifetime = Text(session, "", 11, muted: true);
-        Button(ButtonRow(session), "Verbindung trennen", () => _work.Stop("Sitzung beendet"));
+        var actions = ButtonRow(session);
+        if ((_work.Later & _work.Options.Available & ~device.Permissions).HasFlag(PhonePermission.Trackpad))
+            Lead(actions, "Trackpad freigeben", () => { _work.ChangeGrant(PhonePermission.Trackpad, true); Refresh(); });
+        Button(actions, "Verbindung trennen", () => _work.Stop("Sitzung beendet"));
         Caption(_body, "Berechtigungen");
         var rights = Group(_body);
         if (_work.Options.Available == PhonePermission.None)

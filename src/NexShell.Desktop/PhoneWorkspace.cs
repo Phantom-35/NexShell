@@ -359,12 +359,16 @@ internal sealed class PhoneWorkspace : IPhoneControls, IDisposable
     private bool _granted;
 
     // Confirming the device grants what the settings allow. Slides need a running show and stay a separate step.
+    // So does the trackpad in the home network: the page travels openly there, and someone who redirects the network
+    // while the code is scanned would otherwise get the pointer with the same click.
+    internal PhonePermission Later => PhonePermission.Slides | (_home ? PhonePermission.Trackpad : PhonePermission.None);
+
     private void GrantChosen(PhoneServer server)
     {
         if (Device is null) { _granted = false; return; }
         if (_granted) return;
         _granted = true;
-        server.Grant(Options.Available & ~PhonePermission.Slides);
+        server.Grant(Options.Available & ~Later);
     }
 
     private long _idleSince;

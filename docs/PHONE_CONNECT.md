@@ -24,7 +24,7 @@ PC und Handy müssen im selben Netz sein, der PC darf am Kabel hängen. Es brauc
 1. Tailscale auf PC und Handy installieren und mit demselben Konto anmelden. Einmalig in der Tailscale-Verwaltung unter **DNS** auf **Enable HTTPS** klicken. NexShell nennt den fehlenden Schritt und öffnet die passende Seite.
 2. In der Island **Phone Connect → Von unterwegs mit Tailscale**. Der Knopf erscheint, wenn Tailscale installiert ist. Mit dem Handy scannen, den sechsstelligen Code vergleichen und **Gerät bestätigen**.
 
-Mit der Bestätigung erhält das Handy die in den Einstellungen eingeschalteten Rechte. Die Island zählt sie direkt über dem Knopf auf. PowerPoint-Folien bleiben ein eigener Schritt, weil dafür eine laufende Präsentation nötig ist. Dateien vom bestätigten Handy landen ohne weitere Rückfrage im Empfangsordner. Jedes Recht lässt sich in der Sitzung abschalten.
+Mit der Bestätigung erhält das Handy die in den Einstellungen eingeschalteten Rechte. Die Island zählt sie direkt über dem Knopf auf. PowerPoint-Folien bleiben ein eigener Schritt, weil dafür eine laufende Präsentation nötig ist. Im eigenen WLAN kommt das Trackpad erst mit **Trackpad freigeben** am PC dazu, über Tailscale sofort. Dateien vom bestätigten Handy landen ohne weitere Rückfrage im Empfangsordner. Jedes Recht lässt sich in der Sitzung abschalten.
 
 NexShell wählt den lokalen Port selbst und lauscht nur auf `127.0.0.1`. `tailscale serve` läuft als Kindprozess im Vordergrundmodus und nimmt 443, 8443 oder 10443, je nachdem, was frei ist. Bestehende Freigaben bleiben unberührt. Die Freigabe endet mit der Sitzung, auch bei einem Absturz von NexShell. [Tailscale Serve](https://tailscale.com/kb/1312/serve)
 
