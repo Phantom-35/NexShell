@@ -75,7 +75,7 @@ Schaltet sich ein Bildschirm ab und wieder ein, verschiebt Windows Fenster von s
 
 **Ursache:** WPF weckt sich für das nächste Bild einer Animation über einen Zeitgeber von Windows, der grob in Schritten von etwa 16 ms arbeitet. Gemessen lagen 20 bis 32 ms zwischen zwei Bildern, ohne dass NexShell beschäftigt war. Kein Unterschied durch Abschalten des Schattens, feineren Systemzeitgeber (`timeBeginPeriod`) oder Zeichnen ohne Grafikkarte.
 
-**Entscheidung:** Solange die Island ihre Form ändert, wartet ein eigener Faden mit `DwmFlush` auf jedes Bild des Bildschirms und stößt das Zeichnen an (`FramePulse`). Danach endet er, in Ruhe kostet er nichts. Ergebnis: WPF zeichnet alle 13 ms, am Bildschirm kommt beim Öffnen im Mittel alle 14 bis 16 ms ein neues Bild. Einzelne ausgelassene Bilder bleiben, selten sind es zwei hintereinander. **Alternative:** die Island ohne WPF zeichnen. Verworfen, zu großer Umbau für den kleinen Rest.
+**Entscheidung:** Solange die Island ihre Form ändert, wartet ein eigener Faden mit `DwmFlush` auf jedes Bild des Bildschirms und stößt das Zeichnen an (`FramePulse`). Danach endet er, in Ruhe kostet er nichts. Ergebnis: WPF zeichnet alle 13 ms, am Bildschirm kommt beim Öffnen im Mittel alle 14 bis 18 ms ein neues Bild. Einzelne ausgelassene Bilder bleiben, die längste Pause im installierten Build war 51 ms. **Alternative:** die Island ohne WPF zeichnen. Verworfen, zu großer Umbau für den kleinen Rest.
 
 **Start:** Beim ersten Öffnen kam das Glas ein Bild vor den Symbolen, weil diese erst zur Grafikkarte müssen. Start wartet beim ersten Mal drei Bilder länger.
 
