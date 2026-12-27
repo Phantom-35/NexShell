@@ -67,7 +67,6 @@ public partial class AppLibrary : UserControl
     internal event Action<string>? TogglePin;
     internal event Action<string>? ToggleDockPin;
     internal event Action<string, string, bool>? MovePin;
-    internal event Action? AccountSettings;
     internal event Action? PreferencesRequested;
     internal event Action<string>? ExcludeRequested;
     internal event Action<string[], bool>? HideRequested;
@@ -85,9 +84,6 @@ public partial class AppLibrary : UserControl
         InitializeComponent();
         LauncherLayout.Children.Remove(CatalogSections);
         CatalogSections.Visibility = Visibility.Visible;
-        AccountLabel.Text = SessionActions.DisplayName;
-        AccountButton.ToolTip = AccountLabel.Text;
-        AutomationProperties.SetName(AccountButton, Ui.Text("Benutzerkonto"));
         PreviewKeyDown += (_, e) =>
         {
             if (e.Key == Key.Escape) e.Handled = DismissFlyout();
@@ -101,6 +97,15 @@ public partial class AppLibrary : UserControl
         };
         _initialized = true;
     }
+
+    /// <summary>The menu bar offers the same in its first menu. Without it Start is the way to switch the PC off.</summary>
+    internal bool OffersPower
+    {
+        set => PowerButton.Visibility = value ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    /// <summary>The programs that would be closed, for the question before that.</summary>
+    private Task<ImageSource?>[] OpenPictures() => _icons is null ? [] : _running.Where(row => row.Key != LocalProgram.Explorer).Select(row => _icons.Small(row.CanLaunch ? row.Key : row.Executable ?? row.Key, row.Executable)).ToArray();
 
     internal void SetSuggestions(LauncherSuggestion[] suggestions, bool personalized, bool canExclude)
     {
@@ -209,7 +214,7 @@ public partial class AppLibrary : UserControl
             Message(status);
         }
         bool changed = !_ready || languageChanged || arranged || _dockOverflow && !dockPinned.SequenceEqual(_dockPinned) || !(PinnedOnly.IsChecked == true ? pinned.SequenceEqual(_pinned)
-            : RunningOnly.IsChecked == true ? running.SequenceEqual(_running) : installed.SequenceEqual(_installed));
+            : installed.SequenceEqual(_installed));
         _languageRevision = Ui.Revision;
         _ready = true;
         _installed = installed;
@@ -223,7 +228,11 @@ public partial class AppLibrary : UserControl
         else PaintSuggestions();
     }
 
-    internal void Message(string status) => Feedback.Text = Ui.Text(status);
+    internal void Message(string status)
+    {
+        Feedback.Text = Ui.Text(status);
+        FeedbackPlate.Visibility = status.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+    }
 
     internal void FocusSearch(bool overflow)
     {
@@ -232,7 +241,7 @@ public partial class AppLibrary : UserControl
         _dockOverflow = overflow;
         _group = null;
         PinnedOnly.IsChecked = overflow;
-        RunningOnly.IsChecked = false;
+        PaintGroups();
         Query.Clear();
         ClearGroup();
         CloseFolder(animate: false);
@@ -249,11 +258,9 @@ public partial class AppLibrary : UserControl
         if (_initialized)
         {
             // One chip is active at a time. Typing searches everything.
-            if (sender is System.Windows.Controls.Primitives.ToggleButton { IsChecked: true } chosen)
+            if (sender is System.Windows.Controls.Primitives.ToggleButton { IsChecked: true })
             {
                 _group = null;
-                if (chosen == RunningOnly) PinnedOnly.IsChecked = false;
-                else RunningOnly.IsChecked = false;
             }
             if (PinnedOnly.IsChecked != true) _dockOverflow = false;
             CloseSessionMenu();
@@ -285,17 +292,19 @@ public partial class AppLibrary : UserControl
             if (shown.Length > 0) shown[0] = shown[0] with { Best = true };
         }
         else if (PinnedOnly.IsChecked == true) shown = pinSource;
-        else if (RunningOnly.IsChecked == true) shown = ByName(_running);
-        else if (_group is { } group and not AppGroup.Programs) shown = ByName(_installed.Where(row => row.Group == group && (!row.Quiet || group == AppGroup.Hidden)));
+        else if (_group is { } group) shown = ByName(_installed.Where(row => row.Group == group && (!row.Quiet || group == AppGroup.Hidden)));
         else shown = Tiles();
-        ListTitle.Text = Ui.Text(search ? "Suchergebnisse" : "Weitere Apps");
-        ListTitle.Visibility = search || !filtered && (_pinned.Length > 0 || Recommended().Length > 0) ? Visibility.Visible : Visibility.Collapsed;
+        ListTitle.Text = Ui.Text("Weitere Apps");
+        ListTitle.Visibility = !search && !filtered && (_pinned.Length > 0 || Recommended().Length > 0) ? Visibility.Visible : Visibility.Collapsed;
         ShowTarget();
+        // A search always looks through everything, so the filters step aside.
+        Filters.Visibility = !search && (Groups.Children.Count > 0 || _dockOverflow) ? Visibility.Visible : Visibility.Collapsed;
+        ClearButton.Visibility = Query.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
         EveryApp.IsChecked = !filtered;
         PinnedOnly.Visibility = _dockOverflow ? Visibility.Visible : Visibility.Collapsed;
         foreach (var chip in Groups.Children.OfType<System.Windows.Controls.Primitives.ToggleButton>()) chip.IsChecked = Equals(chip.Tag, _group);
         EmptyText.Text = search ? Ui.Format("Keine App passt zu „{0}“.", Query.Text.Trim())
-            : Ui.Text(RunningOnly.IsChecked == true ? "Gerade läuft keine passende App." : "Noch keine App angeheftet.");
+            : Ui.Text("Noch keine App angeheftet.");
         EmptyState.Visibility = shown.Length == 0 && (search || filtered) ? Visibility.Visible : Visibility.Collapsed;
         if (resetScroll) FluidScroll.Reset(Results, toTop: true);
         // The same programs keep their tiles. Building them again is the slowest part of opening Start.
@@ -321,16 +330,15 @@ public partial class AppLibrary : UserControl
     private Row[] Tiles()
     {
         var rows = _installed.ToDictionary(row => row.Key, StringComparer.OrdinalIgnoreCase);
-        bool home = _group is null;
-        var above = home ? _pinned.Concat(Recommended()).Select(row => row.Key).ToHashSet(StringComparer.OrdinalIgnoreCase) : [];
-        bool Fits(Row row) => !above.Contains(row.Key) && (home || row.Group == _group);
+        var above = _pinned.Concat(Recommended()).Select(row => row.Key).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        bool Fits(Row row) => !above.Contains(row.Key);
         var known = _catalog.Select(app => app.Key).ToHashSet(StringComparer.OrdinalIgnoreCase);
         // A program beside a folder of the same name would look like the same thing twice.
         var names = _arranged.Where(item => item.App is not null).Select(item => item.Name).ToHashSet(StringComparer.CurrentCultureIgnoreCase);
         return _arranged.Select(item =>
             {
                 if (item.App is { } app) return rows.GetValueOrDefault(app.Key) is { } row && Fits(row) ? row : null;
-                var contents = item.Folder!.Apps.Select(member => rows.GetValueOrDefault(member.Key)).OfType<Row>().Where(row => home || row.Group == _group).ToArray();
+                var contents = item.Folder!.Apps.Select(member => rows.GetValueOrDefault(member.Key)).OfType<Row>().ToArray();
                 return contents.Length == 0 ? null : contents.Length == 1 ? Fits(contents[0]) ? contents[0] : null : new Row("", names.Contains(item.Folder.Name) ? Ui.Format("{0} Tools", item.Folder.Name) : FolderName(item.Folder), null, null, false, 0)
                     { Contents = contents, FolderId = item.Folder.Id, Group = AppGroup.Programs };
             }).OfType<Row>()
@@ -395,7 +403,7 @@ public partial class AppLibrary : UserControl
         if (!viewer.IsAncestorOf(band)) return 0;
         double top = band.TranslatePoint(new Point(), viewer).Y;
         // The lower edge of the list fades out.
-        return Math.Max(0, Math.Min(top + height + 28 - viewer.ViewportHeight, top - 104));
+        return Math.Max(0, Math.Min(top + height + 60 - viewer.ViewportHeight, top - 104));
     }
 
     private int LineOf(Row folder) => _lines.ToList().FindIndex(row => !row.Band && row.Cells?.Any(cell => cell.FolderId is not null && cell.FolderId == folder.FolderId) == true);
@@ -446,12 +454,12 @@ public partial class AppLibrary : UserControl
 
     // At rest the arrow keys have a target that is not shown, so Enter must not launch it.
     private bool Searching => !string.IsNullOrWhiteSpace(Query.Text);
-    private bool Filtered => RunningOnly.IsChecked == true || PinnedOnly.IsChecked == true || _group is not null;
+    private bool Filtered => PinnedOnly.IsChecked == true || _group is not null;
 
-    // Only filters with something in them, in a fixed order.
+    // Only filters with something in them, in a fixed order. What is hidden shows up after asking for it.
     private void PaintGroups()
     {
-        var present = Enum.GetValues<AppGroup>().Where(group => _installed.Any(row => row.Group == group && (!row.Quiet || group == AppGroup.Hidden))).ToArray();
+        var present = Enum.GetValues<AppGroup>().Where(group => group != AppGroup.Programs && (group != AppGroup.Hidden || _group == group) && _installed.Any(row => row.Group == group && (!row.Quiet || group == AppGroup.Hidden))).ToArray();
         if (_group is { } current && !present.Contains(current)) _group = null;
         if (!Groups.Children.OfType<System.Windows.Controls.Primitives.ToggleButton>().Select(chip => (AppGroup)chip.Tag).SequenceEqual(present))
         {
@@ -459,12 +467,7 @@ public partial class AppLibrary : UserControl
             foreach (var group in present)
             {
                 var chip = new System.Windows.Controls.Primitives.ToggleButton { Tag = group, Style = (Style)FindResource("StartSegment") };
-                chip.Click += (_, _) =>
-                {
-                    _group = group;
-                    RunningOnly.IsChecked = PinnedOnly.IsChecked = false;
-                    FilterChanged(this, new RoutedEventArgs());
-                };
+                chip.Click += (_, _) => Choose(group);
                 Groups.Children.Add(chip);
             }
         }
@@ -472,7 +475,7 @@ public partial class AppLibrary : UserControl
         {
             string name = Ui.Text((AppGroup)chip.Tag switch
             {
-                AppGroup.Programs => "Programme", AppGroup.Games => "Spiele", AppGroup.Tools => "Windows-Tools", _ => "Ausgeblendet"
+                AppGroup.Games => "Spiele", AppGroup.Tools => "Windows-Tools", _ => "Ausgeblendet"
             });
             chip.Content = new SoftText { Style = null, Text = name };
             AutomationProperties.SetName(chip, name);
@@ -481,12 +484,14 @@ public partial class AppLibrary : UserControl
 
     private void ShowTarget() => Results.Tag = Searching || _menuAnchor is ListBoxItem ? "active" : null;
 
-    private void EveryAppClicked(object sender, RoutedEventArgs e)
+    private void EveryAppClicked(object sender, RoutedEventArgs e) => Choose(null);
+
+    private void Choose(AppGroup? group)
     {
-        _group = null;
-        RunningOnly.IsChecked = PinnedOnly.IsChecked = false;
-        EveryApp.IsChecked = true;
-        FilterChanged(this, e);
+        _group = group;
+        PinnedOnly.IsChecked = false;
+        PaintGroups();
+        FilterChanged(this, new RoutedEventArgs());
     }
 
     private void ClearClicked(object sender, RoutedEventArgs e)
@@ -507,7 +512,7 @@ public partial class AppLibrary : UserControl
         if (e.OriginalSource is not ScrollViewer viewer ||
             viewer.Template.FindName("PART_ScrollContentPresenter", viewer) is not ScrollContentPresenter content) return;
         double height = viewer.ViewportHeight;
-        if (SystemParameters.HighContrast || height < 80)
+        if (SystemParameters.HighContrast || height < 120)
         {
             content.OpacityMask = null;
             return;
@@ -519,7 +524,7 @@ public partial class AppLibrary : UserControl
         {
             MappingMode = BrushMappingMode.Absolute, StartPoint = new(0, 0), EndPoint = new(0, height),
             GradientStops = [new(Color.FromArgb(top, 0, 0, 0), 0), new(Colors.Black, 24 / height),
-                new(Colors.Black, 1 - 36 / height), new(Color.FromArgb(bottom, 0, 0, 0), 1)]
+                new(Colors.Black, 1 - 72 / height), new(Color.FromArgb(bottom, 0, 0, 0), 1)]
         };
         mask.Freeze();
         content.OpacityMask = mask;
@@ -532,9 +537,11 @@ public partial class AppLibrary : UserControl
         bool toggling = _menuAnchor == MoreButton;
         CloseSessionMenu();
         if (toggling) return;
+        if (_installed.Any(row => row.Group == AppGroup.Hidden))
+            AddMenuRow("Ausgeblendete Apps", "IconHide", () => { DismissFlyout(); Query.Clear(); Choose(AppGroup.Hidden); });
         AddMenuRow("Launcher-Einstellungen", "IconSettings", () => { DismissFlyout(); PreferencesRequested?.Invoke(); });
         AddMenuRow("Aktualisieren", "IconRefresh", () => { DismissFlyout(); RefreshRequested?.Invoke(); });
-        OpenFlyout(MoreButton, HorizontalAlignment.Right);
+        OpenFlyout(MoreButton, HorizontalAlignment.Right, near: true);
     }
 
     private void CellClicked(object sender, RoutedEventArgs e)
@@ -589,53 +596,45 @@ public partial class AppLibrary : UserControl
         e.Handled = true;
     }
 
-    private void AccountClicked(object sender, RoutedEventArgs e) => ShowSessionMenu(account: true);
-    private void PowerClicked(object sender, RoutedEventArgs e) => ShowSessionMenu(account: false);
-
-    private void ShowSessionMenu(bool account)
+    private void PowerClicked(object sender, RoutedEventArgs e)
     {
-        var anchor = account ? AccountButton : PowerButton;
-        bool toggling = _menuAnchor == anchor;
+        bool toggling = _menuAnchor == PowerButton;
         CloseSessionMenu();
         if (toggling) return;
-        SessionAction[] items = account ? [SessionAction.Lock, SessionAction.SignOut] :
-            [SessionAction.Sleep, SessionAction.Hibernate, SessionAction.Restart, SessionAction.ShutDown];
-        foreach (var item in items.Where(_available))
-            AddMenuRow(Label(item), item switch
-            {
-                SessionAction.Sleep => "IconFocus",
-                SessionAction.Hibernate => "StartIconHibernate",
-                SessionAction.Lock => "StartIconLock",
-                SessionAction.SignOut => "IconSignOut",
-                SessionAction.Restart => "IconRefresh",
-                _ => "IconPower"
-            }, () => { if (item is SessionAction.Restart or SessionAction.ShutDown or SessionAction.SignOut) AskFirst(item, anchor); else _ = Execute(item); });
-        if (account) AddMenuRow("Kontoeinstellungen öffnen", "IconSettings", () =>
-        {
-            CloseSessionMenu();
-            AccountSettings?.Invoke();
-        });
-        OpenFlyout(anchor, account ? HorizontalAlignment.Left : HorizontalAlignment.Right);
+        // The order of the first menu of the bar.
+        foreach (var item in new[] { SessionAction.Sleep, SessionAction.Hibernate, SessionAction.Restart, SessionAction.ShutDown, SessionAction.Lock, SessionAction.SignOut }.Where(_available))
+            AddMenuRow(Label(item), Glyph(item), () => { if (item is SessionAction.Restart or SessionAction.ShutDown or SessionAction.SignOut) AskFirst(item); else _ = Execute(item); });
+        OpenFlyout(PowerButton, HorizontalAlignment.Right, near: true);
     }
 
+    internal static string Glyph(SessionAction action) => action switch
+    {
+        SessionAction.Sleep => "IconFocus",
+        SessionAction.Hibernate => "StartIconHibernate",
+        SessionAction.Lock => "StartIconLock",
+        SessionAction.SignOut => "IconSignOut",
+        SessionAction.Restart => "IconRefresh",
+        _ => "IconPower"
+    };
+
+    internal static string Question(SessionAction action) => Ui.Text(action switch
+    {
+        SessionAction.Restart => "PC jetzt neu starten?", SessionAction.ShutDown => "PC jetzt herunterfahren?", _ => "Jetzt abmelden?"
+    });
+
+    internal static string Warning(bool open) => Ui.Text(open ? "Speichere vorher, woran du gerade arbeitest. Diese Programme werden geschlossen:"
+        : "Speichere vorher, woran du gerade arbeitest.");
+
     // Everything that closes programs asks first, like the menu of the bar does.
-    private void AskFirst(SessionAction action, FrameworkElement anchor)
+    private void AskFirst(SessionAction action)
     {
         CloseSessionMenu();
-        SessionContent.Children.Add(new SoftText { FontSize = 13, FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap, Margin = new(10, 6, 10, 2),
-            Text = Ui.Text(action switch
-            {
-                SessionAction.Restart => "PC jetzt neu starten?", SessionAction.ShutDown => "PC jetzt herunterfahren?", _ => "Jetzt abmelden?"
-            }) });
-        var note = new SoftText { FontSize = 12, TextWrapping = TextWrapping.Wrap, Margin = new(10, 0, 10, 8), Text = Ui.Text("Alle Programme werden geschlossen.") };
-        note.SetResourceReference(TextBlock.ForegroundProperty, "Muted");
-        SessionContent.Children.Add(note);
-        AddMenuRow(Label(action), action == SessionAction.Restart ? "IconRefresh" : action == SessionAction.SignOut ? "IconSignOut" : "IconPower", () => _ = Execute(action));
-        AddMenuRow("Abbrechen", "IconClose", () => DismissFlyout());
-        // The key that opened the question must not answer it while it is still held.
-        foreach (var button in SessionContent.Children.OfType<Button>())
-            button.PreviewKeyDown += (_, e) => { if (e.Key == Key.Enter && e.IsRepeat) e.Handled = true; };
-        OpenFlyout(anchor, SessionView.HorizontalAlignment);
+        var open = OpenPictures();
+        var card = QuestionCard.Build(QuestionCard.Emblem(Glyph(action)), Question(action), Warning(open.Length > 0), Ui.Text(Label(action)),
+            () => _ = Execute(action), () => DismissFlyout(), 304, open);
+        card.Margin = new Thickness(18);
+        SessionContent.Children.Add(card);
+        OpenFlyout(PowerButton, HorizontalAlignment.Right, near: true);
     }
 
     private void AddMenuRow(string title, string glyph, Action run)
@@ -655,24 +654,26 @@ public partial class AppLibrary : UserControl
         SessionContent.Children.Add(button);
     }
 
-    private void OpenFlyout(FrameworkElement anchor, HorizontalAlignment alignment, bool nearRow = false)
+    private void OpenFlyout(FrameworkElement anchor, HorizontalAlignment alignment, bool near = false)
     {
         if (SessionContent.Children.Count == 0) return;
         _menuAnchor = anchor;
         SessionView.HorizontalAlignment = alignment;
-        double left = 0, bottom = 44;
-        if (nearRow && IsVisible && LauncherLayout.ActualHeight > 0)
+        SessionView.Width = SessionContent.Children[0] is Button ? 236 : 350;
+        double left = 0, right = 0, bottom = 0;
+        if (near && IsVisible && LauncherLayout.ActualHeight > 0)
         {
             SessionContent.Measure(new Size(SessionView.Width - 10, double.PositiveInfinity));
             var origin = anchor.TranslatePoint(new Point(), LauncherLayout);
             double menu = SessionContent.DesiredSize.Height + 10;
             double top = origin.Y >= menu + 4 ? origin.Y - menu - 4 : origin.Y + anchor.ActualHeight + 4;
             bottom = Math.Max(0, LauncherLayout.ActualHeight - top - menu);
-            if (alignment == HorizontalAlignment.Left)
+            if (alignment == HorizontalAlignment.Right && anchor is Button) right = Math.Max(0, LauncherLayout.ActualWidth - origin.X - anchor.ActualWidth);
+            else if (alignment == HorizontalAlignment.Left)
                 left = Math.Clamp(origin.X + (anchor.ActualWidth - SessionView.Width) / 2, 0,
                     Math.Max(0, LauncherLayout.ActualWidth - SessionView.Width));
         }
-        SessionView.Margin = new Thickness(left, 0, 0, bottom);
+        SessionView.Margin = new Thickness(left, 0, right, bottom);
         ShowTarget();
         SessionView.Visibility = Visibility.Visible;
         if (FluidScroll.Animate && Equals(FindResource("InterfaceMotion"), "animate"))
@@ -741,7 +742,7 @@ public partial class AppLibrary : UserControl
         if (row.Contents is { } contents)
         {
             AddMenuRow("Ordner ausblenden", "IconHide", () => Hide(row.Name, contents.Select(app => app.Key).ToArray(), hide: true));
-            OpenFlyout(anchor, HorizontalAlignment.Left, nearRow: true);
+            OpenFlyout(anchor, HorizontalAlignment.Left, near: true);
             return;
         }
         if (row.CanLaunch)
@@ -767,7 +768,7 @@ public partial class AppLibrary : UserControl
         else if (!startPinned && !row.Quiet && _kinds.ContainsKey(row.Key))
             AddMenuRow("App ausblenden", "IconHide", () => Hide(row.Name, [row.Key], hide: true));
         if (SessionContent.Children.Count > 0) OpenFlyout(anchor,
-            anchor is ListBoxItem ? HorizontalAlignment.Right : HorizontalAlignment.Left, nearRow: true);
+            anchor is ListBoxItem ? HorizontalAlignment.Right : HorizontalAlignment.Left, near: true);
     }
 
     private void Hide(string name, string[] keys, bool hide)
@@ -903,12 +904,12 @@ public partial class AppLibrary : UserControl
     private bool Open(Row row)
     {
         // A running program comes to the front. Another copy stays available through its menu.
-        if (RunningOnly.IsChecked != true && row.CanLaunch && _windows.TryGetValue(row.Key, out var open) && open.Length > 0)
+        if (row.CanLaunch && _windows.TryGetValue(row.Key, out var open) && open.Length > 0)
         {
             WindowAction?.Invoke(open.OrderByDescending(window => window.Active).ThenBy(window => window.Minimized).First(), false);
             return true;
         }
-        if ((RunningOnly.IsChecked == true || !row.CanLaunch) && _windows.TryGetValue(row.Key, out var windows))
+        if (!row.CanLaunch && _windows.TryGetValue(row.Key, out var windows))
         {
             if (windows.Length == 1)
             {

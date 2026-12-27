@@ -59,3 +59,9 @@ Ausschalten in den Einstellungen oder im Tray-Menü entfernt die Leiste sofort. 
 `NexShell.Desktop.Tests.exe --desktop-menubar [Ordner]` prüft am echten Desktop: Lage und Höhe auf jedem Bildschirm, reservierten Platz, Island vor der Leiste, Vollbild und Rückkehr, alle Menüs, Untermenü, Rückfrage und Herunterfahren genau einmal (Aktion ersetzt), Anordnen eines Testfensters, entfallene Kapsel sowie Rückgabe des Platzes beim Schließen und nach einem Absturz. Bestanden auf Windows-Build 26300 mit zwei Bildschirmen und 96 DPI.
 
 Offen: Alltag im installierten Build, höhere und gemischte DPI, echte Vollbildspiele, Zusammenspiel mit dem dauerhaften Taskleisten-Ersatz über längere Zeit.
+
+## Rückfrage in 0.32.0
+
+**27. Dezember 2026.** Die Frage vor Herunterfahren, Neustart, Abmelden und sofortigem Beenden steht in der Mitte des Bildschirms statt klein unter dem Logo. Ben fand sie „noch nicht so schön“. Oben steht das Zeichen der Aktion oder das Symbol des Programms, darunter die Symbole der offenen Programme, höchstens sieben und danach die Zahl der übrigen. Abbrechen schließt die Frage ganz. Sie bleibt im Fenster des Menüs, ein weiteres Fenster gibt es nicht. Eine Frist wie am Mac, nach der der PC von selbst herunterfährt, gibt es bewusst nicht: Ein versehentlicher Klick soll nichts beenden.
+
+Die Reihenfolge des NexShell-Menüs entspricht weiter der des Mac und blieb unverändert.

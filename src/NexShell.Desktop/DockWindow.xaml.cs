@@ -351,11 +351,11 @@ public partial class DockWindow : OverlayWindow
         double available = _display.WorkArea.Width / (dpiScale * scale);
         bool library = _libraryPanel is not null;
         bool utilities = _utilities is not null;
-        if (_inlineOpen) InlinePanel.MaxWidth = Math.Min(library ? 652 : 420, Math.Max(100, available - 16));
-        if (_inlineOpen) InlinePanel.MaxHeight = Math.Max(100, Math.Min(library ? 680 : utilities ? 604 : 320, _display.WorkArea.Height / (dpiScale * scale) - 115));
+        if (_inlineOpen) InlinePanel.MaxWidth = Math.Min(library ? 796 : 420, Math.Max(100, available - 16));
+        if (_inlineOpen) InlinePanel.MaxHeight = Math.Max(100, Math.Min(library ? 712 : utilities ? 604 : 320, _display.WorkArea.Height / (dpiScale * scale) - 115));
         bool leaving = !_inlineOpen && InlinePanel.Visibility == Visibility.Visible;
-        int width = library ? 636 : utilities ? 368 : _windowGroup is not null || _devicePanel is not null ? 340 : 0;
-        int height = library ? 656 : utilities ? 604 : _windowGroupData is { } group
+        int width = library ? 780 : utilities ? 368 : _windowGroup is not null || _devicePanel is not null ? 340 : 0;
+        int height = library ? 688 : utilities ? 604 : _windowGroupData is { } group
             ? 60 + 40 * Math.Max(1, group.Windows.Length) + (_windowActions ? 8 + 36 * WindowActionCount(group) : 0) : 0;
         // A panel on its way out keeps its size and place.
         if (!leaving) InlinePanel.Width = width > 0 ? Math.Min(width, InlinePanel.MaxWidth) : double.NaN;

@@ -392,6 +392,7 @@ internal sealed class DockWorkspace(string profile, OutputAudio outputAudio, Act
             }
         }
 
+        if (_library is not null) _library.OffersPower = !_settings.MenuBar;
         _library?.Update(Catalog, entries, _settings.StartPins, Icons, _status, _settings.HiddenApps);
         Rendered?.Invoke();
         QueueLandings();
@@ -535,7 +536,6 @@ internal sealed class DockWorkspace(string profile, OutputAudio outputAudio, Act
             library.TogglePin += key => TogglePin(key, start: true);
             library.ToggleDockPin += TogglePin;
             library.MovePin += (source, target, after) => MovePin(source, target, after, start: true);
-            library.AccountSettings += () => { _libraryOwner?.DismissPanel(); OpenPage(SystemPage.Account); };
             library.PreferencesRequested += () => { _libraryOwner?.DismissPanel(); openLauncherSettings(); };
             library.ExcludeRequested += key =>
             {

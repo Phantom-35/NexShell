@@ -12,7 +12,7 @@ namespace NexShell.Desktop;
 /// </summary>
 internal sealed class DockIcons(ShellApps shell, string? folder = null)
 {
-    // Sharp for 52 units at 200 percent.
+    // Sharp for 64 units at 160 percent.
     private const int SmallSize = 104;
     private const int LargeLimit = 128, SmallLimit = 600;
     private readonly Dictionary<string, Task<ImageSource?>> _large = new(StringComparer.OrdinalIgnoreCase), _small = new(StringComparer.OrdinalIgnoreCase);
