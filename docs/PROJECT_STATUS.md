@@ -1,5 +1,7 @@
 # Projektstatus
 
+**27. Dezember 2026 · 0.33.5 und 0.33.6 Beta 1 veröffentlicht.** Aus `33d0ddc` und `5f46695`, Windows-CI jeweils bestanden. Der veröffentlichte Vorgänger fand jede Beta, akzeptierte ihre Signatur und lud 69.149.952 und 69.174.610 Bytes. Beide an Bens PC installiert, Einstellungen unverändert. Offen: Deinstallation und Autostart mit Avira auf dem Laptop. [0.33.5](https://github.com/Phantom-35/NexShell/releases/tag/0.33.5-beta.1) · [0.33.6](https://github.com/Phantom-35/NexShell/releases/tag/0.33.6-beta.1)
+
 **27. Dezember 2026 · Sicherheitsdurchsicht für 0.33.6.** Sechs Funde geschlossen, keiner kritisch. [Durchsicht](SECURITY_AUDIT.md)
 
 **27. Dezember 2026 · Autostart und Deinstallation für 0.33.5.** Schnellerer Autostart nur noch auf Wunsch, Deinstallation räumt ohne NexShell.exe auf. Anlass war eine Avira-Meldung auf Bens Laptop, sehr wahrscheinlich ein Fehlalarm. [Autostart](INTERACTION_STABILITY.md#autostart) · [Entfernen](INSTALLER.md#entfernen)
