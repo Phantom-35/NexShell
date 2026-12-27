@@ -3,6 +3,7 @@
 ## 0.33.9 · Desktop-Symbole bleiben, wo sie sind
 
 - Schaltest du das Dock auf einem weiteren Bildschirm ein oder aus, behalten die Desktop-Symbole Platz und Abstand. Bisher ordnete Windows sie neu, manchmal sogar auf dem anderen Bildschirm.
+- Die Update-Suche bietet die Version, die schon installiert ist, nicht mehr an. In 0.33.8 kam dabei eine Meldung über eine ungültige Prüfsumme, obwohl das Paket in Ordnung war.
 
 ## 0.33.8 · Aktuelle Version auf GitHub
 

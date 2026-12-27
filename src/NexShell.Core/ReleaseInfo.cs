@@ -15,7 +15,7 @@ public sealed record ReleaseInfo(string Tag, Version Version, bool Preview, int 
     public UpdatePackage? Package { get; init; }
     public Uri? Signature { get; init; }
 
-    public static ReleaseInfo? Select(ReadOnlyMemory<byte> json, Version installed, bool installedPreview, bool includePreviews)
+    public static ReleaseInfo? Select(ReadOnlyMemory<byte> json, Version installed, bool includePreviews)
     {
         if (json.Length is 0 or > 524288) throw new InvalidDataException("Release metadata size is outside the expected range.");
         using var document = JsonDocument.Parse(json, new JsonDocumentOptions { MaxDepth = 24 });
@@ -28,7 +28,8 @@ public sealed record ReleaseInfo(string Tag, Version Version, bool Preview, int 
         };
         return items.Select(Parse).OfType<ReleaseInfo>()
             .Where(item => (includePreviews || !item.Preview) &&
-                (item.Version > installed || item.Version == installed && installedPreview && !item.Preview))
+                // The installed version itself is never an update. The installation would refuse it.
+                item.Version > installed)
             .OrderByDescending(item => item.Version)
             .ThenBy(item => item.Preview)
             .ThenByDescending(item => item.PreviewNumber)
