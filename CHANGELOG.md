@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.33.4 · Taskleiste kommt immer zurück · Beta
+
+- Ist die Sicherungsdatei für die Windows-Taskleiste beschädigt, zum Beispiel nach einem Stromausfall, holt NexShell die Taskleiste trotzdem zurück. Der Taskleisten-Ersatz bleibt nicht mehr gesperrt. [Beschädigtes Protokoll](docs/TASKBAR.md#beschädigtes-rückgabeprotokoll)
+
 ## 0.33.3 · Schnelles Klicken · Beta
 
 - Schnelles Klicken im Dock verliert keinen Klick mehr: Wer ein Fenster minimiert und sofort noch einmal klickt, bekommt es zurück. [Schnelles Klicken](docs/INTERACTION_STABILITY.md#schnelles-klicken-ab-0333)
