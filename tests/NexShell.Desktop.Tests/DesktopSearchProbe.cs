@@ -22,7 +22,7 @@ internal static partial class DesktopPreviewProbe
         // Nothing typed can leave the quotes of the question to Windows.
         Check(FileSearch.Statement("a") is null && FileSearch.Statement("'\" *") is null, "Too little to ask for.");
         Check(FileSearch.Statement("O'Neil\") OR 1=1 --")!.Contains("'\"O*\" AND \"Neil*\" AND \"OR*\" AND \"1*\" AND \"1*\"'"), "Typed signs reach the query.");
-        Check(!FileSearch.Shown(@"C:\QA\.git\config") && !FileSearch.Shown(@"C:\QA\Editor.lnk"), "Folders of tools or shortcuts are offered.");
+        Check(!FileSearch.Shown(@"C:\QA\.git\config") && !FileSearch.Shown(@"C:\QA\Editor.lnk") && !FileSearch.Shown(@"C:\QA\obj\a.txt") && FileSearch.Shown(@"C:\QA\Objekt\a.txt"), "Folders of tools or shortcuts are offered.");
         Check(FileSearch.Rank([new(@"C:\QA\Altes Angebot.pdf", false, DateTime.Now), new(@"C:\QA\Angebot.pdf", false, default)], "angebot", 2)[0].Name == "Angebot.pdf", "The exact name must come first.");
         var clock = Stopwatch.StartNew();
         var real = await Task.Run(() => FileSearch.Find("te", 5));

@@ -14,7 +14,7 @@
 - **Windows-Suchindex** über den dokumentierten Anbieter `Search.CollatorDSO`. NexShell liest selbst keine Ordner. Gefunden wird, was in den Windows-Einstellungen indiziert ist. Alternative war ein eigener Index: mehr Last, mehr Speicher und eine zweite Kopie privater Dateinamen.
 - **Nur Namen, keine Inhalte.** Das hält die Liste kurz und verständlich. Neu bewerten, wenn Ben nach Inhalten suchen will.
 - **Privat.** Eingaben und Treffer werden weder gespeichert noch protokolliert und verlassen den PC nicht. An Windows gehen nur Buchstaben und Ziffern, so kann keine Eingabe die Abfrage verändern.
-- **Ausgelassen** sind Verknüpfungen, weil sie Apps doppeln, Ordner mit Punkt am Anfang und `node_modules`.
+- **Ausgelassen** sind Verknüpfungen, weil sie Apps doppeln, das Windows-Startmenü, Ordner mit Punkt am Anfang sowie `node_modules`, `bin` und `obj`. In der Abnahme mit echten Dateien füllten sonst Zwischendateien aus Programmierprojekten die Liste.
 - **Eigene Fläche in der Mitte** ist eine von Ben gewünschte Ausnahme von „Island First“. Sie nutzt das Fenster und Glas der Menüs.
 - **Alt + Leertaste** liegt am nächsten an der Mac-Belegung. Das Fenstermenü von Windows ist weiter über einen Rechtsklick auf die Titelleiste erreichbar. Hat ein anderes Programm das Kürzel, zeigen die Einstellungen den Konflikt. Ist es in NexShell schon vergeben, bleibt es dort. Im Vollbild ist es frei, weil Spiele beide Tasten brauchen.
 
