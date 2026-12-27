@@ -1,5 +1,7 @@
 # NexShell benutzen
 
+> NexShell ist noch in Arbeit, du nutzt es auf eigene Gefahr. [Hinweis zu Garantie und Haftung](../README.md)
+
 Benötigt Windows 11 x64 ab Build 26100. Öffne die lokal bereitgestellte NexShell-Setup-Datei und folge den Schritten. Die Beta enthält die benötigten .NET-Laufzeiten. Der Eintrag **NexShell** im Windows-Startmenü öffnet das Settings Center. Das Setup bietet optional eine Desktop-Verknüpfung und einen Start nach Abschluss.
 
 Die Dynamic Island sitzt am oberen Bildschirmrand. Fahre mit der Maus darüber, um Medien und aktivierte Module zu öffnen. Die Symbolleiste oben öffnet einzelne Widgets und Produktivitätsansichten direkt. Die Lupe im Smart Dock öffnet die App-Suche. Bei einem aktiven Einzelfenster minimiert ein Klick auf sein Dock-Symbol das Fenster. Ein weiterer Klick stellt es wieder her. Mehrere Fenster erscheinen als Liste im Dock. Die Schnellsteuerung am rechten Dock-Ende bietet Audio, Verbindungszustand und Anzeige. Über das NexShell-Symbol im Infobereich lässt sich die App öffnen oder beenden. Im Settings Center kannst du Bildschirme, Darstellung, Module, Startverhalten und Tastenkürzel einstellen.

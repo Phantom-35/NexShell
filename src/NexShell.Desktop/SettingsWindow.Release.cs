@@ -136,7 +136,7 @@ public partial class SettingsWindow
                     status.Text = Ui.Text("Keine neuere veröffentlichte Version gefunden.");
                 else
                 {
-                    status.Text = Ui.Format(available.Preview ? "Vorabversion {0} verfügbar" : "Stabile Version {0} verfügbar", available.Tag);
+                    status.Text = Ui.Format(available.Preview ? "Vorabversion {0} verfügbar" : "Version {0} verfügbar", available.Tag);
                     page = available.Page;
                     open.IsEnabled = true;
                     open.Visibility = Visibility.Visible;
