@@ -1,5 +1,7 @@
 # Projektstatus
 
+**27. Dezember 2026 · 0.33.7 Beta 1 veröffentlicht.** Aus `23c627f`, Windows-CI bestanden. Der veröffentlichte 0.33.6-Updater fand die Beta, akzeptierte ihre Signatur und lud alle 69.177.681 Bytes. An Bens PC installiert, Einstellungen unverändert. Offen: Bestätigung auf dem Laptop. [Release](https://github.com/Phantom-35/NexShell/releases/tag/0.33.7-beta.1)
+
 **27. Dezember 2026 · Titelzeilen und Trackpad-Freigabe für 0.33.7.** Fenster bleiben unter der Menüleiste erreichbar, das Trackpad braucht im eigenen WLAN einen eigenen Klick. [Menüleiste](MENU_BAR.md#fenster-unter-der-leiste)
 
 **27. Dezember 2026 · 0.33.5 und 0.33.6 Beta 1 veröffentlicht.** Aus `33d0ddc` und `5f46695`, Windows-CI jeweils bestanden. Der veröffentlichte Vorgänger fand jede Beta, akzeptierte ihre Signatur und lud 69.149.952 und 69.174.610 Bytes. Beide an Bens PC installiert, Einstellungen unverändert. Offen: Deinstallation und Autostart mit Avira auf dem Laptop. [0.33.5](https://github.com/Phantom-35/NexShell/releases/tag/0.33.5-beta.1) · [0.33.6](https://github.com/Phantom-35/NexShell/releases/tag/0.33.6-beta.1)
