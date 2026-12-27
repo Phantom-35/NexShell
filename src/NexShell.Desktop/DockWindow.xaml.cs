@@ -60,6 +60,7 @@ public partial class DockWindow : OverlayWindow
     private DockUtilities? _utilities;
     private readonly OutputAudio _outputAudio;
     private AppLibrary? _libraryPanel;
+    private bool _libraryDrawn;
     private Button? _searchButton;
     private Button? _overflowButton;
     private Button? _quickButton;
@@ -1248,7 +1249,10 @@ public partial class DockWindow : OverlayWindow
         Position();
         _inlineChrome.PresentBackdrop();
         // As on the Mac a menu stands at once, large panels come up softly.
-        _inlineChrome.Fade(InlinePanel, true, _animate && (_utilities is not null || _libraryPanel is not null) ? Theme.Motion(_settings, 145) : 0);
+        _inlineChrome.Fade(InlinePanel, true, _animate && (_utilities is not null || _libraryPanel is not null) ? Theme.Motion(_settings, 145) : 0,
+            pictures: _libraryPanel is null || _libraryDrawn ? 2 : 5);
+        // All its icons are new to the renderer the first time. Two pictures were too few, and an empty sheet of glass showed.
+        _libraryDrawn |= _libraryPanel is not null;
     }
 
     private bool _inlineOpen;

@@ -56,7 +56,7 @@ internal sealed class OverlayChrome : IDisposable
     }
 
     /// <summary>Shows or hides the surface with its glass and shadow. The way out is quicker than the way in.</summary>
-    public void Fade(FrameworkElement surface, bool show, double milliseconds, Action? done = null, UIElement? shade = null)
+    public void Fade(FrameworkElement surface, bool show, double milliseconds, Action? done = null, UIElement? shade = null, int pictures = 2)
     {
         int turn = ++_fade;
         if (show)
@@ -69,7 +69,7 @@ internal sealed class OverlayChrome : IDisposable
             void Wait(object? sender, EventArgs e)
             {
                 // Without a fade letters on bare wallpaper would show for a moment. Glass that is a little early does not.
-                if (turn == _fade && ++frames < (milliseconds > 0 ? 2 : 1)) return;
+                if (turn == _fade && ++frames < (milliseconds > 0 ? pictures : 1)) return;
                 CompositionTarget.Rendering -= Wait;
                 if (turn == _fade) Run(milliseconds);
             }

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.33.2 · Flüssige Island · Beta
+
+- Die Island öffnet und schließt flüssiger. Sie bekommt ihren Takt jetzt vom Bildschirm statt von einem groben Windows-Zeitgeber. [Messung](docs/INTERACTION_STABILITY.md#island-im-takt-des-bildschirms)
+- Beim ersten Öffnen von Start erscheint kein leerer Kasten mehr, bevor die Apps zu sehen sind.
+
 ## 0.33.1 · Saubere Deinstallation · Beta
 
 - NexShell lässt sich direkt in der App entfernen: Einstellungen → System → Deinstallieren. [Installieren und entfernen](docs/INSTALLER.md#entfernen)
