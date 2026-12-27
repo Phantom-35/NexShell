@@ -1,6 +1,6 @@
 # Projektstatus
 
-**27. Dezember 2026 · Start und Rückfrage für 0.32.0.** Start zeigt nur noch eine Kopfzeile und Apps, die Energieaktionen stehen mit Menüleiste allein im NexShell-Menü. [Start](INTELLIGENT_LAUNCHER.md#neugestaltung-in-0320) · [Rückfrage](MENU_BAR.md#rückfrage-in-0320)
+**27. Dezember 2026 · Start und Rückfrage für 0.32.0.** Start zeigt nur noch eine Kopfzeile und Apps, die Energieaktionen stehen mit Menüleiste allein im NexShell-Menü. Neu ist die [Suche in der Bildschirmmitte](SEARCH.md) über den Windows-Suchindex. Das Dockfenster hält seit dieser Version Platz für das breitere Start; ohne das verlor die Uhrkapsel beim ersten Öffnen für ein Bild ihre Unschärfe, gefunden mit `--desktop-smooth`. [Start](INTELLIGENT_LAUNCHER.md#neugestaltung-in-0320) · [Rückfrage](MENU_BAR.md#rückfrage-in-0320)
 
 **26. Dezember 2026 · 0.31.1 Beta 1 veröffentlicht.** Aus `bf8d5a1`, Windows-CI bestanden. Der veröffentlichte 0.31.0-Updater fand die Beta, akzeptierte ihre Signatur und lud alle 67.184.550 Bytes. An Bens PC mit dem Setup über 0.30.2 installiert, alle Dateien stimmen mit dem Release überein, Einstellungen unverändert. [Release](https://github.com/Phantom-35/NexShell/releases/tag/0.31.1-beta.1)
 

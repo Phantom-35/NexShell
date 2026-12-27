@@ -47,6 +47,16 @@ internal sealed class MenuBarWorkspace : IDisposable
     internal bool Shown => _bars.Count > 0;
     internal IEnumerable<MenuBarWindow> Bars => _bars.Values;
     internal MenuPanel? Panel => _panel;
+    internal SearchWorkspace? Search
+    {
+        get => _search;
+        set
+        {
+            _search = value;
+            if (value is not null) value.Changed += open => { foreach (var bar in _bars.Values) bar.MarkSearch(open && _panel?.IsOpen != true && value.Panel?.Shows(bar.Display) == true); };
+        }
+    }
+    private SearchWorkspace? _search;
 
     // With the bar the Island sits in its middle, at the very top of the display.
     // It hangs from the edge and ends with the bar at every size the user picked, so nothing stands out below it.
@@ -152,6 +162,8 @@ internal sealed class MenuBarWorkspace : IDisposable
             if (_owner == bar && _open is not null && _open != menu && _panel?.Rows is not { Question: true }) Show(bar, menu);
         };
         bar.Dismissed += () => _panel?.Dismiss();
+        bar.SearchPressed += () => { _panel?.Dismiss(); Search?.Press(); };
+        bar.SearchRequested += () => { if (bar.Display is { } display) Search?.Click(display); };
         bar.TrayRequested += () => _ = OpenTray();
         bar.NotificationsRequested += () => { _panel?.Dismiss(); Accept(ShellActions.OpenNotifications()); };
         return bar;

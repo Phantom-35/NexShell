@@ -45,6 +45,8 @@
 
 - Die [Menüleiste oben](docs/MENU_BAR.md) ist eine freigegebene, einschaltbare Ausnahme von der Regel gegen eigene Modulfenster. Ist sie an, zeigen Dock und Island nichts doppelt, was die Leiste schon zeigt. Reservierter Bildschirmplatz braucht einen geprüften Rückweg, auch nach einem Absturz.
 
+- Die [Suche](docs/SEARCH.md) in der Bildschirmmitte ist eine von Ben gewünschte Ausnahme von der Regel gegen eigene Modulfenster. Sie fragt nur den lokalen Windows-Suchindex, speichert und protokolliert keine Eingaben.
+
 - Phone Connect verwendet die bestehende Island-Hülle. Die Browseransicht auf dem Smartphone ist der ausdrücklich vorgesehene zweite Endpunkt. Eine verschlüsselte Verbindung und die Bestätigung am PC sind Voraussetzungen für Transfers und Fernsteuerung. Im eigenen WLAN verschlüsselt der einmalige Schlüssel aus dem QR-Code, sonst TLS. Standard ist der Weg ohne Konto und ohne Zusatzprogramm. Die Bestätigung zeigt die Rechte an, die sie erteilt. Die Einrichtung verlangt weder Port noch Adresse. [Sicherheitsmodell](docs/PHONE_CONNECT_SECURITY.md)
 
 - Gaming- und Performance-Ansichten bleiben in der bestehenden Dynamic Island. Messungen sind passiv, lokal, zeitlich begrenzt und respektieren vorhandene Windows-Rechte. [Messquellen](docs/HARDWARE_MONITORING.md)

@@ -30,6 +30,8 @@ public partial class MenuBarWindow
     /// <summary>The pointer moved to another menu while one is open.</summary>
     internal event Action<BarMenu>? MenuHovered;
     internal event Action? Dismissed;
+    internal event Action? SearchPressed;
+    internal event Action? SearchRequested;
     internal event Action? TrayRequested;
     internal event Action? NotificationsRequested;
 
@@ -52,6 +54,8 @@ public partial class MenuBarWindow
             button.Click += (_, _) => MenuRequested?.Invoke(menu);
             button.MouseEnter += (_, _) => MenuHovered?.Invoke(menu);
         }
+        SearchButton.PreviewMouseLeftButtonDown += (_, _) => SearchPressed?.Invoke();
+        SearchButton.Click += (_, _) => SearchRequested?.Invoke();
         TrayButton.Click += (_, _) => TrayRequested?.Invoke();
         ClockButton.Click += (_, _) => NotificationsRequested?.Invoke();
         ClockButton.PreviewMouseRightButtonUp += (_, e) => { e.Handled = true; MenuRequested?.Invoke(BarMenu.Clock); };
@@ -90,6 +94,7 @@ public partial class MenuBarWindow
         AutomationProperties.SetName(ArrangeButton, ArrangeText.Text);
         AutomationProperties.SetName(StatusButton, Ui.Text("Schnellsteuerung"));
         AutomationProperties.SetName(DeviceButton, Ui.Text("Geräte"));
+        AutomationProperties.SetName(SearchButton, Ui.Text("Apps und Dateien suchen"));
         AutomationProperties.SetName(TrayButton, Ui.Text("Ausgeblendete Symbole"));
 
         Place();
@@ -126,6 +131,8 @@ public partial class MenuBarWindow
 
     // Windows still tells a hidden bar about other bars. That must not bring it back over a game.
     private bool _suspended;
+
+    internal void MarkSearch(bool open) => SearchButton.Tag = open ? "open" : null;
 
     internal void Mark(BarMenu? open)
     {

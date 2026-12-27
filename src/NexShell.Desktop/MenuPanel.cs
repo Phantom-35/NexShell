@@ -26,6 +26,7 @@ internal sealed class MenuPanel : OverlayWindow
     private Action<MenuList>? _fill;
     private AppSettings _settings = new();
     private DockUtilities? _utilities;
+    private SearchView? _search;
     private (Display Display, int Left, bool Right)? _place;
 
     /// <summary>The bar handles its own clicks: the same entry closes, another one switches.</summary>
@@ -77,7 +78,7 @@ internal sealed class MenuPanel : OverlayWindow
                 Stepped?.Invoke(e.Key == Key.Right ? 1 : -1);
                 return;
             }
-            if (_utilities is not null || e.Key is not (Key.Down or Key.Up)) return;
+            if (_utilities is not null || _search is not null || e.Key is not (Key.Down or Key.Up)) return;
             e.Handled = true;
             if (Keyboard.FocusedElement is UIElement focused && !ReferenceEquals(focused, this))
                 focused.MoveFocus(new TraversalRequest(e.Key == Key.Down ? FocusNavigationDirection.Next : FocusNavigationDirection.Previous));
@@ -90,6 +91,8 @@ internal sealed class MenuPanel : OverlayWindow
     internal MenuList? Rows => (_surface.Child as ScrollViewer)?.Content as MenuList;
 
     private bool Asks => Rows is { Question: true };
+    /// <summary>A question or the search stands alone in the middle of the display.</summary>
+    private bool Alone => Asks || _search is not null;
 
     // Arrow keys and letters move on like the pointer does: a submenu they leave closes.
     private void LeaveSide()
@@ -138,6 +141,7 @@ internal sealed class MenuPanel : OverlayWindow
 
     private bool _open;
     internal bool IsOpen => _open;
+    internal bool Shows(Display? display) => _open && _place?.Display.Id == display?.Id;
     /// <summary>Length of the usual panel movement. Zero turns it off.</summary>
     internal double MotionMs { get; set; }
     private int _leaving;
@@ -154,6 +158,7 @@ internal sealed class MenuPanel : OverlayWindow
         _open = true;
         _stage.IsHitTestVisible = true;
         _utilities = content as DockUtilities;
+        _search = content as SearchView;
         _settings = settings;
         if (content is MenuList rows) rows.Pointed += Point;
         KeyboardNavigation.SetTabNavigation(content, KeyboardNavigationMode.Cycle);
@@ -172,7 +177,7 @@ internal sealed class MenuPanel : OverlayWindow
         _chrome.PresentBackdrop();
         Edge(_surface, sheet: _utilities is null);
         // As on the Mac a menu stands at once, the quick settings come up softly.
-        _chrome.Fade(_surface, true, !Asks && (again || _drawn && _utilities is null) ? 0 : MotionMs, shade: _shade);
+        _chrome.Fade(_surface, true, !Alone && (again || _drawn && _utilities is null) ? 0 : MotionMs, shade: _shade);
         _drawn = true;
     }
 
@@ -187,7 +192,7 @@ internal sealed class MenuPanel : OverlayWindow
     private void Dress(Border surface, Border shade, OverlayChrome chrome, bool sheet)
     {
         surface.Padding = sheet ? new Thickness(5) : default;
-        double round = !sheet ? 28 : ReferenceEquals(surface, _surface) && Asks ? 26 : 12;
+        double round = !sheet ? 28 : ReferenceEquals(surface, _surface) && Alone ? 26 : 12;
         shade.CornerRadius = new CornerRadius(round);
         chrome.Apply(surface, new SurfaceStyle { Material = SurfaceMaterial.Glass, Opacity = _settings.Customization.Dock.Surface.Opacity,
             Radius = (int)round, BorderWidth = 1, Shadow = 0 }, sheet ? GlassDensity.Launcher : GlassDensity.Controls);
@@ -243,7 +248,7 @@ internal sealed class MenuPanel : OverlayWindow
         {
             double scale = ScreenScale;
             bool shaded = _shade.Visibility == Visibility.Visible;
-            int above = !shaded ? 0 : Asks ? Reach : Below, around = shaded ? Reach : 0;
+            int above = !shaded ? 0 : Alone ? Reach : Below, around = shaded ? Reach : 0;
             int top = (int)Math.Round((MenuBarWindow.BarHeight + Below - above) * scale);
             double room = (bounds.Height - top) / scale - 24;
             // Padding and border of the sheet, the shadow below it.
@@ -256,6 +261,7 @@ internal sealed class MenuPanel : OverlayWindow
                     for (DependencyObject? part = list; part is UIElement element; part = ReferenceEquals(part, sheet) ? null : VisualTreeHelper.GetParent(part))
                         element.InvalidateMeasure();
                 }
+            if (_search is not null) Remeasure(_surface);
             _surface.Margin = default;
             _surface.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
             var size = _utilities is null ? _surface.DesiredSize : new Size(368, 604);
@@ -276,11 +282,13 @@ internal sealed class MenuPanel : OverlayWindow
             int gap = (int)Math.Round(8 * scale), width = (int)Math.Ceiling(size.Width * scale);
             int last = Math.Max(gap, bounds.Width - gap - width);
             int left = place.Right ? last : Math.Clamp(place.Left, gap, last);
-            if (Asks)
+            if (Alone)
             {
                 left = (bounds.Width - width) / 2;
-                // A little above the middle looks centred.
-                top = Math.Max(top, (int)Math.Round((bounds.Height - size.Height * scale) * .45) - (int)Math.Round(above * scale));
+                // A little above the middle looks centred. The search keeps its line in place and grows downwards.
+                double free = _search is null ? (bounds.Height - size.Height * scale) * .45 : Math.Min(bounds.Height * .2, bounds.Height - (Tallest + 24) * scale);
+                top = Math.Max(top, (int)Math.Round(free) - (int)Math.Round(above * scale));
+                room = (bounds.Height - top) / scale - 24;
             }
             // Near an edge of the display the shadow gets the room that is there.
             int before = Math.Min(left, (int)Math.Round(around * scale));
@@ -293,6 +301,16 @@ internal sealed class MenuPanel : OverlayWindow
             Present(place.Display with { WorkArea = new(bounds.X + left - before - gap, bounds.Y + top, bounds.Width - left + before + 2 * gap, bounds.Height - top) },
                 size.Width, Math.Min(size.Height, room), OverlayEdge.Top, 0, OverlayAlignment.Left);
         }
+    }
+
+    // Room for a full list of results, so the line never has to move up.
+    private const double Tallest = 540;
+
+    private static void Remeasure(UIElement part)
+    {
+        part.InvalidateMeasure();
+        for (int i = 0; i < VisualTreeHelper.GetChildrenCount(part); i++)
+            if (VisualTreeHelper.GetChild(part, i) is UIElement child) Remeasure(child);
     }
 
     internal void Dismiss()
@@ -320,6 +338,7 @@ internal sealed class MenuPanel : OverlayWindow
     {
         _utilities?.Dispose();
         _utilities = null;
+        _search = null;
         _hover.Stop();
         _side.BeginAnimation(OpacityProperty, null);
         _sideShade.BeginAnimation(OpacityProperty, null);

@@ -58,6 +58,7 @@ internal static class Program
         if (args is ["--desktop-dock-hover"]) return DesktopPreviewProbe.RunDockHover(application);
         if (args is ["--desktop-tidy"]) return DesktopPreviewProbe.RunTidy(application);
         if (args is ["--desktop-layout", ..]) return DesktopPreviewProbe.RunLayout(application, args.ElementAtOrDefault(1));
+        if (args is ["--desktop-search", ..]) return DesktopPreviewProbe.RunSearch(application, args.ElementAtOrDefault(1));
         if (args is ["--desktop-smooth", ..]) return DesktopPreviewProbe.RunSmooth(application, args.ElementAtOrDefault(1));
         if (args is ["--symbols", var symbolSheet]) { StatusSymbolSheet.Save(symbolSheet); return 0; }
         if (args is ["--desktop-phone-home", .. var target]) return DesktopPreviewProbe.RunPhoneHome(application, target.FirstOrDefault());

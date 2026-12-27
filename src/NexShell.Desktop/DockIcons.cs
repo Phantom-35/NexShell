@@ -80,6 +80,20 @@ internal sealed class DockIcons(ShellApps shell, string? folder = null)
         _small.Clear();
     }
 
+    private readonly Dictionary<string, Task<ImageSource?>> _files = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>The picture Windows shows for a file. Files of one kind share it, only programs and icons bring their own.</summary>
+    public Task<ImageSource?> File(string path, bool folder)
+    {
+        string kind = Path.GetExtension(path).ToLowerInvariant();
+        string key = folder ? "folder" : kind is "" or ".exe" or ".ico" or ".url" or ".appref-ms" ? path : kind;
+        if (_files.TryGetValue(key, out var known) && known is not { IsCompleted: true, Result: null }) return known;
+        if (_files.Count >= 120) _files.Remove(_files.Keys.First());
+        return _files[key] = Draw();
+
+        async Task<ImageSource?> Draw() => await shell.FileIconAsync(path) is { } bytes ? await Task.Run(() => Decode(bytes, 72)) : null;
+    }
+
     private string CacheKey(string key) => _even ? key : key + "|plain";
 
     // Without a known source a picture could never be recognized as outdated, so it is not kept.

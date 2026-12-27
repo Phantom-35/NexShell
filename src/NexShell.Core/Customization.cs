@@ -158,7 +158,7 @@ public sealed record Customization
     }
 }
 
-public enum ShortcutAction { Notch, Dock, Search, Settings, PlayPause, Next, Previous, Shelf, Clipboard, Notes, NewNote, Tasks, Widgets, WidgetCalendar, WidgetFocus, ToggleFocus, Performance, Gaming, Measure, Microphone }
+public enum ShortcutAction { Notch, Dock, Search, Settings, PlayPause, Next, Previous, Shelf, Clipboard, Notes, NewNote, Tasks, Widgets, WidgetCalendar, WidgetFocus, ToggleFocus, Performance, Gaming, Measure, Microphone, Find }
 
 [Flags]
 public enum ShortcutModifiers : uint { None = 0, Alt = 1, Control = 2, Shift = 4 }
@@ -167,10 +167,11 @@ public sealed record Shortcut(ShortcutAction Action, ShortcutModifiers Modifiers
 {
     public bool Valid => Enum.IsDefined(Action) && (Modifiers & ~(ShortcutModifiers.Control | ShortcutModifiers.Alt | ShortcutModifiers.Shift)) == 0
         && (Modifiers & (ShortcutModifiers.Control | ShortcutModifiers.Alt)) != 0
-        && Key is >= 0x30 and <= 0x39 or >= 0x41 and <= 0x5A or >= 0x70 and <= 0x7A;
+        && Key is 0x20 or >= 0x30 and <= 0x39 or >= 0x41 and <= 0x5A or >= 0x70 and <= 0x7A;
 
     public static Shortcut[] Defaults() =>
     [
+        new(ShortcutAction.Find, ShortcutModifiers.Alt, ' '),
         new(ShortcutAction.Notch, ShortcutModifiers.Control | ShortcutModifiers.Alt | ShortcutModifiers.Shift, 'N'),
         new(ShortcutAction.Dock, ShortcutModifiers.Control | ShortcutModifiers.Alt | ShortcutModifiers.Shift, 'D'),
         new(ShortcutAction.Search, ShortcutModifiers.Control | ShortcutModifiers.Alt | ShortcutModifiers.Shift, 'F'),

@@ -13,6 +13,7 @@ Das ist der Einstieg in den Obsidian-Vault. [Projektstatus](PROJECT_STATUS.md) z
 | [Dock als Windows-Taskleiste](TASKBAR.md) | Dauerhafter Ersatz, Rückwege, Funktionen, Auswerfen und Prüfung |
 | [Aufbau der Island](ISLAND_REWORK.md) | Tabs, Seiten, Bausteine für neue Seiten und Entscheidungen ab 0.30.0 |
 | [Island im Alltag](ISLAND_DAY.md) | Ruheansicht, Tagesansicht, Eingabezeile, Kalender-Adresse, Downloads, Entscheidungen und Prüfung |
+| [Suche in der Bildschirmmitte](SEARCH.md) | Apps und Dateien, Bedienung, Windows-Suchindex, Datenschutz und Prüfung |
 | [Menüleiste oben](MENU_BAR.md) | Aufbau, Menüs, reservierter Platz, Grenzen, Rückweg und Prüfung |
 | [Einsaugeffekt und Dock-Aufbau](WINDOW_SUCTION.md) | Weg der Fenster ins Dock, Maße, Papierkorb, Grenzen und Prüfung |
 | [Fensterknöpfe, Vollbild und Dock](WINDOW_BUTTONS.md) | Drei Punkte statt Windows-Knöpfen, Vollbild, Grenzen und Prüfung |

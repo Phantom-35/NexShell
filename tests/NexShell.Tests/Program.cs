@@ -1435,11 +1435,18 @@ static void RedesignMigration() => WithStore((folder, store) =>
     Equal(0, s.Customization.Notch.HoverDelay);
     Equal(46, s.Customization.Dock.HoverZoom);
     Equal(AccentTone.Neutral, s.Accent);
+    // The search gets Alt+Space once, unless the user already gave that key away.
+    var find = new Shortcut(ShortcutAction.Find, ShortcutModifiers.Alt, ' ');
+    Equal(true, find.Valid && s.Shortcuts.Contains(find));
+    File.WriteAllText(Path.Combine(folder, "settings.json"), """{"version":16,"shortcuts":[{"action":"Notch","modifiers":"Alt","key":32}]}""");
+    Equal(ShortcutAction.Notch, store.Load().Value.Shortcuts.Single().Action);
+    File.WriteAllText(Path.Combine(folder, "settings.json"), """{"version":17,"shortcuts":[]}""");
+    Equal(0, store.Load().Value.Shortcuts.Length);
     // Ctrl+Alt is AltGr: the untouched old microphone key moves away from µ, an own choice stays.
     File.WriteAllText(Path.Combine(folder, "settings.json"), """{"version":15,"shortcuts":[{"action":"Microphone","modifiers":"Control, Alt","key":77}]}""");
-    Equal(ShortcutModifiers.Control | ShortcutModifiers.Alt | ShortcutModifiers.Shift, store.Load().Value.Shortcuts.Single().Modifiers);
+    Equal(ShortcutModifiers.Control | ShortcutModifiers.Alt | ShortcutModifiers.Shift, store.Load().Value.Shortcuts.Single(item => item.Action == ShortcutAction.Microphone).Modifiers);
     File.WriteAllText(Path.Combine(folder, "settings.json"), """{"version":15,"shortcuts":[{"action":"Microphone","modifiers":"Control, Alt","key":75}]}""");
-    Equal(ShortcutModifiers.Control | ShortcutModifiers.Alt, store.Load().Value.Shortcuts.Single().Modifiers);
+    Equal(ShortcutModifiers.Control | ShortcutModifiers.Alt, store.Load().Value.Shortcuts.Single(item => item.Action == ShortcutAction.Microphone).Modifiers);
     Equal("#0E3342", s.Customization.Dock.Surface.Background);
     Equal(SurfaceMaterial.Glass, s.Customization.Notch.Surface.Material);
     Equal("app:demo", s.Pins.Single());

@@ -113,6 +113,10 @@ public sealed class SettingsStore(string folder)
             var beside = typing with { Modifiers = typing.Modifiers | ShortcutModifiers.Shift };
             if (settings is { Version: < 16, Shortcuts: { } keys } && keys.Contains(typing) && !keys.Any(item => item is not null && item.Modifiers == beside.Modifiers && item.Key == beside.Key))
                 settings = settings with { Shortcuts = [.. keys.Select(item => item == typing ? beside : item)] };
+            // Version 17 brings the search in the middle of the display. A key the user already gave away stays theirs.
+            var find = new Shortcut(ShortcutAction.Find, ShortcutModifiers.Alt, ' ');
+            if (settings is { Version: < 17 } unsearched && (unsearched.Shortcuts ?? []).All(item => item is null || item.Action != find.Action && (item.Modifiers, item.Key) != (find.Modifiers, find.Key)))
+                settings = unsearched with { Shortcuts = [.. unsearched.Shortcuts ?? [], find] };
             if (settings is { Version: < 11 }) settings = settings with { WelcomeDismissed = true };
             // Version 14 turns the useful functions on once. Whoever turns one off afterwards keeps it off.
             // Microphone, camera and clipboard stay as they were in an existing profile.

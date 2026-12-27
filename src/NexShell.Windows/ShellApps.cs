@@ -95,6 +95,12 @@ public sealed class ShellApps : IDisposable
         });
     });
 
+    public Task<byte[]?> FileIconAsync(string path) => Run(() =>
+    {
+        try { return ReadShellIcon(path); }
+        catch (Exception ex) when (ex is COMException or IOException or ArgumentException or UnauthorizedAccessException or ExternalException) { return null; }
+    });
+
     public Task<byte[]?> IconAsync(string key, string? executable) => Run(() =>
     {
         try

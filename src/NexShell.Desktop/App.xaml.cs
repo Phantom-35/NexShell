@@ -35,6 +35,7 @@ public partial class App : Application
     private EdgePeek? _peek;
     private ModeWorkspace? _modes;
     private SettingsWindow? _settingsWindow;
+    private SearchWorkspace? _search;
     private Hotkeys? _hotkeys;
     private ProductivityWorkspace? _productivity;
     private bool _editingShortcut;
@@ -122,6 +123,7 @@ public partial class App : Application
                 () => { OpenSettings(); _settingsWindow?.ShowLauncherPreferences(); }, Change, ReportAction);
             _bar = new MenuBarWorkspace(_dock, _outputAudio, OpenSettings,
                 () => { OpenSettings(); _settingsWindow?.ShowUpdates(); }, ReportAction, reserve: !_preview);
+            _bar.Search = _search = new SearchWorkspace(_dock, ReportAction);
             _bar.MediaRequested += _notch.Use;
             _bar.FocusRequested += () => _modes?.Toggle(ModeKind.Focus);
             _modes = new ModeWorkspace(_widgets, _gaming, _dock, _notch, _outputAudio, profile =>
@@ -142,6 +144,7 @@ public partial class App : Application
             _dock.FullscreenChanged += _notch.FullscreenChanged;
             _dock.FullscreenChanged += _ =>
             {
+                UpdateShortcuts();
                 if (_gaming is { Active: true, Options.Placement: GamingPlacement.PreferSecondDisplay }) Queue(Render);
             };
             _dock.GameTargetChanged += _gaming.SelectTarget;
@@ -225,6 +228,7 @@ public partial class App : Application
         RefreshFocusDock();
         _dock?.Update(_settings, dock, notch is not null, animate, _displays);
         _bar?.Update(_settings, _displays, animate);
+        _search?.Update(_settings, _displays, animate);
         _dock?.UseMenuBar(_bar?.Shown == true);
         // The Dock is on screen before the taskbar leaves.
         _taskbar?.Want(!_preview && _settings.ReplaceTaskbar && _settings.ShowDock && dock is not null);
@@ -368,7 +372,7 @@ public partial class App : Application
     private void UpdateShortcuts(bool retry = false)
     {
         var settings = _editingShortcut ? _settings with { GlobalShortcuts = false } : _settings;
-        _hotkeys?.Update(settings, retry);
+        _hotkeys?.Update(settings, retry, fullscreen: _dock?.Fullscreen is not null);
         _settingsWindow?.UpdateServices(_hotkeys?.States, _startupEnabled);
     }
 
@@ -379,6 +383,7 @@ public partial class App : Application
             case ShortcutAction.Notch: _notch?.ToggleExpanded(keyboard: true); break;
             case ShortcutAction.Dock: Change(_settings with { ShowDock = !_settings.ShowDock }); break;
             case ShortcutAction.Search: _dock?.ShowLibrary(); break;
+            case ShortcutAction.Find: _search?.Toggle(); break;
             case ShortcutAction.Settings: OpenSettings(); break;
             case ShortcutAction.PlayPause: _notch?.Use(MediaAction.Toggle); break;
             case ShortcutAction.Next: _notch?.Use(MediaAction.Next); break;
@@ -562,6 +567,7 @@ public partial class App : Application
         _windowButtons?.Dispose();
         _peek?.Dispose();
         _modes?.Dispose();
+        _search?.Dispose();
         _bar?.Dispose();
         _dock?.Dispose();
         _notch?.Dispose();

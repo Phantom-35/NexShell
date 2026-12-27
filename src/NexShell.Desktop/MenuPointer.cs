@@ -25,6 +25,12 @@ public static class MenuPointer
     public static bool GetOpen(DependencyObject row) => (bool)row.GetValue(OpenProperty);
     public static void SetOpen(DependencyObject row, bool value) => row.SetValue(OpenProperty, value);
 
+    /// <summary>Tall rows of a large sheet need rounder corners than those of a menu.</summary>
+    public static readonly DependencyProperty RoundProperty = DependencyProperty.RegisterAttached("Round", typeof(CornerRadius), typeof(MenuPointer), new PropertyMetadata(new CornerRadius(6)));
+
+    public static CornerRadius GetRound(DependencyObject row) => (CornerRadius)row.GetValue(RoundProperty);
+    public static void SetRound(DependencyObject row, CornerRadius value) => row.SetValue(RoundProperty, value);
+
     private static void Moved(object sender, MouseEventArgs e)
     {
         if (sender is not UIElement row || PresentationSource.FromVisual(row) is null) return;

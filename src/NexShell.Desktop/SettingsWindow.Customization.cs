@@ -481,9 +481,9 @@ public partial class SettingsWindow
     private void BuildShortcuts()
     {
         var pane = Card(Host(ShortcutsHost), null,
-            "Feld fokussieren und Strg oder Alt mit Buchstabe, Zahl oder F1–F11 drücken. Entf löst die Belegung.");
+            "Feld fokussieren und Strg oder Alt mit Buchstabe, Zahl, Leertaste oder F1–F11 drücken. Entf löst die Belegung.");
         Check(pane, "Globale Tastenkürzel aktivieren", s => s.GlobalShortcuts, (s, v) => s with { GlobalShortcuts = v });
-        ShortcutAction[] common = [ShortcutAction.Search, ShortcutAction.Notch, ShortcutAction.Dock, ShortcutAction.Settings, ShortcutAction.Clipboard, ShortcutAction.NewNote, ShortcutAction.Microphone];
+        ShortcutAction[] common = [ShortcutAction.Find, ShortcutAction.Search, ShortcutAction.Notch, ShortcutAction.Dock, ShortcutAction.Settings, ShortcutAction.Clipboard, ShortcutAction.NewNote, ShortcutAction.Microphone];
         var more = new SettingsRows();
         foreach (var action in common.Concat(Enum.GetValues<ShortcutAction>().Except(common)))
         {
@@ -526,7 +526,7 @@ public partial class SettingsWindow
     private static string ActionLabel(ShortcutAction action) => action switch
     {
         ShortcutAction.Notch => "Island öffnen oder schließen", ShortcutAction.Dock => "Dock anzeigen oder ausblenden",
-        ShortcutAction.Search => "App-Suche öffnen", ShortcutAction.Settings => "Einstellungen öffnen",
+        ShortcutAction.Find => "Apps und Dateien suchen", ShortcutAction.Search => "Start öffnen", ShortcutAction.Settings => "Einstellungen öffnen",
         ShortcutAction.PlayPause => "Wiedergabe umschalten", ShortcutAction.Next => "Nächster Titel",
         ShortcutAction.Previous => "Vorheriger Titel", ShortcutAction.Shelf => "Dateiablage öffnen",
         ShortcutAction.Clipboard => "Zwischenablageverlauf öffnen", ShortcutAction.Notes => "Notizen öffnen",
@@ -542,7 +542,7 @@ public partial class SettingsWindow
         if (shortcut.Modifiers.HasFlag(ShortcutModifiers.Control)) parts.Add(Ui.Text("Strg"));
         if (shortcut.Modifiers.HasFlag(ShortcutModifiers.Alt)) parts.Add("Alt");
         if (shortcut.Modifiers.HasFlag(ShortcutModifiers.Shift)) parts.Add(Ui.Text("Umschalt"));
-        parts.Add(shortcut.Key >= 0x70 ? $"F{shortcut.Key - 0x6F}" : ((char)shortcut.Key).ToString());
+        parts.Add(shortcut.Key == 0x20 ? Ui.Text("Leertaste") : shortcut.Key >= 0x70 ? $"F{shortcut.Key - 0x6F}" : ((char)shortcut.Key).ToString());
         return string.Join(" + ", parts);
     }
 
