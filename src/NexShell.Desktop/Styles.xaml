@@ -428,7 +428,7 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="Button">
-                    <Border x:Name="Hit" Background="Transparent" CornerRadius="6" SnapsToDevicePixels="True">
+                    <Border x:Name="Hit" Background="Transparent" CornerRadius="{TemplateBinding local:MenuPointer.Round}" SnapsToDevicePixels="True">
                         <ContentPresenter Margin="{TemplateBinding Padding}" HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
                                           VerticalAlignment="{TemplateBinding VerticalContentAlignment}" RecognizesAccessKey="True" />
                     </Border>
@@ -436,6 +436,7 @@
                         <MultiDataTrigger>
                             <MultiDataTrigger.Conditions>
                                 <Condition Binding="{Binding IsMouseOver, RelativeSource={RelativeSource Self}}" Value="True"/>
+                                <Condition Binding="{Binding Path=(local:MenuPointer.Leads), RelativeSource={RelativeSource Self}}" Value="True"/>
                                 <Condition Binding="{Binding Keyboard, Source={x:Static local:FocusCue.Current}}" Value="False"/>
                             </MultiDataTrigger.Conditions>
                             <Setter TargetName="Hit" Property="Background" Value="{DynamicResource MenuHighlight}" />

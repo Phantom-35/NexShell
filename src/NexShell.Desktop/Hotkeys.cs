@@ -17,9 +17,11 @@ internal sealed class Hotkeys(Action<ShortcutAction> invoke) : IDisposable
 
     public IReadOnlyDictionary<ShortcutAction, HotkeyStatus> States => _states;
 
-    public void Update(AppSettings settings, bool retry = false)
+    public void Update(AppSettings settings, bool retry = false, bool fullscreen = false)
     {
-        var wanted = settings.Shortcuts.Select(shortcut => (Shortcut: shortcut, Enabled: Enabled(shortcut.Action, settings))).ToArray();
+        var wanted = settings.Shortcuts.Select(shortcut => (Shortcut: shortcut, Enabled: Enabled(shortcut.Action, settings) &&
+            // Alt and Space belong to a game while it covers the display.
+            !(fullscreen && shortcut.Action == ShortcutAction.Find))).ToArray();
         if (!retry && wanted.SequenceEqual(_previous))
             return;
 

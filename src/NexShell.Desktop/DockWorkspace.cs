@@ -108,6 +108,19 @@ internal sealed class DockWorkspace(string profile, OutputAudio outputAudio, Act
 
     private DockIcons Icons => _icons ??= new DockIcons(Shell, profile);
     internal Task<System.Windows.Media.ImageSource?> GetIcon(string key, string? executable) => Icons.Small(key, executable);
+    internal Task<System.Windows.Media.ImageSource?> GetFileIcon(string path, bool folder) => Icons.File(path, folder);
+
+    /// <summary>What the search may offer: everything but the apps the user has hidden.</summary>
+    internal IEnumerable<InstalledApp> Findable => Catalog.Where(app => !_settings.HiddenApps.Contains(app.Key, StringComparer.OrdinalIgnoreCase));
+
+    /// <summary>Brings a running program to the front and starts any other one.</summary>
+    internal void Use(string key)
+    {
+        if (_tracker is not null) ReadWindows();
+        if (_windows.Where(window => Belongs(window, key)).OrderByDescending(window => window.Active).ThenBy(window => window.Minimized).FirstOrDefault() is { } open)
+            UseWindow(open, false);
+        else _ = Launch(key);
+    }
     private ShellApps Shell => _shell ??= new ShellApps();
 
     public void Update(AppSettings settings, Display? display, bool notchOnDisplay, bool animate, IReadOnlyList<Display> displays)

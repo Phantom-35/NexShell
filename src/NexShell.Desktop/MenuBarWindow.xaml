@@ -55,6 +55,9 @@
             <Button x:Name="StatusButton" DockPanel.Dock="Right" Style="{StaticResource BarButton}">
                 <StackPanel x:Name="StatusIcons" Orientation="Horizontal" />
             </Button>
+            <Button x:Name="SearchButton" DockPanel.Dock="Right" Style="{StaticResource BarButton}" Padding="8,0">
+                <Path Style="{StaticResource InterfaceGlyph}" Data="{StaticResource IconSearch}" Stroke="{DynamicResource Text}" Width="15" Height="15" />
+            </Button>
             <Button x:Name="DeviceButton" DockPanel.Dock="Right" Style="{StaticResource BarButton}" Padding="8,0" />
             <Button x:Name="TrayButton" DockPanel.Dock="Right" Style="{StaticResource BarButton}" Padding="8,0" />
         </DockPanel>

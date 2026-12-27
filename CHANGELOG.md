@@ -1,7 +1,8 @@
 # Changelog
 
-## 0.32.0 · Neues Startmenü · Beta
+## 0.32.0 · Neues Startmenü und Suche · Beta
 
+- Neue Suche in der Bildschirmmitte für Apps, Dateien und Ordner: Alt + Leertaste oder die Lupe in der Menüleiste. Strg + Enter zeigt eine Datei im Ordner. [Suche](docs/SEARCH.md)
 - Start ist neu gestaltet: Suche, Filter und Menü stehen in einer Zeile, darunter nur noch Apps mit größeren Symbolen und mehr Platz für die Namen. [Startmenü](docs/INTELLIGENT_LAUNCHER.md#neugestaltung-in-0320)
 - Mit Menüleiste gibt es Herunterfahren und Abmelden nur noch im NexShell-Menü oben links. Ohne Menüleiste bleibt der Ein-/Aus-Knopf in Start.
 - Die Rückfrage vor Herunterfahren, Neustart, Abmelden und sofortigem Beenden steht groß in der Bildschirmmitte und zeigt, welche Programme geschlossen werden. [Menüleiste](docs/MENU_BAR.md#rückfrage-in-0320)

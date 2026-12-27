@@ -398,7 +398,7 @@ public partial class DockWindow : OverlayWindow
     private (string Display, double Width, double Height) _room;
     private Size Room(Size wanted, Size available)
     {
-        const double Step = 240, Panel = 680, Tall = 800;
+        const double Step = 240, Panel = 840, Tall = 832;
         if (_room.Display != _display!.Id) _room = (_display.Id, 0, 0);
         double width = Math.Ceiling(Math.Max(wanted.Width + 60, Panel) / Step) * Step;
         _room = (_display.Id, Math.Min(Math.Max(width, _room.Width), Math.Max(wanted.Width, available.Width)),
