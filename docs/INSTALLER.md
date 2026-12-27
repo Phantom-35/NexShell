@@ -23,4 +23,6 @@ Entweder **NexShell-Einstellungen → System → Deinstallieren** oder **Windows
 
 Der Ordner `%LOCALAPPDATA%\NexShell` wird nur gelöscht, wenn er danach leer ist. Unbekannte Dateien darin und Ordner, die nur Verweise sind, bleiben unberührt. **Alternative:** den ganzen Ordner löschen. Verworfen, weil dort auch Dateien liegen könnten, die nicht von NexShell stammen.
 
+**Geprüft am 27. Dezember 2026** mit dem Testpaket (eigene AppId, eigener Ordner, Wegwerfdaten) bei laufendem NexShell mit Taskleisten-Ersatz: NexShell schließt sich, die Windows-Taskleiste kommt zurück, „Nein“ behält die Daten, „Ja“ löscht sie, eine fremde Datei bleibt. Programmordner, Startmenü und Eintrag in Windows sind weg. Autostart-Eintrag und Aufgabe entfernte `--remove-traces` an der regulären Installation. Die reguläre Installation selbst wurde nicht deinstalliert. **Offen:** Entfernen einer vorhandenen Firewall-Freigabe.
+
 Das Setup der Beta hat keine Authenticode-Signatur. GitHub liefert SHA-256 und die getrennte NexShell-Signatur für die eingebaute Update-Prüfung. Windows SmartScreen bleibt aktiv. [Deployment](DEPLOYMENT.md) · [SignTool](https://learn.microsoft.com/windows/win32/seccrypto/using-signtool-to-sign-a-file)

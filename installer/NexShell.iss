@@ -78,6 +78,10 @@ Filename: "{app}\NexShell.exe"; Description: "{cm:StartApp}"; Flags: postinstall
 Filename: "{app}\NexShell.exe"; Flags: nowait skipifnotsilent; Check: IsInAppUpdate
 #endif
 
+[UninstallDelete]
+; Setup only removes folders it created itself. An empty one from an earlier installation would stay.
+Type: dirifempty; Name: "{app}"
+
 [Code]
 const
   RunKey = 'Software\Microsoft\Windows\CurrentVersion\Run';
