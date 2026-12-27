@@ -54,7 +54,7 @@ Windows startet Programme aus dem Run-Schlüssel nacheinander und erst nach dem 
 
 - Der Run-Eintrag bleibt als Schalter, den man in Windows sieht, und als Ersatz, falls sich die Aufgabe nicht anlegen lässt. Kommt er später an die Reihe, beendet sich der zweite Start sofort.
 - Wer den Autostart im Task-Manager abschaltet, schaltet auch die Aufgabe ab: NexShell liest den Eintrag beim Start, entfernt die Aufgabe und endet.
-- Bestehende Installationen mit eingeschaltetem Autostart erhalten die Aufgabe beim nächsten Start. Die Deinstallation entfernt sie mit `--remove-startup`.
+- Bestehende Installationen mit eingeschaltetem Autostart erhalten die Aufgabe beim nächsten Start. Die Deinstallation entfernt sie (`--remove-traces`).
 - NexShell wartet bis zu 20 Sekunden auf Desktop und Taskleiste.
 
 **Alternativen:** `StartupDelayInMSec` ändert Windows für alle Programme und ist nicht dokumentiert. Ein Dienst bräuchte Administratorrechte. **Neu bewerten,** wenn NexShell als MSIX mit eigener Startaufgabe erscheint.

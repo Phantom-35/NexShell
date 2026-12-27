@@ -60,11 +60,19 @@ public partial class App : Application
             Shutdown(TaskbarGuard.Run(e.Args));
             return;
         }
-        if (e.Args is ["--remove-startup"])
+        if (e.Args is ["--quit"])
         {
-            // The uninstaller asks for this.
+            SingleInstance.AskToExit();
+            Shutdown();
+            return;
+        }
+        if (e.Args is ["--remove-traces", .. var options])
+        {
+            // The uninstaller asks for this while the program still exists.
             try { UserStartup.SetEnabled(false); }
             catch (Exception ex) when (ex is InvalidOperationException or IOException or UnauthorizedAccessException or System.Security.SecurityException) { }
+            // Windows asks for this one, so it stays out of a silent run.
+            if (options is ["--firewall"] && Environment.ProcessPath is { } program) PhoneFirewall.Forget(program);
             Shutdown();
             return;
         }
@@ -205,6 +213,7 @@ public partial class App : Application
                 () => Queue(() => Change(_settings with { WindowButtons = !_settings.WindowButtons })),
                 () => Queue(() => Change(_settings with { MenuBar = !_settings.MenuBar })));
             _instance.Listen(() => Queue(OpenSettings));
+            _instance.ListenForExit(() => Queue(() => ExitApplication()));
             RefreshDisplays();
             if (!background && !_settings.StartInBackground)
                 OpenSettings();

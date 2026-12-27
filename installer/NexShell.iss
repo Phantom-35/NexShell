@@ -33,6 +33,7 @@ OutputBaseFilename=NexShell-Setup-{#ReleaseVersion}-x64
 VersionInfoVersion={#ReleaseVersion}
 VersionInfoDescription=NexShell Setup
 SetupIconFile={#PublishDir}\Assets\NexShell.ico
+UninstallDisplayName={#ProductName}
 UninstallDisplayIcon={app}\NexShell.exe
 SetupMutex=NexShell.Setup
 CloseApplications=yes
@@ -54,12 +55,12 @@ english.DesktopIcon=Create a desktop shortcut
 german.DesktopIcon=Desktop-Verknüpfung erstellen
 english.StartApp=Start NexShell
 german.StartApp=NexShell öffnen
-english.KeepData=Remove NexShell settings, saved credentials and local module data for this Windows account? Received files, original files and developer profiles stay in place.
-german.KeepData=NexShell-Einstellungen, gespeicherte Zugangsdaten und lokale Moduldaten für dieses Windows-Konto löschen? Empfangene Dateien, Originaldateien und Entwicklerprofile bleiben erhalten.
+english.KeepData=Also delete your NexShell settings, notes, tasks and saved credentials?%n%nChoose No if you want to install NexShell again later. Received files and your own files stay in place either way.
+german.KeepData=Auch deine NexShell-Einstellungen, Notizen, Aufgaben und gespeicherten Zugangsdaten löschen?%n%nWähle „Nein“, wenn du NexShell später wieder installieren möchtest. Empfangene Dateien und deine eigenen Dateien bleiben in jedem Fall erhalten.
 english.NewerVersion=A newer version of NexShell is installed. Close Setup to keep the current version.
 german.NewerVersion=Eine neuere Version von NexShell ist installiert. Beende das Setup, um die aktuelle Version zu behalten.
-english.AppStillRunning=Close NexShell from its tray menu and try again.
-german.AppStillRunning=Beende NexShell im Infobereich und versuche es erneut.
+english.AppStillRunning=NexShell did not close. Choose Settings → System → Quit NexShell and try again.
+german.AppStillRunning=NexShell ließ sich nicht schließen. Wähle in NexShell Einstellungen → System → NexShell beenden und versuche es erneut.
 
 [Tasks]
 Name: "desktopicon"; Description: "{cm:DesktopIcon}"; Flags: unchecked
@@ -77,14 +78,10 @@ Filename: "{app}\NexShell.exe"; Description: "{cm:StartApp}"; Flags: postinstall
 Filename: "{app}\NexShell.exe"; Flags: nowait skipifnotsilent; Check: IsInAppUpdate
 #endif
 
-#ifndef QaPackage
-[UninstallRun]
-Filename: "{app}\NexShell.exe"; Parameters: "--remove-startup"; Flags: waituntilterminated; RunOnceId: "NexShellStartup"
-#endif
-
 [Code]
 const
   RunKey = 'Software\Microsoft\Windows\CurrentVersion\Run';
+  ApprovedKey = 'Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run';
   FileAttributeDirectory = $10;
   FileAttributeReparsePoint = $400;
   InvalidFileAttributes = $FFFFFFFF;
@@ -105,10 +102,23 @@ begin
     end;
 end;
 
-function InitializeUninstall: Boolean;
+function StillRunning: Boolean;
 begin
-  Result := not (CheckForMutexes('NexShell.SetupGuard') or CheckForMutexes('NexShell.Taskbar.SetupGuard'));
-  if not Result then SuppressibleMsgBox(CustomMessage('AppStillRunning'), mbError, MB_OK, IDOK);
+  Result := CheckForMutexes('NexShell.SetupGuard') or CheckForMutexes('NexShell.Taskbar.SetupGuard');
+end;
+
+{ The tray icon hides together with the Windows taskbar. NexShell therefore closes on request instead of sending people there. }
+function CloseRunning: Boolean;
+var
+  Code, Attempts: Integer;
+begin
+  if StillRunning then
+  begin
+    Exec(ExpandConstant('{app}\NexShell.exe'), '--quit', '', SW_HIDE, ewWaitUntilTerminated, Code);
+    for Attempts := 1 to 150 do
+      if StillRunning then Sleep(100);
+  end;
+  Result := not StillRunning;
 end;
 
 function PrepareToInstall(var NeedsRestart: Boolean): String;
@@ -123,7 +133,11 @@ begin
     Sleep(100);
     Attempts := Attempts + 1;
   end;
-  if CheckForMutexes('NexShell.SetupGuard') or CheckForMutexes('NexShell.Taskbar.SetupGuard') then
+  { Versions before 0.33.1 do not know the request and would open their settings. }
+  if StillRunning and GetPackedVersion(ExpandConstant('{app}\NexShell.exe'), Existing) and
+     StrToVersion('0.33.1.0', Candidate) and (ComparePackedVersion(Existing, Candidate) >= 0) then
+    CloseRunning;
+  if StillRunning then
   begin
     Result := CustomMessage('AppStillRunning');
     Exit;
@@ -142,47 +156,85 @@ begin
     ((Attr and FileAttributeDirectory) <> 0) and ((Attr and FileAttributeReparsePoint) = 0);
 end;
 
-procedure RemoveLocalData;
-var
-  Profile, Productivity: String;
+procedure RemoveFolder(const Path: String);
+begin
+  // A link instead of a folder leads somewhere else and stays.
+  if SafeDirectory(Path) then DelTree(Path, True, True, True);
+end;
+
+function ProfilePath: String;
 begin
 #ifdef QaPackage
-  Profile := ExpandConstant('{localappdata}\NexShell-Installer-QA-Data');
+  Result := ExpandConstant('{localappdata}\NexShell-Installer-QA-Data');
 #else
-  Profile := ExpandConstant('{localappdata}\NexShell');
+  Result := ExpandConstant('{localappdata}\NexShell');
 #endif
+end;
+
+{ Downloaded updates, caches and logs are of no use without the program. They go in every case. }
+procedure RemoveLeftovers;
+var
+  Profile: String;
+begin
+  Profile := ProfilePath;
   if not SafeDirectory(Profile) then Exit;
-  DeleteFile(Profile + '\settings.json');
-  DeleteFile(Profile + '\settings.json.bak');
-  DeleteFile(Profile + '\launcher.dpapi');
-  DeleteFile(Profile + '\obs-auth.dat');
-  DeleteFile(Profile + '\weather-cache.json');
-  DeleteFile(Profile + '\focus.json');
+  RemoveFolder(Profile + '\update-staging');
+  RemoveFolder(Profile + '\phone-staging');
   DeleteFile(Profile + '\icons.cache');
   DeleteFile(Profile + '\icons.cache.tmp');
+  DeleteFile(Profile + '\weather-cache.json');
   DeleteFile(Profile + '\nexshell.log');
   DeleteFile(Profile + '\nexshell.log.old');
-  Productivity := Profile + '\productivity';
-  if SafeDirectory(Productivity) then
-  begin
-    DeleteFile(Productivity + '\shelf.json');
-    DeleteFile(Productivity + '\clipboard.dpapi');
-    DeleteFile(Productivity + '\notes.json');
-    DeleteFile(Productivity + '\tasks.json');
-    RemoveDir(Productivity);
-  end;
+  { An open record of the taskbar guard is still needed to bring the taskbar back. }
+  RemoveDir(Profile + '\Recovery');
+  RemoveDir(Profile);
+end;
+
+procedure RemoveLocalData;
+var
+  Profile: String;
+begin
+  Profile := ProfilePath;
+  if not SafeDirectory(Profile) then Exit;
+  RemoveFolder(Profile + '\productivity');
+  RemoveFolder(Profile + '\Recovery');
+  DelTree(Profile + '\settings.*', False, True, False);
+  DelTree(Profile + '\launcher.dpapi*', False, True, False);
+  DelTree(Profile + '\obs-auth.dat*', False, True, False);
+  DelTree(Profile + '\calendar-address.dat*', False, True, False);
+  DelTree(Profile + '\weather-cache.json*', False, True, False);
+  DelTree(Profile + '\focus.json*', False, True, False);
   RemoveDir(Profile);
 end;
 
 procedure CurUninstallStepChanged(Step: TUninstallStep);
 var
   Command, OwnedCommand: String;
+  Code: Integer;
 begin
+  { This step comes after the question whether to uninstall at all. }
+  if (Step = usAppMutexCheck) and not CloseRunning then
+  begin
+    SuppressibleMsgBox(CustomMessage('AppStillRunning'), mbError, MB_OK, IDOK);
+    Abort;
+  end;
+#ifndef QaPackage
+  if Step = usUninstall then
+  begin
+    Command := '--remove-traces';
+    if not UninstallSilent then Command := Command + ' --firewall';
+    Exec(ExpandConstant('{app}\NexShell.exe'), Command, '', SW_HIDE, ewWaitUntilTerminated, Code);
+  end;
+#endif
   if Step <> usPostUninstall then Exit;
   OwnedCommand := '"' + ExpandConstant('{app}\NexShell.exe') + '" --background';
   if RegQueryStringValue(HKCU, RunKey, '{#ProductFolder}', Command) and
      (CompareText(Command, OwnedCommand) = 0) then
     RegDeleteValue(HKCU, RunKey, '{#ProductFolder}');
+#ifndef QaPackage
+  if not RegValueExists(HKCU, RunKey, '{#ProductFolder}') then RegDeleteValue(HKCU, ApprovedKey, '{#ProductFolder}');
+#endif
+  RemoveLeftovers;
   if not UninstallSilent and
      (MsgBox(CustomMessage('KeepData'), mbConfirmation, MB_YESNO or MB_DEFBUTTON2) = IDYES) then
     RemoveLocalData;
