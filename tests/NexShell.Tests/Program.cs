@@ -519,6 +519,7 @@ static void SafeTaskbarMode()
     Equal(TaskbarMode.Coexist, new AppSettings().TaskbarIntegration);
     Equal(false, new AppSettings().ReplaceTaskbar);
     Equal(true, new AppSettings { ReplaceTaskbar = true }.Normalize().ReplaceTaskbar);
+    Equal(false, new AppSettings().EarlyStartup);
     Equal(TaskbarMode.Coexist, (new AppSettings { TaskbarIntegration = (TaskbarMode)10 }).Normalize().TaskbarIntegration);
     Equal(0, TaskbarIntegration.DockGap(TaskbarMode.Coexist, 8, true));
     Equal(8, TaskbarIntegration.DockGap(TaskbarMode.Coexist, 8, false));

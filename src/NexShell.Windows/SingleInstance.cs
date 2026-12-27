@@ -8,7 +8,9 @@ public sealed class SingleInstance : IDisposable
     private readonly EventWaitHandle _activate;
     private readonly Mutex? _setupGuard;
     private readonly EventWaitHandle _exit;
-    private RegisteredWaitHandle? _registration, _exitRegistration;
+    // The uninstaller sets this one itself. It has to work when a virus scanner has already taken NexShell.exe away.
+    private readonly EventWaitHandle? _setupExit;
+    private RegisteredWaitHandle? _registration, _exitRegistration, _setupRegistration;
 
     public bool IsOwner { get; }
 
@@ -22,12 +24,17 @@ public sealed class SingleInstance : IDisposable
             _mutex = new Mutex(false, prefix + ".Instance");
             try { IsOwner = _mutex.WaitOne(0); }
             catch (AbandonedMutexException) { IsOwner = true; }
-            if (IsOwner) _setupGuard = new Mutex(false, @"Local\NexShell.SetupGuard");
+            if (IsOwner)
+            {
+                _setupExit = new EventWaitHandle(false, EventResetMode.AutoReset, @"Local\NexShell.SetupExit");
+                _setupGuard = new Mutex(false, @"Local\NexShell.SetupGuard");
+            }
         }
         catch
         {
             _activate.Dispose();
             _exit.Dispose();
+            _setupExit?.Dispose();
             _mutex?.Dispose();
             throw;
         }
@@ -48,8 +55,12 @@ public sealed class SingleInstance : IDisposable
         using (exit) exit.Set();
     }
 
-    public void ListenForExit(Action close) =>
+    public void ListenForExit(Action close)
+    {
         _exitRegistration = ThreadPool.RegisterWaitForSingleObject(_exit, (_, _) => close(), null, Timeout.Infinite, executeOnlyOnce: true);
+        if (_setupExit is not null)
+            _setupRegistration = ThreadPool.RegisterWaitForSingleObject(_setupExit, (_, _) => close(), null, Timeout.Infinite, executeOnlyOnce: true);
+    }
 
     public void Listen(Action activate)
     {
@@ -61,8 +72,10 @@ public sealed class SingleInstance : IDisposable
     {
         _registration?.Unregister(null);
         _exitRegistration?.Unregister(null);
+        _setupRegistration?.Unregister(null);
         _activate.Dispose();
         _exit.Dispose();
+        _setupExit?.Dispose();
         if (IsOwner)
             _mutex.ReleaseMutex();
         _setupGuard?.Dispose();

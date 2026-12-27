@@ -167,7 +167,6 @@ internal static partial class DesktopPreviewProbe
         Expect(false, "Disabled, UDP, single port, outgoing.", Rule(FirewallAction.Allow, enabled: false), Rule(FirewallAction.Allow, protocol: 17),
             Rule(FirewallAction.Allow, ports: "80"), Rule(FirewallAction.Allow, incoming: false));
         if (PhoneFirewall.Command(app)?.Contains($"program=\"{app}\" protocol=TCP remoteip=localsubnet") != true
-            || PhoneFirewall.RemoveCommand(app)?.EndsWith($"program=\"{app}\"") != true || PhoneFirewall.RemoveCommand("NexShell.exe") is not null
             || PhoneFirewall.Command("C:\\a\" & calc \".exe") is not null || PhoneFirewall.Command("NexShell.exe") is not null) throw new InvalidOperationException("Firewall command.");
         Console.WriteLine("PASS firewall rules are read like Windows reads them.");
     }

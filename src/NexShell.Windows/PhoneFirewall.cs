@@ -74,41 +74,6 @@ public static class PhoneFirewall
         return rules;
     }
 
-    private static bool Known(string program)
-    {
-        object? policy = null, list = null;
-        try
-        {
-            policy = Activator.CreateInstance(Type.GetTypeFromProgID("HNetCfg.FwPolicy2", throwOnError: true)!)!;
-            list = ((dynamic)policy).Rules;
-            return Read(list!, program).Any(rule => rule.Incoming && rule.Program is { } path &&
-                string.Equals(Environment.ExpandEnvironmentVariables(path), program, StringComparison.OrdinalIgnoreCase));
-        }
-        catch (Exception ex) when (ex is COMException or InvalidCastException or UnauthorizedAccessException or TypeLoadException
-            or Microsoft.CSharp.RuntimeBinder.RuntimeBinderException or System.Reflection.TargetInvocationException) { return false; }
-        finally
-        {
-            if (list is not null) Marshal.ReleaseComObject(list);
-            if (policy is not null) Marshal.ReleaseComObject(policy);
-        }
-    }
-
-    /// <summary>Takes the rules of exactly this program away again. Asks nothing when there are none.</summary>
-    public static void Forget(string program)
-    {
-        if (RemoveCommand(program) is not { } command || !Known(program)) return;
-        try
-        {
-            using var process = Process.Start(new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, "netsh.exe"), command)
-            { UseShellExecute = true, Verb = "runas", WindowStyle = ProcessWindowStyle.Hidden });
-            process?.WaitForExit(60_000);
-        }
-        catch (System.ComponentModel.Win32Exception) { }
-    }
-
-    public static string? RemoveCommand(string program) => Safe(program)
-        ? $"advfirewall firewall delete rule name=all dir=in program=\"{program}\"" : null;
-
     private static bool Safe(string program) => Path.IsPathFullyQualified(program) &&
         program.IndexOfAny(['"', '%', '^', '&', '|', '<', '>', '!', '\r', '\n']) < 0;
 

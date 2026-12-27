@@ -50,11 +50,15 @@ Alternative zum Weiterlaufen: immer sofort neu starten. Das kostet bei einem har
 
 Windows startet Programme aus dem Run-Schlüssel nacheinander und erst nach dem Desktop. Auf dem Prüfrechner kamen sie 33 bis 64 Sekunden nach dem Explorer. NexShell selbst braucht unter einer Sekunde bis zum Dock.
 
-**Entscheidung:** Der Schalter legt zusätzlich eine Aufgabe in der Windows-Aufgabenplanung an, die NexShell direkt bei der Anmeldung startet (`--background --logon`). Sie gehört nur dem angemeldeten Konto, läuft mit normalen Rechten und braucht keine Administratorfreigabe.
+**Geändert am 27. Dezember 2026, 0.33.5.** Avira meldete auf Bens Laptop bei der Deinstallation `NexShell.exe` als `Drop.Win64.RegStar…`. Bei VirusTotal schlug am selben Tag keiner von 68 Scannern beim Setup von 0.33.4 an. Vermutung, nicht belegt: der doppelte Eintrag aus Run-Schlüssel und Aufgabe sieht nach Schadsoftware aus. **Entscheidung (Ben):** Standard ist nur der Run-Eintrag, NexShell kommt damit später nach der Anmeldung. Die Aufgabe gibt es als Einstellung **Schneller starten** (`EarlyStartup`) mit Hinweis auf Virenscanner. Aufgaben aus 0.33.0 bis 0.33.4 entfernt der nächste Start. **Alternative:** nur die Aufgabe ohne Run-Eintrag. Verworfen, weil Windows sie im Task-Manager nicht als Autostart zeigt. **Offen:** Probe mit Avira auf dem Laptop.
+
+Das Folgende gilt für die eingeschaltete Einstellung.
+
+**Entscheidung vom selben Tag, 0.33.0:** Der Schalter legt zusätzlich eine Aufgabe in der Windows-Aufgabenplanung an, die NexShell direkt bei der Anmeldung startet (`--background --logon`). Sie gehört nur dem angemeldeten Konto, läuft mit normalen Rechten und braucht keine Administratorfreigabe.
 
 - Der Run-Eintrag bleibt als Schalter, den man in Windows sieht, und als Ersatz, falls sich die Aufgabe nicht anlegen lässt. Kommt er später an die Reihe, beendet sich der zweite Start sofort.
 - Wer den Autostart im Task-Manager abschaltet, schaltet auch die Aufgabe ab: NexShell liest den Eintrag beim Start, entfernt die Aufgabe und endet.
-- Bestehende Installationen mit eingeschaltetem Autostart erhalten die Aufgabe beim nächsten Start. Die Deinstallation entfernt sie (`--remove-traces`).
+- Die Deinstallation entfernt sie selbst, ohne NexShell.exe zu starten.
 - NexShell wartet bis zu 20 Sekunden auf Desktop und Taskleiste.
 
 **Alternativen:** `StartupDelayInMSec` ändert Windows für alle Programme und ist nicht dokumentiert. Ein Dienst bräuchte Administratorrechte. **Neu bewerten,** wenn NexShell als MSIX mit eigener Startaufgabe erscheint.

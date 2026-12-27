@@ -48,7 +48,8 @@ public static class UserStartup
         }
     }
 
-    public static void SetEnabled(bool enabled)
+    /// <returns>False when Windows refused the wanted early start.</returns>
+    public static bool SetEnabled(bool enabled, bool early)
     {
         if (enabled)
         {
@@ -61,18 +62,20 @@ public static class UserStartup
             if (key?.GetValue(Entry) is string value && StringComparer.OrdinalIgnoreCase.Equals(value, Command))
                 key.DeleteValue(Entry, throwOnMissingValue: false);
         }
-        Align();
+        return Align(early);
     }
 
     /// <summary>
-    /// Brings the early start in line with the entry. Whoever turns the entry off in Windows also turns off the early start.
+    /// Brings the early start in line with the entry and the setting. Whoever turns the entry off in Windows also turns off the early start.
     /// </summary>
-    public static void Align()
+    /// <returns>False when Windows refused the wanted early start.</returns>
+    public static bool Align(bool early)
     {
         string program = Program;
         bool own = StringComparer.OrdinalIgnoreCase.Equals(LogonTask.Program(), program);
-        if (IsEnabled()) { if (!own) _ = LogonTask.Create(program, "--background " + Early); }
-        else if (own) LogonTask.Remove();
+        if (early && IsEnabled()) return own || LogonTask.Create(program, "--background " + Early);
+        if (own) LogonTask.Remove();
+        return true;
     }
 
     /// <summary>The early start can come before the desktop. Bars and symbols need the taskbar of Windows to exist.</summary>
