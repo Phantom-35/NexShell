@@ -1,5 +1,7 @@
 # Update-Hinweis
 
+**27. Dezember 2026 · Fehler in 0.33.8, behoben in 0.33.9.** 0.33.8 bot sich selbst als Update an, die Installation lehnte es ab. Ursache: Eine Beta sollte auf die fertige Fassung derselben Nummer wechseln können, und jede Version unter 1.0 galt als Beta. Seit 0.33.8 erscheinen normale Veröffentlichungen, dadurch traf die Regel auf die eigene Version zu. Jetzt zählt nur noch eine höhere Nummer. Bei jeder Veröffentlichung wird zusätzlich geprüft, dass die neue Version sich nicht selbst findet.
+
 **27. Dezember 2026 · Entscheidung von Ben, ab 0.33.8.** Die neueste Version erscheint als normale Veröffentlichung mit dem Tag `X.Y.Z`, damit GitHub sie als „Latest“ zeigt. Vorher stand dort 0.10.5, weil alle späteren Versionen Vorabversionen waren. **Folge:** Auch Installationen ohne **Vorabversionen einbeziehen** erhalten sie. **Alternative:** eine Vorabversion nachträglich umstellen. Verworfen, weil die App Tags mit `-beta` nur als Vorabversion annimmt und das Update dann nicht mehr fände. NexShell bleibt in Arbeit, der Hinweis dazu steht in README, Setup, Einstellungen und Release-Texten. **Neu bewerten,** wenn es einen getrennten stabilen Kanal geben soll.
 
 **26. Dezember 2026 · für 0.24.0.** Solange die installierte Version unter 1.0 liegt, ist **Vorabversionen einbeziehen** vorausgewählt. Bis dahin gibt es nur Betas, die Suche fand sonst keinen Nachfolger. Ab 1.0 ist die Auswahl wieder aus.

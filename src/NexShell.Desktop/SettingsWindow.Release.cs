@@ -192,7 +192,7 @@ public partial class SettingsWindow
             if (data.Length + read > limit) throw new InvalidDataException();
             data.Write(chunk, 0, read);
         }
-        return ReleaseInfo.Select(data.ToArray(), InstalledVersion, installedPreview: Beta, includePreviews);
+        return ReleaseInfo.Select(data.ToArray(), InstalledVersion, includePreviews);
     }
 
     // Everything before 1.0 is a beta. Without the preview channel such a build would never find its successor.

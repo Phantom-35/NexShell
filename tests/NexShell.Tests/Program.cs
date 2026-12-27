@@ -1828,30 +1828,32 @@ static void BetaReleases()
         ]
         """);
     var current = new Version(0, 10, 0);
-    var stable = ReleaseInfo.Select(json, current, installedPreview: true, includePreviews: false);
+    Equal<ReleaseInfo?>(null, ReleaseInfo.Select(json, current, includePreviews: false));
+    var stable = ReleaseInfo.Select(json, new Version(0, 9, 9), includePreviews: false);
     Equal("v0.10.0", stable?.Tag);
     Equal("https://github.com/Phantom-35/NexShell/releases/tag/v0.10.0", stable?.Page.AbsoluteUri);
     Equal("plain text", stable?.Notes);
     var latest = System.Text.Encoding.UTF8.GetBytes("""
         {"tag_name":"0.10.1","draft":false,"prerelease":false,"body":"Latest stable"}
         """);
-    Equal("0.10.1", ReleaseInfo.Select(latest, current, installedPreview: true, includePreviews: false)?.Tag);
-    Equal<ReleaseInfo?>(null, ReleaseInfo.Select(latest, new Version(0, 10, 1), installedPreview: false, includePreviews: false));
+    Equal("0.10.1", ReleaseInfo.Select(latest, current, includePreviews: false)?.Tag);
+    Equal<ReleaseInfo?>(null, ReleaseInfo.Select(latest, new Version(0, 10, 1), includePreviews: false));
+    Equal<ReleaseInfo?>(null, ReleaseInfo.Select(latest, new Version(0, 10, 1), includePreviews: true));
     var packageJson = $$"""
         {"tag_name":"0.10.5-beta.1","draft":false,"prerelease":true,"published_at":"2026-12-03T11:00:00Z",
          "assets":[{"name":"NexShell-Setup-0.10.5-x64.exe","state":"uploaded","size":12345,"digest":"sha256:{{new string('a', 64)}}",
           "browser_download_url":"https://github.com/Phantom-35/NexShell/releases/download/0.10.5-beta.1/NexShell-Setup-0.10.5-x64.exe"}]}
         """;
     ReleaseInfo? SelectPackage(string text, bool include = true) => ReleaseInfo.Select(
-        System.Text.Encoding.UTF8.GetBytes(text), new Version(0, 10, 4), installedPreview: false, includePreviews: include);
+        System.Text.Encoding.UTF8.GetBytes(text), new Version(0, 10, 4), includePreviews: include);
     Equal(12345L, SelectPackage(packageJson)?.Package?.Bytes);
     Equal(3, SelectPackage(packageJson)?.Published?.Day);
     Equal<ReleaseInfo?>(null, SelectPackage(packageJson, false));
     Equal<UpdatePackage?>(null, SelectPackage(packageJson.Replace("12345", "300000000"))?.Package);
     Equal<UpdatePackage?>(null, SelectPackage(packageJson.Replace("github.com", "example.invalid"))?.Package);
     Equal<UpdatePackage?>(null, SelectPackage(packageJson.Replace("sha256:", "sha512:"))?.Package);
-    Equal("v0.11.0-beta.3", ReleaseInfo.Select(json, current, installedPreview: false, includePreviews: true)?.Tag);
-    Equal<ReleaseInfo?>(null, ReleaseInfo.Select(json, current, installedPreview: false, includePreviews: false));
+    Equal("v0.11.0-beta.3", ReleaseInfo.Select(json, current, includePreviews: true)?.Tag);
+    Equal<ReleaseInfo?>(null, ReleaseInfo.Select(json, current, includePreviews: false));
 }
 
 sealed class TaskbarFixture : ITaskbarVisibility
