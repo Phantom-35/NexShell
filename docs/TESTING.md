@@ -24,6 +24,8 @@ Die nachgelagerte Desktop-Regression bestand für Live-Glass, Auflösung und Pos
 
 `--desktop-glass` prüft zusätzlich die erste Host-Platzierung, die tatsächliche Flyout-Geometrie, drei Audio-Themes und eine einzige Fokus-Anzeige. `--desktop-launch` prüft Start und Windows-Fensterübergang mit einem zeitverzögerten neutralen Prozess sowie Fehler und reduzierte Bewegung mit einem Testadapter. Energieaktionen werden automatisiert über einen Adapter geprüft. [Abnahme](PRODUCT_ACCEPTANCE_0.12.1.md)
 
+**27. Dezember 2026:** `--desktop-glass` meldete beim Control Center eine zu schwache Hintergrundreaktion (35 statt 36). Das Glas war in Ordnung. Der Mauszeiger stand noch auf der WLAN-Kachel, die dann wie vorgesehen aufleuchtet, und einzelne Messungen lasen noch den vorherigen Hintergrund. Die Prüfung stellt den Zeiger jetzt an den Rand und wartet, bis sich die Farbe geändert hat. Die Grenzwerte sind unverändert. Drei Läufe mit verschiedenen Startpositionen des Zeigers bestanden.
+
 Der installierte Ausgangsbuild 0.12.0 zeigte die Beta im Settings Center. Der öffentliche Download bestand die Signatur- und SHA-256-Prüfung mit dem Code aus 0.12.0. Das getrennte Setup-Upgrade erhielt das Testprofil und startete 0.12.1 automatisch. NexShell Start wurde dort über das reguläre Suchkürzel geöffnet. [Installierte Anwendung](PRODUCT_ACCEPTANCE_0.12.1.md#installierte-anwendung-und-veröffentlichung)
 
 ## 0.12.0 · Nachprüfung nach Beta 1
