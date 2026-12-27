@@ -1,5 +1,7 @@
 # Projektstatus
 
+**27. Dezember 2026 · 0.33.9 hält die Desktop-Symbole an ihrem Platz,** wenn sich der reservierte Platz des Docks ändert. [Dock als Taskleiste](TASKBAR.md)
+
 **27. Dezember 2026 · 0.33.8 veröffentlicht und auf GitHub „Latest“.** Aus `e29885a`, Windows-CI bestanden. Der veröffentlichte 0.33.7-Updater fand die Version mit und ohne Vorabversionen, akzeptierte ihre Signatur und lud alle 69.168.247 Bytes. An Bens PC installiert, Einstellungen unverändert. Ältere Release-Texte tragen den Hinweis auf eigene Gefahr. [Release](https://github.com/Phantom-35/NexShell/releases/tag/0.33.8)
 
 **27. Dezember 2026 · 0.33.8 wird die aktuelle Version auf GitHub.** Normale Veröffentlichung statt Vorabversion, dazu ein Hinweis auf eigene Gefahr. [Updates](UPDATE_SYSTEM.md)

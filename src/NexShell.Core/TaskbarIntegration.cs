@@ -12,6 +12,21 @@ public static class TaskbarIntegration
         new(shellOffer.X, shellOffer.Y + shellOffer.Height - Math.Clamp(requestedHeight, 0, shellOffer.Height),
             shellOffer.Width, Math.Clamp(requestedHeight, 0, shellOffer.Height));
 
+    /// <summary>Every icon keeps its place only if the Dock does not cover it. The last row may lack its empty line of text.</summary>
+    public static bool IconsFit(IEnumerable<(int X, int Y)> points, IEnumerable<PixelRect> areas, int height)
+    {
+        var all = areas.ToArray();
+        return points.All(point => all.Any(area => point.X >= area.X && point.X < area.X + area.Width &&
+            point.Y >= area.Y && point.Y + height * 3 / 4 <= area.Y + area.Height));
+    }
+
+    /// <summary>Settings that change how much space the Dock reserves, and where.</summary>
+    public static bool SpaceChanges(AppSettings before, AppSettings after) =>
+        (before.ReplaceTaskbar && before.ShowDock || after.ReplaceTaskbar && after.ShowDock) &&
+        ((before.ReplaceTaskbar, before.ShowDock, before.DockOnAllDisplays, before.DockAutoHide, before.ReserveReplacementDockSpace, before.DockScale, before.DockMonitorId, before.MonitorId)
+            != (after.ReplaceTaskbar, after.ShowDock, after.DockOnAllDisplays, after.DockAutoHide, after.ReserveReplacementDockSpace, after.DockScale, after.DockMonitorId, after.MonitorId)
+            || !before.ExtraDockMonitors.SequenceEqual(after.ExtraDockMonitors));
+
     /// <summary>Three failures within five minutes end the attempts, so a broken shell never flickers forever.</summary>
     public static bool MayRetry(IEnumerable<long> failures, long now) => failures.Count(time => now - time < 300_000) < 3;
 
