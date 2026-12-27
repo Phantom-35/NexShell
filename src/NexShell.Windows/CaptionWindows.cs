@@ -105,10 +105,13 @@ public sealed class CaptionWindows : IDisposable
         int step = Math.Max(2, (int)Math.Round(4 * place.Scale));
         int y = place.Bounds.Y + (int)Math.Round(14 * place.Scale);
         int right = place.Bounds.X + place.Bounds.Width;
+        // One slow program must not hold up the buttons of all others. It is asked again later.
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        const int Patience = 250;
         var hits = new List<int>();
         for (int offset = step / 2; offset < 230 * place.Scale; offset += step)
         {
-            if (Hit(window, right - offset, y) is not int hit) return null;
+            if (clock.ElapsedMilliseconds > Patience || Hit(window, right - offset, y) is not int hit) return null;
             hits.Add(hit);
             // The strip ended.
             if (hits.Count > 5 && hits[^1] is not (8 or 9 or 20) && hits.Contains(8)) break;
@@ -132,7 +135,7 @@ public sealed class CaptionWindows : IDisposable
             var column = new List<int>();
             for (int offset = step / 2; offset < 84 * place.Scale; offset += step)
             {
-                if (Hit(window, close, place.Bounds.Y + offset) is not int hit) return null;
+                if (clock.ElapsedMilliseconds > Patience || Hit(window, close, place.Bounds.Y + offset) is not int hit) return null;
                 column.Add(hit);
                 if (hit != CaptionModel.Close && column.Contains(CaptionModel.Close)) break;
             }

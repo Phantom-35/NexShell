@@ -186,7 +186,7 @@ internal sealed class ProductivityPanel : UserControl, IDisposable, IIslandPage
         if (_task is { } task) { if (_work.Tasks.Any(item => item.Id == task.Id)) return; _task = null; }
         if (module == ProductivityModule.Shelf) _ = LoadShelf();
         // A line that is being typed in stays where it is.
-        bool rebuild = !_list.IsVisible || _create || _module != ProductivityModule.Tasks && (Count >= SearchFrom) != (_search is not null);
+        bool rebuild = !_list.IsVisible || _create || _module is not (ProductivityModule.Tasks or ProductivityModule.Shelf) && (Count >= SearchFrom) != (_search is not null);
         if (rebuild) { Build(); return; }
         Tools();
         Fill();
@@ -301,7 +301,8 @@ internal sealed class ProductivityPanel : UserControl, IDisposable, IIslandPage
             wait.Tick += (_, _) =>
             {
                 wait.Stop();
-                if (_disposed || _work.Tasks.FirstOrDefault(item => item.Id == task.Id) is not { } current) return;
+                // Leaving the page meanwhile does not take the tick back.
+                if (_work.Tasks.FirstOrDefault(item => item.Id == task.Id) is not { } current) return;
                 if (_task?.Id == task.Id) _task = null;
                 _work.SaveTask(current with { Done = !task.Done });
             };

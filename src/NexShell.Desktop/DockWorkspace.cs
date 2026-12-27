@@ -400,6 +400,8 @@ internal sealed class DockWorkspace(string profile, OutputAudio outputAudio, Act
                 report("Das Smart Dock konnte nicht auf dem Zielbildschirm positioniert werden.", ex);
                 if (!primaryDock || !_settings.ReplaceTaskbar) continue;
                 // A display that just changed answers a moment later. Without a Dock the taskbar has to come back.
+                // Only timed attempts count. Every signal of the same change would otherwise use one up.
+                if (_placementPending) continue;
                 if (++_placementFailures >= 3) TaskbarRestoreRequested?.Invoke();
                 else _ = RetryPlacement();
             }
@@ -407,6 +409,10 @@ internal sealed class DockWorkspace(string profile, OutputAudio outputAudio, Act
 
         if (_library is not null) _library.OffersPower = !_settings.MenuBar;
         _library?.Update(Catalog, entries, _settings.StartPins, Icons, _status, _settings.HiddenApps);
+        // With one Dock per display the window shows up on one of them only. The others stop bouncing too.
+        if (separate)
+            foreach (var entry in entries.Where(item => item.Windows.Length > 0))
+                foreach (var dock in _docks.Values) dock.FinishLaunch(entry.Key);
         Rendered?.Invoke();
         QueueLandings();
         _trashWatch ??= new TrashWatch(() => _ = ReadTrash(now: true));
@@ -463,9 +469,12 @@ internal sealed class DockWorkspace(string profile, OutputAudio outputAudio, Act
         if (!_disposed) await ReadTrash(now: true);
     }
 
+    private bool _placementPending;
     private async Task RetryPlacement()
     {
+        _placementPending = true;
         await Task.Delay(900);
+        _placementPending = false;
         Render();
     }
 
@@ -716,9 +725,13 @@ internal sealed class DockWorkspace(string profile, OutputAudio outputAudio, Act
         foreach (var window in _windows.Where(window => keys.Any(key => Belongs(window, key)))) WindowTracker.RequestClose(window);
     }
 
+    private readonly Dictionary<string, long> _starting = new(StringComparer.OrdinalIgnoreCase);
+
     private async Task<bool> LaunchCore(string key)
     {
-        if (_disposed || _docks.Values.Any(dock => dock.IsLaunching(key)))
+        // An app without a tile does not bounce, so a slow one gets clicked again.
+        if (_disposed || _docks.Values.Any(dock => dock.IsLaunching(key)) ||
+            _starting.TryGetValue(key, out long until) && Environment.TickCount64 < until && !_windows.Any(window => Belongs(window, key)))
             return false;
         if (DockModel.IsCatalogKey(key) && Find(key) is null)
         {
@@ -727,6 +740,7 @@ internal sealed class DockWorkspace(string profile, OutputAudio outputAudio, Act
         }
         try
         {
+            _starting[key] = Environment.TickCount64 + 4000;
             foreach (var dock in _docks.Values) dock.BeginLaunch(key);
             await Shell.LaunchAsync(key);
             // Some packaged apps expose their frame before the application window is attached.
@@ -742,8 +756,11 @@ internal sealed class DockWorkspace(string profile, OutputAudio outputAudio, Act
         {
             if (!_disposed)
             {
+                _starting.Remove(key);
                 foreach (var dock in _docks.Values) dock.FinishLaunch(key);
-                ActionFailed("Die ausgewählte App konnte nicht gestartet werden.", ex);
+                // 1223: the question for administrator rights was answered with no.
+                if (ex is not System.ComponentModel.Win32Exception { NativeErrorCode: 1223 })
+                    ActionFailed("Die ausgewählte App konnte nicht gestartet werden.", ex);
             }
             return false;
         }
@@ -751,16 +768,18 @@ internal sealed class DockWorkspace(string profile, OutputAudio outputAudio, Act
 
     internal void UseWindow(TrackedWindow window, bool minimize)
     {
-        bool accepted = WindowTracker.IsCurrent(window) && (minimize ? WindowSuction.Minimize(window.Handle)
+        // Closed between the look and the click. Nothing to report, the Dock just catches up.
+        if (!WindowTracker.IsCurrent(window)) { OnWindowEvent(); return; }
+        bool accepted = (minimize ? WindowSuction.Minimize(window.Handle)
             : WindowSuction.Restore(window.Handle) || WindowTracker.Activate(window));
         if (!accepted)
-            ActionFailed("Windows hat die Fensteraktion abgelehnt oder das Fenster wurde geschlossen.", null);
+            report("Windows hat die Fensteraktion abgelehnt oder das Fenster wurde geschlossen.", null);
         OnWindowEvent();
     }
 
     internal void CloseWindow(TrackedWindow window)
     {
-        if (!WindowTracker.RequestClose(window)) ActionFailed("Das Fenster konnte nicht geschlossen werden.", null);
+        if (!WindowTracker.RequestClose(window) && WindowTracker.IsCurrent(window)) ActionFailed("Das Fenster konnte nicht geschlossen werden.", null);
     }
 
     internal void OpenPage(SystemPage page)

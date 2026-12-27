@@ -87,11 +87,12 @@ public sealed class WindowTracker : IDisposable
 
         EnumWindows((hwnd, _) =>
         {
-            if (hwnd == shell || !IsWindowVisible(hwnd) || GetWindowTextLengthW(hwnd) == 0)
+            if (hwnd == shell || !IsWindowVisible(hwnd))
                 return true;
             GetWindowThreadProcessId(hwnd, out uint pid);
             bool own = pid == (uint)Environment.ProcessId;
-            if (own && hwnd != Own || pid == 0)
+            // The title of an own window is a question to its thread. The ones on other threads may be busy, so they go first.
+            if (own && hwnd != Own || pid == 0 || GetWindowTextLengthW(hwnd) == 0)
                 return true;
 
             long style = GetWindowLongPtrW(hwnd, -20);

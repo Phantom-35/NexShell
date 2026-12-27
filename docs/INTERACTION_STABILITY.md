@@ -82,3 +82,28 @@ Schaltet sich ein Bildschirm ab und wieder ein, verschiebt Windows Fenster von s
 **Aufblitzen beim Schließen:** 198 Filme vom Öffnen und Schließen der Menüs oben, kein fremdes Bild. Die einmalige Meldung der Prüfung vom selben Tag ließ sich nicht wiederholen, ihre Ursache ist nicht belegt.
 
 **Dauerlauf:** rund acht Minuten am laufenden Programm, davon etwa sechs mit ständigem Öffnen und Schließen von Island, Start, Suche und Menüs. Privater Speicher pendelt zwischen 190 und 285 MB und fällt danach auf 208 MB zurück, Handles bleiben bei 1.140 bis 1.190. In Ruhe 0,1 Sekunden Prozessorzeit in zwei Minuten. Ein Lauf über Stunden oder Tage steht aus.
+
+## Schnelles Klicken ab 0.33.3
+
+**27. Dezember 2026.** Ganzer Code in vier Bereichen auf Fehler, Abstürze und fehlende Fehlertoleranz gelesen, dazu ein Belastungstest am laufenden Programm. Der Test fand keinen Absturz und kein hängen gebliebenes Fenster. Die folgenden Fehler stammen fast alle aus dem Lesen.
+
+| Auslöser | Vorher | Jetzt |
+|---|---|---|
+| Zweiter Klick, während ein Fenster ins Dock fliegt | ging verloren | der letzte Klick gilt, das Fenster fliegt danach zurück |
+| Fenster wird während des Flugs anders zurückgeholt | ein maximiertes Fenster konnte schrumpfen | der Befehl zum Wiederherstellen geht nur noch an minimierte Fenster |
+| Mehrere Klicks beim Start einer App | das neue Fenster landete minimiert im Dock | Klicks in der ersten Sekunde minimieren es nicht |
+| Langsame App ohne eigene Kachel zweimal gestartet | startete doppelt | vier Sekunden Sperre, bis ihr Fenster da ist |
+| Klick auf ein gerade geschlossenes Fenster, „Nein“ bei der Frage nach Administratorrechten | Einstellungen sprangen auf | nichts, das Dock liest die Fenster neu |
+| Doppelklick auf Löschen | löschte ohne Rückfrage | die Bestätigung zählt erst nach 0,6 Sekunden |
+| Doppelklick auf den Pfeil für die Symbole im Infobereich | zwei Tastenfolgen gleichzeitig | nur eine |
+| Dateien erscheinen in der Suche nach der Auswahl | Auswahl sprang auf die erste Zeile | Auswahl bleibt, Schließen verwirft späte Antworten |
+| Einstellungsdatei beim Start gesperrt oder beschädigt | wurde mit Standardwerten überschrieben | gesperrt: eine Sekunde warten, dann nicht speichern. Beschädigt: Kopie `settings.json.broken` |
+| Bildschirmwechsel mit mehreren Signalen | konnte den Taskleisten-Ersatz ausschalten | nur zeitlich getrennte Versuche zählen |
+
+Weiter behoben: eine einzelne OBS-Aktion zur Zeit, Empfangsordner nur auf lokalen Laufwerken, Sprachwechsel bricht einen laufenden Update-Download sauber ab, Fehler beim Beenden halten den Neustart nicht auf, ein langsames Programm hält die Suche nach den Fensterknöpfen höchstens rund eine Viertelsekunde auf.
+
+**Entscheidung:** `WindowSuction` merkt sich je Fenster die zuletzt gewünschte Richtung und dreht nach dem Ende der Bewegung um. **Alternative:** mitten im Flug umkehren. Zurückgestellt, weil das Fenster dabei schon minimiert ist und Windows es erst wieder zeichnen muss.
+
+**Prüfung:** Am PC mit dem Build dieser Version. Zwei und drei Klicks auf ein maximiertes Fenster im Abstand von 80 bis 600 ms: zehn von zehn Fällen enden wie zuletzt geklickt, das Fenster bleibt maximiert. Ein, drei und zehn Klicks auf den Explorer: jeweils genau ein sichtbares Fenster. 124 zufällige Wechsel bei sechs Fenstern, 40-mal Start, 80 Klicks in der Menüleiste, 60-mal Island, 40 Fenster auf und zu: kein Absturz, kein hängendes Fenster, längste Antwort 42 ms. Klick auf ein gerade beendetes Fenster: Einstellungen bleiben zu. Kernprüfungen 111 von 111, neu darin gesperrte und beschädigte Einstellungsdatei. `--desktop-smooth` meldet beim ersten Öffnen von Start in manchen Läufen einen Wert knapp über seiner Grenze. Im Vergleich mit 0.33.2 sind die Messwerte gleich, es ist die weiche Einblendung des Glases. Nur gelesen und nicht nachgestellt: abgelehnte Administratorfrage, Doppelklick auf den Pfeil im Infobereich, Bildschirmwechsel mit mehreren Signalen.
+
+**Offen:** Ein beschädigtes Rückgabeprotokoll der Taskleiste sperrt den Ersatz, bis die Datei entfernt wird. Der Aufgaben-Editor speichert bei jedem Buchstaben. `WindowTracker` liest bei vielen Fenstern jeden Prozess neu, gemessen ist kein spürbarer Nachteil.

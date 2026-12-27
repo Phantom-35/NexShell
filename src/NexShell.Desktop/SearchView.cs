@@ -64,6 +64,18 @@ internal sealed class SearchView : StackPanel
         Unloaded += (_, _) => { _pause.Stop(); _turn++; _dock.CatalogChanged -= Render; };
     }
 
+    private bool _looking, _left;
+    private string? _shown;
+
+    /// <summary>The search is closing. An answer that arrives during the fade opens nothing any more.</summary>
+    internal void Leave()
+    {
+        _left = true;
+        _enter = false;
+        _turn++;
+        _pause.Stop();
+    }
+
     internal void Begin()
     {
         _dock.EnsureCatalog();
@@ -86,10 +98,19 @@ internal sealed class SearchView : StackPanel
 
     private async Task Look()
     {
+        // One question at a time. A slow index would otherwise collect one waiting thread for every pause in typing.
+        if (_looking) return;
         int turn = _turn;
         string text = _query.Text;
-        var found = await Task.Run(() => Find(text, Files));
-        if (turn != _turn) return;
+        _looking = true;
+        FoundFile[]? found;
+        try { found = await Task.Run(() => Find(text, Files)); }
+        finally { _looking = false; }
+        if (turn != _turn)
+        {
+            if (_waiting && !_pause.IsEnabled && !_left) _ = Look();
+            return;
+        }
         (_files, _silent, _waiting) = (found ?? [], found is null, false);
         Render();
         if (_enter) Use(false);
@@ -97,11 +118,14 @@ internal sealed class SearchView : StackPanel
 
     private void Render()
     {
+        string text = _query.Text;
+        // Files that arrive later must not take away the row someone has already chosen.
+        string? chosen = text == _shown && _selected > 0 && _selected < _rows.Count ? AutomationProperties.GetName(_rows[_selected].Row) : null;
+        _shown = text;
         _rows.Clear();
         _results.Children.Clear();
         _selected = 0;
         _pointer = NativeWindows.PointerPosition;
-        string text = _query.Text;
         if (!string.IsNullOrWhiteSpace(text))
         {
             var apps = _dock.Findable.Select(app => (App: app, Score: LauncherModel.SearchScore(app.Name, text, app.Executable)))
@@ -121,7 +145,7 @@ internal sealed class SearchView : StackPanel
             else if (!_waiting && _rows.Count == 0) Note("Nichts gefunden.");
         }
         _results.Visibility = _results.Children.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
-        Select(0);
+        Select(chosen is null ? 0 : Math.Max(0, _rows.FindIndex(item => AutomationProperties.GetName(item.Row) == chosen)));
         Resized?.Invoke();
     }
 
@@ -264,6 +288,7 @@ internal sealed class SearchWorkspace(DockWorkspace dock, Action<string, Excepti
             _panel.Dismissed += () =>
             {
                 _closed = Environment.TickCount64;
+                View?.Leave();
                 View = null;
                 Changed?.Invoke(false);
             };

@@ -143,7 +143,7 @@ internal sealed class ProductivityWorkspace : IDisposable
 
     public int AddFiles(string[] paths)
     {
-        if (!Enabled(ProductivityModule.Shelf) || !Ready(ProductivityModule.Shelf))
+        if (!Enabled(ProductivityModule.Shelf) || !Ready(ProductivityModule.Shelf) || Unavailable(ProductivityModule.Shelf))
             return 0;
         var next = ShelfModel.Add(Shelf, paths, Options.ShelfLimit);
         if (next.Length == Shelf.Length)

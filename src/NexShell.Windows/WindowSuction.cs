@@ -18,7 +18,13 @@ public static class WindowSuction
     // without telling anybody, only a film of the screen shows it. With 64 a refresh rate of 75 Hz holds.
     private const int Slices = 64, Fewest = 32, CoverSlices = 4, MostPictures = 10, Leaving = 90;
     private sealed record Rest(uint Process, PixelRect Normal, bool Maximized, PixelRect Bounds);
-    private sealed record Job(nint Window, bool Restore);
+    /// <summary>One movement. The wish may change until it has ended.</summary>
+    private sealed class Job(nint window, bool restore)
+    {
+        public nint Window { get; } = window;
+        public bool Restore { get; } = restore;
+        public volatile bool Wanted = restore, Begun;
+    }
     private sealed record Layer(nint[] Links, int Width, int Height, double Left, double Top, double Right, double Bottom, (int X, int Y) Grip)
     {
         /// <summary>Slices that were visible in the last frame.</summary>
@@ -28,7 +34,7 @@ public static class WindowSuction
     private static int _budget = Slices;
 
     private static readonly BlockingCollection<Job> Jobs = [];
-    private static readonly ConcurrentDictionary<nint, byte> Running = new();
+    private static readonly ConcurrentDictionary<nint, Job> Running = new();
     private static readonly ConcurrentDictionary<nint, Rest> Rests = new();
     private static readonly Lock Gate = new();
     private static Thread? _worker;
@@ -59,18 +65,37 @@ public static class WindowSuction
     /// <summary>Raised on the worker thread when the picture of a window leaves its place in the Dock.</summary>
     public static event Action<nint>? Started;
 
-    public static bool Minimize(nint window) => IsIconic(window) || Enqueue(window, false) || ShowWindowAsync(window, 6);
+    public static bool Minimize(nint window)
+    {
+        lock (Gate)
+            if (Running.TryGetValue(window, out var job)) { job.Wanted = false; return true; }
+        return IsIconic(window) || Enqueue(window, false) || ShowWindowAsync(window, 6);
+    }
+
+    /// <summary>Where a window on its way ends up: true on the screen, false in the Dock. Null when it rests.</summary>
+    public static bool? Heading(nint window) => Running.TryGetValue(window, out var job) ? job.Wanted : null;
 
     /// <summary>False when the caller has to bring the window back itself.</summary>
-    public static bool Restore(nint window) => IsIconic(window) && Enqueue(window, true);
+    public static bool Restore(nint window)
+    {
+        lock (Gate)
+            if (Running.TryGetValue(window, out var job))
+            {
+                job.Wanted = true;
+                // Still waiting to be minimized, so it never left the screen. The caller brings it to the front.
+                return job.Begun || IsIconic(window);
+            }
+        return IsIconic(window) && Enqueue(window, true);
+    }
 
     private static bool Enqueue(nint window, bool restore)
     {
         if (Duration <= 0 || _landings.Length == 0 || IsHungAppWindow(window) ||
             GetWindowDisplayAffinity(window, out uint affinity) && affinity != 0) return false;
-        if (!Running.TryAdd(window, 0)) return true; // The movement that runs already answers this request.
+        var job = new Job(window, restore);
         lock (Gate)
         {
+            if (!Running.TryAdd(window, job)) { Running[window].Wanted = restore; return true; }
             if (_worker is null)
             {
                 _worker = new Thread(Work) { IsBackground = true, Name = "NexShell suction", Priority = ThreadPriority.AboveNormal };
@@ -78,22 +103,52 @@ public static class WindowSuction
                 _worker.Start();
             }
         }
-        Jobs.Add(new(window, restore));
+        Jobs.Add(job);
         return true;
+    }
+
+    // Whoever clicks again during a movement means the way back. It follows as soon as this one has ended.
+    private static void End(Job job)
+    {
+        lock (Gate)
+        {
+            if (!Running.TryGetValue(job.Window, out var current) || !ReferenceEquals(current, job)) return;
+            if (job.Wanted == job.Restore || !IsWindow(job.Window)) Running.TryRemove(job.Window, out _);
+            else
+            {
+                var back = new Job(job.Window, job.Wanted);
+                Running[job.Window] = back;
+                Jobs.Add(back);
+            }
+        }
+        Finished?.Invoke(job.Window);
     }
 
     private static void Work()
     {
         foreach (var job in Jobs.GetConsumingEnumerable())
         {
-            bool done = false;
+            bool done;
+            lock (Gate)
+            {
+                job.Begun = true;
+                // Changed its mind while it waited: the window is already where it should be.
+                done = job.Wanted != job.Restore;
+                if (done) Running.TryRemove(job.Window, out _);
+            }
+            if (done) { Finished?.Invoke(job.Window); continue; }
             try { done = Move(job); }
             catch (Exception ex) when (ex is ExternalException or InvalidOperationException or ArgumentException or OverflowException)
             { Trace.TraceWarning("NexShell suction skipped ({0:X8})", ex.HResult); }
             if (!done)
             {
-                if (!job.Restore) ShowWindowAsync(job.Window, 6);
-                else
+                if (!job.Restore)
+                {
+                    ShowWindowAsync(job.Window, 6);
+                    Wait(() => IsIconic(job.Window), 260);
+                }
+                // Back by other means, for example Alt+Tab. The command would shrink a maximized window.
+                else if (IsIconic(job.Window))
                 {
                     ShowWindowAsync(job.Window, 9);
                     _ = SetForegroundWindow(job.Window);
@@ -106,7 +161,7 @@ public static class WindowSuction
                 }
             }
             _flying = 0;
-            if (Running.TryRemove(job.Window, out _)) Finished?.Invoke(job.Window);
+            End(job);
         }
     }
 
@@ -171,7 +226,7 @@ public static class WindowSuction
             Tick();
             if (job.Restore)
             {
-                ShowWindowAsync(window, 9);
+                if (IsIconic(window)) ShowWindowAsync(window, 9);
                 Wait(() => !IsIconic(window), 400);
                 _ = SetForegroundWindow(window);
                 // The program draws itself and the own buttons get back into place below the picture. It goes softly then,
@@ -190,8 +245,7 @@ public static class WindowSuction
                 Landed.Reset();
                 _landing = window;
                 _flying = 0;
-                Running.TryRemove(window, out _);
-                Finished?.Invoke(window);
+                End(job);
                 double limit = clock.Elapsed.TotalMilliseconds + 180;
                 while (!Landed.IsSet && clock.Elapsed.TotalMilliseconds < limit)
                 {

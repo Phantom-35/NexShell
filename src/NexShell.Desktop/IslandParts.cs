@@ -192,9 +192,11 @@ internal static class IslandParts
     {
         var place = new Grid { VerticalAlignment = VerticalAlignment.Center };
         Button ask = null!, confirm = null!;
+        long asked = 0;
         var wait = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromSeconds(4) };
         ask = IconButton(place, label, Icon(icon), () => Show(true));
-        confirm = Chip(place, answer, () => { Show(false); run(); });
+        // The word appears under the pointer. The second half of a double click is not an answer.
+        confirm = Chip(place, answer, () => { if (Environment.TickCount64 - asked < 600) return; Show(false); run(); });
         confirm.Margin = new Thickness(4, 0, 0, 0);
         confirm.Visibility = Visibility.Collapsed;
         ((SoftText)confirm.Content).SetResourceReference(TextBlock.ForegroundProperty, "Warning");
@@ -207,7 +209,7 @@ internal static class IslandParts
             wait.Stop();
             ask.Visibility = sure ? Visibility.Collapsed : Visibility.Visible;
             confirm.Visibility = sure ? Visibility.Visible : Visibility.Collapsed;
-            if (sure) { wait.Start(); confirm.Focus(); }
+            if (sure) { asked = Environment.TickCount64; wait.Start(); confirm.Focus(); }
         }
     }
 

@@ -19,14 +19,30 @@ public static class ShellActions
     /// <summary>Win+B focuses the overflow button even while the taskbar is hidden. Enter opens the icons.</summary>
     public static async Task<bool> OpenTray()
     {
+        // A second Enter from a double click would close the icons again or start the first one.
+        if (Interlocked.Exchange(ref _tray, 1) == 1) return true;
+        try { return await ShowTray(); }
+        finally { Interlocked.Exchange(ref _tray, 0); }
+    }
+
+    private static int _tray;
+
+    private static bool TaskbarInFront()
+    {
+        var type = new StringBuilder(64);
+        return GetClassNameW(GetForegroundWindow(), type, type.Capacity) != 0 && type.ToString() is "Shell_TrayWnd";
+    }
+
+    private static async Task<bool> ShowTray()
+    {
         for (int attempt = 0; attempt < 60; attempt++)
         {
             // Explorer sometimes drops the first shortcut while another window is still closing.
             if (attempt % 30 == 0) Press(Win, 'B');
             await Task.Delay(25);
-            var type = new StringBuilder(64);
-            if (GetClassNameW(GetForegroundWindow(), type, type.Capacity) == 0 || type.ToString() is not "Shell_TrayWnd") continue;
+            if (!TaskbarInFront()) continue;
             await Task.Delay(60);
+            if (!TaskbarInFront()) continue;
             return Press(Enter);
         }
         return false;

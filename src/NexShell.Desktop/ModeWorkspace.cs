@@ -122,7 +122,12 @@ internal sealed class ModeWorkspace : IModes, IDisposable
             {
                 bool open = SpotifyPlayer.IsRunning();
                 var (result, name) = await SpotifyPlayer.Play(playlist, profile.PlaylistName, _notch.SpotifyState, token);
-                if (Current != run) return;
+                if (Current != run)
+                {
+                    // The mode ended while its music was starting.
+                    if (Current is null && result == ModeActionResult.Done) _notch.PauseSpotify();
+                    return;
+                }
                 _startedMusic = result == ModeActionResult.Done;
                 run.Set(ModeStepKind.Music, name ?? profile.PlaylistName ?? "Spotify", result);
                 if (name is not null && name != profile.PlaylistName && Find(profile.Id) is { } saved && saved.SpotifyPlaylist == playlist)

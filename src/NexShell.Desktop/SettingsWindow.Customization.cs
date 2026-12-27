@@ -52,6 +52,8 @@ public partial class SettingsWindow
         if (_languageRevision == Ui.Revision)
             return;
         _languageRevision = Ui.Revision;
+        // The card with progress and cancel is about to be rebuilt.
+        _downloadingRelease?.Cancel();
         BuildCustomization();
         AccentPicker.ItemsSource = Choices(
             (AccentTone.Neutral, "NexShell-Blau"), (AccentTone.Jade, "Jade"), (AccentTone.Blue, "Dunkelblau"), (AccentTone.Lilac, "Flieder"),
@@ -685,13 +687,19 @@ public partial class SettingsWindow
         Card(support, "Über NexShell").Children.Add(signature);
     }
 
+    private System.Diagnostics.Process? _uninstaller;
+
     // The uninstaller asks before it does anything.
     private void Uninstall()
     {
+        try { if (_uninstaller is { HasExited: false }) return; }
+        catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException) { }
+        _uninstaller?.Dispose();
+        _uninstaller = null;
         string own = Path.Combine(AppContext.BaseDirectory, "unins000.exe");
         try
         {
-            using var started = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(
+            _uninstaller = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(
                 UpdateDownload.InstalledHere() && File.Exists(own) ? own : "ms-settings:appsfeatures") { UseShellExecute = true });
         }
         catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException)
