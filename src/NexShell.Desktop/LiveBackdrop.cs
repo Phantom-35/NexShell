@@ -181,13 +181,21 @@ internal sealed class LiveBackdrop(Border surface, Window owner, Action<bool> ch
 
             var shape = bounds[0];
             Shape([shape], shape.X, shape.Y);
-            if (!SetWindowPos(_host!.Handle, foreground, shape.X, shape.Y, shape.Width, shape.Height, NoActivateShow))
+            if (!Place(foreground, shape.X, shape.Y, shape.Width, shape.Height))
                 throw new System.ComponentModel.Win32Exception();
             _bounds = bounds;
             _visible = true;
             SetActive(true);
         }
         catch (Exception ex) when (CanFallback(ex)) { HandleFailure(ex); }
+    }
+
+    private bool _placing;
+    private bool Place(nint foreground, int x, int y, int width, int height)
+    {
+        _placing = true;
+        try { return SetWindowPos(_host!.Handle, foreground, x, y, width, height, NoActivateShow); }
+        finally { _placing = false; }
     }
 
     // The glass ends one pixel inside the border, so no blurred seam shows outside the rounded edge.
@@ -233,7 +241,7 @@ internal sealed class LiveBackdrop(Border surface, Window owner, Action<bool> ch
         {
             StopFollowing();
             Shape(bounds, window.Left, window.Top);
-            if (!SetWindowPos(_host!.Handle, foreground, window.Left, window.Top, host.Item3, host.Item4, NoActivateShow))
+            if (!Place(foreground, window.Left, window.Top, host.Item3, host.Item4))
                 throw new System.ComponentModel.Win32Exception();
         }
         else
@@ -396,7 +404,10 @@ internal sealed class LiveBackdrop(Border surface, Window owner, Action<bool> ch
         if (_content is not { IsDisposed: false } content) return;
         var position = Marshal.PtrToStructure<WindowPosition>(data);
         if ((position.Flags & NoZOrder) == 0 && position.After != content.Handle)
-            Marshal.StructureToPtr(position with { After = content.Handle }, data, false);
+            Marshal.StructureToPtr(position = position with { After = content.Handle }, data, false);
+        // Windows rearranges windows when displays change. Glass alone at another place looks like a second Dock.
+        if (!_placing && _visible && (position.Flags & 3) != 3)
+            Marshal.StructureToPtr(position with { Flags = position.Flags | 3 }, data, false);
     }
 
     private void SetActive(bool active)

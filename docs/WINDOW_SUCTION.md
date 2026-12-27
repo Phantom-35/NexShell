@@ -33,7 +33,7 @@ Verworfen: nur die Rundung auf ganze Bildpunkte dämpfen, das verdeckt die Ursac
 
 ## Einsaugen
 
-`SuctionModel` berechnet 100 bis 220 waagerechte Streifen, dichter an schrägen Kanten. `WindowSuction` lässt Windows das Fenster in diesen Streifen zeichnen (DWM-Vorschau) und verschiebt sie auf einem eigenen Thread. NexShell liest keine Pixel und lädt keinen Code in andere Programme. Die farbigen Punkte wandern als eigene Ebenen mit. Dauer 430 ms, abhängig von der eingestellten Bewegungsdauer.
+`SuctionModel` berechnet 32 bis 64 waagerechte Streifen, dichter an schrägen Kanten. `WindowSuction` lässt Windows das Fenster in diesen Streifen zeichnen (DWM-Vorschau) und verschiebt sie auf einem eigenen Thread. NexShell liest keine Pixel und lädt keinen Code in andere Programme. Die farbigen Punkte wandern als eigene Ebenen mit. Dauer 430 ms, abhängig von der eingestellten Bewegungsdauer.
 
 | Fall | Verhalten |
 | --- | --- |
@@ -52,7 +52,7 @@ Für die Dauer der Bewegung schaltet NexShell die Windows-Animation dieses einen
 | Die Ebene verschwand, bevor das Dock sein Bild zeigte: rund 60 ms Lücke. | Das wandernde Bild bleibt stehen, bis das Dock seine Kachel gemeldet hat, höchstens 180 ms. |
 | Das Dock wurde schlagartig breiter. | Neue Kacheln öffnen ihren Platz in 240 ms, entfernte schließen ihn ebenso. Das Fenster folgt seinem Ziel. |
 
-**Grenze:** Jede Änderung eines Streifens kostet rund 0,03 ms, nacheinander. 240 Streifen passten auf dem Prüfrechner in jedes Bild, 400 nicht mehr. Die frühere Grenze von 110 galt vor dem festen Takt. NexShell misst die Zeit und passt die Zahl an. Zuschneiden über eine Fensterregion wirkt auf DWM-Vorschauen nicht. Am schmalen Hals bleiben dadurch in einzelnen Bildern Stufen von bis zu 4 Punkten am Rand. `--desktop-arrival` erwischt sie nicht in jedem Lauf und meldet sie dann als Fehler (gemessen am 26. Dezember 2026, unverändert seit 0.30.0).
+**Grenze (Stand 0.32.0, durch die [Messung für 0.33.0](#messung-für-0330) überholt):** Jede Änderung eines Streifens kostet rund 0,03 ms, nacheinander. 240 Streifen passten auf dem Prüfrechner in jedes Bild, 400 nicht mehr. Die frühere Grenze von 110 galt vor dem festen Takt. NexShell misst die Zeit und passt die Zahl an. Zuschneiden über eine Fensterregion wirkt auf DWM-Vorschauen nicht. Am schmalen Hals bleiben dadurch in einzelnen Bildern Stufen von bis zu 4 Punkten am Rand. `--desktop-arrival` erwischt sie nicht in jedem Lauf und meldet sie dann als Fehler (gemessen am 26. Dezember 2026, unverändert seit 0.30.0).
 
 Verworfen: Bildschirmaufnahme (Datenschutz), Code in fremden Programmen (Sicherheitsregel). Neu bewerten, wenn Windows eine öffentliche Verformung von Live-Bildern anbietet.
 
@@ -80,9 +80,32 @@ Das Bild im Dock ist gefiltert, abgerundet und trägt unten rechts das Programms
 
 Verworfen: `Windows.UI.Composition`, weil es fremde Fenster nur über die gesperrte Aufnahme oder undokumentierte Aufrufe zeigt. Reines Verkleinern ohne Trichter, weil Ben das Einsaugen wünscht. Neu bewerten, wenn Windows eine öffentliche Verformung von Live-Bildern anbietet.
 
+## Messung für 0.33.0
+
+**Entscheidung, 27. Dezember 2026.** Auslöser war Bens „auch noch so ein bisschen laggy, dass also sich irgendwas verspringt“. Die früheren Zeiten kamen aus NexShell selbst und zeigten 13,3 ms je Bild. Ein Film des Bildschirms (Desktop Duplication, nur im Prüfwerkzeug) zeigte, dass Windows viele dieser Bilder nie ausgab.
+
+| Ursache | Lösung |
+| --- | --- |
+| Windows zeichnet jeden Streifen einzeln. Bei 150 Streifen fiel etwa jedes zweite Bild aus, bei 110 jedes dritte. | Höchstens 64 Streifen. Die Verjüngung ist dafür flacher (`Bend` 190 statt 280). |
+| Alle übereinanderliegenden Bilder teilen sich die Streifen. Drei Bilder mit je 21 Streifen verdoppelten die Schrift. | Je schräger die Seiten, desto weniger Bilder: im steilsten Moment eines, am Ziel bis zu zehn. |
+| Die zweite Ebene entstand erst nach dem Minimieren. Das Bild stand solange still. | Beide Ebenen stehen vorher bereit. |
+| Ein Programm verwirft seinen Inhalt beim Minimieren. Kam das vor dem nächsten Bild, flog eine schwarze Fläche ins Dock und blieb dort. | Der Befehl geht 4 ms vor dem nächsten Bild hinaus. |
+| Beim Zurückholen verschwand das wandernde Bild hart, während das Programm noch zeichnete. | Es blendet in 90 ms aus. |
+
+| Edge, 75 Hz, 96 DPI | 0.32.0 | 0.33.0 |
+| --- | --- | --- |
+| Abstand der Bilder im Mittel | 21,6 bis 26,1 ms | 13,0 bis 14,0 ms |
+| Schwarzes Bild beim Minimieren | 3 von 9 | 0 von 9 |
+
+Bei schnellem Minimieren direkt nach dem Zurückholen blieb das Bild in allen 27 Läufen mit 2, 4 und 7 ms Vorlauf erhalten.
+
+**Abwägung:** Die Seiten weichen in der Bewegung um bis zu 3,2 statt 1,6 Punkte von einer glatten Linie ab. `--desktop-arrival` lässt deshalb 3,6 zu. Ein gleichmäßiger Lauf wiegt hier mehr als feinere Stufen, die niemand sieht, weil Windows jedes zweite Bild auslässt.
+
+**Bekannte Grenze:** Direkt nach dem Zurückholen kann ein Programm für ein bis zwei Bilder (höchstens etwa 25 ms) schwarz sein, weil Windows schon das neue, noch leere Fenster zeigt. Abhilfe bräuchte eine Aufnahme des Fensters. Die schließt [Sicherheit](SECURITY.md) aus. Neu bewerten, wenn Windows das letzte Bild eines Fensters länger hält.
+
 ## Prüfung
 
-`--desktop-arrival [Bildordner]` filmt seit dem 27. Dezember 2026 eigene Testfenster beim Minimieren und Zurückholen, auch mit dem Zeiger auf dem Dock und mit mehreren Fenstern nacheinander. Es scheitert, wenn eine Seite mehr als 1,6 Punkte von einer glatten Linie abweicht oder ein angekommenes Bild springt, doppelt erscheint oder fehlt.
+`--desktop-arrival [Bildordner]` filmt seit dem 27. Dezember 2026 eigene Testfenster beim Minimieren und Zurückholen, auch mit dem Zeiger auf dem Dock und mit mehreren Fenstern nacheinander. Es scheitert, wenn eine Seite mehr als 3,6 Punkte (bis 0.32.0: 1,6) von einer glatten Linie abweicht oder ein angekommenes Bild springt, doppelt erscheint oder fehlt.
 
 **26. Dezember 2026, Windows-Build 26300, 96 DPI, zwei Bildschirme:** `--desktop-suction [Bildordner]` minimiert ein Fenster eines anderen Prozesses fünfmal und holt es zurück. Geprüft werden Bild in der Kachel, alter Platz, freier Weg, Knöpfe und das Ende mitten in der Bewegung. Seit 0.28.0 Bilddauer im Median 13,3 ms und 95 % unter 14 ms bei 75 Hz, davor 95 % unter 22 ms. Die längste Pause des Docks lag bei 28 bis 86 ms.
 

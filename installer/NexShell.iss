@@ -77,6 +77,11 @@ Filename: "{app}\NexShell.exe"; Description: "{cm:StartApp}"; Flags: postinstall
 Filename: "{app}\NexShell.exe"; Flags: nowait skipifnotsilent; Check: IsInAppUpdate
 #endif
 
+#ifndef QaPackage
+[UninstallRun]
+Filename: "{app}\NexShell.exe"; Parameters: "--remove-startup"; Flags: waituntilterminated; RunOnceId: "NexShellStartup"
+#endif
+
 [Code]
 const
   RunKey = 'Software\Microsoft\Windows\CurrentVersion\Run';

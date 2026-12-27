@@ -8,7 +8,7 @@
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
     <SelfContained>false</SelfContained>
     <AssemblyName>NexShell</AssemblyName>
-    <Version>0.32.0</Version>
+    <Version>0.33.0</Version>
     <ApplicationIcon>Assets/NexShell.ico</ApplicationIcon>
     <Company>PhanDev Studios</Company>
     <ApplicationManifest>app.manifest</ApplicationManifest>
@@ -23,5 +23,9 @@
     <ProjectReference Include="../NexShell.Windows/NexShell.Windows.csproj" />
     <ProjectReference Include="../NexShell.Phone/NexShell.Phone.csproj" />
     <PackageReference Include="QRCoder" Version="1.9.0" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- 25 MB more for a few used types. -->
+    <PublishReadyToRunExclude Include="Microsoft.Windows.SDK.NET.dll" />
   </ItemGroup>
 </Project>

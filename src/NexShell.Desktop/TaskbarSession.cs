@@ -14,6 +14,7 @@ internal sealed class TaskbarSession(Action changed, Action userRestored) : IDis
     private EventWaitHandle? _ready, _stop;
     private bool _wanted, _recovering, _shownReady, _gaveUp;
 
+    public bool Wanted => _wanted && !_gaveUp;
     public bool Ready => _wanted && _guard is { HasExited: false } && _ready?.WaitOne(0) == true;
     public string Status => _gaveUp ? "Windows gibt die Taskleiste gerade nicht frei. Schalte den Ersatz aus und wieder ein."
         : Ready ? "Aktiv. Beim Beenden von NexShell kommt die Windows-Taskleiste zurück."

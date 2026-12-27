@@ -47,12 +47,25 @@ public partial class App : Application
     private bool _readOnly;
     private readonly OutputAudio _outputAudio = new();
 
+    public App()
+    {
+        if (!Environment.GetCommandLineArgs().Contains("--taskbar-guard")) _ = Task.Run(SettingsStore.Warm);
+    }
+
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
         if (e.Args is ["--restore-taskbar"] || e.Args.Length > 0 && e.Args[0] == "--taskbar-guard")
         {
             Shutdown(TaskbarGuard.Run(e.Args));
+            return;
+        }
+        if (e.Args is ["--remove-startup"])
+        {
+            // The uninstaller asks for this.
+            try { UserStartup.SetEnabled(false); }
+            catch (Exception ex) when (ex is InvalidOperationException or IOException or UnauthorizedAccessException or System.Security.SecurityException) { }
+            Shutdown();
             return;
         }
         try
@@ -68,6 +81,14 @@ public partial class App : Application
                     throw new ArgumentException("Expected an absolute developer profile directory.");
                 _profile = Path.GetFullPath(e.Args[index + 1]);
                 _preview = true;
+            }
+            bool early = e.Args.Contains(UserStartup.Early, StringComparer.OrdinalIgnoreCase);
+            if (early && !ReadStartup())
+            {
+                // The user turned the entry off in Windows.
+                try { UserStartup.Align(); } catch (InvalidOperationException) { }
+                Shutdown();
+                return;
             }
             _instance = new SingleInstance();
             if (!_instance.IsOwner)
@@ -101,6 +122,10 @@ public partial class App : Application
             if (loaded.Status != SettingsLoadStatus.Ready)
                 _log.Write($"Einstellungen geladen: {loaded.Status}.");
             _saveTimer.Tick += SaveTick;
+            if (early) UserStartup.WaitForDesktop(TimeSpan.FromSeconds(20));
+            _taskbar = new TaskbarSession(RefreshTaskbarSession, KeepWindowsTaskbar);
+            // Its own process needs some time to start. It waits for the Dock before it takes the taskbar away.
+            if (!_preview && _settings.ReplaceTaskbar && _settings.ShowDock) _taskbar.Want(true);
 
             FluidScroll.Register();
             _theme = new Theme(Resources);
@@ -121,6 +146,8 @@ public partial class App : Application
             _dock = new DockWorkspace(_profile, _outputAudio, OpenSettings,
                 () => { OpenSettings(); _settingsWindow?.ShowTaskbar(); },
                 () => { OpenSettings(); _settingsWindow?.ShowLauncherPreferences(); }, Change, ReportAction);
+            // It stands at its final place from the first moment instead of moving down when the taskbar is gone.
+            if (_taskbar.Wanted) _dock.UpdateReplacement(true);
             _bar = new MenuBarWorkspace(_dock, _outputAudio, OpenSettings,
                 () => { OpenSettings(); _settingsWindow?.ShowUpdates(); }, ReportAction, reserve: !_preview);
             _bar.Search = _search = new SearchWorkspace(_dock, ReportAction);
@@ -135,7 +162,6 @@ public partial class App : Application
             _modes.Changed += _notch.PresentMode;
             _modes.Changed += () => _settingsWindow?.UpdateActiveProfile(_modes.Current);
             _widgets.TimerChanged += RefreshFocusDock;
-            _taskbar = new TaskbarSession(RefreshTaskbarSession, KeepWindowsTaskbar);
             _dock.TaskbarRestoreRequested += KeepWindowsTaskbar;
             _dock.MediaRequested += _notch.Use;
             _dock.FocusRequested += () => _modes?.Toggle(ModeKind.Focus);
@@ -149,7 +175,8 @@ public partial class App : Application
             };
             _dock.GameTargetChanged += _gaming.SelectTarget;
             _signals = new DesktopSignals();
-            _signals.DisplaysChanged += () => Queue(RefreshDisplays);
+            _signals.DisplaysChanged += () => Queue(() => { RefreshDisplays(); _displayCheck.Stop(); _displayCheck.Start(); });
+            _displayCheck.Tick += (_, _) => { _displayCheck.Stop(); if (!_ending && !_displays.SequenceEqual(NativeWindows.GetDisplays())) RefreshDisplays(); };
             _signals.AppearanceChanged += () => Queue(Render);
             // A mode survives the lock screen and standby. Only the user or the end of the game ends it.
             _signals.Suspending += () => Queue(() => { _gaming.Suspend(true); _privacy.StopPreview(); _dock.ResetLearningContext(); });
@@ -182,6 +209,7 @@ public partial class App : Application
             if (!background && !_settings.StartInBackground)
                 OpenSettings();
             _log.Write("Oberflächen bereit.");
+            if (!_preview) _ = Task.Run(AlignStartup);
         }
         catch (Exception ex)
         {
@@ -199,6 +227,9 @@ public partial class App : Application
                 action();
         });
     }
+
+    // Windows reports a display before it has its final size, above all after standby.
+    private readonly DispatcherTimer _displayCheck = new(DispatcherPriority.Background) { Interval = TimeSpan.FromMilliseconds(1500) };
 
     private void RefreshDisplays()
     {
@@ -222,7 +253,6 @@ public partial class App : Application
         _tray?.Update(_settings.ShowNotch, _settings.ShowDock, _settings.ReplaceTaskbar, _settings.WindowButtons, _settings.MenuBar);
         _tray?.SetLanguage(Ui.German);
 
-        _productivity?.Update(_settings);
         _modes?.Update(_settings);
         ShowFocusState();
         RefreshFocusDock();
@@ -230,6 +260,8 @@ public partial class App : Application
         _bar?.Update(_settings, _displays, animate);
         _search?.Update(_settings, _displays, animate);
         _dock?.UseMenuBar(_bar?.Shown == true);
+        // Only the Island shows these. The Dock does not wait for the calendars.
+        _productivity?.Update(_settings);
         // The Dock is on screen before the taskbar leaves.
         _taskbar?.Want(!_preview && _settings.ReplaceTaskbar && _settings.ShowDock && dock is not null);
         UpdateWindowButtons();
@@ -402,6 +434,14 @@ public partial class App : Application
             case ShortcutAction.Microphone: _privacy?.ToggleMic(); break;
             case ShortcutAction.Measure: _gaming?.ToggleSession(); break;
         }
+    }
+
+    // Versions before 0.33 only knew the slow entry.
+    private static async Task AlignStartup()
+    {
+        await Task.Delay(TimeSpan.FromSeconds(6)).ConfigureAwait(false);
+        try { UserStartup.Align(); }
+        catch (Exception ex) when (ex is InvalidOperationException or IOException or UnauthorizedAccessException or System.Security.SecurityException) { }
     }
 
     private bool ReadStartup()

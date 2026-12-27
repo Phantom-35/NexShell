@@ -19,6 +19,9 @@ public sealed class SettingsStore(string folder)
     private bool _canSave = true;
     private bool _backupHasValidCopy;
 
+    /// <summary>The first reading takes longest. Done beside the start of the window system, nobody waits for it.</summary>
+    public static void Warm() => _ = JsonSerializer.Deserialize<AppSettings>("{}", JsonOptions);
+
     public LoadedSettings Load()
     {
         var (settings, status) = Read(_file);

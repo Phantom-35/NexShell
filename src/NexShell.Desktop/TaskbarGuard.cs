@@ -72,10 +72,10 @@ internal static class TaskbarGuard
         var bars = new Dictionary<PixelRect, BottomAppBar>();
         bool restoreAutoHideOff = false;
         uint shell = 0;
-        long nextReservation = 0;
+        long nextReservation = 0, began = NativeWindows.ElapsedMilliseconds;
         int result = 0;
         var frame = new DispatcherFrame();
-        var pulse = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromMilliseconds(150) };
+        var pulse = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromMilliseconds(60) };
         using var hotkey = new EmergencyHotkey(() => emergency.Set());
         pulse.Tick += (_, _) =>
         {
@@ -125,11 +125,15 @@ internal static class TaskbarGuard
                 Checkpoint(hidden.ToArray(), restoreAutoHideOff);
             }
             // Auto-hide makes Windows release the space. Hiding the window alone would leave a gap.
+            // The guard starts together with the app. Until the Dock stands, the taskbar stays.
+            if (!ready.WaitOne(0) && NativeWindows.ElapsedMilliseconds - began < 5000 && DockSpace.Read((uint)parent.Id).Length == 0) return;
             if (!autoHide && !WindowsTaskbar.SetAutoHide(true)) return;
             bool clear = true;
             foreach (var item in visible) clear &= windows.SetVisibility(item, false);
             Reserve();
-            if (clear) ready.Set();
+            if (!clear) return;
+            ready.Set();
+            pulse.Interval = TimeSpan.FromMilliseconds(150);
         }
 
         void Reserve()
@@ -375,8 +379,7 @@ internal static class TaskbarGuard
         public void Keep()
         {
             if (!_moved) return;
-            _moved = false;
-            _ = Place();
+            _moved = !Place();
         }
 
         private bool Place()

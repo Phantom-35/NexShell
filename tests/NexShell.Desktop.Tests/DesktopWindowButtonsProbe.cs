@@ -74,6 +74,16 @@ internal static partial class DesktopPreviewProbe
             Require(shape.Shape.Kind == CaptionKind.Bar, "A normal title bar gets the whole bar.");
             foreach (var kind in new[] { CaptionKind.Bar, CaptionKind.Corner }) Console.WriteLine($"{kind}: {buttons.Count(kind)}");
 
+            // The next window of a known program must not show the original buttons first.
+            var third = Fixture("NexShell QA window C", 700);
+            var opened = System.Diagnostics.Stopwatch.StartNew();
+            third.Show();
+            nint c = new WindowInteropHelper(third).Handle;
+            while (buttons.Find(c) is null && opened.ElapsedMilliseconds < 2000) await Task.Delay(5);
+            Console.WriteLine($"Buttons after {opened.ElapsedMilliseconds} ms");
+            Require(opened.ElapsedMilliseconds < 250, "A new window waits too long for its buttons.");
+            third.Close();
+
             // Every piece sits directly above its own window and below the next one.
             // Windows that come and go while the buttons ask others once ended the buttons for every program.
             for (int i = 0; i < 40; i++)

@@ -47,7 +47,9 @@ public sealed class CaptionWindows : IDisposable
         if (type == 0x8004) { Changed?.Invoke(0, false); return; }
         if (window == 0 || objectId != 0 || childId != 0) return;
         if (type == 0x800B) Moved?.Invoke(window);
-        else if (type == 0x0003 || GetAncestor(window, 2) == window || type == 0x8001) Changed?.Invoke(window, type == 0x0003);
+        else if (type == 0x0003 || GetAncestor(window, 2) == window || type == 0x8001)
+            // A window that just appeared or came back gets its buttons at once.
+            Changed?.Invoke(window, type == 0x0003 || type is 0x8002 or 0x8018 or 0x0017 && IsCandidate(window));
     }
 
     /// <summary>Windows with the usual three buttons, topmost first.</summary>
@@ -99,9 +101,7 @@ public sealed class CaptionWindows : IDisposable
     /// </summary>
     public static CaptionShape? Inspect(nint window, CaptionPlace place)
     {
-        long style = GetWindowLongPtrW(window, -16);
-        bool dark = DwmGetWindowAttribute(window, 20, out int value, sizeof(int)) >= 0 && value != 0;
-        bool canMaximize = (style & 0x00010000) != 0;
+        bool dark = IsDark(window), canMaximize = CanMaximize(window);
         int step = Math.Max(2, (int)Math.Round(4 * place.Scale));
         int y = place.Bounds.Y + (int)Math.Round(14 * place.Scale);
         int right = place.Bounds.X + place.Bounds.Width;
@@ -161,6 +161,16 @@ public sealed class CaptionWindows : IDisposable
             if (result is 8 or 9 or 20) return (int)result;
         }
         return (int)outer;
+    }
+
+    public static bool IsDark(nint window) => DwmGetWindowAttribute(window, 20, out int value, sizeof(int)) >= 0 && value != 0;
+    public static bool CanMaximize(nint window) => (GetWindowLongPtrW(window, -16) & 0x00010000) != 0;
+    /// <summary>The class name. Windows of one program with the same class look alike.</summary>
+    public static string Kind(nint window)
+    {
+        var name = new StringBuilder(96);
+        _ = GetClassNameW(window, name, name.Capacity);
+        return name.ToString();
     }
 
     public static uint ProcessOf(nint window)
