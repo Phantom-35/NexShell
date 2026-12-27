@@ -7,15 +7,16 @@ public sealed class SingleInstance : IDisposable
     private readonly Mutex _mutex;
     private readonly EventWaitHandle _activate;
     private readonly Mutex? _setupGuard;
-    private RegisteredWaitHandle? _registration;
+    private readonly EventWaitHandle _exit;
+    private RegisteredWaitHandle? _registration, _exitRegistration;
 
     public bool IsOwner { get; }
 
     public SingleInstance()
     {
-        using var identity = WindowsIdentity.GetCurrent();
-        string prefix = $@"Local\NexShell.{identity.User?.Value}";
+        string prefix = Prefix();
         _activate = new EventWaitHandle(false, EventResetMode.AutoReset, prefix + ".Activate");
+        _exit = new EventWaitHandle(false, EventResetMode.AutoReset, prefix + ".Exit");
         try
         {
             _mutex = new Mutex(false, prefix + ".Instance");
@@ -26,12 +27,29 @@ public sealed class SingleInstance : IDisposable
         catch
         {
             _activate.Dispose();
+            _exit.Dispose();
             _mutex?.Dispose();
             throw;
         }
     }
 
     public void SignalOwner() => _activate.Set();
+
+    private static string Prefix()
+    {
+        using var identity = WindowsIdentity.GetCurrent();
+        return $@"Local\NexShell.{identity.User?.Value}";
+    }
+
+    /// <summary>Setup and uninstaller ask the running NexShell to close. It saves and gives the taskbar back as always.</summary>
+    public static void AskToExit()
+    {
+        if (!EventWaitHandle.TryOpenExisting(Prefix() + ".Exit", out var exit)) return;
+        using (exit) exit.Set();
+    }
+
+    public void ListenForExit(Action close) =>
+        _exitRegistration = ThreadPool.RegisterWaitForSingleObject(_exit, (_, _) => close(), null, Timeout.Infinite, executeOnlyOnce: true);
 
     public void Listen(Action activate)
     {
@@ -42,7 +60,9 @@ public sealed class SingleInstance : IDisposable
     public void Dispose()
     {
         _registration?.Unregister(null);
+        _exitRegistration?.Unregister(null);
         _activate.Dispose();
+        _exit.Dispose();
         if (IsOwner)
             _mutex.ReleaseMutex();
         _setupGuard?.Dispose();

@@ -656,6 +656,8 @@ public partial class SettingsWindow
         Pick(startup, "Oberflächensprache", Choices((UiLanguage.System, "Windows übernehmen"), (UiLanguage.German, "Deutsch"), (UiLanguage.English, "Englisch")),
             s => s.Customization.Language, (s, v) => WithVisual(s, s.Customization with { Language = v }));
         SettingRow(Card(root, null), "NexShell", Pill("NexShell beenden", () => ExitRequested?.Invoke()));
+        SettingRow(Card(root, "Deinstallieren", "NexShell schließt sich und gibt die Windows-Taskleiste zurück. Danach fragt das Deinstallationsprogramm, ob auch deine Einstellungen und Notizen gelöscht werden."),
+            "NexShell von diesem PC entfernen", Pill("Deinstallieren …", Uninstall, "SettingsDestructive"));
         BuildRelease(Host(ReleaseHost));
         var support = Host(DiagnosticsHost);
         LinkRow(Card(support, "Wiederherstellung"), "Rückweg zur Windows-Taskleiste öffnen", OpenTaskbarRecovery);
@@ -681,6 +683,21 @@ public partial class SettingsWindow
         words.Children.Add(new SettingsNote { Text = "PhanDev Studios", Margin = new Thickness(0, 1, 0, 0) });
         signature.Children.Add(words);
         Card(support, "Über NexShell").Children.Add(signature);
+    }
+
+    // The uninstaller asks before it does anything.
+    private void Uninstall()
+    {
+        string own = Path.Combine(AppContext.BaseDirectory, "unins000.exe");
+        try
+        {
+            using var started = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(
+                UpdateDownload.InstalledHere() && File.Exists(own) ? own : "ms-settings:appsfeatures") { UseShellExecute = true });
+        }
+        catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException)
+        {
+            Report(Ui.Text("Das Deinstallationsprogramm startet nicht. Öffne in Windows Einstellungen → Apps → Installierte Apps."));
+        }
     }
 
     private void Search_Settings(object sender, RoutedEventArgs e) => ApplySettingsSearch();

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.33.1 · Saubere Deinstallation · Beta
+
+- NexShell lässt sich direkt in der App entfernen: Einstellungen → System → Deinstallieren. [Installieren und entfernen](docs/INSTALLER.md#entfernen)
+- Die Deinstallation schließt ein laufendes NexShell selbst. Bisher brach sie ab und verwies auf den Infobereich, den der Taskleisten-Ersatz ausblendet.
+- Heruntergeladene Updates, Zwischenspeicher, Protokolle, Autostart und die Firewall-Freigabe für Phone Connect verschwinden mit. Einstellungen und Notizen nur nach deinem Ja.
+
 ## 0.33.0 · Tempo und Stabilität · Beta
 
 - Mit eingeschaltetem Autostart kommt NexShell direkt nach der Anmeldung. Bisher ließ Windows es warten, bis es die übrigen Autostart-Programme an der Reihe hatte. [Autostart](docs/INTERACTION_STABILITY.md#autostart)
