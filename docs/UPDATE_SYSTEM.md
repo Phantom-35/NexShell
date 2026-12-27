@@ -1,5 +1,7 @@
 # Update-Hinweis
 
+**27. Dezember 2026 · Entscheidung von Ben, ab 0.33.8.** Die neueste Version erscheint als normale Veröffentlichung mit dem Tag `X.Y.Z`, damit GitHub sie als „Latest“ zeigt. Vorher stand dort 0.10.5, weil alle späteren Versionen Vorabversionen waren. **Folge:** Auch Installationen ohne **Vorabversionen einbeziehen** erhalten sie. **Alternative:** eine Vorabversion nachträglich umstellen. Verworfen, weil die App Tags mit `-beta` nur als Vorabversion annimmt und das Update dann nicht mehr fände. NexShell bleibt in Arbeit, der Hinweis dazu steht in README, Setup, Einstellungen und Release-Texten. **Neu bewerten,** wenn es einen getrennten stabilen Kanal geben soll.
+
 **26. Dezember 2026 · für 0.24.0.** Solange die installierte Version unter 1.0 liegt, ist **Vorabversionen einbeziehen** vorausgewählt. Bis dahin gibt es nur Betas, die Suche fand sonst keinen Nachfolger. Ab 1.0 ist die Auswahl wieder aus.
 
 0.17.0 Beta 1 ist über die Update-Suche von 0.16.0 mit **Vorabversionen einbeziehen** verfügbar. Öffentliche Signatur, vollständiger Download und getrenntes Upgrade mit Datenerhalt wurden geprüft. [Release](https://github.com/Phantom-35/NexShell/releases/tag/0.17.0-beta.1)

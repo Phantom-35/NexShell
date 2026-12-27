@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.33.8 · Aktuelle Version auf GitHub
+
+- Die neueste Version steht auf GitHub jetzt als aktuelle Version, nicht mehr als Vorabversion. NexShell bleibt trotzdem in Arbeit.
+- README, Setup und Einstellungen sagen deutlich, dass die Nutzung auf eigene Gefahr geschieht.
+
 ## 0.33.7 · Titelzeilen bleiben erreichbar · Beta
 
 - Die NexShell-Einstellungen passen sich kleinen Bildschirmen an. Auf Laptops lag die Titelzeile mit den drei Punkten sonst unter der Menüleiste.

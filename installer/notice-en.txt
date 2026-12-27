@@ -1,0 +1,7 @@
+﻿NexShell is a work in progress. Use it at your own risk.
+
+Errors, crashes and data loss are possible. There is no warranty and no entitlement to function, updates or support.
+
+No liability is accepted for damage, as far as the law allows. Liability for intent, gross negligence and for injury to life, body or health remains unaffected.
+
+Back up important data before you continue.

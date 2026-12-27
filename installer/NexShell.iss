@@ -47,8 +47,8 @@ AllowUNCPath=no
 UsePreviousTasks=no
 
 [Languages]
-Name: "english"; MessagesFile: "compiler:Default.isl"
-Name: "german"; MessagesFile: "compiler:Languages\German.isl"
+Name: "english"; MessagesFile: "compiler:Default.isl"; InfoBeforeFile: "notice-en.txt"
+Name: "german"; MessagesFile: "compiler:Languages\German.isl"; InfoBeforeFile: "notice-de.txt"
 
 [CustomMessages]
 english.DesktopIcon=Create a desktop shortcut
