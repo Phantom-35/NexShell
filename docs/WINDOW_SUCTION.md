@@ -101,7 +101,11 @@ Bei schnellem Minimieren direkt nach dem Zurückholen blieb das Bild in allen 27
 
 **Abwägung:** Die Seiten weichen in der Bewegung um bis zu 3,2 statt 1,6 Punkte von einer glatten Linie ab. `--desktop-arrival` lässt deshalb 3,6 zu. Ein gleichmäßiger Lauf wiegt hier mehr als feinere Stufen, die niemand sieht, weil Windows jedes zweite Bild auslässt.
 
-**Bekannte Grenze:** Direkt nach dem Zurückholen kann ein Programm für ein bis zwei Bilder (höchstens etwa 25 ms) schwarz sein, weil Windows schon das neue, noch leere Fenster zeigt. Abhilfe bräuchte eine Aufnahme des Fensters. Die schließt [Sicherheit](SECURITY.md) aus. Am 27. Dezember 2026 nach Bens Hinweis erneut gemessen: Explorer 28 bis 48 ms, Firefox bis 63 ms leer. `DWMWA_FREEZE_REPRESENTATION` lehnt Windows ab (0x80070057). Ein kurz im Arbeitsspeicher gehaltenes Bild löst es im Versuch in sechs von sechs Durchläufen, braucht aber Bens Freigabe. Neu bewerten, wenn Windows das letzte Bild eines Fensters länger hält.
+**Gelöst am 27. Dezember 2026 für 0.33.12**, nach Bens Hinweis „Dann verschwindet das Fenster … nochmal“. Direkt nach dem Zurückholen war ein Programm leer, weil Windows schon das neue, noch nicht gezeichnete Fenster zeigt: Explorer 28 bis 48 ms, Firefox bis 63 ms. Das wandernde Bild ist live und zeigte dasselbe. Jetzt steht für 110 ms das letzte Bild darüber und blendet in 90 ms aus. Grenzen und Freigabe stehen unter [Sicherheit](SECURITY.md).
+
+- Gefilmt mit Explorer, Firefox, Chrome, Edge, Editor und Rechner, normal und teils maximiert, Explorer auch auf dem zweiten Bildschirm: kein leeres Bild.
+- Maximierte Fenster ragen 8 Pixel über ihre Arbeitsfläche hinaus. Windows lässt diesen Teil im Bild weg, zählt ihn aber mit. Das Bild saß dadurch 8 Pixel zu tief. `WindowGrip` rechnet jetzt mit der Arbeitsfläche, und die Punkte werden oben beschnitten statt gestaucht.
+- **Grenze:** Fenster mit Aufnahmeschutz und solche mit Administratorrechten kommen ohne diese Bewegung zurück.
 
 ## Prüfung
 

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.33.12 · Weiches Zurückholen
+
+- Holst du ein Fenster aus dem Dock zurück, verschwindet es am Ende der Bewegung nicht mehr kurz. Das gilt für alle Programme, deren Fenster sich aufnehmen lassen.
+- NexShell hält dafür das letzte Bild des Fensters weniger als eine halbe Sekunde im Arbeitsspeicher fest. Es wird nie gespeichert oder verschickt.
+- Maximierte Fenster springen beim Minimieren und Zurückholen nicht mehr um einige Pixel.
+
 ## 0.33.11 · Menüleiste gibt ihren Platz zurück
 
 - Schaltest du die Menüleiste oben aus, bleibt dort kein leerer Streifen mehr. Vorher begannen maximierte Fenster weiter darunter.

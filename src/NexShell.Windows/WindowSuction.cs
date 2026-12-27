@@ -16,7 +16,7 @@ public static class WindowSuction
 {
     // Windows draws every slice on its own. With 110 it leaves out every third refresh and with 150 every second one
     // without telling anybody, only a film of the screen shows it. With 64 a refresh rate of 75 Hz holds.
-    private const int Slices = 64, Fewest = 32, CoverSlices = 4, MostPictures = 10, Leaving = 90;
+    private const int Slices = 64, Fewest = 32, CoverSlices = 4, MostPictures = 10, Leaving = 90, Drawing = 110;
     private sealed record Rest(uint Process, PixelRect Normal, bool Maximized, PixelRect Bounds);
     /// <summary>One movement. The wish may change until it has ended.</summary>
     private sealed class Job(nint window, bool restore)
@@ -226,15 +226,19 @@ public static class WindowSuction
             Tick();
             if (job.Restore)
             {
+                // Windows shows the window empty until its program has drawn it again, and the travelling picture is live.
+                using var held = Picture.Take(window, bounds);
+                if (held is not null) { Tick(); front.Show(0); }
                 if (IsIconic(window)) ShowWindowAsync(window, 9);
                 Wait(() => !IsIconic(window), 400);
                 _ = SetForegroundWindow(window);
                 // The program draws itself and the own buttons get back into place below the picture. It goes softly then,
                 // because the first drawing of a program is often not its last one.
-                Wait(() => false, 40);
+                Wait(() => false, held is null ? 40 : Drawing);
                 for (var fade = Stopwatch.StartNew(); fade.Elapsed.TotalMilliseconds < Leaving;)
                 {
-                    front.Show(1 - fade.Elapsed.TotalMilliseconds / Leaving);
+                    if (held is null) front.Show(1 - fade.Elapsed.TotalMilliseconds / Leaving);
+                    else held.Show(1 - fade.Elapsed.TotalMilliseconds / Leaving);
                     Tick();
                     Answer();
                 }
@@ -279,6 +283,70 @@ public static class WindowSuction
         }
     }
 
+    /// <summary>The last picture of a returning window, held in memory for a moment while the program below draws itself again.
+    /// The only place that reads the screen, approved by Ben on 27 December 2026. It is never stored, logged or passed on,
+    /// and windows that forbid pictures of themselves are left out.</summary>
+    private sealed class Picture : IDisposable
+    {
+        private nint _window, _memory, _bitmap, _before;
+        private int _width, _height;
+
+        public static Picture? Take(nint window, PixelRect area)
+        {
+            if (!GetWindowDisplayAffinity(window, out uint protection) || protection != 0) return null;
+            var picture = new Picture { _width = area.Width, _height = area.Height };
+            nint screen = GetDC(0);
+            try
+            {
+                picture._memory = CreateCompatibleDC(screen);
+                picture._bitmap = CreateCompatibleBitmap(screen, area.Width, area.Height);
+                if (picture._memory == 0 || picture._bitmap == 0) { picture.Dispose(); return null; }
+                picture._before = SelectObject(picture._memory, picture._bitmap);
+                picture._window = CreateWindowExW(0x08000000 | 0x80000 | 0x80 | 0x20 | 8, Class(), "", 0x80000000,
+                    area.X, area.Y, area.Width, area.Height, 0, 0, GetModuleHandleW(null), 0);
+                if (picture._window == 0 || !BitBlt(picture._memory, 0, 0, area.Width, area.Height, screen, area.X, area.Y, 0x00CC0020) || !picture.Show(1))
+                {
+                    picture.Dispose();
+                    return null;
+                }
+                ShowWindow(picture._window, 4);
+                _ = SetWindowPos(picture._window, -1, 0, 0, 0, 0, 0x0013);
+                return picture;
+            }
+            finally { _ = ReleaseDC(0, screen); }
+        }
+
+        public bool Show(double opacity)
+        {
+            var size = new Spot { X = _width, Y = _height };
+            var from = default(Spot);
+            var blend = new Blend { Alpha = (byte)Math.Round(255 * Math.Clamp(opacity, 0, 1)) };
+            return UpdateLayeredWindow(_window, 0, 0, in size, _memory, in from, 0, in blend, 2);
+        }
+
+        public void Dispose()
+        {
+            if (_window != 0) DestroyWindow(_window);
+            if (_before != 0) _ = SelectObject(_memory, _before);
+            if (_bitmap != 0) _ = DeleteObject(_bitmap);
+            if (_memory != 0) _ = DeleteDC(_memory);
+            (_window, _before, _bitmap, _memory) = (0, 0, 0, 0);
+        }
+    }
+
+    [StructLayout(LayoutKind.Sequential)] private struct Spot { public int X, Y; }
+    [StructLayout(LayoutKind.Sequential, Pack = 1)] private struct Blend { public byte Operation, Flags, Alpha, Format; }
+    [DllImport("user32.dll")] private static extern bool GetWindowDisplayAffinity(nint window, out uint affinity);
+    [DllImport("user32.dll")] private static extern nint GetDC(nint window);
+    [DllImport("user32.dll")] private static extern int ReleaseDC(nint window, nint context);
+    [DllImport("gdi32.dll")] private static extern nint CreateCompatibleDC(nint context);
+    [DllImport("gdi32.dll")] private static extern nint CreateCompatibleBitmap(nint context, int width, int height);
+    [DllImport("gdi32.dll")] private static extern nint SelectObject(nint context, nint item);
+    [DllImport("gdi32.dll")] private static extern bool DeleteObject(nint item);
+    [DllImport("gdi32.dll")] private static extern bool DeleteDC(nint context);
+    [DllImport("gdi32.dll")] private static extern bool BitBlt(nint target, int x, int y, int width, int height, nint source, int fromX, int fromY, uint operation);
+    [DllImport("user32.dll")] private static extern bool UpdateLayeredWindow(nint window, nint screen, nint place, in Spot size, nint source, in Spot from, uint key, in Blend blend, uint flags);
+
     /// <summary>A window for the slices: topmost, passive, not in the taskbar. Its black surface is transparent glass.</summary>
     private sealed class Stage : IDisposable
     {
@@ -307,9 +375,13 @@ public static class WindowSuction
             if (main.Height < 60 || main.Width < 100) return false;
             if (Covers.TryGetValue(window, out var covers))
                 foreach (var (cover, area) in covers)
-                    if (Attach(_window, cover, CoverSlices, (area.X - bounds.X) / (double)bounds.Width, (area.Y - bounds.Y) / (double)bounds.Height,
+                {
+                    // On a maximized window the buttons begin above the visible part. That piece is left out, not squeezed in.
+                    int cut = Math.Clamp(bounds.Y - area.Y, 0, Math.Max(0, area.Height - 1));
+                    if (Attach(_window, cover, CoverSlices, (area.X - bounds.X) / (double)bounds.Width, (area.Y + cut - bounds.Y) / (double)bounds.Height,
                             (area.X + area.Width - bounds.X) / (double)bounds.Width, (area.Y + area.Height - bounds.Y) / (double)bounds.Height) is { } piece)
-                        Layers.Add(piece);
+                        Layers.Add(piece.Height > cut ? piece with { Height = piece.Height - cut, Grip = (piece.Grip.X, piece.Grip.Y + cut) } : piece);
+                }
             ShowWindow(_window, 4);
             _ = UpdateWindow(_window);
             return true;
@@ -565,7 +637,6 @@ public static class WindowSuction
     [DllImport("user32.dll")] private static extern bool IsIconic(nint window);
     [DllImport("user32.dll")] private static extern bool IsZoomed(nint window);
     [DllImport("user32.dll")] private static extern bool IsHungAppWindow(nint window);
-    [DllImport("user32.dll")] private static extern bool GetWindowDisplayAffinity(nint window, out uint affinity);
     [DllImport("user32.dll")] private static extern bool GetWindowPlacement(nint window, ref Placement placement);
     [DllImport("user32.dll")] private static extern uint GetDpiForWindow(nint window);
     [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(nint window, out uint process);

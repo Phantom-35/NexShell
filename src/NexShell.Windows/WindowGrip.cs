@@ -18,6 +18,10 @@ internal static class WindowGrip
         if (!IsIconic(window) && GetWindowRect(window, out var whole) && DwmGetWindowAttribute(window, 9, out Rect frame, Marshal.SizeOf<Rect>()) >= 0)
         {
             foreach (nint gone in Known.Keys.Where(item => !IsWindow(item))) Known.TryRemove(gone, out _);
+            // A maximized window reaches over the edges of its work area. Windows leaves that part out of the picture.
+            var info = new MonitorInfo { Size = Marshal.SizeOf<MonitorInfo>() };
+            if (IsZoomed(window) && GetMonitorInfoW(MonitorFromWindow(window, 2), ref info))
+                (frame.Left, frame.Top) = (Math.Max(frame.Left, info.Work.Left), Math.Max(frame.Top, info.Work.Top));
             var grip = (Math.Clamp(frame.Left - whole.Left, 0, 40), Math.Clamp(frame.Top - whole.Top, 0, 40));
             Known[window] = (process, grip.Item1, grip.Item2);
             return grip;
@@ -30,6 +34,10 @@ internal static class WindowGrip
     [StructLayout(LayoutKind.Sequential)] private struct Rect { public int Left, Top, Right, Bottom; }
     [DllImport("dwmapi.dll")] private static extern int DwmGetWindowAttribute(nint window, uint attribute, out Rect value, int size);
     [DllImport("user32.dll")] private static extern bool GetWindowRect(nint window, out Rect rect);
+    [StructLayout(LayoutKind.Sequential)] private struct MonitorInfo { public int Size; public Rect Bounds, Work; public uint Flags; }
+    [DllImport("user32.dll")] private static extern bool IsZoomed(nint window);
+    [DllImport("user32.dll")] private static extern nint MonitorFromWindow(nint window, uint flags);
+    [DllImport("user32.dll")] private static extern bool GetMonitorInfoW(nint monitor, ref MonitorInfo info);
     [DllImport("user32.dll")] private static extern bool IsIconic(nint window);
     [DllImport("user32.dll")] private static extern bool IsWindow(nint window);
     [DllImport("user32.dll")] private static extern uint GetDpiForWindow(nint window);
