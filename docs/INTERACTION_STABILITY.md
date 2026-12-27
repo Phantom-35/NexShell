@@ -68,3 +68,17 @@ Schaltet sich ein Bildschirm ab und wieder ein, verschiebt Windows Fenster von s
 `--desktop-displays` verschiebt und verkleinert auf jedem Bildschirm ein eigenes Fenster und erwartet es am alten Platz zurück.
 
 **Offen:** Start nach einem echten Neustart und echtes Aus- und Einschalten der Bildschirme.
+
+### Island im Takt des Bildschirms
+
+**27. Dezember 2026, 0.33.2.** Filme des Bildschirms mit 75 Hz zeigten: Menüs oben und Suche liefern alle 13 ms ein neues Bild, die Island beim Öffnen nur etwa alle 18 bis 28 ms, mit Pausen bis 54 ms.
+
+**Ursache:** WPF weckt sich für das nächste Bild einer Animation über einen Zeitgeber von Windows, der grob in Schritten von etwa 16 ms arbeitet. Gemessen lagen 20 bis 32 ms zwischen zwei Bildern, ohne dass NexShell beschäftigt war. Kein Unterschied durch Abschalten des Schattens, feineren Systemzeitgeber (`timeBeginPeriod`) oder Zeichnen ohne Grafikkarte.
+
+**Entscheidung:** Solange die Island ihre Form ändert, wartet ein eigener Faden mit `DwmFlush` auf jedes Bild des Bildschirms und stößt das Zeichnen an (`FramePulse`). Danach endet er, in Ruhe kostet er nichts. Ergebnis: WPF zeichnet alle 13 ms, am Bildschirm kommt beim Öffnen im Mittel alle 14 bis 16 ms ein neues Bild. Einzelne ausgelassene Bilder bleiben, selten sind es zwei hintereinander. **Alternative:** die Island ohne WPF zeichnen. Verworfen, zu großer Umbau für den kleinen Rest.
+
+**Start:** Beim ersten Öffnen kam das Glas ein Bild vor den Symbolen, weil diese erst zur Grafikkarte müssen. Start wartet beim ersten Mal drei Bilder länger.
+
+**Aufblitzen beim Schließen:** 198 Filme vom Öffnen und Schließen der Menüs oben, kein fremdes Bild. Die einmalige Meldung der Prüfung vom selben Tag ließ sich nicht wiederholen, ihre Ursache ist nicht belegt.
+
+**Dauerlauf:** rund acht Minuten am laufenden Programm, davon etwa sechs mit ständigem Öffnen und Schließen von Island, Start, Suche und Menüs. Privater Speicher pendelt zwischen 190 und 285 MB und fällt danach auf 208 MB zurück, Handles bleiben bei 1.140 bis 1.190. In Ruhe 0,1 Sekunden Prozessorzeit in zwei Minuten. Ein Lauf über Stunden oder Tage steht aus.

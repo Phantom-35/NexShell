@@ -305,6 +305,7 @@ public partial class NotchWindow : OverlayWindow
 
     // Transparent space for the overshoot of the spring.
     private const double SpringRoom = 20;
+    private FramePulse? _pulse;
     private double _radius = 30;
     private string _content = "";
     private NotchNoticeKind? _message;
@@ -604,6 +605,7 @@ public partial class NotchWindow : OverlayWindow
                 Dispatcher.BeginInvoke(() => { if (IsVisible && version == _animationVersion) ModuleLayoutChanged?.Invoke(); });
         });
         Settle(milliseconds, shrinks);
+        (_pulse ??= new(Surface)).Run(milliseconds);
         var rotate = (RotateTransform)Chevron.RenderTransform;
         if (rotate.IsFrozen)
         {
