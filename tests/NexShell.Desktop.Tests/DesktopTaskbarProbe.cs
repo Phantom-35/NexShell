@@ -201,6 +201,38 @@ internal static partial class DesktopPreviewProbe
                 await Until(Normal, "A crash of NexShell left the taskbar hidden.");
                 Console.WriteLine("  PASS a crash of the app gives everything back");
             }
+
+            // App and guard die together and the record is unreadable, as after a power cut.
+            string journal = TaskbarGuard.Journal, aside = journal + ".broken";
+            bool hadAside = File.Exists(aside);
+            foreach (var (name, damage) in new (string, Func<byte[], byte[]>)[]
+                { ("zeros", good => new byte[good.Length]), ("half", good => good[..(good.Length / 2)]), ("empty", _ => []) })
+            {
+                using (var owner = Process.Start(new ProcessStartInfo(Environment.ProcessPath!, "--desktop-taskbar-owner") { UseShellExecute = false })!)
+                {
+                    await Until(Hidden, "The replacement did not start after a damaged record.");
+                    await Task.Delay(1500);
+                    foreach (var guard in Guards().Where(process => process.Id != owner.Id && !others.Contains(process.Id))) { guard.Kill(); guard.WaitForExit(); }
+                    owner.Kill();
+                    owner.WaitForExit();
+                }
+                Must(Hidden() && File.Exists(journal), "The probe did not leave a hidden taskbar behind.");
+                File.WriteAllBytes(journal, damage(File.ReadAllBytes(journal)));
+                Must(await Task.Run(TaskbarGuard.RestoreManually), "A damaged record kept the taskbar.");
+                await Until(Normal, "A damaged record left the taskbar hidden.");
+                Must(!File.Exists(journal) && File.Exists(aside), "The damaged record was not put aside.");
+                // Now without a way back in between: the next start has to cope alone.
+                File.WriteAllBytes(journal, new byte[40]);
+                Console.WriteLine($"  PASS damaged record ({name})");
+            }
+            using (var owner = Process.Start(new ProcessStartInfo(Environment.ProcessPath!, "--desktop-taskbar-owner") { UseShellExecute = false })!)
+            {
+                await Until(Hidden, "A damaged record blocked the replacement.");
+                await Task.Delay(1500);
+                owner.Kill();
+                await Until(() => Normal() && !File.Exists(journal), "The taskbar did not return.");
+            }
+            if (!hadAside) File.Delete(aside);
         }
         finally
         {

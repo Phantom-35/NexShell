@@ -54,3 +54,11 @@ Einstellungen → Smart Dock → Windows-Taskleiste → „Windows-Taskleiste du
 **25. Dezember 2026, Windows-Build 26300, zwei Bildschirme mit 96 DPI, bestanden:** Übernahme beider Taskleisten in etwa 2,5 Sekunden, 84 px reservierter Platz, Dock am Rand, erneutes Ausblenden nach simulierter Einblendung, Größe und Auto-Hide im Betrieb, Infobereich und Mitteilungszentrale bei ausgeblendeter Taskleiste, Ersatz eines beendeten Guards, Notfallweg und Rückkehr nach Absturz der App.
 
 **Offen:** echtes Auswerfen eines Sticks, Neustart des Explorers, Abstecken eines Bildschirms, Standby, Abmelden, gemischte DPI und die Abnahme im installierten Build.
+
+## Beschädigtes Rückgabeprotokoll
+
+**27. Dezember 2026, 0.33.4.** Bevor der Ersatz etwas ausblendet, schreibt er nach `Recovery\taskbar-<Sitzung>.json`, was zurückzugeben ist. War diese Datei unlesbar, gab er bisher nichts zurück und startete auch nicht mehr, bis jemand sie löschte.
+
+**Entscheidung:** Ohne lesbares Protokoll zeigt NexShell alle vorhandenen Taskleisten wieder an. War eine ausgeblendet, stammt auch das automatische Ausblenden vom Ersatz und wird abgeschaltet, außer das Protokoll sagt lesbar etwas anderes. Erst wenn die Taskleisten stehen, wird die Datei in `.broken` umbenannt. **Folge:** Wer vorher selbst automatisches Ausblenden nutzte, muss es in diesem seltenen Fall neu einschalten. **Alternative:** die Datei nur löschen. Verworfen, weil die Taskleiste dann ausgeblendet bliebe. Umgeleitete Ordner und Dateien lehnt der Ersatz weiterhin ab.
+
+**Prüfung:** `--desktop-taskbar` beendet App und Wächter gleichzeitig und beschädigt die Datei auf drei Arten: nur Nullen, halbe Datei, leer. Die Taskleisten kehren jedes Mal zurück, und der nächste Start übernimmt wieder. An Bens PC mit zwei Bildschirmen bestanden.

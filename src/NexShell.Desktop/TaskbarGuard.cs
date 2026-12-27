@@ -15,7 +15,7 @@ internal static class TaskbarGuard
 {
     internal const string EmergencyStop = @"Local\NexShell.Taskbar.Stop";
     private const string GuardMutex = @"Local\NexShell.Taskbar.Guard";
-    private static string Journal => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+    internal static string Journal => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
         "NexShell", "Recovery", $"taskbar-{Process.GetCurrentProcess().SessionId}.json");
 
     private sealed record JournalWindow(long Handle, uint Pid, long Started)
@@ -194,14 +194,10 @@ internal static class TaskbarGuard
         {
             if (!File.Exists(path)) return true;
             var file = new FileInfo(path);
-            if (file.Length is <= 0 or > 8192 || file.Attributes.HasFlag(FileAttributes.ReparsePoint) ||
-                !SafeDirectory(file.Directory!)) return false;
-            using var json = JsonDocument.Parse(File.ReadAllText(path));
-            var record = json.RootElement.ValueKind == JsonValueKind.Array
-                ? new RecoveryRecord(json.RootElement.Deserialize<JournalWindow[]>() ?? [], false)
-                : json.RootElement.Deserialize<RecoveryRecord>();
-            if (record?.Windows is not { Length: > 0 and <= 16 } targets ||
-                targets.Any(item => item is null || item.Handle == 0 || item.Pid == 0 || item.Started <= 0)) return false;
+            if (file.Attributes.HasFlag(FileAttributes.ReparsePoint) || !SafeDirectory(file.Directory!)) return false;
+            string text = file.Length > 8192 ? "" : File.ReadAllText(path);
+            if (ReadRecord(text) is not { } record) return RestoreWithoutRecord(path, text);
+            var targets = record.Windows;
             var windows = new ExplorerVisibility();
             if (record.RestoreAutoHideOff && WindowsTaskbar.AutoHide == true) _ = WindowsTaskbar.SetAutoHide(false);
             // A request to hide may still wait in a busy Explorer, so the result has to hold twice in a row.
@@ -218,9 +214,50 @@ internal static class TaskbarGuard
                 Thread.Sleep(100);
             }
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             System.Diagnostics.Trace.TraceWarning("NexShell taskbar recovery unavailable ({0:X8})", ex.HResult);
+        }
+        return false;
+    }
+
+    private static RecoveryRecord? ReadRecord(string text)
+    {
+        try
+        {
+            using var json = JsonDocument.Parse(text);
+            var record = json.RootElement.ValueKind == JsonValueKind.Array
+                ? new RecoveryRecord(json.RootElement.Deserialize<JournalWindow[]>() ?? [], false)
+                : json.RootElement.Deserialize<RecoveryRecord>();
+            return record?.Windows is { Length: > 0 and <= 16 } targets &&
+                targets.All(item => item is not null && item.Handle != 0 && item.Pid != 0 && item.Started > 0) ? record : null;
+        }
+        catch (JsonException) { return null; }
+    }
+
+    // The record is damaged, for example after a power cut. It cannot say which taskbars were hidden, so all of them
+    // come back. Only then it goes aside. Otherwise it would block the replacement for good.
+    private static bool RestoreWithoutRecord(string path, string text)
+    {
+        var windows = new ExplorerVisibility();
+        bool found = false;
+        for (int attempt = 0, steady = 0; attempt < 14; attempt++)
+        {
+            var bars = windows.Snapshot();
+            // Windows itself only slides an auto-hidden taskbar away. A hidden one was the replacement, and with it the auto-hide.
+            found |= bars.Any(item => !item.Visible);
+            bool release = text.Contains("\"RestoreAutoHideOff\":true", StringComparison.Ordinal) ||
+                found && !text.Contains("\"RestoreAutoHideOff\":false", StringComparison.Ordinal);
+            if (release && WindowsTaskbar.AutoHide == true) _ = WindowsTaskbar.SetAutoHide(false);
+            bool restored = bars.Length > 0;
+            foreach (var item in bars) restored &= TaskbarLease.RestoreWindow(windows, item.Identity);
+            steady = restored && (!release || WindowsTaskbar.AutoHide == false) ? steady + 1 : 0;
+            if (steady >= 3)
+            {
+                File.Move(path, path + ".broken", overwrite: true);
+                return true;
+            }
+            Thread.Sleep(100);
         }
         return false;
     }
@@ -238,13 +275,16 @@ internal static class TaskbarGuard
             {
                 if (!int.TryParse(Path.GetFileNameWithoutExtension(file.Name)[8..], out int session) || running.Contains(session) ||
                     file.Length is <= 0 or > 8192 || file.Attributes.HasFlag(FileAttributes.ReparsePoint)) continue;
-                using var json = JsonDocument.Parse(File.ReadAllText(file.FullName));
-                if (json.RootElement.ValueKind == JsonValueKind.Object && json.RootElement.TryGetProperty(nameof(RecoveryRecord.RestoreAutoHideOff), out var off) &&
-                    off.ValueKind == JsonValueKind.True && WindowsTaskbar.AutoHide != false && !WindowsTaskbar.SetAutoHide(false)) continue;
+                if (ReadRecord(File.ReadAllText(file.FullName)) is not { } record)
+                {
+                    file.MoveTo(file.FullName + ".broken", overwrite: true);
+                    continue;
+                }
+                if (record.RestoreAutoHideOff && WindowsTaskbar.AutoHide != false && !WindowsTaskbar.SetAutoHide(false)) continue;
                 file.Delete();
             }
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or InvalidOperationException)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException)
         {
             System.Diagnostics.Trace.TraceWarning("NexShell old taskbar state unavailable ({0:X8})", ex.HResult);
         }
