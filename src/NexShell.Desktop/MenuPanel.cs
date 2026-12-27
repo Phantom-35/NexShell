@@ -170,7 +170,7 @@ internal sealed class MenuPanel : OverlayWindow
         // The picture of the menu before must not travel to the new place.
         if (again && _place is { } before && before.Left != left) NativeWindows.ForgetPicture(Handle);
         _place = (display, left, right);
-        Fit();
+        Settle(Fit);
         WatchDismiss(true);
         SetKeyboardMode(true);
         ResetDismissFocus();

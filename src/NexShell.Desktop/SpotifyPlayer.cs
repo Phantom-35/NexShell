@@ -36,6 +36,8 @@ internal static class SpotifyPlayer
             if (target is not { } page || !PlaylistPage.Accept(page.Name, before, knownName, clock.Elapsed)) continue;
             bool playing = state() == Playback.Playing;
             if (!await Task.Run(() => Invoke(page.Button), token)) continue;
+            // From here on the music has changed. Even a mode that ends now has to know the outcome.
+            token = CancellationToken.None;
             if (!playing)
                 return (await Settles(state, Playback.Playing, token) ? ModeActionResult.Done : ModeActionResult.Requested, page.Name);
             // The same button pauses a playlist that is already running. Undo that and leave the music alone.

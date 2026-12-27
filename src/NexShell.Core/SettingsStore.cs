@@ -17,19 +17,22 @@ public sealed class SettingsStore(string folder)
     private readonly string _file = Path.Combine(folder, "settings.json");
     private readonly string _backup = Path.Combine(folder, "settings.json.bak");
     private bool _canSave = true;
-    private bool _backupHasValidCopy;
+    private bool _backupHasValidCopy, _damaged;
 
     /// <summary>The first reading takes longest. Done beside the start of the window system, nobody waits for it.</summary>
     public static void Warm() => _ = JsonSerializer.Deserialize<AppSettings>("{}", JsonOptions);
 
     public LoadedSettings Load()
     {
-        var (settings, status) = Read(_file);
-        var (backup, backupStatus) = Read(_backup);
+        var (settings, status) = Patient(_file, out bool locked);
+        var (backup, backupStatus) = Patient(_backup, out bool backupLocked);
+        _damaged = settings is null && status == SettingsLoadStatus.DefaultsAfterError;
         _backupHasValidCopy = settings is null && backup is not null;
         _canSave = status != SettingsLoadStatus.TooNew && backupStatus != SettingsLoadStatus.TooNew;
         if (!_canSave)
             return new(settings ?? new(), SettingsLoadStatus.TooNew);
+        // What cannot be read right now is not lost. Saving would replace it with an older state or with defaults.
+        if (locked || settings is null && backupLocked) _canSave = false;
         if (settings is not null)
             return new(settings, status);
 
@@ -38,10 +41,21 @@ public sealed class SettingsStore(string folder)
             : new(backup, SettingsLoadStatus.Recovered);
     }
 
+    // Virus scanners, backups and sync programs hold a file for a moment only.
+    private static (AppSettings?, SettingsLoadStatus) Patient(string file, out bool locked)
+    {
+        for (int attempt = 0; ; attempt++)
+        {
+            var result = Read(file, out locked);
+            if (!locked || attempt == 9) return result;
+            Thread.Sleep(100);
+        }
+    }
+
     public void Save(AppSettings settings)
     {
         if (!_canSave)
-            throw new InvalidOperationException("Eine neuere Einstellungsdatei ist vorhanden.");
+            throw new InvalidOperationException("Die vorhandene Einstellungsdatei ist neuer oder nicht lesbar und bleibt unverändert.");
 
         Directory.CreateDirectory(folder);
         string temporary = Path.Combine(folder, $"settings.{Guid.NewGuid():N}.tmp");
@@ -53,6 +67,9 @@ public sealed class SettingsStore(string folder)
                 stream.Flush(flushToDisk: true);
             }
 
+            // The damaged file may still be worth a look. The backup next to it is about to be replaced.
+            if (_damaged && File.Exists(_file)) File.Copy(_file, _file + ".broken", overwrite: true);
+            _damaged = false;
             if (File.Exists(_file))
                 File.Replace(temporary, _file, _backupHasValidCopy ? null : _backup);
             else
@@ -66,8 +83,9 @@ public sealed class SettingsStore(string folder)
         }
     }
 
-    private static (AppSettings?, SettingsLoadStatus) Read(string file)
+    private static (AppSettings?, SettingsLoadStatus) Read(string file, out bool locked)
     {
+        locked = false;
         try
         {
             using var stream = File.OpenRead(file);
@@ -161,6 +179,7 @@ public sealed class SettingsStore(string folder)
         catch (DirectoryNotFoundException) { return (null, SettingsLoadStatus.Ready); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
         {
+            locked = ex is not JsonException;
             return (null, SettingsLoadStatus.DefaultsAfterError);
         }
     }

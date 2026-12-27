@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.33.3 · Schnelles Klicken · Beta
+
+- Schnelles Klicken im Dock verliert keinen Klick mehr: Wer ein Fenster minimiert und sofort noch einmal klickt, bekommt es zurück. [Schnelles Klicken](docs/INTERACTION_STABILITY.md#schnelles-klicken-ab-0333)
+- Ungeduldiges Klicken beim Start einer App minimiert das neue Fenster nicht mehr und startet sie nicht doppelt.
+- Ein Klick auf ein Fenster, das gerade verschwunden ist, öffnet nicht mehr die Einstellungen.
+- Ein Doppelklick auf Löschen überspringt die Rückfrage nicht mehr.
+- Die Suche behält deine Auswahl, wenn Dateien etwas später dazukommen.
+- Ist die Einstellungsdatei beim Start gesperrt, wird sie nicht mehr überschrieben. Eine beschädigte bleibt als Kopie erhalten.
+
 ## 0.33.2 · Flüssige Island · Beta
 
 - Die Island öffnet und schließt flüssiger. Sie bekommt ihren Takt jetzt vom Bildschirm statt von einem groben Windows-Zeitgeber. [Messung](docs/INTERACTION_STABILITY.md#island-im-takt-des-bildschirms)

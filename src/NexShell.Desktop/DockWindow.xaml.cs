@@ -104,6 +104,7 @@ public partial class DockWindow : OverlayWindow
     private readonly List<LensItem> _lens = [];
     private sealed record LensItem(string Key, FrameworkElement Slot, ScaleTransform? Scale, TranslateTransform Offset, TranslateTransform Shift);
     private LensItem[] _line = [];
+    private readonly Dictionary<string, long> _arrived = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, long> _launches = new(StringComparer.OrdinalIgnoreCase);
     private readonly DispatcherTimer _launchPulse = new(DispatcherPriority.Background) { Interval = TimeSpan.FromMilliseconds(200) };
     private bool _lensRunning;
@@ -288,7 +289,11 @@ public partial class DockWindow : OverlayWindow
                 : entry.Name + " · " + Ui.Format("{0} Fenster", entry.Windows.Length) + (entry.Active ? " · " + Ui.Text("aktiv") : "");
             PaintAttention(entry, tile);
             AutomationProperties.SetName(tile.Button, description);
-            if (entry.Windows.Length > 0) FinishLaunch(entry.Key);
+            if (entry.Windows.Length > 0)
+            {
+                if (_launches.ContainsKey(entry.Key)) _arrived[entry.Key] = NativeWindows.ElapsedMilliseconds;
+                FinishLaunch(entry.Key);
+            }
             else if (_launches.ContainsKey(entry.Key)) PaintLaunch(entry.Key);
 
         }
@@ -428,7 +433,7 @@ public partial class DockWindow : OverlayWindow
     {
         _reveal.Stop();
         _expanded = true;
-        Position();
+        Settle(Position);
         _collapse.Stop();
         QueueCollapse();
     }
@@ -929,7 +934,10 @@ public partial class DockWindow : OverlayWindow
         else if (entry.Windows.SingleOrDefault() is { } window)
         {
             CloseInline();
-            WindowAction?.Invoke(window, window.Active);
+            // Impatient clicks while an app starts must not put its new window away again.
+            if (window.Active && _arrived.TryGetValue(key, out long since) && NativeWindows.ElapsedMilliseconds - since < 1000) return;
+            // During a movement the click means the other way, whatever the list still says.
+            WindowAction?.Invoke(window, WindowSuction.Heading(window.Handle) ?? window.Active);
         }
         else if (entry.CanLaunch)
         {
@@ -1246,7 +1254,7 @@ public partial class DockWindow : OverlayWindow
         // The tiles sink back softly instead of jumping when a menu opens.
         StartLens();
         WatchDismiss(true);
-        Position();
+        Settle(Position);
         _inlineChrome.PresentBackdrop();
         // As on the Mac a menu stands at once, large panels come up softly.
         _inlineChrome.Fade(InlinePanel, true, _animate && (_utilities is not null || _libraryPanel is not null) ? Theme.Motion(_settings, 145) : 0,
@@ -1403,7 +1411,7 @@ public partial class DockWindow : OverlayWindow
             }, source =>
             {
                 StopPreview();
-                if (!WindowTracker.RequestClose(source)) Report?.Invoke("Das Fenster konnte nicht geschlossen werden.");
+                if (!WindowTracker.RequestClose(source) && WindowTracker.IsCurrent(source)) Report?.Invoke("Das Fenster konnte nicht geschlossen werden.");
             });
         if (_preview is null)
         {
@@ -1508,7 +1516,7 @@ public partial class DockWindow : OverlayWindow
             return;
         bool reload = _reloadAfterInteraction;
         _reloadAfterInteraction = false;
-        Update(_display, _settings, _entries, _animate, false, _icons, reload);
+        Settle(() => Update(_display, _settings, _entries, _animate, false, _icons, reload));
     }
 
     protected override void OnEffectiveDpiChanged()

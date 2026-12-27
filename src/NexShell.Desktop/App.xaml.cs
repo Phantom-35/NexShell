@@ -537,10 +537,17 @@ public partial class App : Application
             _store.Save(_settings);
             _dirty = false;
             _storageMessage = null;
+            _saveTimer.Interval = TimeSpan.FromMilliseconds(350);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException)
         {
-            _log?.Write("Einstellungen konnten nicht gespeichert werden.", ex);
+            if (_storageMessage is null) _log?.Write("Einstellungen konnten nicht gespeichert werden.", ex);
+            // A backup or virus scanner may hold the file for a moment.
+            if (ex is not InvalidOperationException && !_ending)
+            {
+                _saveTimer.Interval = TimeSpan.FromSeconds(5);
+                _saveTimer.Start();
+            }
             _storageMessage = "Einstellungen konnten nicht gespeichert werden. Prüfe den Zugriff auf das Benutzerprofil.";
         }
         ReportStatus();
@@ -552,7 +559,7 @@ public partial class App : Application
     {
         _log?.Write("Unerwarteter Anwendungsfehler.", e.Exception);
         e.Handled = true;
-        if (_ending) return;
+        if (_ending || _failing) return;
         var answer = _faults.Next(Environment.TickCount64, e.Exception is OutOfMemoryException);
         if (answer == FaultAnswer.GoOn) return;
         if (answer == FaultAnswer.Restart)
@@ -562,6 +569,8 @@ public partial class App : Application
         }
         else
         {
+            // The box lets other work go on, and the same error may come again below it.
+            _failing = true;
             MessageBox.Show(Ui.Text("NexShell wird nach einem unerwarteten Fehler beendet."), "NexShell", MessageBoxButton.OK, MessageBoxImage.Error);
             ExitApplication(1);
         }
@@ -570,7 +579,7 @@ public partial class App : Application
     private const string After = "--after";
     private readonly FaultPolicy _faults = new(Environment.TickCount64);
     private string[] _arguments = [];
-    private bool _restart;
+    private bool _restart, _failing;
 
     // Nothing can stop the end of the process here. The next session starts by itself and waits for it.
     private void OnLost(object sender, UnhandledExceptionEventArgs e)
@@ -612,22 +621,10 @@ public partial class App : Application
         _saveTimer.Stop();
         _saveTimer.Tick -= SaveTick;
         Persist();
-        _taskbar?.Dispose();
-        _windowButtons?.Dispose();
-        _peek?.Dispose();
-        _modes?.Dispose();
-        _search?.Dispose();
-        _bar?.Dispose();
-        _dock?.Dispose();
-        _notch?.Dispose();
-        _widgets?.Dispose();
-        _phone?.Dispose();
-        _gaming?.Dispose();
-        _privacy?.Dispose();
-        _productivity?.Dispose();
-        _hotkeys?.Dispose();
-        _signals?.Dispose();
-        _tray?.Dispose();
+        // One that fails must not keep the others from tidying up, or the restart from happening.
+        foreach (var part in new IDisposable?[] { _taskbar, _windowButtons, _peek, _modes, _search, _bar, _dock, _notch, _widgets, _phone, _gaming, _privacy, _productivity, _hotkeys, _signals, _tray })
+            try { part?.Dispose(); }
+            catch (Exception ex) { _log?.Write("Aufräumen unvollständig.", ex); }
         DispatcherUnhandledException -= OnUnhandled;
         _log?.Write($"Beendet, Exitcode {e.ApplicationExitCode}.");
         _instance?.Dispose();

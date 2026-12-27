@@ -27,7 +27,10 @@ public partial class SettingsWindow
         var folder = SettingRow(card, "Empfangsordner", Pill("Empfangsordner wählen", () =>
         {
             var picker = new OpenFolderDialog { Title = Ui.Text("Empfangsordner wählen") };
-            if (picker.ShowDialog(this) == true) Submit(_value with { Phone = _value.Phone with { Folder = picker.FolderName } });
+            if (picker.ShowDialog(this) != true) return;
+            // Files from the phone are only written to a fixed drive. Say so here, not after the first file is lost.
+            if (!LocalFolder(picker.FolderName)) { Report(Ui.Text("Bitte einen lokalen Empfangsordner wählen.")); return; }
+            Submit(_value with { Phone = _value.Phone with { Folder = picker.FolderName } });
         }));
         _readers.Add(s => folder.Hint = s.Phone.Folder ?? Ui.Text("Dokumente"));
         var clear = ActionButton(card, "Phone-Verbindungsdaten löschen", () => { }, "SettingsDestructive");
@@ -109,4 +112,10 @@ public partial class SettingsWindow
     }
 
     private sealed record NetworkChoice(string Address, string Label);
+
+    private static bool LocalFolder(string folder)
+    {
+        try { return NexShell.Phone.PhoneTransfers.RegularPath(folder, directory: true); }
+        catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException or ArgumentException) { return false; }
+    }
 }

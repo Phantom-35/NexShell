@@ -86,7 +86,13 @@ internal sealed class PhoneWorkspace : IPhoneControls, IDisposable
 
     public async void StartPair(bool travel)
     {
-        if (_ended || !Enabled || Starting || !_stopping.IsCompleted || Device is not null) return;
+        if (_ended || !Enabled || Starting || Device is not null) return;
+        if (!_stopping.IsCompleted)
+        {
+            // The connection before is still closing. The request waits for it instead of getting lost.
+            await Task.WhenAny(_stopping, Task.Delay(8000));
+            if (_ended || !Enabled || Starting || !_stopping.IsCompleted || Device is not null) return;
+        }
         if (_server is not null)
         {
             _server.BeginPairing();
@@ -396,6 +402,8 @@ internal sealed class PhoneWorkspace : IPhoneControls, IDisposable
     private async Task SaveFile(Guid id)
     {
         if (_server is not { } server || Device?.Permissions.HasFlag(PhonePermission.Upload) != true) return;
+        // The second half of a double click finds the file already on its way and must not stop it.
+        if (server.Transfers.Items.FirstOrDefault(item => item.Id == id) is not { State: TransferState.Review }) return;
         string folder = Options.Folder ?? Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
         if (string.IsNullOrEmpty(folder)) { Feedback("Bitte einen lokalen Empfangsordner wählen."); return; }
         var path = await server.Transfers.Accept(id, folder);

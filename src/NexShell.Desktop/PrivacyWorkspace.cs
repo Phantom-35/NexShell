@@ -221,11 +221,15 @@ internal sealed class PrivacyWorkspace(Dispatcher dispatcher, string profile) : 
         && Inputs.Contains(input, StringComparer.Ordinal)
         ? Command((client, token) => client.SetMute(input, !muted, token)) : Task.CompletedTask;
 
+    private bool _commanding;
+
     private async Task Command(Func<ObsClient, CancellationToken, Task<JsonElement>> action)
     {
         var client = _obs;
         var owner = _connection;
-        if (!_visible || client is null || owner is null) return;
+        // OBS refuses the second half of a double click, and the refusal would stay on display.
+        if (_commanding || !_visible || client is null || owner is null) return;
+        _commanding = true;
         try
         {
             using var timeout = Deadline(owner.Token);
@@ -242,6 +246,7 @@ internal sealed class PrivacyWorkspace(Dispatcher dispatcher, string profile) : 
                 Disconnect();
             }
         }
+        finally { _commanding = false; }
         Changed?.Invoke();
     }
 

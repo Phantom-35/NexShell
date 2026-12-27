@@ -8,6 +8,8 @@ using NexShell.Core;
     ("Only absolute local executable syntax is accepted", ValidatePaths),
     ("Settings round-trip and replacement", RoundTrip),
     ("Corruption recovers a previous valid copy", Recover),
+    ("A locked settings file is never replaced", Locked),
+    ("A damaged settings file is kept aside", Damaged),
     ("Invalid settings fall back to defaults", InvalidSettings),
     ("Newer settings stay intact", PreserveNewer),
     ("A newer backup stays intact", PreserveNewerBackup),
@@ -655,6 +657,34 @@ static void Recover() => WithStore((folder, store) =>
     store.Save(recovered.Value with { DockScale = 90 });
     File.WriteAllText(path, "{");
     Equal(85, store.Load().Value.DockScale);
+});
+
+static void Locked() => WithStore((folder, store) =>
+{
+    store.Save(new AppSettings { DockScale = 85 });
+    store.Save(new AppSettings { DockScale = 130 });
+    var path = Path.Combine(folder, "settings.json");
+    var before = File.ReadAllText(path);
+    using (new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.None))
+        Equal(85, store.Load().Value.DockScale);
+    bool refused = false;
+    try { store.Save(new AppSettings { DockScale = 90 }); } catch (InvalidOperationException) { refused = true; }
+    Equal(true, refused);
+    Equal(before, File.ReadAllText(path));
+    // Held for a moment only: the start waits for it.
+    var hold = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.None);
+    _ = Task.Delay(250).ContinueWith(_ => hold.Dispose());
+    Equal(130, store.Load().Value.DockScale);
+    store.Save(new AppSettings { DockScale = 90 });
+    Equal(90, store.Load().Value.DockScale);
+});
+
+static void Damaged() => WithStore((folder, store) =>
+{
+    File.WriteAllText(Path.Combine(folder, "settings.json"), "{ my pins");
+    store.Save(store.Load().Value);
+    store.Save(new AppSettings { DockScale = 90 });
+    Equal("{ my pins", File.ReadAllText(Path.Combine(folder, "settings.json.broken")));
 });
 
 static void InvalidSettings() => WithStore((folder, store) =>
