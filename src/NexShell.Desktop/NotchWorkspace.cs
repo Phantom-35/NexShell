@@ -367,7 +367,7 @@ internal sealed class NotchWorkspace : IDisposable
         try
         {
             // The file is shown, never started.
-            var start = new System.Diagnostics.ProcessStartInfo("explorer.exe") { UseShellExecute = false };
+            var start = new System.Diagnostics.ProcessStartInfo(NexShell.Windows.LocalProgram.Explorer) { UseShellExecute = false };
             start.Arguments = $"/select,\"{path}\"";
             using var process = System.Diagnostics.Process.Start(start);
         }

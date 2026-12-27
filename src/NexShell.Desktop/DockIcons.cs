@@ -86,7 +86,10 @@ internal sealed class DockIcons(ShellApps shell, string? folder = null)
     public Task<ImageSource?> File(string path, bool folder)
     {
         string kind = Path.GetExtension(path).ToLowerInvariant();
-        string key = folder ? "folder" : kind is "" or ".exe" or ".ico" or ".url" or ".appref-ms" ? path : kind;
+        // These name their picture themselves, even one on a foreign server. Windows would sign in there for it.
+        if (!folder && kind is ".url" or ".library-ms" or ".search-ms" or ".searchconnector-ms") return Task.FromResult<ImageSource?>(null);
+        if (folder) path = Environment.SystemDirectory;
+        string key = folder ? "folder" : kind is "" or ".exe" or ".ico" or ".appref-ms" ? path : kind;
         if (_files.TryGetValue(key, out var known) && known is not { IsCompleted: true, Result: null }) return known;
         if (_files.Count >= 120) _files.Remove(_files.Keys.First());
         return _files[key] = Draw();

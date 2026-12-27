@@ -13,7 +13,7 @@ Der QR-Code enthält 32 zufällige Bytes als Schlüssel und einen davon unabhän
 - **Lebensdauer:** Neuer Schlüssel mit jedem QR-Code, nur im Arbeitsspeicher des PCs. Das Handy hält ihn in dem einen Tab, damit ein Neuladen die Sitzung nicht beendet, und vergisst ihn beim Trennen.
 - **Erreichbarkeit:** Nur nach Klick auf **QR-Code erzeugen**, nur aus demselben Subnetz, zusätzlich begrenzt durch die Firewall-Regel.
 
-**Grenze:** Die Seite selbst lädt ohne Zertifikat. Wer das eigene Netz bereits aktiv umleitet, könnte im Moment des Scannens eine veränderte Seite ausliefern und so an den Schlüssel kommen. Der Vergleichscode verhindert das nicht. Reines Mitlesen reicht dafür nicht. Deshalb steht am QR-Code, ihn nur im eigenen Netz zu nutzen. Wer diesen Schutz auch in fremden Netzen braucht, nimmt Tailscale.
+**Grenze:** Die Seite selbst lädt ohne Zertifikat. Wer das eigene Netz bereits aktiv umleitet, könnte im Moment des Scannens eine veränderte Seite ausliefern und so an den Schlüssel kommen. Der Vergleichscode verhindert das nicht. Der Angreifer hätte dann alle freigegebenen Rechte, mit Trackpad also die Maus. Reines Mitlesen reicht dafür nicht. Deshalb steht am QR-Code, ihn nur im eigenen Netz zu nutzen. Wer diesen Schutz auch in fremden Netzen braucht, nimmt Tailscale.
 
 ## Trackpad-Kanal `/pad` (26. Dezember 2026)
 

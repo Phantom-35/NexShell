@@ -27,7 +27,7 @@ public static class PhoneInput
     {
         if (!SafeDesktop() || !double.IsFinite(x) || !double.IsFinite(y)) return false;
         // A granted pointer cannot confirm or grant its own rights through the NexShell UI.
-        if (OwnWindow(GetForegroundWindow()) || action is "left" or "right" or "double" or "down" &&
+        if (OwnWindow(GetForegroundWindow()) || action is "left" or "right" or "double" or "down" or "scroll" &&
             (!GetCursorPos(out var point) || OwnWindow(WindowFromPoint(point)))) return false;
         if (action == "taskview") return ShellActions.OpenTaskView();
         if (action == "nextdesk") return ShellActions.NextDesktop();

@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.33.6 · Sicherheitsdurchsicht · Beta
+
+- NexShell startet Explorer und Task-Manager nur noch aus dem Windows-Ordner. Eine gleichnamige Datei, etwa in Downloads, kommt nicht mehr zum Zug.
+- Updates ohne gültige NexShell-Signatur lassen sich nicht mehr herunterladen.
+- Ein fremder Kalender mit übertrieben vielen Wiederholungen lastet den PC nicht mehr aus.
+- Die Suche zeigt für Links ein eigenes Symbol und lädt keines nach.
+- Phone Connect: Ein einzelnes Gerät kann nicht mehr alle Verbindungen belegen. Scrollen vom Handy wirkt nicht auf NexShell selbst. [Durchsicht](docs/SECURITY_AUDIT.md)
+
 ## 0.33.5 · Ruhiger Autostart, gründliche Deinstallation · Beta
 
 - NexShell legt für den Autostart keine zusätzliche Windows-Aufgabe mehr an. Eine vorhandene verschwindet beim nächsten Start. Wer es schneller mag, schaltet unter Einstellungen → System **Schneller starten** ein. [Autostart](docs/INTERACTION_STABILITY.md#autostart)

@@ -62,7 +62,7 @@ internal sealed class DockDevices : UserControl
     {
         try
         {
-            using var launch = Process.Start(new ProcessStartInfo("explorer.exe", drive + "\\") { UseShellExecute = true });
+            using var launch = Process.Start(new ProcessStartInfo(LocalProgram.Explorer, drive + "\\") { UseShellExecute = true });
             _opened(drive);
         }
         catch (System.ComponentModel.Win32Exception) { Say("Das Laufwerk konnte nicht geöffnet werden."); }

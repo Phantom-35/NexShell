@@ -25,19 +25,9 @@ internal static class UpdateDownload
 
     public static async Task Install(ReleaseInfo release, Version current, IProgress<int> progress, CancellationToken token)
     {
-        if (release.Version <= current || !InstalledHere() || release.Package is not { } package ||
-            release.Signature is not { } address)
+        if (release.Version <= current || !InstalledHere() || release.Package is not { } package)
             throw new InvalidDataException("This release is not eligible for installation.");
-
-        using var http = new HttpClient(new SocketsHttpHandler { AllowAutoRedirect = false, UseCookies = false });
-        http.DefaultRequestHeaders.UserAgent.ParseAdd("NexShell-Update");
-        using var response = await Open(http, address, token).ConfigureAwait(false);
-        await using var signatureStream = await response.Content.ReadAsStreamAsync(token).ConfigureAwait(false);
-        var buffer = new byte[UpdateAuthenticity.SignatureBytes + 1];
-        int length = await signatureStream.ReadAtLeastAsync(buffer, buffer.Length, throwOnEndOfStream: false, cancellationToken: token)
-            .ConfigureAwait(false);
-        if (!UpdateAuthenticity.Verify(release.Tag, package, buffer.AsSpan(0, length)))
-            throw new InvalidDataException("The update signature is invalid.");
+        await RequireSignature(release, token).ConfigureAwait(false);
 
         var folder = Directory.CreateDirectory(Stage);
         if ((folder.Attributes & FileAttributes.ReparsePoint) != 0 ||
@@ -65,6 +55,28 @@ internal static class UpdateDownload
         {
             if (!handedOff) DeleteOwned(destination);
         }
+    }
+
+    /// <summary>Saves the setup for a copy that cannot update itself. It needs the same signature as a direct installation.</summary>
+    public static async Task SaveSigned(ReleaseInfo release, string destination, IProgress<int> progress, CancellationToken token)
+    {
+        await RequireSignature(release, token).ConfigureAwait(false);
+        await Save(release.Package!, destination, progress, token).ConfigureAwait(false);
+    }
+
+    private static async Task RequireSignature(ReleaseInfo release, CancellationToken token)
+    {
+        if (release.Package is not { } package || release.Signature is not { } address)
+            throw new InvalidDataException("The release is not signed.");
+        using var http = new HttpClient(new SocketsHttpHandler { AllowAutoRedirect = false, UseCookies = false });
+        http.DefaultRequestHeaders.UserAgent.ParseAdd("NexShell-Update");
+        using var response = await Open(http, address, token).ConfigureAwait(false);
+        await using var stream = await response.Content.ReadAsStreamAsync(token).ConfigureAwait(false);
+        var buffer = new byte[UpdateAuthenticity.SignatureBytes + 1];
+        int length = await stream.ReadAtLeastAsync(buffer, buffer.Length, throwOnEndOfStream: false, cancellationToken: token)
+            .ConfigureAwait(false);
+        if (!UpdateAuthenticity.Verify(release.Tag, package, buffer.AsSpan(0, length)))
+            throw new InvalidDataException("The update signature is invalid.");
     }
 
     public static void CollectStale()
@@ -95,7 +107,7 @@ internal static class UpdateDownload
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
     }
 
-    public static async Task Save(UpdatePackage package, string destination, IProgress<int> progress, CancellationToken token)
+    private static async Task Save(UpdatePackage package, string destination, IProgress<int> progress, CancellationToken token)
     {
         string directory = Path.GetDirectoryName(destination) ?? throw new IOException();
         string temporary = Path.Combine(directory, $".nexshell-{Guid.NewGuid():N}.part");

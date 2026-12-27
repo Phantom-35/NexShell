@@ -18,7 +18,7 @@ public static class RecycleBin
     {
         try
         {
-            using var shell = Process.Start(new ProcessStartInfo("explorer.exe", "shell:RecycleBinFolder") { UseShellExecute = true });
+            using var shell = Process.Start(new ProcessStartInfo(LocalProgram.Explorer, "shell:RecycleBinFolder") { UseShellExecute = true });
             return true;
         }
         catch (Win32Exception) { return false; }

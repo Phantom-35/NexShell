@@ -39,7 +39,8 @@ public partial class SettingsWindow
         System.Windows.Automation.AutomationProperties.SetName(meter, Ui.Text("Downloadfortschritt"));
         card.Children.Add(meter);
         Uri? page = null;
-        UpdatePackage? package = null;
+        // Only a signed release is offered. Whoever could publish a file here cannot sign it.
+        ReleaseInfo? signed = null;
         ReleaseInfo? direct = null;
         var open = ActionButton(card, "Offizielle Release-Seite öffnen", () =>
         {
@@ -56,7 +57,7 @@ public partial class SettingsWindow
         cancel.Visibility = Visibility.Collapsed;
         download = ActionButton(card, "Setup herunterladen", async () =>
         {
-            if (package is not { } target || _checkingRelease is not null || _downloadingRelease is not null) return;
+            if (signed is not { Package: { } target } release || _checkingRelease is not null || _downloadingRelease is not null) return;
             var install = direct;
             string? destination = null;
             if (install is null)
@@ -90,8 +91,8 @@ public partial class SettingsWindow
                 }
                 else
                 {
-                    await UpdateDownload.Save(target, destination!, progress, timeout.Token);
-                    status.Text = Ui.Text("Setup gespeichert. Die Installation startest du selbst. Für den Start aus NexShell fehlt eine vertrauenswürdige Signatur.");
+                    await UpdateDownload.SaveSigned(release, destination!, progress, timeout.Token);
+                    status.Text = Ui.Text("Setup gespeichert. Die Installation startest du selbst.");
                 }
             }
             catch (OperationCanceledException) { status.Text = Ui.Text("Download abgebrochen oder Zeitlimit erreicht."); }
@@ -115,7 +116,7 @@ public partial class SettingsWindow
             _checkingRelease = timeout;
             check!.IsEnabled = false;
             page = null;
-            package = null;
+            signed = null;
             direct = null;
             metadata.Text = "";
             metadata.Visibility = Visibility.Collapsed;
@@ -141,15 +142,15 @@ public partial class SettingsWindow
                     open.Visibility = Visibility.Visible;
                     notes.Text = available.Notes;
                     notes.Visibility = available.Notes.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
-                    package = available.Package;
-                    if (!_preview && available.Signature is not null && package is not null && UpdateDownload.InstalledHere())
+                    signed = available is { Package: not null, Signature: not null } ? available : null;
+                    if (!_preview && signed is not null && UpdateDownload.InstalledHere())
                         direct = available;
                     download.Content = Ui.Text(direct is null ? "Setup herunterladen" : "Herunterladen und installieren");
                     System.Windows.Automation.AutomationProperties.SetName(download, (string)download.Content);
-                    download.IsEnabled = package is not null;
-                    download.Visibility = package is null ? Visibility.Collapsed : Visibility.Visible;
+                    download.IsEnabled = signed is not null;
+                    download.Visibility = signed is null ? Visibility.Collapsed : Visibility.Visible;
                     metadata.Text = string.Join(" · ", new[] { available.Published?.ToLocalTime().ToString("d"),
-                        package is null ? Ui.Text("Kein Paket mit Prüfsumme verfügbar") : Ui.Format("{0:0.0} MiB", package.Bytes / 1048576d) }
+                        signed is null ? Ui.Text("Kein signiertes Paket verfügbar") : Ui.Format("{0:0.0} MiB", signed.Package!.Bytes / 1048576d) }
                         .OfType<string>());
                     metadata.Visibility = Visibility.Visible;
                 }
