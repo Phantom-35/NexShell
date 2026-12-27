@@ -7,7 +7,7 @@ namespace NexShell.Desktop;
 internal sealed class FolderFace : FrameworkElement
 {
     public const int Places = 4;
-    private const double Side = 52, Inset = Side * .05;
+    private const double Side = 64, Inset = Side * .05;
     private static readonly Geometry Plate = AppTile.Outline(new Rect(Inset, Inset, Side - 2 * Inset, Side - 2 * Inset));
 
     public static readonly DependencyProperty FillProperty = Register(nameof(Fill));

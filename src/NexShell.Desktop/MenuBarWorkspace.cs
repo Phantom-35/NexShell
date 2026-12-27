@@ -263,23 +263,36 @@ internal sealed class MenuBarWorkspace : IDisposable
                 void Go() => Run(() => _ = Perform(action));
                 // Everything that closes programs asks first.
                 if (action is SessionAction.Restart or SessionAction.ShutDown or SessionAction.SignOut)
-                    list.Row(action == SessionAction.SignOut ? Ui.Format("{0} abmelden …", Account) : text + " …", () => Ask(list, action, text, Go));
+                    list.Row(action == SessionAction.SignOut ? Ui.Format("{0} abmelden …", Account) : text + " …", () => Ask(action, text, Go));
                 else list.Row(text, Go, action == SessionAction.Lock ? "Win L" : null);
             }
         }
     }
 
-    private void Ask(MenuList list, SessionAction action, string answer, Action run)
+    private void Ask(SessionAction action, string answer, Action run)
     {
-        list.Children.Clear();
-        list.Ask(Ui.Text(action switch
-        {
-            SessionAction.Restart => "PC jetzt neu starten?",
-            SessionAction.ShutDown => "PC jetzt herunterfahren?",
-            _ => "Jetzt abmelden?"
-        }), Ui.Text("Speichere vorher, woran du gerade arbeitest. Alle Programme werden geschlossen."), answer, run, () => Home(list));
-        _panel?.Fit();
+        var open = Running().Select(Picture).ToArray();
+        Ask(QuestionCard.Build(QuestionCard.Emblem(AppLibrary.Glyph(action)), AppLibrary.Question(action), AppLibrary.Warning(open.Length > 0),
+            answer, run, () => _panel?.Dismiss(), CardWidth, open));
     }
+
+    private const double CardWidth = 312;
+
+    // The question leaves the menu behind and stands alone in the middle of the display.
+    private void Ask(System.Windows.Controls.StackPanel card)
+    {
+        if (_panel is null || _owner is not { Display: { } display } bar) return;
+        var list = new MenuList();
+        list.Ask(card);
+        bar.Mark(null);
+        _panel.Open(display, _settings, list, -1, right: false);
+    }
+
+    private Task<System.Windows.Media.ImageSource?> Picture(DockEntry entry) => _dock.GetIcon(entry.CanLaunch ? entry.Key : entry.Executable ?? entry.Key, entry.Executable);
+
+    /// <summary>Programs with a window, without the File Explorer and NexShell itself.</summary>
+    private DockEntry[] Running() => (Entries?.Invoke() ?? _dock.Entries).Where(entry => entry.Windows.Length > 0 && entry.Key != LocalProgram.Explorer
+        && (_dock.OwnWindow == 0 || entry.Windows.All(window => window.Handle != _dock.OwnWindow))).ToArray();
 
     private void Home(MenuList list)
     {
@@ -329,23 +342,20 @@ internal sealed class MenuBarWorkspace : IDisposable
 
     private void EndPage(MenuList list)
     {
-        var running = (Entries?.Invoke() ?? _dock.Entries).Where(entry => entry.Windows.Length > 0 && entry.Key != LocalProgram.Explorer
-            && (_dock.OwnWindow == 0 || entry.Windows.All(window => window.Handle != _dock.OwnWindow))).ToArray();
+        var running = Running();
         if (running.Length == 0) list.Note(Ui.Text("Gerade läuft kein Programm mit Fenster."));
-        foreach (var entry in running) list.Row(entry.Name, () => ConfirmEnd(list, entry));
+        foreach (var entry in running) list.Row(entry.Name, () => ConfirmEnd(entry));
     }
 
-    private void ConfirmEnd(MenuList list, DockEntry entry)
+    private void ConfirmEnd(DockEntry entry)
     {
-        list.Children.Clear();
-        list.Ask(Ui.Format("„{0}“ sofort beenden?", entry.Name), Ui.Text("Nicht gespeicherte Arbeit in diesem Programm geht verloren."), Ui.Text("Sofort beenden"), () => Run(() =>
+        Ask(QuestionCard.Build(QuestionCard.Emblem(Picture(entry)), Ui.Format("„{0}“ sofort beenden?", entry.Name), Ui.Text("Nicht gespeicherte Arbeit in diesem Programm geht verloren."), Ui.Text("Sofort beenden"), () => Run(() =>
         {
             bool ended = true;
             foreach (uint process in entry.Windows.Where(WindowTracker.IsCurrent).Select(window => window.ProcessId).Distinct().ToArray())
                 ended &= RunningPrograms.End(process);
             if (!ended) _report("Windows erlaubt das sofortige Beenden dieses Programms nicht.", null);
-        }), () => { list.MinWidth = 220; Page(list, EndPage); });
-        _panel?.Fit();
+        }), () => _panel?.Dismiss(), CardWidth));
     }
 
     private void AppMenu(MenuList list)

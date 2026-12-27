@@ -90,7 +90,7 @@ internal static partial class DesktopPreviewProbe
             await Task.Delay(230);
             if (viewer.VerticalOffset < 200 || !((TextBox)library.FindName("Query")).IsVisible ||
                 !((Button)library.FindName("PowerButton")).IsVisible)
-                throw new InvalidOperationException("The catalog must scroll with fixed search and footer.");
+                throw new InvalidOperationException("The catalog must scroll with a fixed search line.");
             FluidScroll.Animate = false;
             double offset = viewer.VerticalOffset;
             viewer.RaiseEvent(new System.Windows.Input.MouseWheelEventArgs(System.Windows.Input.Mouse.PrimaryDevice, 0, 60)

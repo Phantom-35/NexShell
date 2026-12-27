@@ -399,18 +399,18 @@ internal static class Program
         power.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
         var menu = (StackPanel)launcher.FindName("SessionContent");
         var choices = menu.Children.OfType<Button>().ToArray();
-        Assert(choices.Length == 3, "The flyout shows only available power actions.");
+        Assert(choices.Length == 5, "The flyout shows only available power actions.");
         Assert(((ListBox)launcher.FindName("Results")).Visibility == Visibility.Visible,
             "The application list must stay visible under the flyout.");
         Assert(effects.Count == 0 && launcher.DismissFlyout() && !launcher.DismissFlyout(),
             "Dismissing the flyout should consume just one dismiss and execute no action.");
         power.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
         choices = menu.Children.OfType<Button>().ToArray();
-        choices[^1].RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+        choices[2].RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
         // Everything that closes programs asks first.
-        choices = menu.Children.OfType<Button>().ToArray();
+        choices = ((StackPanel)menu.Children[0]).Children.OfType<System.Windows.Controls.Primitives.UniformGrid>().Single().Children.OfType<Button>().ToArray();
         Assert(effects.Count == 0 && choices.Length == 2, "Shutting down must ask before anything happens.");
-        choices[0].RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+        choices[1].RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
         var framePump = new DispatcherFrame();
         _ = Task.Delay(350).ContinueWith(_ => application.Dispatcher.BeginInvoke(() => framePump.Continue = false));
         Dispatcher.PushFrame(framePump);

@@ -1,5 +1,19 @@
 # NexShell Start
 
+## Neugestaltung in 0.32.0
+
+**27. Dezember 2026.** Ben wünschte Start „wirklich komplett“ neu, nach dem Vorbild von Apple, und ohne die doppelte Möglichkeit zum Herunterfahren. Dieser Abschnitt ersetzt ältere Angaben weiter unten zu Maßen, Fußleiste und Filtern.
+
+- **Eine Kopfzeile.** Suche, Filter und Menü stehen nebeneinander, ohne Rahmen um das Suchfeld. Ihre Enden liegen über den Außenkanten der Symbole. Beim Tippen weichen die Filter, weil die Suche immer alles durchsucht.
+- **Keine Fußleiste.** Konto und Ein/Aus stehen mit Menüleiste nur im NexShell-Menü. Ohne Menüleiste bietet ein Knopf in der Kopfzeile dieselben Aktionen in derselben Reihenfolge, sonst gäbe es beim Taskleisten-Ersatz keinen Weg zum Herunterfahren.
+- **Größere Symbole.** 64 statt 52 Punkte, sechs Spalten auf 780 Punkten. Mehr Namen passen ganz in die Zeile. Abstand und Überschriften gliedern, Trennlinien entfallen. Angeheftetes steht ohne Überschrift zuerst.
+- **Drei Filter.** Alle, Spiele, Windows-Tools. „Laufend“ zeigt das Dock schon, „Programme“ war fast dasselbe wie „Alle“. Ausgeblendete Apps öffnet das Menü.
+- **Meldungen** erscheinen kurz unten über der Liste, nur wenn es etwas zu sagen gibt.
+
+Alternativen: Vollbild wie das frühere Launchpad, das verdeckt alles für einen kleinen Handgriff. Gruppen wie „Produktivität“ oder „Soziales“, die NexShell aus Namen raten müsste; das war in 0.22.0 oft falsch.
+
+## Ältere Entscheidungen
+
 **26. Dezember 2026 · für 0.24.0.** Neu starten, Herunterfahren und Abmelden fragen im selben Flyout nach. Ein Klick auf ein laufendes Programm holt dessen Fenster nach vorn, „App starten“ im Kontextmenü öffnet ein weiteres. Beim Tippen durchsucht Start immer alle Programme, auch wenn eine Gruppe offen ist. Grund: So verhält sich das Dock am Mac, und ein versehentlicher Klick beendet nichts.
 
 **27. Dezember 2026 · Ordner, Filter und sofortige Symbole.** Jedes Programm steht in der Grundansicht genau einmal: angeheftet, empfohlen oder unter **Weitere Apps**. Einträge desselben Startmenü-Ordners bilden eine Ordnerkachel, die sich unter ihrer Zeile aufklappt. Ein Ordner mit nur einem Programm entfällt. Die Windows-eigenen Ordner bilden gemeinsam **Windows-Tools**. Dokumente, Weblinks und Deinstallierer fehlen im Raster und bleiben über die Suche erreichbar. Die Regeln stehen in `StartCatalog` und sind ohne Windows prüfbar.

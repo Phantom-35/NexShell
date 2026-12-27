@@ -89,6 +89,8 @@ internal sealed class MenuPanel : OverlayWindow
     /// <summary>The rows of the open menu, or null for the devices and the quick settings.</summary>
     internal MenuList? Rows => (_surface.Child as ScrollViewer)?.Content as MenuList;
 
+    private bool Asks => Rows is { Question: true };
+
     // Arrow keys and letters move on like the pointer does: a submenu they leave closes.
     private void LeaveSide()
     {
@@ -125,8 +127,9 @@ internal sealed class MenuPanel : OverlayWindow
         shade.SizeChanged += (_, _) =>
         {
             var sheet = new Rect(shade.RenderSize);
+            double round = shade.CornerRadius.TopLeft;
             var ring = new CombinedGeometry(GeometryCombineMode.Exclude, new RectangleGeometry(Rect.Inflate(sheet, 2 * Reach, 2 * Reach)),
-                new RectangleGeometry(sheet, 12, 12));
+                new RectangleGeometry(sheet, round, round));
             ring.Freeze();
             shade.Clip = ring;
         };
@@ -169,7 +172,7 @@ internal sealed class MenuPanel : OverlayWindow
         _chrome.PresentBackdrop();
         Edge(_surface, sheet: _utilities is null);
         // As on the Mac a menu stands at once, the quick settings come up softly.
-        _chrome.Fade(_surface, true, again || _drawn && _utilities is null ? 0 : MotionMs, shade: _shade);
+        _chrome.Fade(_surface, true, !Asks && (again || _drawn && _utilities is null) ? 0 : MotionMs, shade: _shade);
         _drawn = true;
     }
 
@@ -184,8 +187,10 @@ internal sealed class MenuPanel : OverlayWindow
     private void Dress(Border surface, Border shade, OverlayChrome chrome, bool sheet)
     {
         surface.Padding = sheet ? new Thickness(5) : default;
+        double round = !sheet ? 28 : ReferenceEquals(surface, _surface) && Asks ? 26 : 12;
+        shade.CornerRadius = new CornerRadius(round);
         chrome.Apply(surface, new SurfaceStyle { Material = SurfaceMaterial.Glass, Opacity = _settings.Customization.Dock.Surface.Opacity,
-            Radius = sheet ? 12 : 28, BorderWidth = 1, Shadow = 0 }, sheet ? GlassDensity.Launcher : GlassDensity.Controls);
+            Radius = (int)round, BorderWidth = 1, Shadow = 0 }, sheet ? GlassDensity.Launcher : GlassDensity.Controls);
         shade.Visibility = sheet && !SystemParameters.HighContrast ? Visibility.Visible : Visibility.Collapsed;
         Edge(surface, sheet);
     }
@@ -238,7 +243,7 @@ internal sealed class MenuPanel : OverlayWindow
         {
             double scale = ScreenScale;
             bool shaded = _shade.Visibility == Visibility.Visible;
-            int above = shaded ? Below : 0, around = shaded ? Reach : 0;
+            int above = !shaded ? 0 : Asks ? Reach : Below, around = shaded ? Reach : 0;
             int top = (int)Math.Round((MenuBarWindow.BarHeight + Below - above) * scale);
             double room = (bounds.Height - top) / scale - 24;
             // Padding and border of the sheet, the shadow below it.
@@ -271,6 +276,12 @@ internal sealed class MenuPanel : OverlayWindow
             int gap = (int)Math.Round(8 * scale), width = (int)Math.Ceiling(size.Width * scale);
             int last = Math.Max(gap, bounds.Width - gap - width);
             int left = place.Right ? last : Math.Clamp(place.Left, gap, last);
+            if (Asks)
+            {
+                left = (bounds.Width - width) / 2;
+                // A little above the middle looks centred.
+                top = Math.Max(top, (int)Math.Round((bounds.Height - size.Height * scale) * .45) - (int)Math.Round(above * scale));
+            }
             // Near an edge of the display the shadow gets the room that is there.
             int before = Math.Min(left, (int)Math.Round(around * scale));
             int after = Math.Clamp(bounds.Width - left - width, 0, (int)Math.Round(around * scale));
@@ -358,30 +369,13 @@ internal sealed class MenuList : StackPanel
         ((DockPanel)row.Content).Children.Insert(0, arrow);
     }
 
-    /// <summary>A question with its answer on the right and the way out on the left.</summary>
-    public void Ask(string question, string note, string answer, Action run, Action cancel)
+    /// <summary>A question takes the place of the rows and stands in the middle of the display.</summary>
+    public void Ask(StackPanel card)
     {
         MinWidth = 0;
         Question = true;
-        var title = new SoftText { Text = question, FontSize = 13, FontWeight = FontWeights.SemiBold };
-        var body = new SoftText { Text = note, FontSize = 12, Margin = new Thickness(0, 6, 0, 0) };
-        body.SetResourceReference(TextBlock.ForegroundProperty, "Muted");
-        var no = GlassParts.Pill(Ui.Text("Abbrechen"), cancel);
-        var yes = GlassParts.Pill(answer, run);
-        // The usual light fill would vanish on a white sheet.
-        no.SetResourceReference(Control.BackgroundProperty, "Outline");
-        yes.SetResourceReference(Control.BackgroundProperty, "MenuHighlight");
-        GlassParts.Filled(yes, true);
-        var ink = new SoftText { Text = answer, FontSize = 12, FontWeight = FontWeights.SemiBold };
-        ink.SetResourceReference(TextBlock.ForegroundProperty, "MenuHighlightText");
-        yes.Content = ink;
-        no.Margin = new Thickness(0, 0, 4, 0);
-        yes.Margin = new Thickness(4, 0, 0, 0);
-        var answers = new System.Windows.Controls.Primitives.UniformGrid { Columns = 2, Margin = new Thickness(0, 16, 0, 0) };
-        answers.Children.Add(no);
-        answers.Children.Add(yes);
-        Children.Add(new StackPanel { Width = 252, Margin = new Thickness(11), Children = { title, body, answers } });
-        yes.Loaded += (_, _) => yes.Focus();
+        card.Margin = new Thickness(17);
+        Children.Add(card);
     }
 
     public Button Row(string text, Action run, string? detail = null, bool enabled = true, ImageSource? icon = null)

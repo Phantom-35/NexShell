@@ -219,9 +219,11 @@ internal static partial class DesktopPreviewProbe
                 Press(main, BarMenu.Logo);
                 await Pick("Programm sofort beenden …");
                 await Pick("Editor");
-                Save($"menu-end-{theme}", new(left, top, 760, 300));
+                await Task.Delay(250);
+                Save($"menu-end-{theme}", Middle());
                 await Pick("Abbrechen");
-                await Pick("Zurück", partial: true);
+                Require(!bar.Panel.IsOpen, "Cancel did not close the question.");
+                Press(main, BarMenu.Logo);
                 await Pick("Zuletzt benutzt");
                 await Task.Delay(250);
                 Require(Descendants<Button>(bar.Panel).Any(button => button.IsVisible && AutomationProperties.GetName(button) == "Angebot.pdf") &&
@@ -229,9 +231,12 @@ internal static partial class DesktopPreviewProbe
                 Save($"menu-recent-{theme}", new(left, top, 760, 420));
                 await Pick("Herunterfahren …");
                 Require(effects.Count == 0, "Shut down did not ask first.");
-                Require(bar.Panel.Rows is { Question: true } asked && asked.ActualWidth >= 252 && asked.ActualHeight < 220,
+                Require(bar.Panel.Rows is { Question: true } asked && asked.ActualWidth is >= 312 and < 400 && asked.ActualHeight < 330,
                     $"The sheet kept the size of the menu before: {bar.Panel.Rows?.ActualWidth} x {bar.Panel.Rows?.ActualHeight}.");
-                Save($"menu-ask-{theme}", new(left, top, 760, 300));
+                await Task.Delay(250);
+                _ = GetWindowRect(bar.Panel.Handle, out var card);
+                Require(Math.Abs((card.Left + card.Right) / 2 - (left + width / 2)) <= 2, "The question does not stand in the middle.");
+                Save($"menu-ask-{theme}", Middle());
                 await Pick("Herunterfahren");
                 await Task.Delay(150);
                 Require(effects.SequenceEqual([SessionAction.ShutDown]) && !bar.Panel.IsOpen, "Shut down did not run exactly once.");
@@ -255,6 +260,12 @@ internal static partial class DesktopPreviewProbe
                 Send(Key.Right);
                 Require(bar.Panel.IsOpen && bar.Panel.Rows is { Question: true } && effects.Count == 0, "An arrow left the question.");
                 Press(main, BarMenu.Logo);
+
+                Int32Rect Middle()
+                {
+                    _ = GetWindowRect(bar.Panel!.Handle, out var sheet);
+                    return new(sheet.Left - 60, sheet.Top - 40, sheet.Right - sheet.Left + 120, sheet.Bottom - sheet.Top + 80);
+                }
 
                 void Letter(string text)
                 {

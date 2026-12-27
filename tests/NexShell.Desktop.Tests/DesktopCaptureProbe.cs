@@ -211,8 +211,6 @@ internal static partial class DesktopPreviewProbe
             async Task StartViews(string theme, FrameworkElement surface, Border panel, Panel items)
             {
                 var launcher = new AppLibrary(_ => true, _ => false);
-                // The footer would otherwise show the Windows account name in shared screenshots.
-                if (launcher.FindName("AccountLabel") is TextBlock account) account.Text = "NexShell QA";
                 launcher.SetSuggestions(catalog.Skip(12).Take(4).Select((program, index) => new LauncherSuggestion(program,
                     index % 2 == 0 ? LauncherReason.Time : LauncherReason.Habit)).ToArray(), personalized: true, canExclude: true);
                 launcher.Update(catalog, entries, startPins, icons, "");
@@ -259,7 +257,12 @@ internal static partial class DesktopPreviewProbe
                 {
                     Click(power);
                     await Shot($"start-power-{theme}", dock, panel, surface);
+                    Click(Descendants<Button>(launcher).Single(button => AutomationProperties.GetName(button) == Ui.Text("Herunterfahren")));
+                    await Shot($"start-ask-{theme}", dock, panel, surface);
                     launcher.DismissFlyout();
+                    // With the menu bar the same actions stand in its first menu.
+                    launcher.OffersPower = false;
+                    await Shot($"start-bar-{theme}", dock, panel, surface);
                 }
                 else Skip($"start-power-{theme}", "power button not found");
                 dock.DismissLibrary();

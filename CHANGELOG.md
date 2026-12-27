@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.32.0 · Neues Startmenü · Beta
+
+- Start ist neu gestaltet: Suche, Filter und Menü stehen in einer Zeile, darunter nur noch Apps mit größeren Symbolen und mehr Platz für die Namen. [Startmenü](docs/INTELLIGENT_LAUNCHER.md#neugestaltung-in-0320)
+- Mit Menüleiste gibt es Herunterfahren und Abmelden nur noch im NexShell-Menü oben links. Ohne Menüleiste bleibt der Ein-/Aus-Knopf in Start.
+- Die Rückfrage vor Herunterfahren, Neustart, Abmelden und sofortigem Beenden steht groß in der Bildschirmmitte und zeigt, welche Programme geschlossen werden. [Menüleiste](docs/MENU_BAR.md#rückfrage-in-0320)
+- Ausgeblendete Apps stehen im Menü von Start statt als eigener Filter.
+
 ## 0.31.1 · Gaming-Anzeige und Stabilität · Beta
 
 - Im Gaming-Modus steht die ruhende Island sauber in einer Zeile. Nichts ist abgeschnitten oder umgebrochen, und fehlende Werte wie FPS ohne Messquelle nehmen keinen Platz weg. [Hardware-Monitoring](docs/HARDWARE_MONITORING.md#anzeige-in-der-ruhenden-island)

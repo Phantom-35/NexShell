@@ -98,9 +98,9 @@ internal static partial class DesktopPreviewProbe
             power.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             launcher.UpdateLayout();
             if (!flyout.IsVisible || !((ListBox)launcher.FindName("Results")).IsVisible ||
-                flyout.PointToScreen(new Point(0, flyout.ActualHeight)).Y >= power.PointToScreen(new Point()).Y)
-                throw new InvalidOperationException("The power flyout must open above its footer anchor with the app list visible.");
-            Console.WriteLine("PASS power flyout is anchored above its button and keeps Start visible.");
+                flyout.PointToScreen(new Point()).Y <= power.PointToScreen(new Point(0, power.ActualHeight)).Y)
+                throw new InvalidOperationException("The power flyout must open below its button with the app list visible.");
+            Console.WriteLine("PASS power flyout is anchored below its button and keeps Start visible.");
             if (!launcher.DismissFlyout() || !launcher.IsVisible) throw new InvalidOperationException("Dismissing the flyout closed Start.");
             dock.DismissLibrary();
             quick.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
@@ -412,8 +412,8 @@ internal static partial class DesktopPreviewProbe
         if (root is FrameworkElement element)
         {
             var faults = LayoutAudit.Check(element);
-            // The open power menu is a solid sheet that covers the apps behind it on purpose.
-            if (faults.Count > 0 && !surface.StartsWith("start-power", StringComparison.Ordinal))
+            // The open power menu and its question are a solid sheet that covers the apps behind it on purpose.
+            if (faults.Count > 0 && !surface.StartsWith("start-power", StringComparison.Ordinal) && !surface.StartsWith("start-ask", StringComparison.Ordinal))
                 throw new InvalidOperationException($"{surface} shows overlapping or cut text: {string.Join(" | ", faults.Take(8))}");
         }
     }
