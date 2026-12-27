@@ -31,6 +31,10 @@ public static class WidgetCalendar
         if (calendar.Events.Any(item => item.RecurrenceRule is { } rule
             && (rule.Frequency == FrequencyType.Secondly || rule.Count > 5000)))
             throw new InvalidDataException("Recurrence interval or count outside limits.");
+        // The library walks through every repetition since the first one, and cannot be stopped between two results.
+        // Someone else's calendar could otherwise keep a processor busy for hours.
+        if (calendar.Events.Sum(item => Steps(item, until)) > MostSteps)
+            throw new InvalidDataException("Calendar repeats too often.");
 
         var lower = new CalDateTime(today.AddDays(-7));
         var upper = new CalDateTime(until.AddDays(1));
@@ -66,6 +70,27 @@ public static class WidgetCalendar
             }
         }
         return new(rows.OrderBy(e => e.Start).ToArray(), limited);
+    }
+
+    private const double MostSteps = 20_000_000;
+
+    private static double Steps(CalendarEvent item, DateTime until)
+    {
+        if (item.RecurrenceRule is not { } rule || item.Start is not { } start) return 0;
+        double days = Math.Max(0, (until - start.Value).TotalDays);
+        bool eachDay = rule.ByDay.Count + rule.ByMonthDay.Count + rule.ByYearDay.Count + rule.ByWeekNo.Count > 0;
+        double steps = rule.Frequency switch
+        {
+            FrequencyType.Secondly => days * 86400,
+            FrequencyType.Minutely => days * 1440,
+            FrequencyType.Hourly => days * 24,
+            FrequencyType.Monthly when !eachDay => days / 30,
+            FrequencyType.Yearly when !eachDay => days / 365,
+            _ => days
+        } / Math.Max(1, rule.Interval);
+        // Several times a day multiply what each step has to produce.
+        steps *= Math.Max(1, rule.ByHour.Count) * (double)Math.Max(1, rule.ByMinute.Count) * Math.Max(1, rule.BySecond.Count);
+        return rule.Count is > 0 and var count ? Math.Min(steps, count) : steps;
     }
 
     private static DateTime? EffectiveEndOrStart(this CalendarEvent item) => item.End?.Value

@@ -13,14 +13,13 @@ public sealed partial class PhoneServer
     private sealed record PadFrame(long S, string? K, string? A, double X, double Y);
     private const int PadMessage = 512, PadRate = 240;
     private CancellationTokenSource? _padLink;
-    private int _padGreeting;
+    private readonly PlacesByAddress _padGreeting = new(2);
 
     private async Task PadChannel(HttpContext context, IPAddress address, string? cookie)
     {
-        // Anyone nearby may knock in the home network; only a few may wait at the door at once.
-        if (Interlocked.Increment(ref _padGreeting) > 4)
+        // Anyone nearby may knock in the home network; each device may wait at the door only twice.
+        if (!_padGreeting.Enter(address))
         {
-            Interlocked.Decrement(ref _padGreeting);
             Fail(context, 429);
             return;
         }
@@ -66,7 +65,7 @@ public sealed partial class PhoneServer
                 if (greeting)
                 {
                     greeting = false;
-                    Interlocked.Decrement(ref _padGreeting);
+                    _padGreeting.Leave(address);
                     link.CancelAfter(Timeout.InfiniteTimeSpan);
                     // Only a phone that proved its session replaces the connection before it.
                     var before = Interlocked.Exchange(ref _padLink, link);
@@ -88,7 +87,7 @@ public sealed partial class PhoneServer
         catch (Exception ex) when (ex is WebSocketException or JsonException or IOException or OperationCanceledException) { }
         finally
         {
-            if (greeting) Interlocked.Decrement(ref _padGreeting);
+            if (greeting) _padGreeting.Leave(address);
             // The button of a replaced connection was already released by its successor.
             else if (Interlocked.CompareExchange(ref _padLink, null, link) == link) _pad.Release();
         }

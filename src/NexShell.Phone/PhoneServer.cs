@@ -47,6 +47,7 @@ public sealed partial class PhoneServer : IAsyncDisposable
     private readonly RequestBudget _traffic = new(70, 180);
     private readonly RequestBudget _pairTraffic = new(12, 30);
     private readonly RequestBudget _actions = new(42, 70);
+    private readonly PlacesByAddress _doors = new(12);
     private readonly PhonePermission _available;
     private readonly PhonePad _pad;
     private Timer? _watch;
@@ -114,7 +115,7 @@ public sealed partial class PhoneServer : IAsyncDisposable
         builder.WebHost.ConfigureKestrel(server =>
         {
             server.AddServerHeader = false;
-            server.Limits.MaxConcurrentConnections = 16;
+            server.Limits.MaxConcurrentConnections = 32;
             server.Limits.MaxConcurrentUpgradedConnections = 8;
             server.Limits.MaxRequestBodySize = seal ? _limit + _limit / 1024 + 8192 : _limit;
             server.Limits.MaxRequestHeadersTotalSize = 8192;
@@ -125,6 +126,18 @@ public sealed partial class PhoneServer : IAsyncDisposable
             server.Listen(address, listen, listener =>
             {
                 listener.Protocols = HttpProtocols.Http1;
+                // Before anything is read: only the own network may knock, and one device cannot take every place.
+                // Behind the Tailscale share every visitor arrives from this PC, so its account is checked later instead.
+                if (account is null) listener.Use(next => async connection =>
+                {
+                    if (connection.RemoteEndPoint is not IPEndPoint { Address: var visitor } || !_inSubnet(visitor) || !_doors.Enter(visitor))
+                    {
+                        connection.Abort();
+                        return;
+                    }
+                    try { await next(connection); }
+                    finally { _doors.Leave(visitor); }
+                });
                 if (certificate is not null) listener.UseHttps(https =>
                 {
                     https.ServerCertificate = certificate;

@@ -52,7 +52,7 @@ public static class ShellActions
     {
         try
         {
-            using var launch = Process.Start(new ProcessStartInfo("taskmgr.exe") { UseShellExecute = true });
+            using var launch = Process.Start(new ProcessStartInfo(System.IO.Path.Combine(Environment.SystemDirectory, "taskmgr.exe")) { UseShellExecute = true });
             return true;
         }
         catch (Win32Exception) { return false; }

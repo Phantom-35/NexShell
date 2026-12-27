@@ -95,6 +95,7 @@ using NexShell.Core;
     ("Phone in the home network seals every message and refuses foreign keys, replays and changes", PhoneTests.Sealed),
     ("Phone trackpad adds up parts of a pixel and never leaves a button down", PhoneTests.Pointer),
     ("Phone trackpad channel is sealed, ordered, single-use and releases on every ending", PhoneTests.PadChannel),
+    ("Phone Connect limits places per device and turns foreign networks away unread", PhoneTests.Places),
     ("Phone Windows commands have fixed actions and finite, bounded arguments", PhoneTests.Commands),
     ("Real Kestrel TLS handles paired upload, download, host/origin checks and disconnect", PhoneTests.Https),
     ("Gaming options normalize and only opt-in activates an application", GamingTests.Options),
@@ -1636,6 +1637,14 @@ static void CalendarLimits()
     using var cancel = new CancellationTokenSource();
     cancel.Cancel();
     Expect<OperationCanceledException>(() => WidgetCalendar.Parse(many, now, cancel.Token));
+
+    // A foreign calendar must not keep a processor busy: these would take seconds each, and thousands of them fit into one file.
+    foreach (var rule in new[] { "FREQ=MINUTELY", "FREQ=YEARLY;BYDAY=MO,TU,WE,TH,FR,SA,SU;BYHOUR=" + string.Join(',', Enumerable.Range(0, 24)) +
+        ";BYMINUTE=" + string.Join(',', Enumerable.Range(0, 60)) })
+        Expect<InvalidDataException>(() => WidgetCalendar.Parse(many.Replace("FREQ=MINUTELY;COUNT=1500", rule).Replace("DTSTART:2026", "DTSTART:1970"), now));
+    // Ordinary old series stay readable.
+    foreach (var rule in new[] { "FREQ=DAILY", "FREQ=WEEKLY;BYDAY=TU", "FREQ=HOURLY" })
+        Equal(true, WidgetCalendar.Parse(many.Replace("FREQ=MINUTELY;COUNT=1500", rule).Replace("DTSTART:2026", "DTSTART:1990"), now).Events.Length > 0);
 }
 
 static void WorldClocks()

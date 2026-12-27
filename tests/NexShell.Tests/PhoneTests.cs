@@ -168,6 +168,39 @@ internal static class PhoneTests
         Check(!pad.Held && controls.Releases == 4, "It is tried again.");
     }
 
+    /// <summary>One device may not take every place, and a foreign network is turned away before it is read.</summary>
+    internal static void Places() => WithFolder(async folder =>
+    {
+        bool near = true;
+        await using var server = PhoneServer.Local(IPAddress.Loopback, "192.168.77.77", new PhoneOptions { LimitMiB = 8 },
+            Path.Combine(folder, "staging"), _ => near, new TestControls());
+        await server.Start(default);
+        var open = new List<System.Net.Sockets.TcpClient>();
+        async Task<bool> Stays()
+        {
+            var client = new System.Net.Sockets.TcpClient();
+            open.Add(client);
+            await client.ConnectAsync(IPAddress.Loopback, server.LocalPort);
+            using var wait = new CancellationTokenSource(400);
+            try { return await client.GetStream().ReadAsync(new byte[1], wait.Token) != 0; }
+            catch (OperationCanceledException) { return true; }
+            catch (IOException) { return false; }
+        }
+        try
+        {
+            var first = await Task.WhenAll(Enumerable.Range(0, 12).Select(_ => Stays()));
+            Check(first.All(stays => stays), "An ordinary phone finds enough places.");
+            Check(!await Stays(), "One device cannot take every place.");
+            foreach (var client in open) client.Dispose();
+            open.Clear();
+            await Task.Delay(300);
+            Check(await Stays(), "A place that was left is free again.");
+            near = false;
+            Check(!await Stays(), "A foreign network is turned away.");
+        }
+        finally { foreach (var client in open) client.Dispose(); }
+    });
+
     internal static void PadChannel() => WithFolder(async folder =>
     {
         var controls = new TestControls();

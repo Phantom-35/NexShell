@@ -1,5 +1,22 @@
 # Sicherheits-Audit der Beta
 
+## 27. Dezember 2026 · Durchsicht für 0.33.6
+
+Quelltext gelesen: Phone Connect, Netzwerk, Updates, Programmstarts, Installer, gespeicherte Daten, Repository-Verlauf. Kein kritischer Fund. Kein Angriff wurde an einem fremden Gerät nachgestellt.
+
+| Fund | Einstufung | Lösung |
+| --- | --- | --- |
+| `explorer.exe` und `taskmgr.exe` ohne Pfad gestartet. Windows sucht dann auch im aktuellen Ordner, den Dateidialoge verstellen können | mittel | Voller Pfad aus dem Windows-Ordner |
+| Fehlte bei einem Update die Signatur, blieb ein Download mit bloßer Prüfsumme aus derselben Quelle | niedrig | Ohne gültige Signatur nur noch die Release-Seite |
+| Termin mit minütlicher Wiederholung seit 1970: gemessen 5,7 Sekunden Rechenzeit je Termin, bis zu 2000 Termine je Kalender | niedrig | Obergrenze für die Schritte des ganzen Kalenders |
+| `.url` und ähnliche Dateien nennen ihr Symbol selbst, auch auf fremden Servern. Ob Windows es dort abholt, ist nicht geprüft | niedrig | Kein eigenes Symbol, Ordner mit festem Symbol |
+| Ein Gerät im WLAN konnte alle 16 Verbindungen von Phone Connect belegen | niedrig | 12 je Gerät, 32 insgesamt. Fremde Netze werden vor dem Lesen abgewiesen |
+| Scrollen vom Handy wirkte auf Dock und Menüleiste | niedrig | Gesperrt wie Klicks |
+
+**Bleibt:** Wer das eigene WLAN aktiv umleitet, kann beim Scannen des QR-Codes die Kopplung übernehmen und hat dann die freigegebenen Rechte, mit Trackpad also die Maus. [Grenze](PHONE_CONNECT_SECURITY.md)
+
+## Audit der Beta
+
 Stand 2. Dezember 2026. Der Audit umfasst Quellstand und vorhandene kontrollierte Regressionen. Schweregrade beschreiben Folgen im vorgesehenen Standardbenutzer-Betrieb. Es ist kein allgemeiner Nachweis der Abwesenheit von Schwachstellen.
 
 | Bereich | Schweregrad und Ergebnis |

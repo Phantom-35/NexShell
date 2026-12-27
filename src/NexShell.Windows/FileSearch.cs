@@ -91,7 +91,7 @@ public static class FileSearch
         if (!File.Exists(path) && !Directory.Exists(path)) return false;
         try
         {
-            using var started = Process.Start(new ProcessStartInfo("explorer.exe", $"/select,\"{path}\"") { UseShellExecute = false });
+            using var started = Process.Start(new ProcessStartInfo(LocalProgram.Explorer, $"/select,\"{path}\"") { UseShellExecute = false });
             return true;
         }
         catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or IOException or InvalidOperationException) { return false; }

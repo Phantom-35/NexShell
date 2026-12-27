@@ -26,7 +26,7 @@ Für den Wechsel von 0.10.6 Beta 1 wurde die Dateiversion auf 0.10.7 erhöht. Ä
 
 ## 0.10.5 · Integrierter Download
 
-Das Settings Center zeigt installierte und verfügbare Version, Kanal, Datum, Größe und Release-Text. **Herunterladen und installieren** steht für neuere Releases mit Signatur in der regulär installierten App bereit. Fortschritt und Abbruch gehören zur Ansicht. Andere Pakete bleiben als manuelle Downloads verfügbar. Wenn die Vorabversionsliste keinen Treffer enthält, fragt die App zusätzlich die stabile Route ab.
+Das Settings Center zeigt installierte und verfügbare Version, Kanal, Datum, Größe und Release-Text. **Herunterladen und installieren** steht für neuere Releases mit Signatur in der regulär installierten App bereit. Fortschritt und Abbruch gehören zur Ansicht. Bis 0.33.5 blieben andere Pakete als manuelle Downloads verfügbar. Seit 0.33.6 gibt es ohne gültige Signatur keinen Download, nur die Release-Seite. Kopien ohne Installation speichern das Setup nach derselben Signaturprüfung. Wenn die Vorabversionsliste keinen Treffer enthält, fragt die App zusätzlich die stabile Route ab.
 
 Der Paketname muss zur Versionsnummer und x64 passen. Das Paket muss im offiziellen Release liegen und erwartete Größe und SHA-256 im API-Metadatensatz haben. Der Download ist auf 256 MiB und bekannte HTTPS-Hosts begrenzt. Weiterleitungen werden einzeln geprüft. Die Datei wird mit Internet-Herkunftsmarkierung erst nach vollständiger Prüfung als EXE gespeichert. Vorhandene Dateien werden nicht überschrieben. Abbruch und Fehler räumen die selbst erzeugte Teildatei auf.
 
