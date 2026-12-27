@@ -41,3 +41,30 @@ Ab 0.10.5 kann die installierte Anwendung neuere Pakete mit verifizierter NexShe
 Alternative zum Weiterlaufen: immer sofort neu starten. Das kostet bei einem harmlosen Einzelfehler Timer und offene Ansichten. Grenze: Der Zeitgeber, in dem ein Fehler auftritt, kann bis zum nächsten Start stehen bleiben.
 
 **Praktisch geprüft am PC:** Weiterlaufen nach einem Fehler, Neustart nach drei Fehlern und nach einem harten Absturz (Testbau mit verkürzter Wartezeit), Lesen der Zwischenablage, Programmstart, Dock, Menüleiste. **Nur im Code geprüft:** Neustart des Explorers, Abbruch von Medien- und Bluetooth-Dienst, Bildschirmwechsel, eine Stunde FPS-Messung, Grafikfehler, hängende Programme.
+
+## Tempo und Stabilität ab 0.33.0
+
+**27. Dezember 2026.** Bens Auftrag: „komplett Wert auf Performance und Stabilität von dem ganzen System“. Einsaugen und Punkte stehen in [Einsaugeffekt](WINDOW_SUCTION.md#messung-für-0330) und [Fensterknöpfe](WINDOW_BUTTONS.md).
+
+### Autostart
+
+Windows startet Programme aus dem Run-Schlüssel nacheinander und erst nach dem Desktop. Auf dem Prüfrechner kamen sie 33 bis 64 Sekunden nach dem Explorer. NexShell selbst braucht unter einer Sekunde bis zum Dock.
+
+**Entscheidung:** Der Schalter legt zusätzlich eine Aufgabe in der Windows-Aufgabenplanung an, die NexShell direkt bei der Anmeldung startet (`--background --logon`). Sie gehört nur dem angemeldeten Konto, läuft mit normalen Rechten und braucht keine Administratorfreigabe.
+
+- Der Run-Eintrag bleibt als Schalter, den man in Windows sieht, und als Ersatz, falls sich die Aufgabe nicht anlegen lässt. Kommt er später an die Reihe, beendet sich der zweite Start sofort.
+- Wer den Autostart im Task-Manager abschaltet, schaltet auch die Aufgabe ab: NexShell liest den Eintrag beim Start, entfernt die Aufgabe und endet.
+- Bestehende Installationen mit eingeschaltetem Autostart erhalten die Aufgabe beim nächsten Start. Die Deinstallation entfernt sie mit `--remove-startup`.
+- NexShell wartet bis zu 20 Sekunden auf Desktop und Taskleiste.
+
+**Alternativen:** `StartupDelayInMSec` ändert Windows für alle Programme und ist nicht dokumentiert. Ein Dienst bräuchte Administratorrechte. **Neu bewerten,** wenn NexShell als MSIX mit eigener Startaufgabe erscheint.
+
+Der Start selbst ist kürzer, weil Einstellungen nebenher geladen werden, das Dock nicht auf Kalenderdaten wartet und der Code vorübersetzt ausgeliefert wird: Dock 0,79 auf 0,65 s, Island 1,14 auf 1,00 s (Median aus vier Starts, warm, ohne den ersten Start nach dem Kopieren).
+
+### Dock auf mehreren Bildschirmen
+
+Schaltet sich ein Bildschirm ab und wieder ein, verschiebt Windows Fenster von sich aus. Nachgestellt mit einer Verschiebung von außen: 0.32.0 ließ das Dock auf dem höheren zweiten Bildschirm dort stehen, genau um den Höhenunterschied von 120 Punkten in der Luft. Jetzt kehren Dock, Island und Menüleiste an ihren Platz zurück, und die Glasfläche folgt keiner fremden Verschiebung. 1,5 Sekunden nach einem Bildschirmwechsel liest NexShell die Bildschirme noch einmal, weil Windows die Größe manchmal zu früh meldet.
+
+`--desktop-displays` verschiebt und verkleinert auf jedem Bildschirm ein eigenes Fenster und erwartet es am alten Platz zurück.
+
+**Offen:** Start nach einem echten Neustart und echtes Aus- und Einschalten der Bildschirme.

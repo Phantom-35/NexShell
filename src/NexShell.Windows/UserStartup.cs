@@ -7,13 +7,24 @@ public static class UserStartup
     private const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
     private const string Entry = "NexShell";
 
-    private static string Command
+    /// <summary>Marks the start through the task directly after signing in.</summary>
+    public const string Early = "--logon";
+
+    private static string Program
     {
         get
         {
             string path = Environment.ProcessPath ?? throw new InvalidOperationException("The NexShell app host is unavailable.");
-            if (!Path.GetFileName(path).Equals("NexShell.exe", StringComparison.OrdinalIgnoreCase))
-                throw new InvalidOperationException("Use NexShell.exe to configure startup.");
+            return Path.GetFileName(path).Equals("NexShell.exe", StringComparison.OrdinalIgnoreCase) ? path
+                : throw new InvalidOperationException("Use NexShell.exe to configure startup.");
+        }
+    }
+
+    private static string Command
+    {
+        get
+        {
+            string path = Program;
             string command = $"\"{path}\" --background";
             if (command.Length > 260)
                 throw new InvalidOperationException("The installation path is too long for Windows startup.");
@@ -50,5 +61,28 @@ public static class UserStartup
             if (key?.GetValue(Entry) is string value && StringComparer.OrdinalIgnoreCase.Equals(value, Command))
                 key.DeleteValue(Entry, throwOnMissingValue: false);
         }
+        Align();
     }
+
+    /// <summary>
+    /// Brings the early start in line with the entry. Whoever turns the entry off in Windows also turns off the early start.
+    /// </summary>
+    public static void Align()
+    {
+        string program = Program;
+        bool own = StringComparer.OrdinalIgnoreCase.Equals(LogonTask.Program(), program);
+        if (IsEnabled()) { if (!own) _ = LogonTask.Create(program, "--background " + Early); }
+        else if (own) LogonTask.Remove();
+    }
+
+    /// <summary>The early start can come before the desktop. Bars and symbols need the taskbar of Windows to exist.</summary>
+    public static void WaitForDesktop(TimeSpan limit)
+    {
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        while ((GetShellWindow() == 0 || FindWindowW("Shell_TrayWnd", null) == 0) && clock.Elapsed < limit) Thread.Sleep(20);
+    }
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")] private static extern nint GetShellWindow();
+    [System.Runtime.InteropServices.DllImport("user32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
+    private static extern nint FindWindowW(string type, string? title);
 }

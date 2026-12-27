@@ -24,7 +24,7 @@ try {
     if ($LASTEXITCODE) { throw 'Regression tests failed.' }
     dotnet run --project tests/NexShell.Desktop.Tests -c Release --no-build
     if ($LASTEXITCODE) { throw 'Desktop template checks failed.' }
-    dotnet publish $desktop -c Release -r win-x64 --self-contained true -o $payload --disable-build-servers -m:1 -warnaserror -p:PublishTrimmed=false -p:PublishSingleFile=false -p:PublishReadyToRun=false -p:NuGetAudit=true -p:NuGetAuditMode=all
+    dotnet publish $desktop -c Release -r win-x64 --self-contained true -o $payload --disable-build-servers -m:1 -warnaserror -p:PublishTrimmed=false -p:PublishSingleFile=false -p:PublishReadyToRun=true -p:NuGetAudit=true -p:NuGetAuditMode=all
     if ($LASTEXITCODE) { throw 'Self-contained publish failed.' }
 
     $runtimeFile = Join-Path $payload 'NexShell.runtimeconfig.json'

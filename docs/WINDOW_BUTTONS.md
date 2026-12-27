@@ -54,4 +54,11 @@ Verworfen: Code in fremde Programme laden (Sicherheitsregel, Anti-Cheat), Pixel 
 
 **26. Dezember 2026, für 0.29.0:** Ben meldete blockierte Klicks in WhatsApp und anderen Programmen und vermutete die Punkte. Die Ursache war die Glasfläche des Docks, siehe [Material](LIQUID_GLASS_RENDERER.md#klicks). Mit eingeschalteten Punkten kamen danach 169 von 169 echten Klicks im Fenster eines anderen Prozesses an, vorher 85. In WhatsApp selbst nicht geklickt.
 
+**27. Dezember 2026, für 0.33.0**, nach Bens Hinweis, dass die Punkte beim Öffnen nicht direkt erscheinen:
+
+- NexShell merkt sich während der Sitzung je Programm und Fensterart, wo die Knöpfe sitzen. Weitere Fenster desselben Programms bekommen die Punkte sofort, die Erkennung prüft danach nach. Gemerkt wird nur im Arbeitsspeicher.
+- Das erste Fenster eines Programms wird in kurzen Abständen statt nach festen 600 ms erneut geprüft.
+- Während Einsaugen und Zurückholen bleiben die Punkte farbig.
+- Zeit vom sichtbaren Fenster bis zu den Punkten: Explorer 600 auf 375 ms beim ersten und 3 ms bei weiteren Fenstern, Edge 157 und 73 ms auf 94 und 14 ms. `--desktop-window-buttons` verlangt für ein bekanntes Programm unter 250 ms.
+
 **Offen:** gemischte und höhere DPI, Discord und Spotify, Spiele, Programme mit Administratorrechten in der Praxis, längere Nutzung im installierten Build.

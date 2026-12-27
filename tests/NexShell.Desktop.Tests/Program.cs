@@ -55,6 +55,7 @@ internal static class Program
         if (args is ["--desktop-day", ..]) return DesktopPreviewProbe.RunDay(application, args.ElementAtOrDefault(1));
         if (args is ["--desktop-menubar", ..]) return DesktopPreviewProbe.RunMenuBar(application, args.ElementAtOrDefault(1));
         if (args is ["--desktop-menubar-owner"]) return DesktopPreviewProbe.RunMenuBarOwner(application);
+        if (args is ["--desktop-displays"]) return DesktopPreviewProbe.RunDisplays(application);
         if (args is ["--desktop-dock-hover"]) return DesktopPreviewProbe.RunDockHover(application);
         if (args is ["--desktop-tidy"]) return DesktopPreviewProbe.RunTidy(application);
         if (args is ["--desktop-layout", ..]) return DesktopPreviewProbe.RunLayout(application, args.ElementAtOrDefault(1));

@@ -56,3 +56,5 @@
 - Produktivstart verwendet den vorhandenen Windows-Desktop. Keine künstliche Desktop-Fläche und keine Änderungen an Wallpaper oder Explorer. Die Taskleiste blendet nur der eingeschaltete [Ersatz](docs/TASKBAR.md) aus. Flüssige Interaktion und stabiles Laufzeitverhalten haben Vorrang. 150 MiB Working Set bleibt ein historischer Richtwert. [Beta-Audit](docs/BETA_AUDIT.md)
 
 - Unsichtbare Teile eigener Fenster dürfen nie Klicks anderer Programme abfangen. Prüfe das aus einem fremden Prozess mit `--desktop-dock-hover`. Die Enden des Docks stehen still, solange der Zeiger darauf liegt. [Klicks](docs/LIQUID_GLASS_RENDERER.md#klicks) · [Vergrößerung](docs/WINDOW_SUCTION.md#vergrößerung)
+
+- Flüssigkeit zählt am Bildschirm, nicht im eigenen Takt: Windows lässt Bilder aus, ohne es dem Programm zu melden. Prüfe Bewegungen mit einem Film des Bildschirms im Prüfwerkzeug. Fenster von NexShell kehren nach fremdem Verschieben an ihren Platz zurück. [Einsaugen](docs/WINDOW_SUCTION.md#messung-für-0330) · [Mehrere Bildschirme](docs/INTERACTION_STABILITY.md#dock-auf-mehreren-bildschirmen)

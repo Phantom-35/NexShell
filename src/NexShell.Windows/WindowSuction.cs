@@ -14,8 +14,9 @@ public sealed record DockLanding(PixelRect Display, PixelRect Next, IReadOnlyDic
 /// </summary>
 public static class WindowSuction
 {
-    // Each call that moves a slice takes about 0.03 ms, one after the other. The number adapts to the refresh rate.
-    private const int Slices = 220, Fewest = 100, CoverSlices = 4, MostPictures = 10;
+    // Windows draws every slice on its own. With 110 it leaves out every third refresh and with 150 every second one
+    // without telling anybody, only a film of the screen shows it. With 64 a refresh rate of 75 Hz holds.
+    private const int Slices = 64, Fewest = 32, CoverSlices = 4, MostPictures = 10, Leaving = 90;
     private sealed record Rest(uint Process, PixelRect Normal, bool Maximized, PixelRect Bounds);
     private sealed record Job(nint Window, bool Restore);
     private sealed record Layer(nint[] Links, int Width, int Height, double Left, double Top, double Right, double Bottom, (int X, int Y) Grip)
@@ -24,7 +25,7 @@ public static class WindowSuction
         public int Shown { get; set; }
     }
     private static readonly SuctionModel Model = new();
-    private static int _budget = 150;
+    private static int _budget = Slices;
 
     private static readonly BlockingCollection<Job> Jobs = [];
     private static readonly ConcurrentDictionary<nint, byte> Running = new();
@@ -124,11 +125,14 @@ public static class WindowSuction
         {
             front = Stage.Open(window, bounds, new(left, top, right - left, bottom - top));
             if (front is null) return false;
+            // Everything slow happens before the window goes. Otherwise its picture stands still for a moment.
+            back = Stage.Open(window, bounds, new(left, top, right - left, bottom - top));
+            if (back is null) return false;
             still = Still(window, true);
             if (!still) return false; // Administrator rights or already gone.
             var place = new Follower(aim);
             WindowSuction.Draw(front.Layers, bounds, aim, job.Restore ? 1 : 0, left, top);
-            front.Show(true);
+            front.Show(1);
             // The picture has to stand before the one below it goes.
             _ = DwmFlush();
             _flying = window;
@@ -136,11 +140,9 @@ public static class WindowSuction
             if (!job.Restore)
             {
                 Remember(window, bounds);
+                WaitForEnd();
                 ShowWindowAsync(window, 6);
             }
-            // The links of the second stage take some milliseconds. Windows needs them for its own part anyway.
-            back = Stage.Open(window, bounds, new(left, top, right - left, bottom - top));
-            if (back is null) return false;
             if (!job.Restore)
             {
                 if (!Wait(() => IsIconic(window), 260)) return true; // The program refused, for example because of a dialog.
@@ -165,16 +167,22 @@ public static class WindowSuction
                 last = now;
             }
             Draw(Aim(window, bounds) ?? aim, job.Restore ? 0 : 1);
-            _ = DwmFlush();
+            // Right after a refresh a program has the longest time to draw itself before Windows shows it.
+            Tick();
             if (job.Restore)
             {
                 ShowWindowAsync(window, 9);
                 Wait(() => !IsIconic(window), 400);
                 _ = SetForegroundWindow(window);
-                // The own buttons need a moment to get back into place below the picture.
-                if (front.Layers.Count > 1) Wait(() => false, 70);
-                _ = DwmFlush();
-                _ = DwmFlush();
+                // The program draws itself and the own buttons get back into place below the picture. It goes softly then,
+                // because the first drawing of a program is often not its last one.
+                Wait(() => false, 40);
+                for (var fade = Stopwatch.StartNew(); fade.Elapsed.TotalMilliseconds < Leaving;)
+                {
+                    front.Show(1 - fade.Elapsed.TotalMilliseconds / Leaving);
+                    Tick();
+                    Answer();
+                }
             }
             else
             {
@@ -211,8 +219,8 @@ public static class WindowSuction
         void Draw(PixelRect place, double progress)
         {
             WindowSuction.Draw(back.Layers, bounds, place, progress, left, top);
-            back.Show(true);
-            front.Show(false);
+            back.Show(1);
+            front.Show(0);
             (front, back) = (back, front);
         }
     }
@@ -237,7 +245,7 @@ public static class WindowSuction
         private bool Fill(nint window, PixelRect bounds)
         {
             var margins = new Margins { Left = -1, Right = -1, Top = -1, Bottom = -1 };
-            Show(false);
+            Show(0);
             _ = DwmExtendFrameIntoClientArea(_window, in margins);
             if (Attach(_window, window, Slices, 0, 0, 1, 1) is not { } main) return false;
             Layers.Add(main);
@@ -253,11 +261,11 @@ public static class WindowSuction
             return true;
         }
 
-        public void Show(bool visible)
+        public void Show(double opacity)
         {
             // A preview or menu that opens meanwhile lifts the Dock, and the picture would pass behind it.
-            if (visible) _ = SetWindowPos(_window, -1, 0, 0, 0, 0, 0x0013);
-            _ = SetLayeredWindowAttributes(_window, 0, visible ? (byte)255 : (byte)0, 2);
+            if (opacity > 0) _ = SetWindowPos(_window, -1, 0, 0, 0, 0, 0x0013);
+            _ = SetLayeredWindowAttributes(_window, 0, (byte)Math.Round(255 * Math.Clamp(opacity, 0, 1)), 2);
         }
 
         public void Dispose()
@@ -271,6 +279,21 @@ public static class WindowSuction
     private static void Tick()
     {
         if (DCompositionWaitForCompositorClock(0, 0, 50) != 0) _ = DwmFlush();
+    }
+
+    /// <summary>
+    /// Waits until just before the next refresh. A program drops its content as soon as it is minimized. Windows keeps the
+    /// last picture only if it composes in between. Otherwise a black window flew into the Dock and rested there.
+    /// </summary>
+    private static void WaitForEnd()
+    {
+        const double Lead = 4;
+        Tick();
+        long start = Stopwatch.GetTimestamp();
+        Tick();
+        double period = Math.Clamp(Stopwatch.GetElapsedTime(start).TotalMilliseconds, 2, 17);
+        start = Stopwatch.GetTimestamp();
+        while (Stopwatch.GetElapsedTime(start).TotalMilliseconds < period - Lead) Thread.SpinWait(40);
     }
 
     private static readonly WindowProcedure Plain = (window, message, first, second) => DefWindowProcW(window, message, first, second);
@@ -316,7 +339,9 @@ public static class WindowSuction
             // Windows shrinks a picture without a filter, so letters and lines flicker. Several pictures that each look
             // at another place inside a pixel average it, and their steps at the sides lie at different rows. While the
             // sides are slanted most slices are needed there.
-            int pictures = !main || travel < 1 && perPixel < 1.05 ? 1 : Math.Clamp((int)Math.Ceiling(perPixel), 2, travel > 40 ? 3 : MostPictures);
+            // All pictures share the slices. With too few of them each picture has wide steps and writing appears twice.
+            int most = Math.Clamp((int)(_budget * 3 / Math.Max(1, travel)), 1, MostPictures);
+            int pictures = !main || travel < 1 && perPixel < 1.05 ? 1 : Math.Clamp((int)Math.Ceiling(perPixel), Math.Min(2, most), most);
             int room = main ? Math.Max(1, _budget / pictures) : layer.Links.Length, used = 0;
             for (int n = 0; n < pictures; n++)
             {

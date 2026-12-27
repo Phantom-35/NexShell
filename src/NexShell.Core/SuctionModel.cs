@@ -11,7 +11,7 @@ public readonly record struct SuctionStrip(double SourceTop, double SourceBottom
 public sealed class SuctionModel
 {
     // Widest difference in pixels between the first and the last row on one side.
-    private const double Bend = 280;
+    private const double Bend = 190;
     private double[] _shares = new double[1200], _lefts = new double[1200], _rights = new double[1200];
     private PixelRect _window, _target;
     private double _lag, _spread;

@@ -16,7 +16,7 @@ public class OverlayWindow : Window
     private OverlayEdge _edge;
     private int _gap;
     private OverlayAlignment _alignment;
-    private bool _placing;
+    private bool _placing, _returning;
     private nint _handle;
     private nint _previousFocus;
     private bool _keyboard;
@@ -141,10 +141,17 @@ public class OverlayWindow : Window
     {
         const int MouseActivate = 0x0021;
         const int DpiChanged = 0x02E0;
+        const int PositionChanged = 0x0047;
         if (message == MouseActivate && !_keyboard)
         {
             handled = true;
             return 3; // MA_NOACTIVATE keeps the mouse click while the current app keeps focus.
+        }
+        if (message == PositionChanged && !_placing && !_returning && _display is not null && IsVisible && NativeWindows.MovedOrResized(lparam))
+        {
+            // Windows moves windows on its own when a display goes to sleep, comes back or changes its size.
+            _returning = true;
+            Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () => { _returning = false; Settle(Place); });
         }
         if (message == DpiChanged)
             Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Loaded, () => Settle(() =>

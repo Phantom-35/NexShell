@@ -1,5 +1,7 @@
 # Projektstatus
 
+**27. Dezember 2026 · Tempo und Stabilität für 0.33.0.** Autostart direkt nach der Anmeldung über eine Aufgabe, flüssiges Einsaugen mit höchstens 64 Streifen, sofortige Punkte bei bekannten Programmen, Dock auf dem zweiten Bildschirm kehrt an den Rand zurück. Offen: echter Neustart, echtes Aus- und Einschalten der Bildschirme, ein bis zwei schwarze Bilder direkt nach dem Zurückholen. [Funde und Prüfung](INTERACTION_STABILITY.md#tempo-und-stabilität-ab-0330) · [Einsaugen](WINDOW_SUCTION.md#messung-für-0330)
+
 **27. Dezember 2026 · 0.32.0 Beta 1 veröffentlicht.** Aus `70a6661`, Windows-CI bestanden. Der veröffentlichte 0.31.1-Updater fand die Beta, akzeptierte ihre Signatur und lud alle 67.187.926 Bytes. Alt + Leertaste und die Suche sind zusätzlich in der echten App mit einem Testprofil geprüft. Offen: Bens Urteil zu Start, Rückfrage und Suche. [Release](https://github.com/Phantom-35/NexShell/releases/tag/0.32.0-beta.1)
 
 **27. Dezember 2026 · Start und Rückfrage für 0.32.0.** Start zeigt nur noch eine Kopfzeile und Apps, die Energieaktionen stehen mit Menüleiste allein im NexShell-Menü. Neu ist die [Suche in der Bildschirmmitte](SEARCH.md) über den Windows-Suchindex. Das Dockfenster hält seit dieser Version Platz für das breitere Start; ohne das verlor die Uhrkapsel beim ersten Öffnen für ein Bild ihre Unschärfe, gefunden mit `--desktop-smooth`. [Start](INTELLIGENT_LAUNCHER.md#neugestaltung-in-0320) · [Rückfrage](MENU_BAR.md#rückfrage-in-0320)

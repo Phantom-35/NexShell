@@ -155,6 +155,9 @@ public static class NativeWindows
         return new(rect.Left, rect.Top, rect.Right - rect.Left, rect.Bottom - rect.Top);
     }
 
+    /// <summary>Reads the data of WM_WINDOWPOSCHANGED.</summary>
+    public static bool MovedOrResized(nint data) => (Marshal.ReadInt32(data, 2 * nint.Size + 4 * sizeof(int)) & 3) != 3; // SWP_NOSIZE, SWP_NOMOVE
+
     public static void SetBounds(nint window, PixelRect area)
     {
         if (!SetWindowPos(window, -1, area.X, area.Y, area.Width, area.Height, NoActivate | NoOwnerZOrder))

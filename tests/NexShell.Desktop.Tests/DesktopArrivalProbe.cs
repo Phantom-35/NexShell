@@ -163,7 +163,8 @@ internal static partial class DesktopPreviewProbe
                 }
                 else log.Add($"{frames[i].Time:F0}:{string.Join('+', boxes.Select(box => $"{box.X},{box.Y} {box.Width}x{box.Height}"))}");
             }
-            if (edges && step > 1.6) faults.Add($"{name}: the sides leave a smooth line by {step:0.00} pixels.");
+            // 1.6 needed 150 slices, and with them Windows showed only every second picture. Steps in motion weigh less.
+            if (edges && step > 3.6) faults.Add($"{name}: the sides leave a smooth line by {step:0.00} pixels.");
             if (lands >= 0)
             {
                 var last = seen[^1];

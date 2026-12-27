@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.33.0 · Tempo und Stabilität · Beta
+
+- Mit eingeschaltetem Autostart kommt NexShell direkt nach der Anmeldung. Bisher ließ Windows es warten, bis es die übrigen Autostart-Programme an der Reihe hatte. [Autostart](docs/INTERACTION_STABILITY.md#autostart)
+- Das Dock auf dem zweiten Bildschirm kehrt an den unteren Rand zurück, wenn Windows es verschiebt, zum Beispiel nach dem Aus- und Einschalten der Bildschirme. [Mehrere Bildschirme](docs/INTERACTION_STABILITY.md#dock-auf-mehreren-bildschirmen)
+- Minimieren und Zurückholen läuft mit jedem Bild des Bildschirms statt mit etwa jedem zweiten und beginnt schneller. [Einsaugen](docs/WINDOW_SUCTION.md)
+- Beim Minimieren fliegt seltener ein schwarzes statt des echten Fensterbilds ins Dock.
+- Die farbigen Punkte bleiben beim Minimieren und Zurückholen sichtbar. Bei bekannten Programmen stehen sie sofort beim Öffnen. [Fensterknöpfe](docs/WINDOW_BUTTONS.md)
+
 ## 0.32.0 · Neues Startmenü und Suche · Beta
 
 - Neue Suche in der Bildschirmmitte für Apps, Dateien und Ordner: Alt + Leertaste oder die Lupe in der Menüleiste. Strg + Enter zeigt eine Datei im Ordner. [Suche](docs/SEARCH.md)

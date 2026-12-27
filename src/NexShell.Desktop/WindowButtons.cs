@@ -24,7 +24,9 @@ internal sealed class WindowButtons : IDisposable
         public CaptionPiece? Bar, Dots, Strip;
         public long NextLook;
         public int Looks;
-        public bool Parked;
+        public long Since = Environment.TickCount64;
+        public bool Guessed;
+        public bool Parked, Full;
         public IEnumerable<CaptionPiece> Pieces => new[] { Bar, Strip, Dots }.OfType<CaptionPiece>();
         public void Dispose() { foreach (var piece in Pieces) piece.Dispose(); Bar = Dots = Strip = null; }
     }
@@ -33,9 +35,12 @@ internal sealed class WindowButtons : IDisposable
     private readonly ManualResetEventSlim _started = new();
     private readonly Dictionary<nint, Frame> _frames = [];
     private readonly Dictionary<uint, CoveredProgram?> _programs = [];
+    // The next window of a program has its buttons at the same place. It gets the own ones at once and is asked afterwards.
+    private readonly Dictionary<(string Program, string Kind, double Scale), CaptionShape> _learned = [];
     private Dispatcher? _dispatcher;
     private DispatcherTimer? _scan;
     private DispatcherTimer? _recheck;
+    private DispatcherTimer? _soon;
     private CaptionWindows? _windows;
     private ArrangeMenu? _menu;
     private HashSet<string> _excluded;
@@ -104,12 +109,14 @@ internal sealed class WindowButtons : IDisposable
         {
             _windows = new CaptionWindows();
             _windows.Moved += window => Guard(() => Follow(window));
-            _windows.Changed += (window, front) => Guard(() => { if (front) Scan(); else if (_scan is { IsEnabled: false }) _scan.Start(); });
+            _windows.Changed += (window, now) => Guard(() => { if (now) Scan(); else if (_scan is { IsEnabled: false }) _scan.Start(); });
             _scan = new DispatcherTimer(DispatcherPriority.Send) { Interval = TimeSpan.FromMilliseconds(25) };
             _scan.Tick += (_, _) => Scan();
             _recheck = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromMilliseconds(700) };
             _recheck.Tick += (_, _) => Scan();
             _recheck.Start();
+            _soon = new DispatcherTimer(DispatcherPriority.Input) { Interval = TimeSpan.FromMilliseconds(30) };
+            _soon.Tick += (_, _) => { _soon.Stop(); Scan(); };
             _dispatcher.BeginInvoke(Scan);
         }
         finally { _started.Set(); }
@@ -167,7 +174,12 @@ internal sealed class WindowButtons : IDisposable
                 continue;
             }
             if (known is null) _frames.Add(window, known = new Frame(window, process));
-            known.Parked = false;
+            if (known.Parked)
+            {
+                // Its shape is known. A program that is still waking up is asked afterwards.
+                known.Parked = false;
+                Soon(known, 200);
+            }
             if (Look(known)) Draw(known);
         }
         // From back to front, so that every piece ends up directly above its own window.
@@ -185,6 +197,8 @@ internal sealed class WindowButtons : IDisposable
         if (_menu?.Target == window) CloseMenu();
         if (frame.Parked) return true;
         frame.Parked = true;
+        // It comes back as the active window. Its picture on the way already shows the coloured buttons.
+        if (!frame.Full) Draw(frame, active: true);
         foreach (var piece in frame.Pieces) piece.Park();
         return true;
     }
@@ -217,11 +231,33 @@ internal sealed class WindowButtons : IDisposable
         frame.Place = place;
         if (changed) { frame.Looks = 0; frame.NextLook = 0; }
         if (now < frame.NextLook) return true;
+        bool first = frame.Looks == 0 && frame.Shape.Kind == CaptionKind.None;
+        var key = (Program(frame.Process)?.Key ?? "", CaptionWindows.Kind(frame.Window), place.Scale);
+        if (first && _learned.TryGetValue(key, out var usual) && usual.CanMaximize == CaptionWindows.CanMaximize(frame.Window))
+        {
+            // Asking a program that is just starting can take long. The buttons are there meanwhile.
+            frame.Shape = usual with { Dark = CaptionWindows.IsDark(frame.Window) };
+            frame.Guessed = true;
+            frame.Looks++;
+            Soon(frame, 30);
+            return true;
+        }
         var answer = CaptionWindows.Inspect(frame.Window, place);
-        // Large programs show an empty window for seconds before their title bar answers.
-        frame.NextLook = now + (frame.Looks++ < 6 ? 600 : answer is { Kind: CaptionKind.None } or null && frame.Looks < 40 ? 1400 : 15000);
+        bool open = answer is not { Kind: not CaptionKind.None };
+        long age = now - frame.Since;
+        // Most programs answer some moments after their window appears, large ones show an empty one for seconds.
+        if (open && age < 3000) Soon(frame, age < 600 ? 30 : 90);
+        else frame.NextLook = now + (frame.Looks < 6 ? 600 : open && frame.Looks < 40 ? 1400 : 15000);
+        frame.Looks++;
         // A program that is busy for a moment does not answer and keeps what it has.
         if (answer is not { } shape) return true;
+        if (open && frame.Guessed && age < 1500) return true;
+        frame.Guessed = false;
+        if (shape.Kind != CaptionKind.None && key.Item1.Length > 0)
+        {
+            if (_learned.Count > 256) _learned.Clear();
+            _learned[key] = shape;
+        }
         if (shape.Kind != frame.Shape.Kind) frame.Dispose();
         frame.Shape = shape;
         if (shape.Kind != CaptionKind.None && Program(frame.Process) is { } program && !_seen.Any(item => item.Key == program.Key))
@@ -230,6 +266,12 @@ internal sealed class WindowButtons : IDisposable
             ProgramsChanged?.Invoke();
         }
         return true;
+    }
+
+    private void Soon(Frame frame, int milliseconds)
+    {
+        frame.NextLook = Environment.TickCount64 + milliseconds;
+        if (_soon is { IsEnabled: false }) _soon.Start();
     }
 
     private void Follow(nint window)
@@ -249,14 +291,15 @@ internal sealed class WindowButtons : IDisposable
         if (other && _scan is { IsEnabled: false }) _scan.Start();
     }
 
-    private void Draw(Frame frame)
+    private void Draw(Frame frame, bool active = false)
     {
         if (frame.Shape.Kind == CaptionKind.None) return;
         var (bounds, _, maximized, scale) = frame.Place;
-        var look = new CaptionLook(frame.Shape.Dark, CaptionWindows.IsForeground(frame.Window), scale, frame.Shape.CanMaximize,
+        var look = new CaptionLook(frame.Shape.Dark, active || CaptionWindows.IsForeground(frame.Window), scale, frame.Shape.CanMaximize,
             CaptionWindows.Fills(frame.Window));
         // A window in the size of the display or the work area has no frame and no round corners.
         maximized |= look.Full;
+        frame.Full = look.Full;
         int line = maximized ? 0 : 1;
         int strip = Math.Min(frame.Shape.StripWidth, bounds.Width - 2 * line);
         // A full window is not moved by accident. Dragging it brings the previous size back.
@@ -364,6 +407,7 @@ internal sealed class WindowButtons : IDisposable
     {
         _scan?.Stop();
         _recheck?.Stop();
+        _soon?.Stop();
         CloseMenu();
         _windows?.Dispose();
         _windows = null;

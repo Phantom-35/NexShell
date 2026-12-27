@@ -20,10 +20,10 @@ Einstellungen → Smart Dock → Windows-Taskleiste → „Windows-Taskleiste du
 
 ## Ablauf
 
-1. Das Dock erscheint. Erst danach startet die App den Guard (`--taskbar-guard <pid> <token>`).
+1. Die App startet den Guard (`--taskbar-guard <pid> <token>`) seit 0.33.0 schon vor dem Dock, damit beide gleichzeitig fertig werden. Die Taskleiste bleibt stehen, bis das Dock sichtbar ist, höchstens 5 Sekunden.
 2. Der Guard schreibt Fenster und Auto-Hide-Zustand in `%LOCALAPPDATA%\NexShell\Recovery` und ändert danach etwas.
 3. Er schaltet Windows-Auto-Hide ein, blendet die Taskleisten aller Bildschirme aus und reserviert je Dock eine AppBar. Die Höhe liest er aus der Fenstereigenschaft `NexShell.DockSpace`. Größe, Bildschirm und automatisches Ausblenden wechseln dadurch ohne neue Übernahme.
-4. Alle 150 ms prüft er, ob Windows die Taskleiste wieder zeigt. Nach einem Neustart des Explorers beginnt er mit den neuen Fenstern von vorn.
+4. Alle 150 ms, bis zur Übernahme alle 60 ms, prüft er, ob Windows die Taskleiste wieder zeigt. Nach einem Neustart des Explorers beginnt er mit den neuen Fenstern von vorn.
 5. Fällt der Guard aus, stellt die App die Taskleiste zurück und startet ihn neu. Nach drei Ausfällen in fünf Minuten hört sie auf und lässt die Windows-Taskleiste stehen.
 
 ## Funktionen
