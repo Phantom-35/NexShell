@@ -66,16 +66,6 @@ public partial class App : Application
             Shutdown();
             return;
         }
-        if (e.Args is ["--remove-traces", .. var options])
-        {
-            // The uninstaller asks for this while the program still exists.
-            try { UserStartup.SetEnabled(false); }
-            catch (Exception ex) when (ex is InvalidOperationException or IOException or UnauthorizedAccessException or System.Security.SecurityException) { }
-            // Windows asks for this one, so it stays out of a silent run.
-            if (options is ["--firewall"] && Environment.ProcessPath is { } program) PhoneFirewall.Forget(program);
-            Shutdown();
-            return;
-        }
         try
         {
             // A session that ended on an error hands over. It still holds the mutex and the taskbar for a moment.
@@ -94,7 +84,7 @@ public partial class App : Application
             if (early && !ReadStartup())
             {
                 // The user turned the entry off in Windows.
-                try { UserStartup.Align(); } catch (InvalidOperationException) { }
+                try { _ = UserStartup.Align(early: false); } catch (InvalidOperationException) { }
                 Shutdown();
                 return;
             }
@@ -218,7 +208,7 @@ public partial class App : Application
             if (!background && !_settings.StartInBackground)
                 OpenSettings();
             _log.Write("Oberflächen bereit.");
-            if (!_preview) _ = Task.Run(AlignStartup);
+            if (!_preview) _ = AlignStartup(TimeSpan.FromSeconds(6), report: false);
         }
         catch (Exception ex)
         {
@@ -445,13 +435,17 @@ public partial class App : Application
         }
     }
 
-    // Versions before 0.33 only knew the slow entry.
-    private static async Task AlignStartup()
+    // Versions from 0.33.0 to 0.33.4 created the task for everyone. It goes unless the setting asks for it.
+    private async Task AlignStartup(TimeSpan delay, bool report)
     {
-        await Task.Delay(TimeSpan.FromSeconds(6)).ConfigureAwait(false);
-        try { UserStartup.Align(); }
+        await Task.Delay(delay);
+        bool early = _settings.EarlyStartup, done = false;
+        try { done = await Task.Run(() => UserStartup.Align(early)); }
         catch (Exception ex) when (ex is InvalidOperationException or IOException or UnauthorizedAccessException or System.Security.SecurityException) { }
+        if (report && !done && !_ending) ReportAction(NoEarlyStartup, null);
     }
+
+    private const string NoEarlyStartup = "Windows hat den schnelleren Start nicht eingerichtet. NexShell startet weiter normal mit Windows.";
 
     private bool ReadStartup()
     {
@@ -467,7 +461,7 @@ public partial class App : Application
     private void ConfigureStartup(bool enabled)
     {
         if (_preview) return;
-        try { UserStartup.SetEnabled(enabled); }
+        try { if (!UserStartup.SetEnabled(enabled, _settings.EarlyStartup)) ReportAction(NoEarlyStartup, null); }
         catch (Exception ex) when (ex is UnauthorizedAccessException or IOException or InvalidOperationException or System.Security.SecurityException)
         {
             ReportAction("Windows-Autostart konnte nicht geändert werden.", ex);
@@ -504,8 +498,10 @@ public partial class App : Application
 
     private void Change(AppSettings settings)
     {
+        bool startup = settings.EarlyStartup != _settings.EarlyStartup;
         _settings = settings.Normalize();
         _actionMessage = null;
+        if (startup && !_preview) _ = AlignStartup(TimeSpan.Zero, report: true);
         _dirty = !_readOnly;
         if (_dirty)
         {

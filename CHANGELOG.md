@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.33.5 · Ruhiger Autostart, gründliche Deinstallation · Beta
+
+- NexShell legt für den Autostart keine zusätzliche Windows-Aufgabe mehr an. Eine vorhandene verschwindet beim nächsten Start. Wer es schneller mag, schaltet unter Einstellungen → System **Schneller starten** ein. [Autostart](docs/INTERACTION_STABILITY.md#autostart)
+- Die Deinstallation räumt auch dann auf, wenn ein Virenscanner NexShell.exe schon gesperrt oder entfernt hat. [Entfernen](docs/INSTALLER.md#entfernen)
+
 ## 0.33.4 · Taskleiste kommt immer zurück · Beta
 
 - Ist die Sicherungsdatei für die Windows-Taskleiste beschädigt, zum Beispiel nach einem Stromausfall, holt NexShell die Taskleiste trotzdem zurück. Der Taskleisten-Ersatz bleibt nicht mehr gesperrt. [Beschädigtes Protokoll](docs/TASKBAR.md#beschädigtes-rückgabeprotokoll)

@@ -36,7 +36,7 @@ public partial class SettingsWindow
     private IReadOnlyDictionary<ShortcutAction, HotkeyStatus>? _shortcutStates;
     private IReadOnlyList<Display>? _targetDisplays;
     private Display[] _availableTargets = [];
-    private CheckBox? _startup;
+    private CheckBox? _startup, _early;
     private bool _startupValue;
     private int _languageRevision = -1;
     private int _textPercent;
@@ -120,6 +120,7 @@ public partial class SettingsWindow
         {
             if (_startup is not null)
                 _startup.IsChecked = startup;
+            if (_early is not null) _early.IsEnabled = startup && !_preview;
 
             foreach (var (action, field) in _shortcutFields)
             {
@@ -655,6 +656,9 @@ public partial class SettingsWindow
         _startup.Checked += (_, _) => { if (!_refreshing) StartupChanged?.Invoke(true); };
         _startup.Unchecked += (_, _) => { if (!_refreshing) StartupChanged?.Invoke(false); };
         startup.Children.Add(_startup);
+        Check(startup, "Schneller starten", s => s.EarlyStartup, (s, v) => s with { EarlyStartup = v });
+        _early = (CheckBox)startup.Children[^1];
+        Note(startup, "Legt zusätzlich eine Windows-Aufgabe an. NexShell wartet dann nicht auf andere Autostart-Programme. Manche Virenscanner können das fälschlich für eine Bedrohung halten.");
         Pick(startup, "Oberflächensprache", Choices((UiLanguage.System, "Windows übernehmen"), (UiLanguage.German, "Deutsch"), (UiLanguage.English, "Englisch")),
             s => s.Customization.Language, (s, v) => WithVisual(s, s.Customization with { Language = v }));
         SettingRow(Card(root, null), "NexShell", Pill("NexShell beenden", () => ExitRequested?.Invoke()));

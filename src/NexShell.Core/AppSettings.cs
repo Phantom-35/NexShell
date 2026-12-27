@@ -22,6 +22,8 @@ public sealed record AppSettings
     public TaskbarMode TaskbarIntegration { get; init; }
     /// <summary>The Dock takes over as soon as NexShell runs. The Windows taskbar returns when it ends.</summary>
     public bool ReplaceTaskbar { get; init; }
+    /// <summary>An additional Windows task starts NexShell right after signing in. Off, because virus scanners may mistake it for malware.</summary>
+    public bool EarlyStartup { get; init; }
     /// <summary>Three coloured buttons cover the Windows ones. Nothing in other programs is changed.</summary>
     public bool WindowButtons { get; init; }
     /// <summary>A bar along the upper edge of every display with a menu, the active program, status and clock.</summary>

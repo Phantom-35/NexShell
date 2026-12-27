@@ -86,12 +86,20 @@ Type: dirifempty; Name: "{app}"
 const
   RunKey = 'Software\Microsoft\Windows\CurrentVersion\Run';
   ApprovedKey = 'Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run';
+  FirewallKey = 'SYSTEM\CurrentControlSet\Services\SharedAccess\Parameters\FirewallPolicy\FirewallRules';
   FileAttributeDirectory = $10;
   FileAttributeReparsePoint = $400;
   InvalidFileAttributes = $FFFFFFFF;
 
 function GetFileAttributes(Path: String): LongWord;
   external 'GetFileAttributesW@kernel32.dll stdcall';
+
+function OpenEvent(Access: LongWord; Inherit: BOOL; Name: String): THandle;
+  external 'OpenEventW@kernel32.dll stdcall';
+function SetEvent(Event: THandle): BOOL;
+  external 'SetEvent@kernel32.dll stdcall';
+function CloseHandle(Handle: THandle): BOOL;
+  external 'CloseHandle@kernel32.dll stdcall';
 
 function IsInAppUpdate: Boolean;
 var
@@ -115,10 +123,19 @@ end;
 function CloseRunning: Boolean;
 var
   Code, Attempts: Integer;
+  Event: THandle;
 begin
   if StillRunning then
   begin
-    Exec(ExpandConstant('{app}\NexShell.exe'), '--quit', '', SW_HIDE, ewWaitUntilTerminated, Code);
+    { From 0.33.5 without starting NexShell.exe. A virus scanner may have taken it away while NexShell runs. }
+    Event := OpenEvent(2, False, 'Local\NexShell.SetupExit');
+    if Event <> 0 then
+    begin
+      SetEvent(Event);
+      CloseHandle(Event);
+    end
+    else
+      Exec(ExpandConstant('{app}\NexShell.exe'), '--quit', '', SW_HIDE, ewWaitUntilTerminated, Code);
     for Attempts := 1 to 150 do
       if StillRunning then Sleep(100);
   end;
@@ -211,10 +228,71 @@ begin
   RemoveDir(Profile);
 end;
 
+{ Everything from here works without NexShell.exe. A virus scanner may have locked or removed it in the middle. }
+
+{ Only a task that starts exactly this installation. Its name ends with the identifier of the user. }
+procedure RemoveLogonTask;
+var
+  Service, Folder, Tasks, Task: Variant;
+  Name, Path: String;
+  I: Integer;
+begin
+  try
+    Service := CreateOleObject('Schedule.Service');
+    Service.Connect;
+    Folder := Service.GetFolder('\');
+    Tasks := Folder.GetTasks(1);
+    for I := Tasks.Count downto 1 do
+    try
+      Task := Tasks.Item(I);
+      Name := Task.Name;
+      if Pos('NexShell Startup Task-', Name) = 1 then
+      begin
+        Path := Task.Definition.Actions.Item(1).Path;
+        if CompareText(Path, ExpandConstant('{app}\NexShell.exe')) = 0 then Folder.DeleteTask(Name, 0);
+      end;
+    except
+      Log('Startup task skipped: ' + GetExceptionMessage);
+    end;
+  except
+    Log('Startup tasks unavailable: ' + GetExceptionMessage);
+  end;
+end;
+
+function HasFirewallRule(const Path: String): Boolean;
+var
+  Names: TArrayOfString;
+  Rule: String;
+  I: Integer;
+begin
+  Result := False;
+  if not RegGetValueNames(HKLM64, FirewallKey, Names) then Exit;
+  for I := 0 to GetArrayLength(Names) - 1 do
+    if RegQueryStringValue(HKLM64, FirewallKey, Names[I], Rule) then
+    begin
+      Rule := AnsiLowercase(Rule);
+      if (Pos('|dir=in|', Rule) > 0) and (Pos('|app=' + AnsiLowercase(Path) + '|', Rule) > 0) then
+      begin
+        Result := True;
+        Exit;
+      end;
+    end;
+end;
+
+procedure RemoveFirewallRules;
+var
+  Path: String;
+  Code: Integer;
+begin
+  Path := ExpandConstant('{app}\NexShell.exe');
+  if HasFirewallRule(Path) then
+    ShellExec('runas', ExpandConstant('{sys}\netsh.exe'), 'advfirewall firewall delete rule name=all dir=in program="' + Path + '"',
+      '', SW_HIDE, ewWaitUntilTerminated, Code);
+end;
+
 procedure CurUninstallStepChanged(Step: TUninstallStep);
 var
   Command, OwnedCommand: String;
-  Code: Integer;
 begin
   { This step comes after the question whether to uninstall at all. }
   if (Step = usAppMutexCheck) and not CloseRunning then
@@ -222,14 +300,6 @@ begin
     SuppressibleMsgBox(CustomMessage('AppStillRunning'), mbError, MB_OK, IDOK);
     Abort;
   end;
-#ifndef QaPackage
-  if Step = usUninstall then
-  begin
-    Command := '--remove-traces';
-    if not UninstallSilent then Command := Command + ' --firewall';
-    Exec(ExpandConstant('{app}\NexShell.exe'), Command, '', SW_HIDE, ewWaitUntilTerminated, Code);
-  end;
-#endif
   if Step <> usPostUninstall then Exit;
   OwnedCommand := '"' + ExpandConstant('{app}\NexShell.exe') + '" --background';
   if RegQueryStringValue(HKCU, RunKey, '{#ProductFolder}', Command) and
@@ -238,6 +308,9 @@ begin
 #ifndef QaPackage
   if not RegValueExists(HKCU, RunKey, '{#ProductFolder}') then RegDeleteValue(HKCU, ApprovedKey, '{#ProductFolder}');
 #endif
+  RemoveLogonTask;
+  { Windows asks for administrator rights here, so it stays out of a silent run. }
+  if not UninstallSilent then RemoveFirewallRules;
   RemoveLeftovers;
   if not UninstallSilent and
      (MsgBox(CustomMessage('KeepData'), mbConfirmation, MB_YESNO or MB_DEFBUTTON2) = IDYES) then
