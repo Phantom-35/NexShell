@@ -61,6 +61,28 @@ public partial class SettingsWindow : Window
         _refreshing = false;
     }
 
+    /// <summary>How much the Dock covers at the lower edge.</summary>
+    internal double DockSpace { get; init; }
+
+    // The preferred size is taller than many laptop displays. Centred there, the title bar would be out of reach.
+    private void FitDisplay()
+    {
+        if (NativeWindows.WorkArea(new WindowInteropHelper(this).Handle) is { } work) FitInto(work);
+    }
+
+    internal void FitInto(PixelRect work)
+    {
+        double scale = VisualTreeHelper.GetDpi(this).DpiScaleY;
+        int edge = (int)Math.Round(8 * scale), dock = (int)Math.Round(DockSpace * scale);
+        var room = new PixelRect(work.X + edge, work.Y + edge, Math.Max(1, work.Width - 2 * edge), Math.Max(1, work.Height - 2 * edge));
+        // Above the Dock while enough height is left there.
+        if (room.Height - dock >= MinHeight * scale) room = room with { Height = room.Height - dock };
+        MinHeight = Math.Min(MinHeight, room.Height / scale);
+        MinWidth = Math.Min(MinWidth, room.Width / scale);
+        CaptionWindows.Move(new WindowInteropHelper(this).Handle,
+            OverlayPlacement.Fit((int)Math.Round(Width * scale), (int)Math.Round(Height * scale), room), sameSize: false);
+    }
+
     private void SettingsSwitchState(object sender, RoutedEventArgs e)
     {
         if (sender is not CheckBox check || check.Template?.FindName("SettingsThumb", check) is not FrameworkElement

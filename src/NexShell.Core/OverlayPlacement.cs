@@ -45,6 +45,26 @@ public static class OverlayPlacement
         return alignment == OverlayAlignment.Stretch ? new(workArea.X, y, workArea.Width, pixelHeight) : new(x, y, pixelWidth, pixelHeight);
     }
 
+    /// <summary>
+    /// Where a window has to go so that its title bar is below a strip at the upper edge. Null means it may stay.
+    /// The frame is what one sees, the outer area includes the invisible grip Windows keeps around it.
+    /// </summary>
+    public static PixelRect? BelowTop(PixelRect outer, PixelRect frame, PixelRect bounds, PixelRect work, bool sizable)
+    {
+        bool covers = frame.X <= bounds.X && frame.Y <= bounds.Y && frame.X + frame.Width >= bounds.X + bounds.Width
+            && frame.Y + frame.Height >= bounds.Y + bounds.Height;
+        if (work.Y <= bounds.Y || frame.Y >= work.Y || covers) return null;
+        int over = sizable ? Math.Max(0, frame.Height - work.Height) : 0;
+        return outer with { Y = outer.Y + work.Y - frame.Y, Height = outer.Height - over };
+    }
+
+    /// <summary>The middle of the room. A window that is larger than the room gets smaller.</summary>
+    public static PixelRect Fit(int width, int height, PixelRect room)
+    {
+        (width, height) = (Math.Min(width, room.Width), Math.Min(height, room.Height));
+        return new(room.X + (room.Width - width) / 2, room.Y + (room.Height - height) / 2, width, height);
+    }
+
     public static bool ContainsCenter(PixelRect outer, PixelRect inner)
     {
         int x = inner.X + inner.Width / 2;

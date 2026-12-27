@@ -208,6 +208,10 @@ public sealed class CaptionWindows : IDisposable
         if (IsZoomed(window) || !GetWindowRect(window, out var outer) ||
             DwmGetWindowAttribute(window, 9, out Rect frame, Marshal.SizeOf<Rect>()) < 0) return;
         int left = pointer - (int)Math.Round(share * (frame.Right - frame.Left));
+        // Never under a bar at the upper edge, there nobody could take hold of it again.
+        var info = new MonitorInfo { Size = Marshal.SizeOf<MonitorInfo>() };
+        if (GetMonitorInfoW(MonitorFromRect(new Rect { Left = pointer, Top = top, Right = pointer + 1, Bottom = top + 1 }, 2), ref info))
+            top = Math.Max(top, info.Work.Top);
         SetWindowPos(window, 0, outer.Left + left - frame.Left, outer.Top + top - frame.Top, 0, 0, 0x4015);
     }
 

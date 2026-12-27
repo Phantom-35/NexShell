@@ -309,7 +309,7 @@ public partial class App : Application
             return;
         if (_settingsWindow is null)
         {
-            var window = new SettingsWindow(_preview);
+            var window = new SettingsWindow(_preview) { DockSpace = _settings.ShowDock && !_settings.DockAutoHide ? 84 * _settings.DockScale / 100d : 0 };
             if (_dock is { } dockWorkspace) window.AppIcon = dockWorkspace.GetIcon;
             window.UpdateActiveProfile(_modes?.Current);
             window.Changed += Change;

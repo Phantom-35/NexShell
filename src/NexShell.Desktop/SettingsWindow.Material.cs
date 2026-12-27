@@ -20,6 +20,7 @@ public partial class SettingsWindow
     protected override void OnSourceInitialized(EventArgs e)
     {
         base.OnSourceInitialized(e);
+        FitDisplay();
         ApplyMaterial();
     }
 

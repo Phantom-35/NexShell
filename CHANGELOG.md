@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.33.7 · Titelzeilen bleiben erreichbar · Beta
+
+- Die NexShell-Einstellungen passen sich kleinen Bildschirmen an. Auf Laptops lag die Titelzeile mit den drei Punkten sonst unter der Menüleiste.
+- Auch Fenster anderer Programme rutschen unter der Leiste hervor, wenn sie sich darunter öffnen oder dort abgelegt werden. [Fenster unter der Leiste](docs/MENU_BAR.md#fenster-unter-der-leiste)
+- Phone Connect: Im eigenen WLAN gibst du das Trackpad nach dem Verbinden mit einem eigenen Klick am PC frei. [Sicherheit](docs/PHONE_CONNECT_SECURITY.md)
+
 ## 0.33.6 · Sicherheitsdurchsicht · Beta
 
 - NexShell startet Explorer und Task-Manager nur noch aus dem Windows-Ordner. Eine gleichnamige Datei, etwa in Downloads, kommt nicht mehr zum Zug.

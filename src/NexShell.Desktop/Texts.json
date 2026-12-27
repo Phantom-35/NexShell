@@ -135,6 +135,8 @@
   {"German":"Bedienhilfen","English":"Accessibility","Key":""},
   {"German":"Keine Musik","English":"No music","Key":""},
   {"German":"Das Handy darf danach","English":"The phone may then","Key":""},
+  {"German":"Das Trackpad gibst du danach hier am PC frei.","English":"Allow the trackpad here on the PC afterwards.","Key":""},
+  {"German":"Trackpad freigeben","English":"Allow trackpad","Key":""},
   {"German":"Dateien schicken, Musik steuern und das Handy als Trackpad nutzen. Ein QR-Code verbindet es.","English":"Send files, control music and use your phone as a trackpad. A QR code connects it.","Key":""},
   {"German":"Dateien schicken, Musik steuern und das Handy als Trackpad nutzen.","English":"Send files, control music and use your phone as a trackpad.","Key":""},
   {"German":"PC und Handy müssen nur im selben WLAN sein. Was du hier einschaltest, gilt, sobald du ein Handy am PC bestätigst.","English":"The PC and the phone only need to be in the same Wi-Fi. What you turn on here applies as soon as you approve a phone on the PC.","Key":""},

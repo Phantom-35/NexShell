@@ -13,7 +13,7 @@ Quelltext gelesen: Phone Connect, Netzwerk, Updates, Programmstarts, Installer, 
 | Ein Gerät im WLAN konnte alle 16 Verbindungen von Phone Connect belegen | niedrig | 12 je Gerät, 32 insgesamt. Fremde Netze werden vor dem Lesen abgewiesen |
 | Scrollen vom Handy wirkte auf Dock und Menüleiste | niedrig | Gesperrt wie Klicks |
 
-**Bleibt:** Wer das eigene WLAN aktiv umleitet, kann beim Scannen des QR-Codes die Kopplung übernehmen und hat dann die freigegebenen Rechte, mit Trackpad also die Maus. [Grenze](PHONE_CONNECT_SECURITY.md)
+**Bleibt:** Wer das eigene WLAN aktiv umleitet, kann beim Scannen des QR-Codes die Kopplung übernehmen und hat dann die freigegebenen Rechte, seit 0.33.7 ohne Trackpad, das einen eigenen Klick am PC braucht. [Grenze](PHONE_CONNECT_SECURITY.md)
 
 ## Audit der Beta
 
