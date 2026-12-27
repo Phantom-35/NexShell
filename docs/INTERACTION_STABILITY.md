@@ -81,4 +81,4 @@ Schaltet sich ein Bildschirm ab und wieder ein, verschiebt Windows Fenster von s
 
 **Aufblitzen beim Schließen:** 198 Filme vom Öffnen und Schließen der Menüs oben, kein fremdes Bild. Die einmalige Meldung der Prüfung vom selben Tag ließ sich nicht wiederholen, ihre Ursache ist nicht belegt.
 
-**Dauerlauf:** @@LAUF@@
+**Dauerlauf:** rund acht Minuten am laufenden Programm, davon etwa sechs mit ständigem Öffnen und Schließen von Island, Start, Suche und Menüs. Privater Speicher pendelt zwischen 190 und 285 MB und fällt danach auf 208 MB zurück, Handles bleiben bei 1.140 bis 1.190. In Ruhe 0,1 Sekunden Prozessorzeit in zwei Minuten. Ein Lauf über Stunden oder Tage steht aus.
