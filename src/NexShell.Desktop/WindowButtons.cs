@@ -25,7 +25,7 @@ internal sealed class WindowButtons : IDisposable
         public long NextLook;
         public int Looks;
         public long Since = Environment.TickCount64;
-        public bool Guessed;
+        public bool Guessed, Sure;
         public bool Parked, Full;
         public IEnumerable<CaptionPiece> Pieces => new[] { Bar, Strip, Dots }.OfType<CaptionPiece>();
         public void Dispose() { foreach (var piece in Pieces) piece.Dispose(); Bar = Dots = Strip = null; }
@@ -36,7 +36,9 @@ internal sealed class WindowButtons : IDisposable
     private readonly Dictionary<nint, Frame> _frames = [];
     private readonly Dictionary<uint, CoveredProgram?> _programs = [];
     // The next window of a program has its buttons at the same place. It gets the own ones at once and is asked afterwards.
-    private readonly Dictionary<(string Program, string Kind, double Scale), CaptionShape> _learned = [];
+    private readonly Dictionary<(string Program, string Kind, double Scale, bool Maximized), CaptionShape> _learned = [];
+    // Two equal answers. Explorer lights up its X for a moment with every question, so it is not asked again after that.
+    private readonly HashSet<(string Program, string Kind, double Scale, bool Maximized)> _sure = [];
     private Dispatcher? _dispatcher;
     private DispatcherTimer? _scan;
     private DispatcherTimer? _recheck;
@@ -109,7 +111,7 @@ internal sealed class WindowButtons : IDisposable
         {
             _windows = new CaptionWindows();
             _windows.Moved += window => Guard(() => Follow(window));
-            _windows.Changed += (window, now) => Guard(() => { if (now) Scan(); else if (_scan is { IsEnabled: false }) _scan.Start(); });
+            _windows.Changed += (window, now) => Guard(() => { if (now || _frames.ContainsKey(window) && !CaptionWindows.IsCandidate(window)) Scan(); else if (_scan is { IsEnabled: false }) _scan.Start(); });
             _scan = new DispatcherTimer(DispatcherPriority.Send) { Interval = TimeSpan.FromMilliseconds(25) };
             _scan.Tick += (_, _) => Scan();
             _recheck = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromMilliseconds(700) };
@@ -178,7 +180,7 @@ internal sealed class WindowButtons : IDisposable
             {
                 // Its shape is known. A program that is still waking up is asked afterwards.
                 known.Parked = false;
-                Soon(known, 200);
+                if (!known.Sure) Soon(known, 200);
             }
             if (Look(known)) Draw(known);
         }
@@ -229,14 +231,23 @@ internal sealed class WindowButtons : IDisposable
         long now = Environment.TickCount64;
         bool changed = place.Scale != frame.Place.Scale || place.Maximized != frame.Place.Maximized;
         frame.Place = place;
-        if (changed) { frame.Looks = 0; frame.NextLook = 0; }
+        if (frame.Sure && frame.Shape.CanMaximize != CaptionWindows.CanMaximize(frame.Window)) changed = true;
+        if (changed) { frame.Looks = 0; frame.NextLook = 0; frame.Sure = false; }
+        if (frame.Sure)
+        {
+            // Only the colour can still change.
+            frame.Shape = frame.Shape with { Dark = CaptionWindows.IsDark(frame.Window) };
+            return true;
+        }
         if (now < frame.NextLook) return true;
-        bool first = frame.Looks == 0 && frame.Shape.Kind == CaptionKind.None;
-        var key = (Program(frame.Process)?.Key ?? "", CaptionWindows.Kind(frame.Window), place.Scale);
+        bool first = frame.Looks == 0 && (frame.Shape.Kind == CaptionKind.None || frame.Shape.Inner);
+        var key = (Program(frame.Process)?.Key ?? "", CaptionWindows.Kind(frame.Window), place.Scale, place.Maximized);
         if (first && _learned.TryGetValue(key, out var usual) && usual.CanMaximize == CaptionWindows.CanMaximize(frame.Window))
         {
             // Asking a program that is just starting can take long. The buttons are there meanwhile.
+            if (frame.Shape.Kind != CaptionKind.None && usual.Kind != frame.Shape.Kind) frame.Dispose();
             frame.Shape = usual with { Dark = CaptionWindows.IsDark(frame.Window) };
+            if (frame.Sure = _sure.Contains(key)) return true;
             frame.Guessed = true;
             frame.Looks++;
             Soon(frame, 30);
@@ -255,7 +266,9 @@ internal sealed class WindowButtons : IDisposable
         frame.Guessed = false;
         if (shape.Kind != CaptionKind.None && key.Item1.Length > 0)
         {
-            if (_learned.Count > 256) _learned.Clear();
+            if (_learned.Count > 256) { _learned.Clear(); _sure.Clear(); }
+            frame.Sure = shape.Inner && _learned.TryGetValue(key, out var before) && before with { Dark = shape.Dark } == shape;
+            if (frame.Sure) _sure.Add(key); else _sure.Remove(key);
             _learned[key] = shape;
         }
         if (shape.Kind != frame.Shape.Kind) frame.Dispose();
@@ -318,9 +331,10 @@ internal sealed class WindowButtons : IDisposable
         else
         {
             int height = frame.Shape.StripHeight >= 20 * scale ? frame.Shape.StripHeight - line : (int)Math.Round(32 * scale);
+            // The frame line on the right belongs to the X of Windows. Uncovered, it lights up red beside the capsule.
             (frame.Dots ??= Dots(frame, capsule: true))
-                .Update(new(bounds.X + bounds.Width - line - strip, bounds.Y + line + frame.Shape.StripTop, strip, height), look,
-                    element => ((CaptionDots)element).Set(look, false));
+                .Update(new(bounds.X + bounds.Width - 2 * line - strip, bounds.Y + line + frame.Shape.StripTop, strip + 2 * line, height), look,
+                    element => ((CaptionDots)element).Set(look, false, line / scale));
         }
         WindowSuction.Covers[frame.Window] = frame.Pieces.Where(piece => piece.Content is not CaptionStrip).Select(piece => (piece.Handle, piece.Area)).ToArray();
     }

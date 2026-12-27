@@ -61,4 +61,12 @@ Verworfen: Code in fremde Programme laden (Sicherheitsregel, Anti-Cheat), Pixel 
 - Während Einsaugen und Zurückholen bleiben die Punkte farbig.
 - Zeit vom sichtbaren Fenster bis zu den Punkten: Explorer 600 auf 375 ms beim ersten und 3 ms bei weiteren Fenstern, Edge 157 und 73 ms auf 94 und 14 ms. `--desktop-window-buttons` verlangt für ein bekanntes Programm unter 250 ms.
 
+**27. Dezember 2026, für 0.33.10**, nach Bens Hinweis auf das aufblitzende rote X. Mit einem Film des Bildschirms am Explorer nachgestellt, drei Ursachen:
+
+- Rechts blieb eine Pixelspalte frei. Kam der Zeiger dort vorbei, wurde das X rot und schaute neben der Kapsel hervor. Die Kapsel deckt den Rand jetzt mit ab.
+- Der Explorer hält die Abfrage der Knöpfe für einen Zeiger und zeigte bei jeder Nachfrage etwa 50 ms lang ein rotes X. NexShell meldet danach, dass kein Zeiger da ist, und fragt nach zwei gleichen Antworten nicht erneut. Bei anderer Skalierung oder Fenstergröße (maximiert) fragt es wieder.
+- Windows blendet geschlossene Fenster etwa 0,2 Sekunden aus, die Punkte waren da schon weg. Abgedeckte Fenster schließen jetzt ohne dieses Ausblenden (`DWMWA_TRANSITIONS_FORCEDISABLED`). Bleibt ein Programm offen, bekommt es das Ausblenden nach 2,5 Sekunden zurück.
+- Ergebnis: vorher rote Bilder in drei von fünf Durchläufen, danach in keinem von zehn. Beim Schließen verschwinden Punkte und Fenster im selben Bild.
+- **Grenze:** Beim Schließen mit der Tastatur (Alt + F4, Strg + W) oder durch das Programm selbst blendet Windows weiter aus. Die Animation dauerhaft abzuschalten hätte auch die Übergänge beim Maximieren entfernt.
+
 **Offen:** gemischte und höhere DPI, Discord und Spotify, Spiele, Programme mit Administratorrechten in der Praxis, längere Nutzung im installierten Build.

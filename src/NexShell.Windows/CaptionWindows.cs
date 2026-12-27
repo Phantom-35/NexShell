@@ -7,7 +7,7 @@ namespace NexShell.Windows;
 
 /// <summary>What the own window buttons need to know about a window of another program.</summary>
 public readonly record struct CaptionPlace(PixelRect Bounds, PixelRect Display, bool Maximized, double Scale);
-public readonly record struct CaptionShape(CaptionKind Kind, int StripWidth, int Height, bool Dark, bool CanMaximize, int StripTop = 0, int StripHeight = 0);
+public readonly record struct CaptionShape(CaptionKind Kind, int StripWidth, int Height, bool Dark, bool CanMaximize, int StripTop = 0, int StripHeight = 0, bool Inner = false);
 
 /// <summary>
 /// Reads windows and sends the same requests as their own buttons. It never changes styles, owners or processes
@@ -101,6 +101,14 @@ public sealed class CaptionWindows : IDisposable
     /// </summary>
     public static CaptionShape? Inspect(nint window, CaptionPlace place)
     {
+        nint asked = 0;
+        try { return Inspect(window, place, ref asked); }
+        // Explorer takes the question for a pointer and lights up its X in red. This tells it that nobody is there.
+        finally { if (asked != 0) _ = SendMessageTimeoutW(asked, 0x02A2, 0, 0, 2, 60, out _); } // WM_NCMOUSELEAVE
+    }
+
+    private static CaptionShape? Inspect(nint window, CaptionPlace place, ref nint asked)
+    {
         bool dark = IsDark(window), canMaximize = CanMaximize(window);
         int step = Math.Max(2, (int)Math.Round(4 * place.Scale));
         int y = place.Bounds.Y + (int)Math.Round(14 * place.Scale);
@@ -111,7 +119,7 @@ public sealed class CaptionWindows : IDisposable
         var hits = new List<int>();
         for (int offset = step / 2; offset < 230 * place.Scale; offset += step)
         {
-            if (clock.ElapsedMilliseconds > Patience || Hit(window, right - offset, y) is not int hit) return null;
+            if (clock.ElapsedMilliseconds > Patience || Hit(window, right - offset, y, ref asked) is not int hit) return null;
             hits.Add(hit);
             // The strip ended.
             if (hits.Count > 5 && hits[^1] is not (8 or 9 or 20) && hits.Contains(8)) break;
@@ -135,16 +143,16 @@ public sealed class CaptionWindows : IDisposable
             var column = new List<int>();
             for (int offset = step / 2; offset < 84 * place.Scale; offset += step)
             {
-                if (clock.ElapsedMilliseconds > Patience || Hit(window, close, place.Bounds.Y + offset) is not int hit) return null;
+                if (clock.ElapsedMilliseconds > Patience || Hit(window, close, place.Bounds.Y + offset, ref asked) is not int hit) return null;
                 column.Add(hit);
                 if (hit != CaptionModel.Close && column.Contains(CaptionModel.Close)) break;
             }
             rows = CaptionModel.StripHeight(column, step);
         }
-        return new CaptionShape(kind, strip, height, dark, canMaximize, rows.Top, rows.Height);
+        return new CaptionShape(kind, strip, height, dark, canMaximize, rows.Top, rows.Height, asked != 0);
     }
 
-    private static int? Hit(nint window, int x, int y)
+    private static int? Hit(nint window, int x, int y, ref nint asked)
     {
         nint position = (nint)(((y & 0xFFFF) << 16) | (x & 0xFFFF));
         // SMTO_ABORTIFHUNG: a busy program costs at most this moment and is asked again later.
@@ -161,7 +169,9 @@ public sealed class CaptionWindows : IDisposable
             if (next == 0 || next == inner) break;
             inner = next;
             if (SendMessageTimeoutW(inner, 0x0084, 0, position, 2, 60, out result) == 0) return null;
-            if (result is 8 or 9 or 20) return (int)result;
+            if (result is not (8 or 9 or 20)) continue;
+            asked = inner;
+            return (int)result;
         }
         return (int)outer;
     }
@@ -195,7 +205,29 @@ public sealed class CaptionWindows : IDisposable
         return text.ToString();
     }
 
-    public static void Close(nint window) => PostMessageW(window, 0x0112, 0xF060, 0); // SC_CLOSE, like the original button
+    public static void Close(nint window)
+    {
+        LeaveAtOnce(window);
+        PostMessageW(window, 0x0112, 0xF060, 0); // SC_CLOSE, like the original button
+    }
+
+    /// <summary>
+    /// Windows fades a closed window out for a moment, with its own buttons because the coloured ones are already gone.
+    /// A covered window therefore goes without that fading. It gets it back if the program stays open.
+    /// </summary>
+    internal static void LeaveAtOnce(nint window)
+    {
+        uint process = ProcessOf(window);
+        if (process == 0 || !WindowSuction.Covers.ContainsKey(window)) return;
+        SetFading(window, false);
+        _ = Task.Delay(2500).ContinueWith(_ => { if (ProcessOf(window) == process) SetFading(window, true); }, TaskScheduler.Default);
+    }
+
+    private static void SetFading(nint window, bool on)
+    {
+        int off = on ? 0 : 1;
+        _ = DwmSetWindowAttribute(window, 3, ref off, sizeof(int)); // DWMWA_TRANSITIONS_FORCEDISABLED
+    }
     public static bool IsMinimized(nint window) => IsIconic(window);
     public static void ToggleMaximize(nint window) => ShowWindowAsync(window, IsZoomed(window) ? 9 : 3);
 

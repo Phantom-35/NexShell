@@ -146,10 +146,16 @@ internal static partial class DesktopPreviewProbe
             buttons.Press(a, CaptionButton.Zoom);
             await Until(() => first.WindowState == WindowState.Normal, "Filling must lead back.");
 
+            // A NexShell that just ended gives the space of the taskbar back a moment later.
+            for (var known = NativeWindows.WorkArea(a); ; known = NativeWindows.WorkArea(a))
+            {
+                await Task.Delay(700);
+                if (known == NativeWindows.WorkArea(a)) break;
+            }
             await CaptionWindows.Arrange(a, WindowSpot.Right);
             await Task.Delay(250);
             var half = CaptionWindows.Place(a)!.Value.Bounds;
-            var wanted = CaptionModel.Arrange(work, WindowSpot.Right);
+            var wanted = CaptionModel.Arrange(NativeWindows.WorkArea(a) ?? work, WindowSpot.Right);
             Require(Math.Abs(half.X - wanted.X) <= 1 && Math.Abs(half.Width - wanted.Width) <= 2 && Math.Abs(half.Height - wanted.Height) <= 2, "Half a display must fit exactly.");
 
             await Until(() => Placed(a, buttons), "The buttons must follow an arrangement.");
