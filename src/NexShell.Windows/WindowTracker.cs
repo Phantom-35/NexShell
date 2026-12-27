@@ -229,8 +229,13 @@ public sealed class WindowTracker : IDisposable
     public static bool RestoreMinimized(TrackedWindow window) =>
         IsCurrent(window) && IsIconic(window.Handle) && ShowWindowAsync(window.Handle, 4);
 
-    public static bool RequestClose(TrackedWindow window) =>
-        IsCurrent(window) && (IsWindowEnabled(window.Handle) ? PostMessageW(window.Handle, 0x0010, 0, 0) : ShowDialogOf(window.Handle));
+    public static bool RequestClose(TrackedWindow window)
+    {
+        if (!IsCurrent(window)) return false;
+        if (!IsWindowEnabled(window.Handle)) return ShowDialogOf(window.Handle);
+        CaptionWindows.LeaveAtOnce(window.Handle);
+        return PostMessageW(window.Handle, 0x0010, 0, 0);
+    }
 
     // A window behind its own dialog cannot be closed. Like with its X, the dialog comes to the front instead.
     private static bool ShowDialogOf(nint window)

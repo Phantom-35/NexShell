@@ -241,10 +241,13 @@ internal sealed class CaptionDots : CaptionSurface
         AutomationProperties.SetName(this, Ui.Text("Fensterknöpfe"));
     }
 
-    public void Set(CaptionLook look, bool round)
+    private double _edge;
+
+    /// <param name="edge">Covered on both sides, but not part of the capsule.</param>
+    public void Set(CaptionLook look, bool round, double edge = 0)
     {
-        if (_look == look && _round == round) return;
-        (_look, _round) = (look, round);
+        if (_look == look && _round == round && _edge == edge) return;
+        (_look, _round, _edge) = (look, round, edge);
         InvalidateVisual();
     }
 
@@ -274,7 +277,7 @@ internal sealed class CaptionDots : CaptionSurface
         if (_capsule)
         {
             // Opaque and wide enough for all three original symbols below.
-            double inset = Math.Clamp(RenderSize.Width / 6 - 15, 3, 12), height = Math.Min(26, RenderSize.Height - 2);
+            double inset = _edge + Math.Clamp((RenderSize.Width - 2 * _edge) / 6 - 15, 3, 12), height = Math.Min(26, RenderSize.Height - 2);
             var area = new Rect(inset, Math.Round((RenderSize.Height - height) / 2), Math.Max(1, RenderSize.Width - 2 * inset), height);
             context.DrawRoundedRectangle(_look.Surface, null, area, height / 2, height / 2);
             // Keeps the corners between capsule and edge from reaching the covered buttons.

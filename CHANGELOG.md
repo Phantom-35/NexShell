@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.33.10 · Ruhige Fensterknöpfe
+
+- Neben den drei Punkten blitzt das rote X von Windows nicht mehr auf, zum Beispiel im Explorer.
+- Schließt du ein Fenster mit dem roten Punkt, dem Dock oder der Menüleiste, erscheinen dabei nicht mehr kurz die Windows-Knöpfe.
+
 ## 0.33.9 · Desktop-Symbole bleiben, wo sie sind
 
 - Schaltest du das Dock auf einem weiteren Bildschirm ein oder aus, behalten die Desktop-Symbole Platz und Abstand. Bisher ordnete Windows sie neu, manchmal sogar auf dem anderen Bildschirm.
