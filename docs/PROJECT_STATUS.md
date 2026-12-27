@@ -1,5 +1,7 @@
 # Projektstatus
 
+**27. Dezember 2026 · 0.33.2 Beta 1 veröffentlicht.** Aus `efb5677`, Windows-CI bestanden. Der veröffentlichte 0.33.1-Updater fand die Beta, akzeptierte ihre Signatur und lud alle 69.155.707 Bytes. An Bens PC installiert, Programmdateien stimmen mit dem Release überein, Einstellungen unverändert. [Release](https://github.com/Phantom-35/NexShell/releases/tag/0.33.2-beta.1)
+
 **27. Dezember 2026 · Flüssige Island für 0.33.2.** Island im Takt des Bildschirms, kein leerer Kasten beim ersten Öffnen von Start, Dauerlauf ohne Speicherzuwachs. [Messung](INTERACTION_STABILITY.md#island-im-takt-des-bildschirms)
 
 **27. Dezember 2026 · 0.33.1 Beta 1 veröffentlicht.** Aus `e26576f`, Windows-CI bestanden. Der veröffentlichte 0.33.0-Updater fand die Beta, akzeptierte ihre Signatur und lud alle 69.143.129 Bytes. An Bens PC bei laufendem NexShell installiert, das Setup schloss es selbst. Programmdateien stimmen mit dem Release überein, Einstellungen unverändert. [Release](https://github.com/Phantom-35/NexShell/releases/tag/0.33.1-beta.1)
