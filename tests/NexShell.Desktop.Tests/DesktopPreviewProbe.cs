@@ -74,6 +74,8 @@ internal static partial class DesktopPreviewProbe
         var settings = new AppSettings();
         try
         {
+            // A tile below the pointer lights up and would be measured instead of the glass.
+            _ = SetCursorPos(display.WorkArea.X + 4, display.WorkArea.Y + display.WorkArea.Height / 2);
             behind.Background = Brushes.MidnightBlue;
             behind.Show();
             behind.WindowState = WindowState.Maximized;
@@ -236,8 +238,11 @@ internal static partial class DesktopPreviewProbe
 
             async Task<uint[]> Sample(Brush color)
             {
+                var before = Read();
                 behind.Background = color;
                 await Task.Delay(310);
+                // On a busy PC the old picture still stands. Two equal readings of it would pass for the new color.
+                for (var wait = System.Diagnostics.Stopwatch.StartNew(); wait.ElapsedMilliseconds < 1500 && Read().SequenceEqual(before);) await Task.Delay(30);
                 if (WindowFromPoint(probe) != handle) throw new InvalidOperationException($"{name} sample is covered.");
                 // The compositor blends a new color over a varying number of frames.
                 var last = Read();
