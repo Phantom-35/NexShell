@@ -1,5 +1,7 @@
 # Projektstatus
 
+**27. Dezember 2026 · 0.33.4 Beta 1 veröffentlicht.** Aus `1d052bb`, Windows-CI bestanden. Der veröffentlichte 0.33.3-Updater fand die Beta, akzeptierte ihre Signatur und lud alle 69.164.458 Bytes. An Bens PC installiert, Einstellungen unverändert. [Release](https://github.com/Phantom-35/NexShell/releases/tag/0.33.4-beta.1)
+
 **27. Dezember 2026 · Beschädigtes Rückgabeprotokoll für 0.33.4.** Die Windows-Taskleiste kehrt auch ohne lesbares Protokoll zurück, der Ersatz bleibt nutzbar. [Entscheidung](TASKBAR.md#beschädigtes-rückgabeprotokoll)
 
 **27. Dezember 2026 · 0.33.3 Beta 1 veröffentlicht.** Aus `a738414`, Windows-CI bestanden. Der veröffentlichte 0.33.2-Updater fand die Beta, akzeptierte ihre Signatur und lud alle 69.154.970 Bytes. An Bens PC installiert, Programmdateien stimmen mit dem Release überein, Einstellungen unverändert. [Release](https://github.com/Phantom-35/NexShell/releases/tag/0.33.3-beta.1)
