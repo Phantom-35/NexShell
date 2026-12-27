@@ -1,5 +1,7 @@
 # Projektstatus
 
+**27. Dezember 2026 · 0.33.1 Beta 1 veröffentlicht.** Aus `e26576f`, Windows-CI bestanden. Der veröffentlichte 0.33.0-Updater fand die Beta, akzeptierte ihre Signatur und lud alle 69.143.129 Bytes. An Bens PC bei laufendem NexShell installiert, das Setup schloss es selbst. Programmdateien stimmen mit dem Release überein, Einstellungen unverändert. [Release](https://github.com/Phantom-35/NexShell/releases/tag/0.33.1-beta.1)
+
 **27. Dezember 2026 · Deinstallation für 0.33.1.** In der App auffindbar, schließt ein laufendes NexShell selbst und räumt Updates, Zwischenspeicher, Autostart und Firewall-Freigabe mit weg. [Entfernen](INSTALLER.md#entfernen)
 
 **27. Dezember 2026 · 0.33.0 Beta 1 veröffentlicht.** Aus `8379686`, Windows-CI bestanden. Der veröffentlichte 0.32.0-Updater fand die Beta, akzeptierte ihre Signatur und lud alle 69.149.261 Bytes. An Bens PC mit dem Setup über 0.32.0 installiert, alle Programmdateien stimmen mit dem Release überein, Einstellungen unverändert. Offen: Bens Urteil, Autostart nach einem echten Neustart. [Release](https://github.com/Phantom-35/NexShell/releases/tag/0.33.0-beta.1)
