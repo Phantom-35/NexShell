@@ -16,7 +16,7 @@ public sealed record FoundFile(string Path, bool Folder, DateTime Changed)
 /// </summary>
 public static class FileSearch
 {
-    private const int Asked = 200;
+    private const int Asked = 600;
 
     /// <summary>The best matches, or null when Windows does not answer.</summary>
     public static FoundFile[]? Find(string text, int count)
@@ -72,7 +72,9 @@ public static class FileSearch
 
     /// <summary>Shortcuts repeat the apps, and folders of tools hold thousands of names nobody looks for.</summary>
     public static bool Shown(string path) => !path.EndsWith(".lnk", StringComparison.OrdinalIgnoreCase) &&
-        !path.Split('\\').Any(part => part.StartsWith('.') || part.Equals("node_modules", StringComparison.OrdinalIgnoreCase));
+        !path.Split('\\').Any(part => part.StartsWith('.') || Noise.Contains(part));
+
+    private static readonly HashSet<string> Noise = new(["node_modules", "obj", "bin", "Start Menu"], StringComparer.OrdinalIgnoreCase);
 
     public static bool Open(string path)
     {
