@@ -1,5 +1,7 @@
 # Projektstatus
 
+**27. Dezember 2026 · 0.33.11 gibt den Platz der ausgeschalteten Menüleiste zurück.** [Menüleiste](MENU_BAR.md) · Offen: leeres Bild beim Zurückholen, siehe [Einsaugen](WINDOW_SUCTION.md#messung-für-0330)
+
 **27. Dezember 2026 · 0.33.9 behebt die Update-Suche, 0.33.10 das Aufblitzen der Windows-Knöpfe.** [Updates](UPDATE_SYSTEM.md) · [Fensterknöpfe](WINDOW_BUTTONS.md)
 
 **27. Dezember 2026 · 0.33.9 hält die Desktop-Symbole an ihrem Platz,** wenn sich der reservierte Platz des Docks ändert. [Dock als Taskleiste](TASKBAR.md)

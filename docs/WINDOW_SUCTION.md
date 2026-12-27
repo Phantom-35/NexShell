@@ -101,7 +101,7 @@ Bei schnellem Minimieren direkt nach dem Zurückholen blieb das Bild in allen 27
 
 **Abwägung:** Die Seiten weichen in der Bewegung um bis zu 3,2 statt 1,6 Punkte von einer glatten Linie ab. `--desktop-arrival` lässt deshalb 3,6 zu. Ein gleichmäßiger Lauf wiegt hier mehr als feinere Stufen, die niemand sieht, weil Windows jedes zweite Bild auslässt.
 
-**Bekannte Grenze:** Direkt nach dem Zurückholen kann ein Programm für ein bis zwei Bilder (höchstens etwa 25 ms) schwarz sein, weil Windows schon das neue, noch leere Fenster zeigt. Abhilfe bräuchte eine Aufnahme des Fensters. Die schließt [Sicherheit](SECURITY.md) aus. Neu bewerten, wenn Windows das letzte Bild eines Fensters länger hält.
+**Bekannte Grenze:** Direkt nach dem Zurückholen kann ein Programm für ein bis zwei Bilder (höchstens etwa 25 ms) schwarz sein, weil Windows schon das neue, noch leere Fenster zeigt. Abhilfe bräuchte eine Aufnahme des Fensters. Die schließt [Sicherheit](SECURITY.md) aus. Am 27. Dezember 2026 nach Bens Hinweis erneut gemessen: Explorer 28 bis 48 ms, Firefox bis 63 ms leer. `DWMWA_FREEZE_REPRESENTATION` lehnt Windows ab (0x80070057). Ein kurz im Arbeitsspeicher gehaltenes Bild löst es im Versuch in sechs von sechs Durchläufen, braucht aber Bens Freigabe. Neu bewerten, wenn Windows das letzte Bild eines Fensters länger hält.
 
 ## Prüfung
 

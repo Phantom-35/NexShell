@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.33.11 · Menüleiste gibt ihren Platz zurück
+
+- Schaltest du die Menüleiste oben aus, bleibt dort kein leerer Streifen mehr. Vorher begannen maximierte Fenster weiter darunter.
+- Desktop-Symbole behalten beim Ein- und Ausschalten der Menüleiste ihre Anordnung und ihre Abstände.
+
 ## 0.33.10 · Ruhige Fensterknöpfe
 
 - Neben den drei Punkten blitzt das rote X von Windows nicht mehr auf, zum Beispiel im Explorer.
