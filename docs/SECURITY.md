@@ -1,5 +1,13 @@
 # Sicherheit und Datenschutz
 
+**Ausnahme vom Aufnahmeverbot, 27. Dezember 2026, für 0.33.12, von Ben freigegeben („Ja das veröffentlichen“, „eigentlich alle“).** Beim Zurückholen eines Fensters aus dem Dock liest NexShell einmal den Bildschirmbereich dieses Fensters und zeigt ihn, bis das Programm sich neu gezeichnet hat.
+
+- Nur nach einem Klick, der ein Fenster zurückholt, und nur dessen Fläche. Was gerade darüber liegt, zum Beispiel die Island, ist mit im Bild.
+- Das Bild bleibt etwa 0,2 Sekunden im Arbeitsspeicher und wird dann freigegeben. Es wird nie gespeichert, protokolliert, ausgewertet oder gesendet.
+- Fenster mit Aufnahmeschutz (`GetWindowDisplayAffinity`) sind ausgenommen.
+- Alternativen: Vorschaubild einfrieren (Windows lehnt ab), fremde Fenster vorher unsichtbar oder außerhalb des Bildschirms zurückholen (nach einem Absturz bliebe das Fenster verschwunden).
+- Neu bewerten, wenn Virenscanner darauf reagieren oder Windows das letzte Bild eines Fensters selbst länger hält.
+
 Ein Modus mit Playlist liest nach dem Start Titel und Knopfbeschriftungen des Spotify-Fensters über Windows UI Automation und drückt dort den Wiedergabeknopf. Kein Login, kein Schlüssel, keine Bildschirmaufnahme. Der automatische Start vergleicht lokal den Programmpfad des Vordergrundfensters und ist standardmäßig aus. [Modi](MODES.md)
 
 Arbeitsprofile akzeptieren begrenzt echte Katalogschlüssel und bereits gespeicherte lokale EXE-Pins. Die konfigurierbare Spotify-Aktion validiert Playlist-IDs beziehungsweise wählt ausschließlich eine bekannte lokale Spotify-Sitzung. Profile verlassen lokale Einstellungen nicht. Automatische Vollbilderkennung führt keine Start- oder Medienaktionen aus. Auto-Hide-Änderungen sind ausdrücklich ausgelöste Versuche mit Recovery-Journal. [Details](PRODUCT_ACCEPTANCE_0.13.0.md)
