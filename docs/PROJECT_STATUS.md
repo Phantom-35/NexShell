@@ -1,5 +1,7 @@
 # Projektstatus
 
+**27. Dezember 2026 · 0.33.8 veröffentlicht und auf GitHub „Latest“.** Aus `e29885a`, Windows-CI bestanden. Der veröffentlichte 0.33.7-Updater fand die Version mit und ohne Vorabversionen, akzeptierte ihre Signatur und lud alle 69.168.247 Bytes. An Bens PC installiert, Einstellungen unverändert. Ältere Release-Texte tragen den Hinweis auf eigene Gefahr. [Release](https://github.com/Phantom-35/NexShell/releases/tag/0.33.8)
+
 **27. Dezember 2026 · 0.33.8 wird die aktuelle Version auf GitHub.** Normale Veröffentlichung statt Vorabversion, dazu ein Hinweis auf eigene Gefahr. [Updates](UPDATE_SYSTEM.md)
 
 **27. Dezember 2026 · 0.33.7 Beta 1 veröffentlicht.** Aus `23c627f`, Windows-CI bestanden. Der veröffentlichte 0.33.6-Updater fand die Beta, akzeptierte ihre Signatur und lud alle 69.177.681 Bytes. An Bens PC installiert, Einstellungen unverändert. Offen: Bestätigung auf dem Laptop. [Release](https://github.com/Phantom-35/NexShell/releases/tag/0.33.7-beta.1)
