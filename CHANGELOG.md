@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.33.9 · Desktop-Symbole bleiben, wo sie sind
+
+- Schaltest du das Dock auf einem weiteren Bildschirm ein oder aus, behalten die Desktop-Symbole Platz und Abstand. Bisher ordnete Windows sie neu, manchmal sogar auf dem anderen Bildschirm.
+
 ## 0.33.8 · Aktuelle Version auf GitHub
 
 - Die neueste Version steht auf GitHub jetzt als aktuelle Version, nicht mehr als Vorabversion. NexShell bleibt trotzdem in Arbeit.

@@ -68,6 +68,7 @@ using NexShell.Core;
     ("Taskbar integration keeps an independent Windows reveal edge", SafeTaskbarMode),
     ("Taskbar lab lease restores only owned windows and rolls back failures", TaskbarLeaseRecovery),
     ("Taskbar replacement stops retrying after repeated failures", TaskbarRetries),
+    ("Desktop icons keep their places when the Dock reserves space", IconPlaces),
     ("Each Dock lists its own windows and loses none", DockPerDisplay),
     ("Dock thumbnails fit negative monitor coordinates and preserve source aspect", ThumbnailPlacement),
     ("Black Island material round-trips independently of the Dock and preserves advanced glass settings", IslandMaterial),
@@ -174,6 +175,19 @@ static void TaskbarRetries()
     Equal(true, TaskbarIntegration.MayRetry([1000, 2000], 2000));
     Equal(false, TaskbarIntegration.MayRetry([1000, 2000, 3000], 3000));
     Equal(true, TaskbarIntegration.MayRetry([1000, 2000, 400_000], 400_000));
+}
+
+static void IconPlaces()
+{
+    PixelRect[] areas = [new(0, 38, 1920, 972), new(1920, 38, 1920, 1092)];
+    Equal(true, TaskbarIntegration.IconsFit([(0, 43), (1800, 875)], areas, 104));
+    Equal(false, TaskbarIntegration.IconsFit([(0, 43), (0, 960)], areas, 104));
+    Equal(false, TaskbarIntegration.IconsFit([(0, 5)], areas, 104));
+    var before = new AppSettings { ReplaceTaskbar = true, ShowDock = true };
+    Equal(true, TaskbarIntegration.SpaceChanges(before, before with { DockOnAllDisplays = true }));
+    Equal(true, TaskbarIntegration.SpaceChanges(before, before with { ExtraDockMonitors = ["b"] }));
+    Equal(false, TaskbarIntegration.SpaceChanges(before, before with { Theme = AppearanceMode.Light }));
+    Equal(false, TaskbarIntegration.SpaceChanges(before with { ReplaceTaskbar = false }, before with { ReplaceTaskbar = false, DockOnAllDisplays = true }));
 }
 
 static void DockPerDisplay()

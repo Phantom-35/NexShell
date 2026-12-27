@@ -499,7 +499,9 @@ public partial class App : Application
     private void Change(AppSettings settings)
     {
         bool startup = settings.EarlyStartup != _settings.EarlyStartup;
-        _settings = settings.Normalize();
+        settings = settings.Normalize();
+        if (!_preview && TaskbarIntegration.SpaceChanges(_settings, settings)) DesktopIcons.KeepPlaces();
+        _settings = settings;
         _actionMessage = null;
         if (startup && !_preview) _ = AlignStartup(TimeSpan.Zero, report: true);
         _dirty = !_readOnly;

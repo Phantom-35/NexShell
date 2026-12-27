@@ -62,3 +62,11 @@ Einstellungen → Smart Dock → Windows-Taskleiste → „Windows-Taskleiste du
 **Entscheidung:** Ohne lesbares Protokoll zeigt NexShell alle vorhandenen Taskleisten wieder an. War eine ausgeblendet, stammt auch das automatische Ausblenden vom Ersatz und wird abgeschaltet, außer das Protokoll sagt lesbar etwas anderes. Erst wenn die Taskleisten stehen, wird die Datei in `.broken` umbenannt. **Folge:** Wer vorher selbst automatisches Ausblenden nutzte, muss es in diesem seltenen Fall neu einschalten. **Alternative:** die Datei nur löschen. Verworfen, weil die Taskleiste dann ausgeblendet bliebe. Umgeleitete Ordner und Dateien lehnt der Ersatz weiterhin ab.
 
 **Prüfung:** `--desktop-taskbar` beendet App und Wächter gleichzeitig und beschädigt die Datei auf drei Arten: nur Nullen, halbe Datei, leer. Die Taskleisten kehren jedes Mal zurück, und der nächste Start übernimmt wieder. An Bens PC mit zwei Bildschirmen bestanden.
+
+## Desktop-Symbole
+
+**27. Dezember 2026, ab 0.33.9.** Explorer speichert je Aufteilung des Bildschirmplatzes eine eigene Anordnung der Symbole. Reserviert das Dock auf einem weiteren Bildschirm Platz, holte Explorer eine andere hervor: Zeilenabstand 106 statt 104 px, auf dem Test-PC lagen alle Symbole auf dem anderen Bildschirm. NexShell merkt sich deshalb vor einer solchen Änderung die Plätze und legt die Symbole danach über `IFolderView` zurück. Den Zeilenabstand stellt es mit `LVM_SETICONSPACING` wieder her.
+
+- **Grenzen:** Passt ein Symbol nicht mehr in den freien Platz, bleibt die Anordnung von Explorer. Das gilt auch bei **Symbole automatisch anordnen** und bei geänderter Auflösung. Startet NexShell neu, rechnet Explorer den Zeilenabstand selbst aus.
+- **Alternative:** auf allen Bildschirmen immer gleich viel Platz reservieren. Verworfen, weil ohne Dock eine Lücke unter maximierten Fenstern bliebe.
+- **Prüfung:** Windows-Build 26300, zwei Bildschirme mit 96 DPI, 65 Symbole, mehrfach ein und aus: Positionen vorher und nachher identisch.
