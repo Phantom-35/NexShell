@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.36.1 · Saubere Übergänge über Fenstern
+
+- Die Island klappt über hellen Fenstern als eine Form auf. Vorher war daneben kurz eine zweite, graue Fläche zu sehen.
+- Startmenü, Suche und Kontrollzentrum erscheinen zusammen mit ihrem Inhalt statt zuerst als graue Fläche.
+- Schrift aus einem Fenster steht nicht mehr gespiegelt und scharf im Rand des Docks.
+- Die Unterkante der Menüleiste ist sauber. Dort schien eine Zeile des Hintergrundbilds durch.
+
 ## 0.36.0 · Glas zeigt, was darunter liegt
 
 - Das Glas zeigt jetzt von Haus aus, was wirklich darunter liegt. Über einem Programm bricht es dieses Programm und nicht mehr das Hintergrundbild.

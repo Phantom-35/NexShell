@@ -195,7 +195,8 @@ internal sealed class LiveBackdrop(Border surface, Window owner, Action<bool> ch
     }
 
     /// <summary>Fades the glass together with its content. The compositor runs it, so it never waits for a layout pass.</summary>
-    public void Fade(float from, float to, double milliseconds)
+    /// <param name="after">How long the glass waits, because its content reaches the screen a picture or two later.</param>
+    public void Fade(float from, float to, double milliseconds, double after = 0)
     {
         _opacity = to;
         if (_root is null) return;
@@ -207,6 +208,8 @@ internal sealed class LiveBackdrop(Border surface, Window owner, Action<bool> ch
         fade.InsertKeyFrame(0, from);
         fade.InsertKeyFrame(1, to, compositor.CreateCubicBezierEasingFunction(new Vector2(.33f, 1), new Vector2(.68f, 1)));
         fade.Duration = TimeSpan.FromMilliseconds(milliseconds);
+        fade.DelayTime = TimeSpan.FromMilliseconds(after);
+        fade.DelayBehavior = AnimationDelayBehavior.SetInitialValueBeforeDelay;
         _root.StartAnimation("Opacity", fade);
     }
 
@@ -315,6 +318,16 @@ internal sealed class LiveBackdrop(Border surface, Window owner, Action<bool> ch
         {
             if (_following.Count == 0) System.Windows.Media.CompositionTarget.Rendering += Follow;
             int lag = _density == GlassDensity.Hint || _bounds.Length == 1 && bounds.Length == 1 && (_bounds[0].Height > bounds[0].Height || _bounds[0].Width > bounds[0].Width) ? ShrinkingLag : GrowingLag;
+            // While the Island opens, a skipped picture of WPF is wide enough to see the glass beside the body.
+            // The glass waits below the closed body until the wide steps are over, then it takes the newest shape.
+            if (body is not null && _bounds.Length == 1 && bounds.Length == 1 && lag == GrowingLag)
+            {
+                bool leap = bounds[0].Width - _bounds[0].Width + bounds[0].Height - _bounds[0].Height > 24;
+                if (_leaping) _following.Clear();
+                _leaping = leap;
+                lag = leap ? LeapingLag : GrowingLag + 2;
+            }
+            else _leaping = false;
             _following.Enqueue((_frame + lag, bounds));
         }
         _hostBounds = host;
@@ -326,7 +339,8 @@ internal sealed class LiveBackdrop(Border surface, Window owner, Action<bool> ch
     // WPF shows a layout pass about two or three frames later than the compositor shows its shape, and it varies.
     // The glass therefore always takes the smaller side: a narrow edge without blur goes unnoticed, glass
     // outside the body looks like a second window.
-    private const int GrowingLag = 4, ShrinkingLag = 2;
+    private const int GrowingLag = 4, ShrinkingLag = 2, LeapingLag = 12;
+    private bool _leaping;
 
     private void Follow(object? sender, EventArgs e)
     {
@@ -398,10 +412,11 @@ internal sealed class LiveBackdrop(Border surface, Window owner, Action<bool> ch
         // Above a program the glass keeps its rim and the colours of the desktop, while the live backdrop shines through.
         bool covered = clear && LiquidLens.Behind(place) is null;
         int version = 0;
-        bool pending = false;
+        bool pending = false, program = false;
         if (LiquidLens.Enabled && LiveScene.Enabled && LiquidLens.Loaded && !frosted && (covered || !clear))
         {
-            if (LiveScene.Want(plate, place) is { } live) (scene, clear, covered, version) = (live, true, false, live.Version);
+            if (LiveScene.Want(plate, place) is { } live)
+                (scene, clear, covered, program, version) = (live, true, false, live.Program, live.Version * 2 + (live.Program ? 1 : 0));
             // Until the first picture is there, the live backdrop shows the right colours. The wallpaper would flash up.
             else if (LiveScene.Awaits(plate)) (pending, version) = (true, -1);
         }
@@ -441,6 +456,8 @@ internal sealed class LiveBackdrop(Border surface, Window owner, Action<bool> ch
             // One line of text runs across a field that is as low as the Dock. Sharp shapes below it would look like dirt.
             if (_density == GlassDensity.Search) calm = Math.Max(calm, 20 * piece.Scale);
             if (covered) calm = Math.Max(calm, 20 * piece.Scale);
+            // Text of a program would stand mirrored and sharp in the rim of the Dock.
+            if (program) calm = Math.Max(calm, 12 * piece.Scale);
             bool tone = plate.Light != _light || plate.Sheet != sheet || plate.Soft != calm >= 5 || plate.Bends[0].Brush is null;
             bool soften = tone || Math.Abs(plate.Calm - calm) > .5f;
             var middle = new Vector2(piece.Width / 2f, piece.Height / 2f);
