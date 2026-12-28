@@ -417,10 +417,10 @@ internal sealed class LiveBackdrop(Border surface, Window owner, Action<bool> ch
         // for the whole room of the Island, so neither the glass nor its brightness changes on the way.
         var reach = body is not null && _hostBounds.Width > 0
             ? new PixelRect(_hostBounds.X, _hostBounds.Y, _hostBounds.Width, _hostBounds.Height) : place;
-        if (LiquidLens.Enabled && LiveScene.Enabled && LiquidLens.Loaded && !frosted && (below || body is not null && LiquidLens.Behind(reach) is null))
+        if (LiquidLens.Enabled && LiveScene.Enabled && LiquidLens.Loaded && (below && !frosted || body is not null && LiquidLens.Behind(reach) is null))
         {
             var view = LiveScene.Want(plate, reach);
-            if (!below) { }
+            if (!below || frosted) { }
             else if (view is { } live)
                 (scene, clear, covered, program, version) = (live, true, false, live.Program, live.Version * 2 + (live.Program ? 1 : 0));
             // Until the first picture is there, the live backdrop shows the right colours. The wallpaper would flash up.
@@ -519,6 +519,14 @@ internal sealed class LiveBackdrop(Border surface, Window owner, Action<bool> ch
         change.InsertKeyFrame(1, strength);
         change.Duration = TimeSpan.FromMilliseconds(140);
         plate.Liquid.StartAnimation("Opacity", change);
+    }
+
+    /// <summary>What lies below the whole room of a moving body, or null while it is not known.</summary>
+    public LiquidLens.Scene? Below(PixelRect room)
+    {
+        if (!_visible || _plates.Count == 0 || !LiquidLens.Enabled) return null;
+        if (LiquidLens.Behind(room) is { } wallpaper) return wallpaper;
+        return LiveScene.Enabled && LiquidLens.Loaded ? LiveScene.Want(_plates[0], room) : null;
     }
 
     private static global::Windows.UI.Color Tone(double cover, double red, double green, double blue)

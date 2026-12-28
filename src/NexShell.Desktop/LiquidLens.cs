@@ -53,6 +53,56 @@ internal static class LiquidLens
             return (red / count, green / count, blue / count);
         }
 
+        /// <summary>The scene in a few coarse colours, blue first, and the place they cover. Null while nothing is known.</summary>
+        public virtual (byte[] Colours, int Columns, int Rows, PixelRect Area)? Coarse => colours is null ? null : (colours, columns, rows, Area);
+
+        /// <summary>
+        /// The scene below a part of the screen as the glass shows it: blurred and darkened for the text. WPF can paint it
+        /// in the same picture as its content, while the real glass follows a few pictures later.
+        /// </summary>
+        public System.Windows.Media.Imaging.BitmapSource? Blurred(PixelRect part, PixelRect shape, bool light, double pixelsPerUnit)
+        {
+            if (Coarse is not { } coarse || part.Width < 1 || part.Height < 1) return null;
+            const double cell = 13;
+            int wide = Math.Max(2, (int)Math.Round(part.Width / cell)), high = Math.Max(2, (int)Math.Round(part.Height / cell));
+            var picture = new double[wide * high * 3];
+            for (int y = 0; y < high; y++)
+                for (int x = 0; x < wide; x++)
+                {
+                    int column = Cell(part.X + (x + .5) * part.Width / wide, coarse.Area.X, coarse.Area.Width, coarse.Columns);
+                    int row = Cell(part.Y + (y + .5) * part.Height / high, coarse.Area.Y, coarse.Area.Height, coarse.Rows);
+                    for (int part3 = 0; part3 < 3; part3++) picture[(y * wide + x) * 3 + part3] = coarse.Colours[(row * coarse.Columns + column) * 3 + part3] / 255d;
+                }
+            for (int turn = 0; turn < 4; turn++)
+            {
+                var next = new double[picture.Length];
+                for (int y = 0; y < high; y++)
+                    for (int x = 0; x < wide; x++)
+                        for (int part3 = 0; part3 < 3; part3++)
+                        {
+                            double sum = 0;
+                            for (int dy = -1; dy <= 1; dy++)
+                                for (int dx = -1; dx <= 1; dx++)
+                                    sum += picture[(Math.Clamp(y + dy, 0, high - 1) * wide + Math.Clamp(x + dx, 0, wide - 1)) * 3 + part3];
+                            next[(y * wide + x) * 3 + part3] = sum / 9;
+                        }
+                picture = next;
+            }
+            var (dark, bright) = Light(shape.X, shape.Y, shape.Width, shape.Height);
+            var (gain, lift) = LensModel.Range(dark, bright, light);
+            var pixels = new byte[wide * high * 4];
+            for (int at = 0; at < wide * high; at++)
+            {
+                double own = .0722 * picture[at * 3] + .7152 * picture[at * 3 + 1] + .2126 * picture[at * 3 + 2];
+                for (int part3 = 0; part3 < 3; part3++)
+                    pixels[at * 4 + part3] = (byte)Math.Round(255 * Math.Clamp(Math.Clamp(own + (picture[at * 3 + part3] - own) * 1.25, 0, 1) * gain + lift, 0, 1));
+                pixels[at * 4 + 3] = 255;
+            }
+            var result = BitmapSource.Create(wide, high, 96d * wide * pixelsPerUnit / part.Width, 96d * high * pixelsPerUnit / part.Height, PixelFormats.Bgra32, null, pixels, wide * 4);
+            result.Freeze();
+            return result;
+        }
+
         private static int Cell(double at, int start, int size, int count) => Math.Clamp((int)((at - start) / size * count), 0, count - 1);
 
         public virtual void Dispose() => Surface.Dispose();
@@ -322,7 +372,7 @@ internal static class LiquidLens
     }
 
     /// <summary>The brightness of every step-th pixel with their average colour, or null while the graphics card is still busy.</summary>
-    public static unsafe (List<byte> Light, (double Red, double Green, double Blue) Tone)? Read(nint texture, int width, int height, int step, bool wait)
+    public static unsafe (List<byte> Light, byte[] Colours, (double Red, double Green, double Blue) Tone)? Read(nint texture, int width, int height, int step, bool wait)
     {
         var mapped = stackalloc nint[2];
         // ID3D11DeviceContext::Map with D3D11_MAP_READ, without waiting unless asked to
@@ -330,6 +380,7 @@ internal static class LiquidLens
         if (result == unchecked((int)0x887A000A)) return null;
         Marshal.ThrowExceptionForHR(result);
         var values = new List<byte>(width / step * height + height);
+        var colours = new List<byte>(values.Capacity * 3);
         int pitch = (int)(uint)mapped[1];
         double red = 0, green = 0, blue = 0;
         for (int row = 0; row < height; row++)
@@ -337,11 +388,12 @@ internal static class LiquidLens
             {
                 byte* pixel = (byte*)mapped[0] + row * pitch + x * 4;
                 (blue, green, red) = (blue + pixel[0], green + pixel[1], red + pixel[2]);
+                colours.Add(pixel[0]); colours.Add(pixel[1]); colours.Add(pixel[2]);
                 values.Add((byte)(.0722 * pixel[0] + .7152 * pixel[1] + .2126 * pixel[2]));
             }
         ((delegate* unmanaged<nint, nint, uint, void>)(*(void***)_context)[15])(_context, texture, 0);
         double all = 255d * Math.Max(1, values.Count);
-        return (values, (red / all, green / all, blue / all));
+        return (values, [.. colours], (red / all, green / all, blue / all));
     }
 
     private static unsafe Scene Upload(Picture picture)
