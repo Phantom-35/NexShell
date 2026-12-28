@@ -40,6 +40,7 @@ public class OverlayWindow : Window
         if (!enabled) { _dismissWatch.Stop(); return; }
         if (_dismissWatch.IsEnabled || IsClosing) return;
         _pointerDown = NativeWindows.PointerButtonDown;
+        _escapeDown = NativeWindows.EscapeDown;
         _watchedForeground = NativeWindows.ForegroundWindow;
         _dismissWatch.Start();
     }
@@ -47,6 +48,8 @@ public class OverlayWindow : Window
     protected void ResetDismissFocus() => _watchedForeground = NativeWindows.ForegroundWindow;
 
     protected virtual void ObserveDismissPointer() { }
+    protected virtual bool EscapeDismisses => false;
+    private bool _escapeDown;
     protected virtual bool IgnoreForegroundDismiss => false;
 
     private void CheckDismiss()
@@ -58,6 +61,10 @@ public class OverlayWindow : Window
         bool lost = foreground != 0 && foreground != _watchedForeground &&
             !NativeWindows.BelongsToWindow(foreground, _handle);
         _watchedForeground = foreground;
+        // A menu that leaves the keyboard with the program below still closes with Escape, like every menu of Windows.
+        bool escape = NativeWindows.EscapeDown, asked = escape && !_escapeDown && !_keyboard && EscapeDismisses;
+        _escapeDown = escape;
+        if (asked) { DismissTransient(explicitRequest: true); return; }
         if (outside || lost && !_claiming && !IgnoreForegroundDismiss) DismissTransient(explicitRequest: false);
         else ObserveDismissPointer();
     }

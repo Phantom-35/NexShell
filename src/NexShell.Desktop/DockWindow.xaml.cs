@@ -1270,14 +1270,17 @@ public partial class DockWindow : OverlayWindow
         WatchDismiss(true);
         Settle(Position);
         _inlineChrome.PresentBackdrop();
-        // As on the Mac a menu stands at once, large panels come up softly.
-        _inlineChrome.Fade(InlinePanel, true, _animate && (_utilities is not null || _libraryPanel is not null) ? Theme.Motion(_settings, 145) : 0,
-            pictures: _libraryPanel is null || _libraryDrawn ? 2 : 6);
+        // As on the Mac a menu stands almost at once, large panels come up softly. A menu waits four pictures for its
+        // glass, or it would be grey first.
+        bool menu = _utilities is null && _libraryPanel is null;
+        _inlineChrome.Fade(InlinePanel, true, _animate ? Theme.Motion(_settings, menu ? 80 : 145) : 0,
+            pictures: menu ? 4 : _libraryPanel is null || _libraryDrawn ? 2 : 6);
         // All its icons are new to the renderer the first time. Two pictures were too few, and an empty sheet of glass showed.
         _libraryDrawn |= _libraryPanel is not null;
     }
 
     private bool _inlineOpen;
+    protected override bool EscapeDismisses => _inlineOpen;
     private int _inlineLeaving;
 
     private GlassDensity InlineDensity => _utilities is null ? GlassDensity.Launcher : GlassDensity.Controls;

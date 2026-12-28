@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.36.8 · Menüs im Dock
+
+- Untermenüs und die Menüs im Dock erscheinen gleich in den Farben ihres Hintergrunds statt zuerst grau.
+- Esc schließt jetzt auch die Rechtsklick-Menüs im Dock. Vorher blieben sie stehen.
+- Wird die Island beim Seitenwechsel kleiner, blitzt unten kein heller Streifen mehr auf.
+
 ## 0.36.7 · Ruhiger Seitenwechsel
 
 - Wechselt die Island die Seite, schimmern keine verschmierten Textzeilen aus dem Fenster dahinter mehr durch.

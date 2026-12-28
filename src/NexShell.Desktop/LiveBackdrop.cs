@@ -327,7 +327,12 @@ internal sealed class LiveBackdrop(Border surface, Window owner, Action<bool> ch
                 _leaping = leap;
                 lag = leap ? LeapingLag : GrowingLag + 2;
             }
-            else _leaping = false;
+            else
+            {
+                _leaping = false;
+                // The body covers its glass while it shrinks. Glass that goes first is never seen, late glass is a bright strip.
+                if (body is not null && lag == ShrinkingLag) lag = 0;
+            }
             _following.Enqueue((_frame + lag, bounds));
         }
         _hostBounds = host;

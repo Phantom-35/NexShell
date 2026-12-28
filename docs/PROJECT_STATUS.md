@@ -1,5 +1,7 @@
 # Projektstatus
 
+28. Dezember 2026: 0.36.8 lässt auch Untermenüs und Dock-Menüs auf ihr Glas warten. Esc schließt Dock-Menüs, ohne dass sie dem Programm darunter die Tastatur nehmen. Das Glas der Island geht beim Schrumpfen voraus.
+
 28. Dezember 2026: 0.36.7 misst Fenster unter dem Glas mit 72 statt 24 Zeilen, je drei zusammen. Textzeilen schimmern beim Seitenwechsel der Island nicht mehr durch. Über einem Fenster voller Text gefilmt.
 
 28. Dezember 2026: 0.36.6 beseitigt Farbsprünge in Menüs, die stehende Kante beim Seitenwechsel der Island und helle Flecken im Glasrand. Alle Übergänge über einem blauen Hintergrund gefilmt.
