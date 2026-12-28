@@ -243,6 +243,7 @@ public partial class App : Application
             return;
         Ui.Apply(Resources, _settings.Customization.Language);
         LiquidLens.Enabled = _settings.Customization.LiquidGlass;
+        LiveScene.Enabled = _settings.Customization is { LiquidGlass: true, LiveGlass: true };
         _theme.Apply(_settings, _settings.Theme == AppearanceMode.System && _signals.IsDark,
             _signals.AccentColor);
         _gaming?.Update(_settings.Gaming, _settings.ShowNotch);

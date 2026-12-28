@@ -11,7 +11,19 @@
 - **Bewegte Hintergründe** anderer Programme sind nicht die Datei, die Windows nennt. Auf diesem Bildschirm bleibt das bisherige Live-Glas. Dasselbe gilt, wenn die Grafikkarte ablehnt.
 - **Zurück.** „Klares Liquid Glass statt Milchglas“ in den Einstellungen unter Design stellt den Look bis 0.33.12 her.
 
-Verworfen: Brechung des Live-Hintergrunds (Windows lehnt das Verschieben ab: „Backdrop brushes cannot be transformed“), eine laufende Bildschirmaufnahme (Datenschutzgrenze). Neu bewerten, wenn Windows den Hintergrundpinsel verschiebbar macht. [Apple zu Lensing](https://developer.apple.com/videos/play/wwdc2025/219/) · [CompositionBackdropBrush](https://learn.microsoft.com/uwp/api/windows.ui.composition.compositionbackdropbrush)
+Verworfen: Brechung des Live-Hintergrunds (Windows lehnt das Verschieben ab: „Backdrop brushes cannot be transformed“). Neu bewerten, wenn Windows den Hintergrundpinsel verschiebbar macht. [Apple zu Lensing](https://developer.apple.com/videos/play/wwdc2025/219/) · [CompositionBackdropBrush](https://learn.microsoft.com/uwp/api/windows.ui.composition.compositionbackdropbrush)
+
+## Mitlesen seit 0.35.0
+
+**28. Dezember 2026 · von Ben freigegeben („Ja mach das auf jeden Fall“, „als Schalter“, „Halte die Leistungsverbrauch gering“).** Standardmäßig aus. `LiveScene` ersetzt über Programmen und bewegten Hintergründen die Bilddatei durch das, was dort wirklich liegt.
+
+- **Quelle.** `Windows.Graphics.Capture` je Fenster (`CreateForWindow`), nie der ganze Bildschirm. Dadurch sieht das Glas sich nicht selbst, und NexShell bleibt in Bens eigenen Bildschirmfotos sichtbar. Der Desktop samt Symbolen und Wallpaper Engine kommt aus dem Fenster `Progman`.
+- **Sparsam.** Aufgenommen wird nur, was unter einer sichtbaren Glasfläche liegt, höchstens etwa 30-mal je Sekunde. Windows schickt nur bei Änderungen ein Bild. Kopiert wird auf der Grafikkarte, nur acht dünne Zeilen gehen für die Lesbarkeit an den Prozessor. Nach 1,5 Sekunden ohne Bedarf endet die Aufnahme, im Energiesparmodus läuft keine.
+- **Ausnahmen.** Verbietet ein Fenster Aufnahmen, liegen mehr als sechs Fenster übereinander oder scheitert die Aufnahme, gilt wieder die Linse mit der Bilddatei.
+- **Messung** am 28. Dezember 2026, zwei Bildschirme, rechts Wallpaper Engine, Release-Build, in Prozent eines Kerns: Ruhe 3,4 % (ausgeschaltet 0,0 %), Menü über einer bewegten Seite 5,9 %. Grafikkarte: NexShell 0,1 bis 0,2 %, `dwm` 0,8 % in Ruhe und 5,7 % mit Menü über der bewegten Seite. Privater Speicher nach achtmal Öffnen und Schließen nicht gewachsen.
+- **Grenze.** Springt ein Inhalt schlagartig von dunkel auf hell, passt sich die Abdunklung erst nach bis zu einer halben Sekunde an.
+
+Verworfen: Aufnahme des ganzen Bildschirms, weil NexShell sich dafür aus allen Bildschirmfotos ausblenden müsste. Neu bewerten, wenn Virenscanner darauf reagieren. [Windows.Graphics.Capture](https://learn.microsoft.com/windows/uwp/audio-video-camera/screen-capture)
 
 ## Frühere Stände
 

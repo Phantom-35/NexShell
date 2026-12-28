@@ -8,6 +8,9 @@ namespace NexShell.Windows;
 /// <param name="Stamp">Windows overwrites the same file when a slide show moves on.</param>
 public sealed record DesktopWallpaper(PixelRect Area, PixelRect Desktop, string File, WallpaperFit Fit, uint Background, long Stamp);
 
+/// <summary>A visible window, the topmost first.</summary>
+public readonly record struct SceneryWindow(nint Handle, PixelRect Area);
+
 /// <summary>What lies behind glass: the wallpaper of every display and the windows in front of it. Reads no pixels of the screen.</summary>
 public static class DesktopScenery
 {
@@ -41,9 +44,9 @@ public static class DesktopScenery
     }
 
     /// <summary>The visible places of all program windows. Passive overlays and the desktop itself do not count.</summary>
-    public static List<PixelRect> Windows()
+    public static List<SceneryWindow> Windows()
     {
-        var found = new List<PixelRect>();
+        var found = new List<SceneryWindow>();
         var name = new StringBuilder(64);
         uint own = (uint)Environment.ProcessId;
         EnumWindows((window, data) =>
@@ -57,18 +60,31 @@ public static class DesktopScenery
             name.Clear();
             _ = GetClassNameW(window, name, name.Capacity);
             if (name.ToString() is "Progman" or "WorkerW" or "Shell_TrayWnd" or "Shell_SecondaryTrayWnd") return true;
-            if (DwmGetWindowAttribute(window, 9, out Rect frame, Marshal.SizeOf<Rect>()) != 0) return true;
-            var info = new MonitorInfo { Size = Marshal.SizeOf<MonitorInfo>() };
-            // A maximized window reaches over its work area, but nothing is drawn there.
-            if (IsZoomed(window) && GetMonitorInfoW(MonitorFromWindow(window, 2), ref info))
-                frame = new() { Left = Math.Max(frame.Left, info.Work.Left), Top = Math.Max(frame.Top, info.Work.Top),
-                    Right = Math.Min(frame.Right, info.Work.Right), Bottom = Math.Min(frame.Bottom, info.Work.Bottom) };
-            if (frame.Right - frame.Left > 2 && frame.Bottom - frame.Top > 2)
-                found.Add(new(frame.Left, frame.Top, frame.Right - frame.Left, frame.Bottom - frame.Top));
+            if (Place(window) is { } place) found.Add(new(window, place));
             return true;
         }, 0);
         return found;
     }
+
+    /// <summary>Where a window can be seen, in pixels of the screen.</summary>
+    public static PixelRect? Place(nint window)
+    {
+        if (window == Desktop()) return GetWindowRect(window, out var all) ? new(all.Left, all.Top, all.Right - all.Left, all.Bottom - all.Top) : null;
+        if (DwmGetWindowAttribute(window, 9, out Rect frame, Marshal.SizeOf<Rect>()) != 0) return null;
+        var info = new MonitorInfo { Size = Marshal.SizeOf<MonitorInfo>() };
+        // A maximized window reaches over its work area, but nothing is drawn there.
+        if (IsZoomed(window) && GetMonitorInfoW(MonitorFromWindow(window, 2), ref info))
+            frame = new() { Left = Math.Max(frame.Left, info.Work.Left), Top = Math.Max(frame.Top, info.Work.Top),
+                Right = Math.Min(frame.Right, info.Work.Right), Bottom = Math.Min(frame.Bottom, info.Work.Bottom) };
+        return frame.Right - frame.Left > 2 && frame.Bottom - frame.Top > 2
+            ? new(frame.Left, frame.Top, frame.Right - frame.Left, frame.Bottom - frame.Top) : null;
+    }
+
+    /// <summary>The desktop with its wallpaper and icons, all displays together.</summary>
+    public static nint Desktop() => FindWindowW("Progman", null);
+
+    /// <summary>True for a window that forbids pictures of itself.</summary>
+    public static bool Protected(nint window) => !GetWindowDisplayAffinity(window, out uint protection) || protection != 0;
 
     private static List<Rect> Live()
     {
@@ -119,6 +135,7 @@ public static class DesktopScenery
     [DllImport("user32.dll")] private static extern bool IsWindowVisible(nint window);
     [DllImport("user32.dll")] private static extern bool IsIconic(nint window);
     [DllImport("user32.dll")] private static extern bool GetWindowRect(nint window, out Rect area);
+    [DllImport("user32.dll")] private static extern bool GetWindowDisplayAffinity(nint window, out uint affinity);
     [DllImport("user32.dll")] private static extern bool IsZoomed(nint window);
     [DllImport("user32.dll")] private static extern nint GetWindowLongPtrW(nint window, int index);
     [DllImport("user32.dll")] private static extern nint MonitorFromWindow(nint window, uint flags);

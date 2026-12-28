@@ -63,7 +63,7 @@ internal sealed class LiveBackdrop(Border surface, Window owner, Action<bool> ch
         public (double Gain, double Lift) Range { get; set; }
         public bool Clear { get; set; }
         /// <summary>The state last drawn. Layout runs with every frame of an animation, the glass only when something moved.</summary>
-        public (Piece Piece, LiquidLens.Scene? Scene, bool Light, bool Covered)? Drawn { get; set; }
+        public (Piece Piece, LiquidLens.Scene? Scene, bool Light, bool Covered, int Version)? Drawn { get; set; }
         public float Strength { get; set; }
         public bool Light { get; set; }
         public float Calm { get; set; }
@@ -371,8 +371,14 @@ internal sealed class LiveBackdrop(Border surface, Window owner, Action<bool> ch
         bool clear = scene is not null;
         // Above a program the glass keeps its rim and the colours of the desktop, while the live backdrop shines through.
         bool covered = clear && LiquidLens.Behind(place) is null;
-        if (plate.Drawn == (piece, scene, _light, covered)) return;
-        plate.Drawn = (piece, scene, _light, covered);
+        int version = 0;
+        if (LiquidLens.Enabled && LiveScene.Enabled && LiquidLens.Loaded && (covered || !clear))
+        {
+            if (LiveScene.Want(plate, place) is { } live) (scene, clear, covered, version) = (live, true, false, live.Version);
+        }
+        else LiveScene.Release(plate);
+        if (plate.Drawn == (piece, scene, _light, covered, version)) return;
+        plate.Drawn = (piece, scene, _light, covered, version);
         if (scene is not null)
         {
             var compositor = LiveBackdropRuntime.Get(surface.Dispatcher);
@@ -469,6 +475,7 @@ internal sealed class LiveBackdrop(Border surface, Window owner, Action<bool> ch
         var plate = _plates[^1];
         _plates.RemoveAt(_plates.Count - 1);
         _root?.Children.Remove(plate.Root);
+        LiveScene.Release(plate);
         foreach (var lens in plate.Lenses)
         {
             lens.Visual.Dispose();
@@ -566,6 +573,11 @@ internal sealed class LiveBackdrop(Border surface, Window owner, Action<bool> ch
         if (_visible && _host is { IsDisposed: false }) _ = ShowWindow(_host.Handle, 0);
         _bounds = [];
         _visible = false;
+        foreach (var plate in _plates)
+        {
+            LiveScene.Release(plate);
+            plate.Drawn = null;
+        }
     }
 
     private void Stop()

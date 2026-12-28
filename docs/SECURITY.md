@@ -1,5 +1,11 @@
 # Sicherheit und Datenschutz
 
+**Zweite Ausnahme vom Aufnahmeverbot, 28. Dezember 2026, für 0.35.0, von Ben freigegeben („Ja mach das auf jeden Fall“).** Der Schalter „Glas zeigt, was wirklich darunter liegt“ nimmt laufend die Fenster unter sichtbaren Glasflächen auf. Er ist standardmäßig aus.
+
+- Die Bilder bleiben auf der Grafikkarte und im Arbeitsspeicher, bis das nächste kommt. Sie werden nie gespeichert, protokolliert oder gesendet. Ausgewertet wird nur die Helligkeit von acht dünnen Zeilen.
+- Fenster mit Aufnahmeschutz sind ausgenommen. Der gelbe Aufnahmerahmen von Windows ist abgeschaltet, deshalb steht die Aufnahme ausdrücklich am Schalter.
+- [Technik und Messung](LIQUID_GLASS_RENDERER.md#mitlesen-seit-0350)
+
 **Ausnahme vom Aufnahmeverbot, 27. Dezember 2026, für 0.33.12, von Ben freigegeben („Ja das veröffentlichen“, „eigentlich alle“).** Beim Zurückholen eines Fensters aus dem Dock liest NexShell einmal den Bildschirmbereich dieses Fensters und zeigt ihn, bis das Programm sich neu gezeichnet hat.
 
 - Nur nach einem Klick, der ein Fenster zurückholt, und nur dessen Fläche. Was gerade darüber liegt, zum Beispiel die Island, ist mit im Bild.

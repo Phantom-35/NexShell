@@ -1,5 +1,7 @@
 # Projektstatus
 
+**28. Dezember 2026 · 0.35.0 bricht auf Wunsch auch Programme und bewegte Hintergründe.** Standardmäßig aus. [Renderer](LIQUID_GLASS_RENDERER.md#mitlesen-seit-0350) · [Sicherheit](SECURITY.md)
+
 **28. Dezember 2026 · 0.34.0 bricht das Hintergrundbild wie echtes Glas.** Der frühere Look bleibt als Einstellung. [Renderer](LIQUID_GLASS_RENDERER.md#linse-seit-0340)
 
 **27. Dezember 2026 · 0.33.12 holt Fenster ohne leeres Bild zurück.** [Einsaugen](WINDOW_SUCTION.md#messung-für-0330) · [Sicherheit](SECURITY.md)
