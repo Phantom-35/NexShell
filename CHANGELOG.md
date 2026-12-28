@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.36.6 · Saubere Übergänge in Menüs und Island
+
+- Menüs in der Leiste erscheinen gleich in den Farben ihres Hintergrunds statt zuerst dunkelgrau.
+- Wächst die Island beim Seitenwechsel, bleibt die alte Unterkante nicht mehr als heller Streifen stehen.
+- Text aus Fenstern dahinter macht keine hellen Flecken mehr im Glasrand.
+
 ## 0.36.5 · Island ohne sichtbaren Übergang
 
 - Beim Öffnen der Island passen Unschärfe und Tönung jetzt vom ersten Bild an genau zum fertigen Glas. Vorher war der obere Teil zuerst weicher und dunkler.

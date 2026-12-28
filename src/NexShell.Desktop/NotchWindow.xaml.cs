@@ -647,11 +647,12 @@ public partial class NotchWindow : OverlayWindow
         // Clear glass next to a black body looks as if it still had to load. The shape is almost complete after a third
         // of the spring, so the glass clears up on the way.
         bool clear = _view.Expanded && LiquidLens.Enabled;
-        if (clear && !morph) return;
+        // Without its scenery a page change stays clear: a dark flash would be worse than the late edge of the glass.
+        if (clear && !morph && scenery is null) return;
         const double cover = 1; // The glass follows below it, unseen.
         double until = clear ? milliseconds * .40 : milliseconds + 80, fade = Theme.Motion(_settings, clear ? 170 : 220);
         // A shrinking shape closes at once, or the glass is seen running ahead inside it.
-        hold.KeyFrames.Add(new LinearDoubleKeyFrame(cover, TimeSpan.FromMilliseconds(shrinks ? 0 : 40)));
+        hold.KeyFrames.Add(new LinearDoubleKeyFrame(cover, TimeSpan.FromMilliseconds(shrinks || scenery is not null ? 0 : 40)));
         hold.KeyFrames.Add(new LinearDoubleKeyFrame(cover, TimeSpan.FromMilliseconds(until)));
         hold.KeyFrames.Add(new EasingDoubleKeyFrame(0, TimeSpan.FromMilliseconds(until + fade), new CubicEase { EasingMode = EasingMode.EaseOut }));
         MotionBody.BeginAnimation(OpacityProperty, hold);
