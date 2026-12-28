@@ -405,7 +405,8 @@ internal static class LiveScene
         }
     }
 
-    private const int Rows = 24;
+    // Three lines belong together. A single one can hit the letters of a text and would stand for the paper around them.
+    private const int Rows = 72, Together = 3;
 
     // Thin lines across the glass tell how bright it is. Reading a moment later never makes the graphics card wait.
     private static void Sample(View view)
@@ -434,11 +435,12 @@ internal static class LiveScene
         int across = values.Count / Rows;
         view.Points = (read.Colours, across, Rows, view.Measured);
         double darkest = 255, brightest = 0;
-        for (int row = 0; row < Rows; row++)
+        for (int row = 0; row < Rows; row += Together)
         {
             double sum = 0;
-            for (int at = row * across; at < (row + 1) * across; at++) sum += values[at];
-            (darkest, brightest) = (Math.Min(darkest, sum / across), Math.Max(brightest, sum / across));
+            for (int at = row * across; at < (row + Together) * across; at++) sum += values[at];
+            sum /= Together * across;
+            (darkest, brightest) = (Math.Min(darkest, sum), Math.Max(brightest, sum));
         }
         view.Reading = false;
         values.Sort();
