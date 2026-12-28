@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.36.5 · Island ohne sichtbaren Übergang
+
+- Beim Öffnen der Island passen Unschärfe und Tönung jetzt vom ersten Bild an genau zum fertigen Glas. Vorher war der obere Teil zuerst weicher und dunkler.
+
 ## 0.36.4 · Island öffnet gleich in Glas
 
 - Die Island zeigt beim Öffnen vom ersten Bild an die Farben, die hinter ihr liegen. Vorher war sie zuerst einfarbig dunkel, und das Glas kam erst danach dazu.
