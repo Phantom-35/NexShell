@@ -60,10 +60,21 @@ public static class DesktopScenery
             name.Clear();
             _ = GetClassNameW(window, name, name.Capacity);
             if (name.ToString() is "Progman" or "WorkerW" or "Shell_TrayWnd" or "Shell_SecondaryTrayWnd") return true;
-            if (Place(window) is { } place) found.Add(new(window, place));
+            if (Place(window) is { } place && !((style & 0x80000) != 0 && See(window, place))) found.Add(new(window, place));
             return true;
         }, 0);
         return found;
+    }
+
+    // Overlays of games and tools lie over the whole display and are clear almost everywhere. As a picture they would be black.
+    private static bool See(nint window, PixelRect place)
+    {
+        var info = new MonitorInfo { Size = Marshal.SizeOf<MonitorInfo>() };
+        // A maximized window is a program, however it paints itself.
+        if (IsZoomed(window) || !GetMonitorInfoW(MonitorFromWindow(window, 2), ref info) || place.X > info.Work.Left || place.Y > info.Work.Top ||
+            place.X + place.Width < info.Work.Right || place.Y + place.Height < info.Work.Bottom) return false;
+        // Without these attributes the window paints its own transparency.
+        return !GetLayeredWindowAttributes(window, out _, out byte alpha, out uint kind) || (kind & 1) != 0 || (kind & 2) != 0 && alpha < 128;
     }
 
     /// <summary>Where a window can be seen, in pixels of the screen.</summary>
@@ -136,6 +147,7 @@ public static class DesktopScenery
     [DllImport("user32.dll")] private static extern bool IsIconic(nint window);
     [DllImport("user32.dll")] private static extern bool GetWindowRect(nint window, out Rect area);
     [DllImport("user32.dll")] private static extern bool GetWindowDisplayAffinity(nint window, out uint affinity);
+    [DllImport("user32.dll")] private static extern bool GetLayeredWindowAttributes(nint window, out uint key, out byte alpha, out uint kind);
     [DllImport("user32.dll")] private static extern bool IsZoomed(nint window);
     [DllImport("user32.dll")] private static extern nint GetWindowLongPtrW(nint window, int index);
     [DllImport("user32.dll")] private static extern nint MonitorFromWindow(nint window, uint flags);

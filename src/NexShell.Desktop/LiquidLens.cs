@@ -65,7 +65,7 @@ internal static class LiquidLens
     private static CompositionGraphicsDevice? _graphics;
     private static nint _device, _context;
     private static string _known = "";
-    private static bool _loading, _refused;
+    private static bool _loading;
     private static long _looked;
     private static List<SceneryWindow> _windows = [];
     private static List<PixelRect> _displays = [];
@@ -136,7 +136,7 @@ internal static class LiquidLens
     /// <summary>The wallpaper of the display, no matter what lies in front of it.</summary>
     public static Scene? At(PixelRect shape)
     {
-        if (!_enabled || _refused) return null;
+        if (!_enabled) return null;
         int x = shape.X + shape.Width / 2, y = shape.Y + shape.Height / 2;
         return _scenes.FirstOrDefault(scene => x >= scene.Area.X && x < scene.Area.X + scene.Area.Width &&
             y >= scene.Area.Y && y < scene.Area.Y + scene.Area.Height);
@@ -147,11 +147,11 @@ internal static class LiquidLens
 
     private static void Look()
     {
-        if (!_enabled || _refused) return;
+        if (!_enabled) return;
         var windows = DesktopScenery.Windows();
         bool moved = !windows.SequenceEqual(_windows);
         _windows = windows;
-        if (!_loading && Environment.TickCount64 - _looked > 2000)
+        if (!_loading && Environment.TickCount64 - _looked > 2000 && Environment.TickCount64 > _retry)
         {
             _looked = Environment.TickCount64;
             Load();
@@ -167,7 +167,7 @@ internal static class LiquidLens
             var walls = await Task.Run(DesktopScenery.Wallpapers);
             _displays = [.. NativeWindows.GetDisplays().Select(display => display.Bounds).OfType<PixelRect>()];
             string key = string.Join('|', walls);
-            bool lost = _device != 0 && Removed(_device) != 0;
+            bool lost = Lost;
             if (key == _known && !lost)
             {
                 if (Loaded) return;
@@ -188,11 +188,15 @@ internal static class LiquidLens
         {
             // The live backdrop stays. A file may only be in use while Windows changes the wallpaper.
             System.Diagnostics.Trace.TraceWarning("NexShell liquid lens failed ({0:X8}).", ex.HResult);
-            if (++_failures > 5) _refused = true;
+            _retry = Environment.TickCount64 + Trouble.Failed(Environment.TickCount64);
         }
         finally { _loading = false; }
     }
-    private static int _failures;
+    private static readonly Patience Trouble = new();
+    private static long _retry;
+
+    /// <summary>True after the graphics driver was restarted, until the pictures are painted again.</summary>
+    public static bool Lost => _device != 0 && Removed(_device) != 0;
 
     private static void Drop()
     {

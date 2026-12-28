@@ -58,7 +58,7 @@ public class OverlayWindow : Window
         bool lost = foreground != 0 && foreground != _watchedForeground &&
             !NativeWindows.BelongsToWindow(foreground, _handle);
         _watchedForeground = foreground;
-        if (outside || lost && !IgnoreForegroundDismiss) DismissTransient(explicitRequest: false);
+        if (outside || lost && !_claiming && !IgnoreForegroundDismiss) DismissTransient(explicitRequest: false);
         else ObserveDismissPointer();
     }
 
@@ -163,6 +163,30 @@ public class OverlayWindow : Window
         return 0;
     }
 
+    // Windows gives the keyboard away only once its own panel is gone. Until then the changing foreground means nothing.
+    private bool _claiming;
+    private async Task Claim()
+    {
+        if (_claiming) return;
+        _claiming = true;
+        try
+        {
+            for (int attempt = 0; attempt < 25; attempt++)
+            {
+                await Task.Delay(20);
+                if (!_keyboard || IsClosing || !IsVisible || NativeWindows.ForegroundWindow == _handle) return;
+                if (ShellActions.FlyoutInFront) continue;
+                _previousFocus = NativeWindows.ForegroundWindow;
+                Activate();
+            }
+        }
+        finally
+        {
+            _claiming = false;
+            ResetDismissFocus();
+        }
+    }
+
     protected void SetKeyboardMode(bool enabled)
     {
         if (IsClosing || _keyboard == enabled || _handle == 0)
@@ -173,6 +197,7 @@ public class OverlayWindow : Window
             _previousFocus = NativeWindows.ForegroundWindow;
             NativeWindows.SetPassive(_handle, allowActivation: true);
             Activate();
+            if (NativeWindows.ForegroundWindow != _handle && ShellActions.CloseFlyout()) _ = Claim();
         }
         else
         {
