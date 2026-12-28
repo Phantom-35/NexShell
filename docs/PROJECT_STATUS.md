@@ -1,5 +1,7 @@
 # Projektstatus
 
+28. Dezember 2026: 0.36.3 hält das Glasbild der offenen Island schon bereit, solange sie geschlossen ist. Vorher sprang das Glas beim Öffnen um.
+
 28. Dezember 2026: 0.36.2 behebt Fehler aus einem Belastungstest: dauerhaft abgeschaltetes Glas, Tastatur nach der Mitteilungszentrale, dunkles Glas unter durchsichtigen Vollbild-Fenstern. Kernprüfungen 118/118.
 
 **28. Dezember 2026 · 0.36.1 behebt vier sichtbare Fehler des Glases über Fenstern.** [Renderer](LIQUID_GLASS_RENDERER.md#mitlesen-seit-0350)
