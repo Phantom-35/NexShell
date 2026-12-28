@@ -37,7 +37,7 @@ public static class LensModel
 {
     /// <summary>Width of the bent rim and the largest shift, in layout units.</summary>
     public static (double Depth, double Shift) Rim(double height) =>
-        (Math.Clamp(height * .30, 6, 22), Math.Clamp(height * .42, 7, 34));
+        (Math.Clamp(height * .30, 6, 22), Math.Clamp(height * .42, 7, 24));
 
     /// <summary>How far a point shows the scene from further inside. The slope of a quarter circle, like a drop of water.</summary>
     public static double Bend(double inset, double depth, double shift)

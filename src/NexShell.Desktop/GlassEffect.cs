@@ -43,6 +43,28 @@ internal sealed class GlassEffect : IGraphicsEffect, IGraphicsEffectSource, IGra
         return brush;
     }
 
+    // Building an effect takes long enough to be seen while a panel opens. Every ring is built once per run and used by all shapes.
+    [ThreadStatic] private static Dictionary<(float, float, bool), CompositionEffectFactory>? _rings;
+    private const string Blur = "Blur", Amount = "BlurAmount";
+
+    /// <summary>One ring of the liquid glass. Its blur can change at any time through <see cref="Soften"/>.</summary>
+    public static CompositionEffectBrush Ring(Compositor compositor, CompositionBrush scene, float glow, float saturation, bool soft)
+    {
+        _rings ??= [];
+        if (!_rings.TryGetValue((glow, saturation, soft), out var factory))
+        {
+            IGraphicsEffectSource source = new CompositionEffectSourceParameter(Backdrop);
+            if (soft) source = new GlassEffect(GaussianBlur, [1f, 1u, 1u], source) { Name = Blur };
+            var effect = new GlassEffect(ColorMatrix, [Matrix(1, glow, saturation), 1u, true], source);
+            _rings[(glow, saturation, soft)] = factory = soft ? compositor.CreateEffectFactory(effect, [Blur + "." + Amount]) : compositor.CreateEffectFactory(effect);
+        }
+        var brush = factory.CreateBrush();
+        brush.SetSourceParameter(Backdrop, scene);
+        return brush;
+    }
+
+    public static void Soften(CompositionEffectBrush ring, float blur) => ring.Properties.InsertScalar(Blur + "." + Amount, blur);
+
     private static float[] Matrix(float gain, float lift, float saturation)
     {
         const float red = .2126f, green = .7152f, blue = .0722f;
@@ -82,7 +104,14 @@ internal static class GraphicsEffectInterop
     private static readonly Delegate[] Methods =
     [
         new GetId((nint self, out Guid id) => { id = Target(self).Id; return 0; }),
-        new GetMapping((_, _, _, _) => NotImplemented),
+        new GetMapping((_, name, index, mapping) =>
+        {
+            // Only the strength of the blur changes later. It is the first property and is passed on as it is.
+            if (Marshal.PtrToStringUni(name) != "BlurAmount") return NotImplemented;
+            Marshal.WriteInt32(index, 0);
+            Marshal.WriteInt32(mapping, 1);
+            return 0;
+        }),
         new GetCount((nint self, out uint count) => { count = (uint)Target(self).Properties.Length; return 0; }),
         new GetItem((nint self, uint index, out nint item) =>
         {
