@@ -635,11 +635,14 @@ public partial class NotchWindow : OverlayWindow
             _settings.Customization.Notch.EffectiveSurface.Material != SurfaceMaterial.Glass) return;
         MotionBody.Background = GlassBody.Island.Solid(IslandPalette.IsLight(Surface));
         var hold = new DoubleAnimationUsingKeyFrames { FillBehavior = FillBehavior.Stop };
+        // Clear glass next to a black body looks as if it still had to load. The shape is almost complete after a third
+        // of the spring, so the glass clears up on the way.
+        bool clear = _view.Expanded && !shrinks && LiquidLens.Enabled;
+        double cover = clear ? .9 : 1, until = clear ? milliseconds * .22 : milliseconds + 80, fade = Theme.Motion(_settings, clear ? 170 : 220);
         // A shrinking shape closes at once, or the glass is seen running ahead inside it.
-        hold.KeyFrames.Add(new LinearDoubleKeyFrame(1, TimeSpan.FromMilliseconds(shrinks ? 0 : 40)));
-        hold.KeyFrames.Add(new LinearDoubleKeyFrame(1, TimeSpan.FromMilliseconds(milliseconds + 80)));
-        hold.KeyFrames.Add(new EasingDoubleKeyFrame(0, TimeSpan.FromMilliseconds(milliseconds + 80 + Theme.Motion(_settings, 220)),
-            new CubicEase { EasingMode = EasingMode.EaseOut }));
+        hold.KeyFrames.Add(new LinearDoubleKeyFrame(cover, TimeSpan.FromMilliseconds(shrinks ? 0 : 40)));
+        hold.KeyFrames.Add(new LinearDoubleKeyFrame(cover, TimeSpan.FromMilliseconds(until)));
+        hold.KeyFrames.Add(new EasingDoubleKeyFrame(0, TimeSpan.FromMilliseconds(until + fade), new CubicEase { EasingMode = EasingMode.EaseOut }));
         MotionBody.BeginAnimation(OpacityProperty, hold);
     }
 

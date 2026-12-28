@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.35.1 · Ruhige Island
+
+- Die geschlossene Island sieht wieder ruhig und dunkel aus wie vor 0.34.0.
+- Klappst du die Island auf, ist das Glas sofort da. Vorher blieb sie gut eine halbe Sekunde schwarz.
+- Beschriftungen beim Darüberfahren sind wieder weiches Glas und zeigen nicht mehr das scharfe Hintergrundbild.
+- Der Rand von Menüs biegt das Bild weicher, ohne harte Streifen.
+
 ## 0.35.0 · Glas mit Durchblick
 
 - Neuer Schalter **Einstellungen → Design → Glas zeigt, was wirklich darunter liegt**, von Anfang an aus. Damit biegt das Glas auch Programme und bewegte Hintergründe, zum Beispiel von Wallpaper Engine.

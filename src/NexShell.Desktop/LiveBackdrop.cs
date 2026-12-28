@@ -60,10 +60,14 @@ internal sealed class LiveBackdrop(Border surface, Window owner, Action<bool> ch
         public ContainerVisual? Liquid { get; set; }
         public List<Bend> Bends { get; } = [];
         public LiquidLens.Scene? Scene { get; set; }
-        public (double Gain, double Lift) Range { get; set; }
+        /// <summary>Dims or brightens the bent picture for the text. A plain colour can change at once, an effect can not.</summary>
+        public Bend? Shade { get; set; }
+        public global::Windows.UI.Color? Tone { get; set; }
+        public bool? Sheet { get; set; }
+        public bool Soft { get; set; }
         public bool Clear { get; set; }
         /// <summary>The state last drawn. Layout runs with every frame of an animation, the glass only when something moved.</summary>
-        public (Piece Piece, LiquidLens.Scene? Scene, bool Light, bool Covered, int Version)? Drawn { get; set; }
+        public (Piece Piece, LiquidLens.Scene? Scene, bool Light, bool Covered, int Version, bool Frosted)? Drawn { get; set; }
         public float Strength { get; set; }
         public bool Light { get; set; }
         public float Calm { get; set; }
@@ -83,6 +87,25 @@ internal sealed class LiveBackdrop(Border surface, Window owner, Action<bool> ch
     }
 
     private const int Rings = 14;
+    private GlassDensity _density = GlassDensity.Dock;
+
+    /// <summary>
+    /// Hints and the closed Island are too small for a lens and lie above other glass, which the wallpaper would hide.
+    /// They keep the frosted glass that shows what is really below.
+    /// </summary>
+    private bool Frosted => _density is GlassDensity.Compact or GlassDensity.Hint;
+
+    /// <summary>What the surface shows right now. Set before <see cref="Request"/>.</summary>
+    public GlassDensity Density
+    {
+        set
+        {
+            if (_density == value) return;
+            bool before = Frosted;
+            _density = value;
+            if (before != Frosted && _visible) SceneChanged();
+        }
+    }
 
     /// <summary>True while every shape has a wallpaper to bend, so the content above needs far less tint.</summary>
     public bool IsClear { get; private set; }
@@ -366,19 +389,22 @@ internal sealed class LiveBackdrop(Border surface, Window owner, Action<bool> ch
     // so only a thin line of each remains and together they bend the scene like the rounded edge of thick glass.
     private void Refract(Plate plate, Piece piece, bool fade)
     {
+        bool frosted = Frosted;
+        // The closed Island has its lens ready, so nothing is built while it opens. A hint never needs one.
+        if (_density == GlassDensity.Hint) return;
         var place = new PixelRect(piece.X, piece.Y, piece.Width, piece.Height);
         var scene = LiquidLens.At(place);
         bool clear = scene is not null;
         // Above a program the glass keeps its rim and the colours of the desktop, while the live backdrop shines through.
         bool covered = clear && LiquidLens.Behind(place) is null;
         int version = 0;
-        if (LiquidLens.Enabled && LiveScene.Enabled && LiquidLens.Loaded && (covered || !clear))
+        if (LiquidLens.Enabled && LiveScene.Enabled && LiquidLens.Loaded && !frosted && (covered || !clear))
         {
             if (LiveScene.Want(plate, place) is { } live) (scene, clear, covered, version) = (live, true, false, live.Version);
         }
         else LiveScene.Release(plate);
-        if (plate.Drawn == (piece, scene, _light, covered, version)) return;
-        plate.Drawn = (piece, scene, _light, covered, version);
+        if (plate.Drawn == (piece, scene, _light, covered, version, frosted)) return;
+        plate.Drawn = (piece, scene, _light, covered, version, frosted);
         if (scene is not null)
         {
             var compositor = LiveBackdropRuntime.Get(surface.Dispatcher);
@@ -387,7 +413,7 @@ internal sealed class LiveBackdrop(Border surface, Window owner, Action<bool> ch
                 plate.Liquid = compositor.CreateContainerVisual();
                 plate.Liquid.Opacity = 0;
                 plate.Root.Children.InsertAtTop(plate.Liquid);
-                for (int i = 0; i <= Rings; i++)
+                for (int i = 0; i <= Rings + 1; i++)
                 {
                     var geometry = compositor.CreateRoundedRectangleGeometry();
                     var clip = compositor.CreateGeometricClip(geometry);
@@ -396,13 +422,13 @@ internal sealed class LiveBackdrop(Border surface, Window owner, Action<bool> ch
                     var picture = compositor.CreateSurfaceBrush();
                     picture.Stretch = CompositionStretch.None;
                     picture.HorizontalAlignmentRatio = picture.VerticalAlignmentRatio = 0;
-                    plate.Bends.Add(new(visual, geometry, clip, picture));
+                    if (i > Rings) plate.Shade = new(visual, geometry, clip, picture);
+                    else plate.Bends.Add(new(visual, geometry, clip, picture));
                     plate.Liquid.Children.InsertAtTop(visual);
                 }
             }
             var (dark, bright) = scene.Light(piece.X, piece.Y, piece.Width, piece.Height);
             var range = LensModel.Range(dark, bright, _light);
-            range = (Math.Round(range.Gain, 2), Math.Round(range.Lift, 2));
             var (depth, shift) = LensModel.Rim(Math.Min(piece.Width, piece.Height) / piece.Scale);
             // Large panels scatter the light more, like the thicker glass of a menu. The blur grows from the rim to the middle.
             // A bar from edge to edge has no rounded rim. It stays calm, because small text runs across all of it.
@@ -410,7 +436,8 @@ internal sealed class LiveBackdrop(Border surface, Window owner, Action<bool> ch
             (depth, shift) = (depth * piece.Scale, sheet ? 0 : shift * piece.Scale);
             float calm = (sheet ? 16 : Math.Clamp(Math.Min(piece.Width, piece.Height) / piece.Scale / 20, body is null ? 1.5f : 6, 26)) * piece.Scale;
             if (covered) calm = Math.Max(calm, 20 * piece.Scale);
-            bool tone = plate.Scene != scene || plate.Range != range || Math.Abs(plate.Calm - calm) > 1.5f || plate.Light != _light || plate.Bends[0].Brush is null;
+            bool tone = plate.Light != _light || plate.Sheet != sheet || plate.Soft != calm >= 5 || plate.Bends[0].Brush is null;
+            bool soften = tone || Math.Abs(plate.Calm - calm) > .5f;
             var middle = new Vector2(piece.Width / 2f, piece.Height / 2f);
             var origin = new Vector2(piece.X - scene.Area.X, piece.Y - scene.Area.Y);
             for (int i = 0; i < plate.Bends.Count; i++)
@@ -426,20 +453,23 @@ internal sealed class LiveBackdrop(Border surface, Window owner, Action<bool> ch
                 var zoom = new Vector2(1 / Math.Max(.2f, 1 - moved / Math.Max(1, middle.X)), 1 / Math.Max(.2f, 1 - moved / Math.Max(1, middle.Y)));
                 bend.Picture.Scale = zoom;
                 bend.Picture.Offset = middle - new Vector2(inset) - (origin + middle) * zoom;
-                if (!tone) continue;
-                bend.Picture.Surface = scene.Surface;
-                var previous = bend.Brush;
+                if (plate.Scene != scene) bend.Picture.Surface = scene.Surface;
                 float edge = 1 - i / (float)Rings;
-                float glow = sheet ? 0 : edge * edge * (_light ? .10f : .09f);
-                bend.Visual.Brush = bend.Brush = GlassEffect.Create(compositor, bend.Picture, _light, glow, 1.25f + .25f * edge, range,
-                    i == Rings ? calm : sheet || calm < 5 ? 0 : calm * MathF.Pow(1 - edge, 1.5f));
-                previous?.Dispose();
+                bool soft = i == Rings || !sheet && calm >= 5;
+                if (tone)
+                {
+                    var previous = bend.Brush;
+                    bend.Visual.Brush = bend.Brush = GlassEffect.Ring(compositor, bend.Picture, sheet ? 0 : edge * edge * .11f, 1.25f + .25f * edge, soft);
+                    previous?.Dispose();
+                }
+                if (soft && soften) GlassEffect.Soften(bend.Brush!, i == Rings ? calm : Math.Max(3 * piece.Scale, calm * MathF.Pow(1 - edge, 1.2f)));
             }
-            if (tone) plate.Calm = calm;
-            (plate.Scene, plate.Range, plate.Light) = (scene, range, _light);
+            if (soften) plate.Calm = calm;
+            (plate.Scene, plate.Light, plate.Sheet, plate.Soft) = (scene, _light, sheet, calm >= 5);
+            Shade(compositor, plate, piece, range);
         }
         if (plate.Liquid is null) return;
-        plate.Clear = clear;
+        plate.Clear = clear &= !frosted;
         float strength = !clear ? 0 : covered ? .74f : 1, before = plate.Strength;
         if (strength == before) return;
         plate.Strength = strength;
@@ -449,8 +479,30 @@ internal sealed class LiveBackdrop(Border surface, Window owner, Action<bool> ch
         using var change = LiveBackdropRuntime.Get(surface.Dispatcher).CreateScalarKeyFrameAnimation();
         change.InsertKeyFrame(0, before);
         change.InsertKeyFrame(1, strength);
-        change.Duration = TimeSpan.FromMilliseconds(180);
+        change.Duration = TimeSpan.FromMilliseconds(140);
         plate.Liquid.StartAnimation("Opacity", change);
+    }
+
+    // Picture * gain + lift is the same as a grey layer with the opacity 1 - gain above the picture.
+    private void Shade(Compositor compositor, Plate plate, Piece piece, (double Gain, double Lift) range)
+    {
+        var shade = plate.Shade!;
+        shade.Visual.Size = shade.Geometry.Size = new Vector2(piece.Width, piece.Height);
+        shade.Geometry.CornerRadius = new Vector2(piece.Radius);
+        double cover = 1 - range.Gain;
+        byte grey = (byte)Math.Round(255 * Math.Clamp(cover < .02 ? 0 : range.Lift / cover, 0, 1));
+        var tone = global::Windows.UI.Color.FromArgb((byte)Math.Round(255 * cover), grey, grey, grey);
+        if (plate.Tone == tone) return;
+        if (plate.Tone is null || shade.Visual.Brush is not CompositionColorBrush brush) shade.Visual.Brush = compositor.CreateColorBrush(tone);
+        else if (plate.Strength == 0) { brush.StopAnimation("Color"); brush.Color = tone; }
+        else
+        {
+            using var change = compositor.CreateColorKeyFrameAnimation();
+            change.InsertKeyFrame(1, tone);
+            change.Duration = TimeSpan.FromMilliseconds(120);
+            brush.StartAnimation("Color", change);
+        }
+        plate.Tone = tone;
     }
 
     private void AddPlate()
@@ -482,6 +534,11 @@ internal sealed class LiveBackdrop(Border surface, Window owner, Action<bool> ch
             lens.Brush?.Dispose();
             lens.Clip.Dispose();
             lens.Geometry.Dispose();
+        }
+        if (plate.Shade is { } shade)
+        {
+            shade.Visual.Brush?.Dispose();
+            plate.Bends.Add(shade);
         }
         foreach (var bend in plate.Bends)
         {

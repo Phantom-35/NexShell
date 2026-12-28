@@ -140,6 +140,7 @@ internal sealed class OverlayChrome : IDisposable
         bool update = _previous != state;
         _previous = state;
         bool lightGlass = Theme.Readable(!highContrast && style.Background is { } own ? Theme.Parse(own) : global) == Colors.Black;
+        if (_backdrop is not null) _backdrop.Density = density;
         _backdrop?.Request(glass.HasValue, style.Radius, lightGlass, Pieces);
         if (!update || _previous != state)
             return;

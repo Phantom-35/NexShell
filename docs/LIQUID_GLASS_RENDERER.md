@@ -9,6 +9,8 @@
 - **Lesbarkeit.** `LensModel.Range` dunkelt nur so weit ab, wie es die hellste Stelle hinter der Fläche verlangt: im dunklen Modus höchstens 44 % Helligkeit, im hellen mindestens 69 %. Das prüft ein Kerntest.
 - **Über Programmen.** Dort liegt die Linse mit 74 % und mehr Weichzeichnung über dem bisherigen Live-Hintergrund. Sie zeigt also weiter die Farben des Hintergrundbilds, nicht eine Brechung des Programms.
 - **Bewegte Hintergründe** anderer Programme sind nicht die Datei, die Windows nennt. Auf diesem Bildschirm bleibt das bisherige Live-Glas. Dasselbe gilt, wenn die Grafikkarte ablehnt.
+- **Ausnahmen seit 0.35.1.** Die geschlossene Island und Beschriftungen behalten das Milchglas (Ben: „richtig komisch“, soll aussehen „wie gestern“). Sie sind zu klein für eine Linse und liegen oft über anderem Glas.
+- **Ohne Ladezeit seit 0.35.1.** Jeder Ring wird einmal je Programmlauf gebaut. Die Helligkeit für den Text regelt eine einfarbige Schicht darüber, vorher entstanden beim Aufklappen in jedem Bild 15 Effekte neu. Die Abdeckung der bewegten Island öffnet sich schon während der Bewegung. Gefilmt am Desktop: Glas sichtbar nach rund 0,15 statt 0,6 Sekunden.
 - **Zurück.** „Klares Liquid Glass statt Milchglas“ in den Einstellungen unter Design stellt den Look bis 0.33.12 her.
 
 Verworfen: Brechung des Live-Hintergrunds (Windows lehnt das Verschieben ab: „Backdrop brushes cannot be transformed“). Neu bewerten, wenn Windows den Hintergrundpinsel verschiebbar macht. [Apple zu Lensing](https://developer.apple.com/videos/play/wwdc2025/219/) · [CompositionBackdropBrush](https://learn.microsoft.com/uwp/api/windows.ui.composition.compositionbackdropbrush)
