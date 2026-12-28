@@ -176,8 +176,10 @@ internal sealed class MenuPanel : OverlayWindow
         ResetDismissFocus();
         _chrome.PresentBackdrop();
         Edge(_surface, sheet: _utilities is null);
-        // As on the Mac a menu stands at once, the quick settings come up softly.
-        _chrome.Fade(_surface, true, !Alone && (again || _drawn && _utilities is null) ? 0 : MotionMs, shade: _shade);
+        // As on the Mac a menu stands almost at once, the quick settings come up softly. A new menu waits four pictures
+        // for its glass, or it would be grey first and take the colours of its background before the eyes.
+        bool menu = !Alone && _drawn && _utilities is null;
+        _chrome.Fade(_surface, true, !Alone && again ? 0 : menu ? Math.Min(MotionMs, 80) : MotionMs, shade: _shade, pictures: menu ? 4 : 2);
         _drawn = true;
     }
 

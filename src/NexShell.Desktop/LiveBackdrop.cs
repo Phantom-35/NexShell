@@ -61,6 +61,7 @@ internal sealed class LiveBackdrop(Border surface, Window owner, Action<bool> ch
         public LiquidLens.Scene? Scene { get; set; }
         /// <summary>Dims or brightens the bent picture for the text. A plain colour can change at once, an effect can not.</summary>
         public Bend? Shade { get; set; }
+        public bool Program { get; set; }
         public global::Windows.UI.Color? Tone { get; set; }
         public bool? Sheet { get; set; }
         public bool Soft { get; set; }
@@ -465,7 +466,8 @@ internal sealed class LiveBackdrop(Border surface, Window owner, Action<bool> ch
             // Text of a program would stand mirrored and sharp in the rim of the Dock.
             if (program) calm = Math.Max(calm, 12 * piece.Scale);
             bool tone = plate.Light != _light || plate.Sheet != sheet || plate.Soft != calm >= 5 || plate.Bends[0].Brush is null;
-            bool soften = tone || Math.Abs(plate.Calm - calm) > .5f;
+            bool soften = tone || Math.Abs(plate.Calm - calm) > .5f || plate.Program != program;
+            plate.Program = program;
             var middle = new Vector2(piece.Width / 2f, piece.Height / 2f);
             var origin = new Vector2(piece.X - scene.Area.X, piece.Y - scene.Area.Y);
             for (int i = 0; i < plate.Bends.Count; i++)
@@ -490,7 +492,7 @@ internal sealed class LiveBackdrop(Border surface, Window owner, Action<bool> ch
                     bend.Visual.Brush = bend.Brush = GlassEffect.Ring(compositor, bend.Picture, sheet ? 0 : edge * edge * .11f, 1.25f + .25f * edge, soft);
                     previous?.Dispose();
                 }
-                if (soft && soften) GlassEffect.Soften(bend.Brush!, i == Rings ? calm : Math.Max(3 * piece.Scale, calm * MathF.Pow(1 - edge, 1.2f)));
+                if (soft && soften) GlassEffect.Soften(bend.Brush!, i == Rings ? calm : Math.Max((program ? 8 : 3) * piece.Scale, calm * MathF.Pow(1 - edge, 1.2f)));
             }
             if (soften) plate.Calm = calm;
             (plate.Scene, plate.Light, plate.Sheet, plate.Soft) = (scene, _light, sheet, calm >= 5);
