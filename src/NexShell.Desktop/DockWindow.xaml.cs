@@ -95,6 +95,7 @@ public partial class DockWindow : OverlayWindow
     private bool _previewPointerDown;
     private readonly DispatcherTimer _previewPulse = new(DispatcherPriority.Input) { Interval = TimeSpan.FromMilliseconds(40) };
     private readonly OverlayChrome _inlineChrome = new();
+    private readonly LiveBackdrop _labelGlass;
     private readonly OverlayChrome _chrome = new() { Moves = true };
     private readonly OverlayChrome _statusChrome = new() { Moves = true };
     private const int Rim = 4, StatusGap = 10;
@@ -144,6 +145,13 @@ public partial class DockWindow : OverlayWindow
         _chrome.TrackBackdrop(Surface, this);
         _statusChrome.TrackBackdrop(StatusSurface, this);
         _inlineChrome.TrackBackdrop(InlinePanel, this);
+        _labelGlass = new LiveBackdrop(LabelGlass, this, active => HoverLabel.Glass = active, null, true) { Density = GlassDensity.Hint };
+        HoverLabel.Faded += (show, milliseconds) =>
+        {
+            LabelGlass.Visibility = HoverLabel.Visibility;
+            if (show) _labelGlass.Fade(milliseconds > 0 ? 0 : 1, 1, milliseconds);
+            else _labelGlass.Fade(1, 0, milliseconds);
+        };
         Surface.MouseRightButtonUp += (_, e) =>
         {
             if (e.Handled || _searchButton is not { } anchor) return;
@@ -245,6 +253,8 @@ public partial class DockWindow : OverlayWindow
 
         var dock = settings.Customization.Dock;
         _chrome.Apply(Surface, dock.Surface);
+        _labelGlass.Request(dock.Surface.Material == SurfaceMaterial.Glass && !SystemParameters.HighContrast, (int)DockLabel.Radius,
+            Theme.Readable(((SolidColorBrush)FindResource("Overlay")).Color) == Colors.Black);
         _statusChrome.Apply(StatusSurface, dock.Surface);
         SyncMinimized(entries);
         _inlineChrome.Apply(InlinePanel, InlineMaterial, InlineDensity);
@@ -313,6 +323,7 @@ public partial class DockWindow : OverlayWindow
         StopLaunches();
         _chrome.Dispose();
         _statusChrome.Dispose();
+        _labelGlass.Dispose();
         StopLens(reset: true);
         PaintMinimized();
         _collapse.Stop();
@@ -904,6 +915,9 @@ public partial class DockWindow : OverlayWindow
         Canvas.SetLeft(HoverLabel, _layout.Snap(left));
         Canvas.SetTop(HoverLabel, _layout.Snap(top - 5 - DockLabel.Body - DockLabel.Tip));
         HoverLabel.Point(centre - _layout.Snap(left));
+        Canvas.SetLeft(LabelGlass, Canvas.GetLeft(HoverLabel));
+        Canvas.SetTop(LabelGlass, Canvas.GetTop(HoverLabel));
+        (LabelGlass.Width, LabelGlass.Height) = (width, DockLabel.Body);
     }
 
     private void StopLens(bool reset)
@@ -1534,6 +1548,7 @@ public partial class DockWindow : OverlayWindow
         _restSheet?.Dispose();
         _restSheet = null;
         _statusChrome.Dispose();
+        _labelGlass.Dispose();
         if (_status is not null) _status.Changed -= PaintStatus;
         _status = null;
         StopLaunches();

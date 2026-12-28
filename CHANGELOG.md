@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.35.2 · Durchgehend Glas
+
+- Beim Seitenwechsel in der Island und im Kontrollzentrum bleibt das Glas durchgehend klar. Vorher erschien kurz eine graue oder schwarze Fläche.
+- Die Namen über den Symbolen im Dock sind jetzt auch aus weichem Glas.
+- Klappt die Island zu, verschwindet eine offene Beschriftung sofort mit.
+
 ## 0.35.1 · Ruhige Island
 
 - Die geschlossene Island sieht wieder ruhig und dunkel aus wie vor 0.34.0.

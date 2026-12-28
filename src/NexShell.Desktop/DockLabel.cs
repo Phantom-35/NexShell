@@ -6,17 +6,24 @@ using NexShell.Core;
 namespace NexShell.Desktop;
 
 /// <summary>
-/// The name above a tile: a calm capsule of fixed height whose small tip points at the picture. It is almost solid on
-/// purpose. Glass follows its content some frames later, and a name has to be legible on every wallpaper at once.
+/// The name above a tile: a calm capsule of fixed height whose small tip points at the picture. Its glass lies in
+/// <see cref="DockWindow"/>. Without glass it is solid, because a name has to be legible on every wallpaper.
 /// </summary>
 public sealed class DockLabel : FrameworkElement
 {
     internal const double Body = 28, Tip = 6;
-    private const double Radius = 10, TipHalf = 7.5, Side = 13, CapitalHeight = .727;
+    internal const double Radius = 10;
+    private const double TipHalf = 7.5, Side = 13, CapitalHeight = .727;
     private readonly SoftText _text = new() { FontSize = 13, TextWrapping = TextWrapping.NoWrap, TextTrimming = TextTrimming.CharacterEllipsis };
     private readonly DispatcherTimer _leave = new(DispatcherPriority.Input) { Interval = TimeSpan.FromMilliseconds(70) };
     private double _tip, _motion;
-    private bool _dark = true, _leaving;
+    private bool _dark = true, _leaving, _glass;
+
+    /// <summary>The name comes (true) or goes, over so many milliseconds. The glass below it does the same.</summary>
+    internal event Action<bool, double>? Faded;
+
+    /// <summary>Frosted glass lies below, so only a tint is painted.</summary>
+    internal bool Glass { set { if (_glass != value) { _glass = value; InvalidateVisual(); } } }
 
     public DockLabel()
     {
@@ -31,6 +38,7 @@ public sealed class DockLabel : FrameworkElement
             var fade = Motion.Curve(Opacity, 0, _motion);
             fade.Completed += (_, _) => { if (_leaving) Vanish(); };
             BeginAnimation(OpacityProperty, fade);
+            Faded?.Invoke(false, _motion);
         };
     }
 
@@ -63,7 +71,7 @@ public sealed class DockLabel : FrameworkElement
     {
         _leave.Stop();
         _motion = milliseconds;
-        bool standing = Visibility == Visibility.Visible;
+        bool standing = Visibility == Visibility.Visible, fading = _leaving;
         _leaving = false;
         if (_text.Text != text) _text.Text = text;
         bool dark = Theme.Readable(((SolidColorBrush)FindResource("Overlay")).Color) == Colors.White;
@@ -75,6 +83,7 @@ public sealed class DockLabel : FrameworkElement
         }
         Visibility = Visibility.Visible;
         BeginAnimation(OpacityProperty, standing || milliseconds <= 0 ? null : Motion.Curve(0, 1, milliseconds));
+        if (!standing || fading) Faded?.Invoke(true, standing ? 0 : milliseconds);
     }
 
     /// <summary>Waits a moment before it fades, because the pointer often only crosses the gap between two tiles.</summary>
@@ -90,6 +99,7 @@ public sealed class DockLabel : FrameworkElement
         _leaving = false;
         BeginAnimation(OpacityProperty, null);
         Visibility = Visibility.Hidden;
+        Faded?.Invoke(false, 0);
     }
 
     /// <param name="tip">Where the tip points, counted from the left side of the capsule.</param>
@@ -111,11 +121,20 @@ public sealed class DockLabel : FrameworkElement
             return;
         }
         context.PushTransform(new TranslateTransform(0, 1));
+        // Below glass the shadow must stay outside, or it would darken the picture the glass shows.
+        var outside = new CombinedGeometry(GeometryCombineMode.Exclude, new RectangleGeometry(new Rect(-10, -10, width + 20, Body + Tip + 20)), shape);
+        context.PushClip(outside);
         foreach (double wide in new[] { 9d, 6, 3 })
             context.DrawGeometry(null, new Pen(Theme.Brush(Color.FromArgb(_dark ? (byte)20 : (byte)11, 0, 0, 0)), wide) { LineJoin = PenLineJoin.Round }, shape);
         context.Pop();
         context.DrawGeometry(null, new Pen(Theme.Brush(_dark ? Color.FromArgb(66, 255, 255, 255) : Color.FromArgb(38, 0, 0, 0)), 2) { LineJoin = PenLineJoin.Round }, shape);
-        context.DrawGeometry(Theme.Brush(_dark ? Color.FromRgb(46, 48, 54) : Color.FromRgb(250, 250, 252)), null, shape);
+        context.Pop();
+        context.DrawGeometry(Theme.Brush(_dark ? Color.FromArgb(_glass ? (byte)84 : (byte)255, 46, 48, 54) : Color.FromArgb(_glass ? (byte)84 : (byte)255, 250, 250, 252)), null, shape);
+        if (!_glass) return;
+        // The tip is too small for glass of its own and takes over the brightness of the capsule.
+        context.PushClip(new RectangleGeometry(new Rect(0, Body, width, Tip + 1)));
+        context.DrawGeometry(Theme.Brush(_dark ? Color.FromArgb(120, 46, 48, 54) : Color.FromArgb(150, 250, 250, 252)), null, shape);
+        context.Pop();
     }
 
     // The sides of the tip run into the capsule in a curve, and its end is round.

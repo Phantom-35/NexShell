@@ -314,7 +314,7 @@ internal sealed class LiveBackdrop(Border surface, Window owner, Action<bool> ch
         else
         {
             if (_following.Count == 0) System.Windows.Media.CompositionTarget.Rendering += Follow;
-            int lag = _bounds.Length == 1 && bounds.Length == 1 && (_bounds[0].Height > bounds[0].Height || _bounds[0].Width > bounds[0].Width) ? ShrinkingLag : GrowingLag;
+            int lag = _density == GlassDensity.Hint || _bounds.Length == 1 && bounds.Length == 1 && (_bounds[0].Height > bounds[0].Height || _bounds[0].Width > bounds[0].Width) ? ShrinkingLag : GrowingLag;
             _following.Enqueue((_frame + lag, bounds));
         }
         _hostBounds = host;
