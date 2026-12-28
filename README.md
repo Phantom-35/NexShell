@@ -64,6 +64,8 @@ Aktiviere die Funktion unter **Produktivität → Gaming und Performance**. Öff
 
 ## Datenschutz und Streaming
 
+Damit das Glas zeigt, was wirklich darunter liegt, liest NexShell laufend die Fenster unter sichtbaren Glasflächen mit. Die Bilder bleiben auf dem PC und werden nie gespeichert oder verschickt, geschützte Fenster werden nicht gelesen. Ausschalten: **Einstellungen → Design → Glas zeigt, was wirklich darunter liegt**.
+
 Aktiviere die gewünschten Funktionen unter **Produktivität → Datenschutz und Streaming**. **Privat** öffnet die Ansicht in der Island. **Ctrl + Alt + M** schaltet den Windows-Standardaufnahme-Endpunkt stumm. Kamera und OBS-Verbindung starten auf ausdrückliche Aktion im Panel. Chat-Verbindungen brauchen eine eigene autorisierte API-Konfiguration. [Datenschutz](docs/PRIVACY.md) · [Streaming](docs/STREAMING.md) · [OBS](docs/OBS_INTEGRATION.md) · [Livechat](docs/CHAT_INTEGRATIONS.md)
 
 ## Projektdokumentation

@@ -9,7 +9,7 @@
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
     <SelfContained>false</SelfContained>
     <AssemblyName>NexShell</AssemblyName>
-    <Version>0.35.3</Version>
+    <Version>0.36.0</Version>
     <ApplicationIcon>Assets/NexShell.ico</ApplicationIcon>
     <Company>PhanDev Studios</Company>
     <ApplicationManifest>app.manifest</ApplicationManifest>

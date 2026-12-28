@@ -1,8 +1,8 @@
 # Sicherheit und Datenschutz
 
-**Zweite Ausnahme vom Aufnahmeverbot, 28. Dezember 2026, für 0.35.0, von Ben freigegeben („Ja mach das auf jeden Fall“).** Der Schalter „Glas zeigt, was wirklich darunter liegt“ nimmt laufend die Fenster unter sichtbaren Glasflächen auf. Er ist standardmäßig aus.
+**Zweite Ausnahme vom Aufnahmeverbot, 28. Dezember 2026, für 0.35.0, von Ben freigegeben („Ja mach das auf jeden Fall“).** Der Schalter „Glas zeigt, was wirklich darunter liegt“ nimmt laufend die Fenster unter sichtbaren Glasflächen auf. Seit 0.36.0 ist er auf Bens Entscheidung standardmäßig an („Jaja das soll immer ein sein“), das Update stellt ihn einmal um. README, Changelog und Versionshinweise nennen das Mitlesen und den Weg zum Ausschalten.
 
-- Die Bilder bleiben auf der Grafikkarte und im Arbeitsspeicher, bis das nächste kommt. Sie werden nie gespeichert, protokolliert oder gesendet. Ausgewertet wird nur die Helligkeit von acht dünnen Zeilen.
+- Die Bilder bleiben auf der Grafikkarte und im Arbeitsspeicher, bis das nächste kommt. Sie werden nie gespeichert, protokolliert oder gesendet. Ausgewertet wird nur die Helligkeit und die mittlere Farbe von 24 dünnen Zeilen.
 - Fenster mit Aufnahmeschutz sind ausgenommen. Der gelbe Aufnahmerahmen von Windows ist abgeschaltet, deshalb steht die Aufnahme ausdrücklich am Schalter.
 - [Technik und Messung](LIQUID_GLASS_RENDERER.md#mitlesen-seit-0350)
 
