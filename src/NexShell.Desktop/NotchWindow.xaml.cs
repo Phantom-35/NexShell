@@ -590,6 +590,7 @@ public partial class NotchWindow : OverlayWindow
         int version = ++_animationVersion;
         bool morph = _shape.Expanded != next.Item3;
         bool shrinks = next.Item1 < _shape.Width || next.Item2 < _shape.Height;
+        var before = _shape;
         _shape = next;
         double milliseconds = IsVisible && _animate ? Theme.Motion(_settings, !morph ? IslandMotion.Change : _view.Expanded ? IslandMotion.Open : IslandMotion.Close) : 0;
         var spring = morph && _view.Expanded ? IslandSpring.Open : IslandSpring.Close;
@@ -605,7 +606,7 @@ public partial class NotchWindow : OverlayWindow
             if (IsVisible)
                 Dispatcher.BeginInvoke(() => { if (IsVisible && version == _animationVersion) ModuleLayoutChanged?.Invoke(); });
         });
-        Settle(milliseconds, shrinks, morph);
+        Settle(milliseconds, shrinks, morph, shrinks ? before : next);
         (_pulse ??= new(Surface)).Run(milliseconds);
         var rotate = (RotateTransform)Chevron.RenderTransform;
         if (rotate.IsFrozen)
@@ -629,12 +630,19 @@ public partial class NotchWindow : OverlayWindow
 
     // The live glass belongs to another window and trails a moving shape by a few frames. The body closes
     // for the journey and clears up again once both agree.
-    private void Settle(double milliseconds, bool shrinks, bool morph)
+    private void Settle(double milliseconds, bool shrinks, bool morph, (double Width, double Height, bool Expanded) large)
     {
         MotionBody.BeginAnimation(OpacityProperty, null);
         if (milliseconds <= 0 || SystemParameters.HighContrast ||
             _settings.Customization.Notch.EffectiveSurface.Material != SurfaceMaterial.Glass) return;
-        MotionBody.Background = GlassBody.Island.Solid(IslandPalette.IsLight(Surface));
+        // The body shows what lies below it from the first picture on. A plain dark one would turn into glass before the eyes.
+        var scenery = Scenery(large.Width, large.Height);
+        MotionBody.Background = scenery ?? (Brush)GlassBody.Island.Solid(IslandPalette.IsLight(Surface));
+        bool light = IslandPalette.IsLight(Surface);
+        var body = GlassBody.Island;
+        // The tint of the open body. The surface itself may still wear the one of the closed Island.
+        MotionBody.Child = scenery is null ? null : new Border { Background = body.Fill(light ? body.Light : body.Dark,
+            (byte)Math.Round(255 * body.Tint(_settings.Customization.Notch.EffectiveSurface.Opacity, light)), light) };
         var hold = new DoubleAnimationUsingKeyFrames { FillBehavior = FillBehavior.Stop };
         // Clear glass next to a black body looks as if it still had to load. The shape is almost complete after a third
         // of the spring, so the glass clears up on the way.
@@ -647,6 +655,22 @@ public partial class NotchWindow : OverlayWindow
         hold.KeyFrames.Add(new LinearDoubleKeyFrame(cover, TimeSpan.FromMilliseconds(until)));
         hold.KeyFrames.Add(new EasingDoubleKeyFrame(0, TimeSpan.FromMilliseconds(until + fade), new CubicEase { EasingMode = EasingMode.EaseOut }));
         MotionBody.BeginAnimation(OpacityProperty, hold);
+    }
+
+    private ImageBrush? Scenery(double width, double height)
+    {
+        if (PresentationSource.FromVisual(Envelope) is null) return null;
+        Point start = Envelope.PointToScreen(new Point()), end = Envelope.PointToScreen(new Point(Envelope.ActualWidth, Envelope.ActualHeight));
+        double scale = (end.X - start.X) / Math.Max(1, Envelope.ActualWidth), top = start.Y + Surface.BorderThickness.Top * scale;
+        if (scale <= 0) return null;
+        var room = new PixelRect((int)Math.Round(start.X), (int)Math.Round(top), (int)Math.Round(end.X - start.X), (int)Math.Round(end.Y - top));
+        var shape = new PixelRect((int)((start.X + end.X - width * scale) / 2), room.Y, (int)(width * scale), (int)(height * scale));
+        if (_chrome.Below(room)?.Blurred(room, shape, IslandPalette.IsLight(Surface), scale) is not { } picture) return null;
+        RenderOptions.SetBitmapScalingMode(MotionBody, BitmapScalingMode.HighQuality);
+        // The body grows from the middle of the upper edge, so the picture stays in place on the screen.
+        var brush = new ImageBrush(picture) { Stretch = Stretch.None, AlignmentX = AlignmentX.Center, AlignmentY = AlignmentY.Top };
+        brush.Freeze();
+        return brush;
     }
 
     internal void PaintGaming(GamingWorkspace work)

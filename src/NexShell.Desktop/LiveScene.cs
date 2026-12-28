@@ -34,6 +34,9 @@ internal static class LiveScene
         public long Sampled { get; set; }
         public nint Staging { get; set; }
         public (int Width, int Height) StagingSize { get; set; }
+        /// <summary>The colours of the last measurement, a few hundred points that never leave this process.</summary>
+        public (byte[] Colours, int Columns, int Rows, PixelRect Area)? Points { get; set; }
+        public override (byte[] Colours, int Columns, int Rows, PixelRect Area)? Coarse => Points;
         public bool Reading { get; set; }
         private (double Dark, double Bright) _light = (0, 1);
         private (double Red, double Green, double Blue) _tone = (.5, .5, .5);
@@ -429,6 +432,7 @@ internal static class LiveScene
         var values = read.Light;
         // A title bar below one line of a menu is a small part of the area, but that line has to stay readable.
         int across = values.Count / Rows;
+        view.Points = (read.Colours, across, Rows, view.Measured);
         double darkest = 255, brightest = 0;
         for (int row = 0; row < Rows; row++)
         {

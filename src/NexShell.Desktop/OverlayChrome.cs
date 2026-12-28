@@ -36,6 +36,9 @@ internal sealed class OverlayChrome : IDisposable
                 Apply(surface, current.Style, density);
         }, Body, Moves);
 
+    /// <inheritdoc cref="LiveBackdrop.Below"/>
+    public LiquidLens.Scene? Below(PixelRect room) => _backdrop?.Below(room);
+
     public void PrepareBackdrop() => _backdrop?.Prepare();
     public void PresentBackdrop() => _backdrop?.Present();
 

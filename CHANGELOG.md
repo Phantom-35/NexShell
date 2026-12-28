@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.36.4 · Island öffnet gleich in Glas
+
+- Die Island zeigt beim Öffnen vom ersten Bild an die Farben, die hinter ihr liegen. Vorher war sie zuerst einfarbig dunkel, und das Glas kam erst danach dazu.
+
 ## 0.36.3 · Island ohne Umspringen
 
 - Das Glas der Island springt beim Öffnen nicht mehr um. Sie zeigt sofort den endgültigen Effekt statt zuerst einen helleren.
