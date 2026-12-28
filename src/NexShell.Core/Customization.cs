@@ -102,6 +102,8 @@ public sealed record Customization
     public bool Animations { get; init; } = true;
     /// <summary>Clear glass that bends the wallpaper. Off brings back the frosted glass of versions before 0.34.0.</summary>
     public bool LiquidGlass { get; init; } = true;
+    /// <summary>Lets the glass bend programs and moving wallpapers too. NexShell then captures the windows below the glass.</summary>
+    public bool LiveGlass { get; init; }
     public int MotionPercent { get; init; } = 100;
     public int TextPercent { get; init; } = 100;
 

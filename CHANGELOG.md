@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.35.0 · Glas mit Durchblick
+
+- Neuer Schalter **Einstellungen → Design → Glas zeigt, was wirklich darunter liegt**, von Anfang an aus. Damit biegt das Glas auch Programme und bewegte Hintergründe, zum Beispiel von Wallpaper Engine.
+- NexShell nimmt dafür nur die Fenster auf, die unter dem Glas liegen. Die Bilder bleiben im Arbeitsspeicher und auf der Grafikkarte und werden nie gespeichert oder verschickt. Fenster, die Aufnahmen verbieten, bleiben ausgenommen.
+- Ohne Bewegung unter dem Glas ruht die Aufnahme, im Energiesparmodus ist sie aus.
+
 ## 0.34.0 · Echtes Liquid Glass
 
 - Dock, Menüleiste, Island, Startmenü und Menüs sind klares Glas statt grauem Milchglas, auch im dunklen Modus. Die Farben deines Hintergrundbilds bleiben erhalten und biegen sich an den Rändern wie in einer Linse.

@@ -20,13 +20,13 @@ namespace NexShell.Desktop;
 internal static class LiquidLens
 {
     /// <summary>One display with its wallpaper.</summary>
-    internal sealed class Scene(PixelRect area, CompositionDrawingSurface surface, byte[] light, int columns, int rows) : IDisposable
+    internal class Scene(PixelRect area, CompositionDrawingSurface surface, byte[] light, int columns, int rows) : IDisposable
     {
         public PixelRect Area { get; } = area;
         public CompositionDrawingSurface Surface { get; } = surface;
 
         /// <summary>The darkest and the brightest part of the picture behind a shape, without single outliers.</summary>
-        public (double Dark, double Bright) Light(double x, double y, double width, double height)
+        public virtual (double Dark, double Bright) Light(double x, double y, double width, double height)
         {
             int left = Cell(x, Area.X, Area.Width, columns), right = Cell(x + width, Area.X, Area.Width, columns);
             int top = Cell(y, Area.Y, Area.Height, rows), bottom = Cell(y + height, Area.Y, Area.Height, rows);
@@ -39,7 +39,7 @@ internal static class LiquidLens
             static int Cell(double at, int start, int size, int count) => Math.Clamp((int)((at - start) / size * count), 0, count - 1);
         }
 
-        public void Dispose() => Surface.Dispose();
+        public virtual void Dispose() => Surface.Dispose();
     }
 
     private static bool _enabled = true;
@@ -51,7 +51,23 @@ internal static class LiquidLens
     private static string _known = "";
     private static bool _loading, _refused;
     private static long _looked;
-    private static List<PixelRect> _windows = [];
+    private static List<SceneryWindow> _windows = [];
+    private static List<PixelRect> _displays = [];
+
+    /// <summary>All program windows, the topmost first.</summary>
+    public static IReadOnlyList<SceneryWindow> Windows => _windows;
+
+    /// <summary>The display a shape lies on.</summary>
+    public static PixelRect? Display(PixelRect shape)
+    {
+        int x = shape.X + shape.Width / 2, y = shape.Y + shape.Height / 2;
+        foreach (var area in _displays)
+            if (x >= area.X && x < area.X + area.Width && y >= area.Y && y < area.Y + area.Height) return area;
+        return null;
+    }
+
+    /// <summary>True once the wallpapers are known, so a missing one is not only late.</summary>
+    public static bool Loaded { get; private set; }
 
     public static bool Enabled
     {
@@ -83,7 +99,14 @@ internal static class LiquidLens
         if (Clients.Count == 0) _watch?.Stop();
     }
 
-    private static void Tell()
+    /// <summary>Looks at the windows right now.</summary>
+    public static void Refresh()
+    {
+        if (_enabled && Clients.Count > 0) _windows = DesktopScenery.Windows();
+        Tell();
+    }
+
+    public static void Tell()
     {
         foreach (var client in Clients.ToArray()) client();
     }
@@ -91,7 +114,7 @@ internal static class LiquidLens
     /// <summary>The wallpaper behind a shape, or null while anything else can be seen there.</summary>
     public static Scene? Behind(PixelRect shape)
     {
-        return _windows.Any(window => Overlaps(window, shape)) ? null : At(shape);
+        return _windows.Any(window => Overlaps(window.Area, shape)) ? null : At(shape);
     }
 
     /// <summary>The wallpaper of the display, no matter what lies in front of it.</summary>
@@ -126,14 +149,21 @@ internal static class LiquidLens
         try
         {
             var walls = await Task.Run(DesktopScenery.Wallpapers);
+            _displays = [.. NativeWindows.GetDisplays().Select(display => display.Bounds).OfType<PixelRect>()];
             string key = string.Join('|', walls);
             bool lost = _device != 0 && Removed(_device) != 0;
-            if (key == _known && !lost) return;
+            if (key == _known && !lost)
+            {
+                if (Loaded) return;
+                Loaded = true;
+                Tell();
+                return;
+            }
             var pictures = await Paint(walls);
             if (lost) Drop();
             var scenes = pictures.Select(Upload).ToList();
             var old = _scenes;
-            (_scenes, _known) = (scenes, key);
+            (_scenes, _known, Loaded) = (scenes, key, true);
             Tell();
             foreach (var scene in old) scene.Dispose();
         }
@@ -150,6 +180,7 @@ internal static class LiquidLens
 
     private static void Drop()
     {
+        LiveScene.Reset();
         _graphics?.Dispose();
         _graphics = null;
         if (_context != 0) _ = Marshal.Release(_context);
@@ -215,7 +246,8 @@ internal static class LiquidLens
         return new(wall.Area, pixels, light, columns, rows);
     }
 
-    private static unsafe Scene Upload(Picture picture)
+    /// <summary>The device all glass pictures live on.</summary>
+    public static (nint Device, CompositionGraphicsDevice Composition) Graphics()
     {
         var compositor = LiveBackdropRuntime.Get(Dispatcher.CurrentDispatcher);
         if (_graphics is null)
@@ -227,27 +259,79 @@ internal static class LiquidLens
             try { _graphics = MarshalInterface<CompositionGraphicsDevice>.FromAbi(graphics); }
             finally { _ = Marshal.Release(graphics); }
         }
-        var surface = _graphics.CreateDrawingSurface(new(picture.Area.Width, picture.Area.Height), DirectXPixelFormat.B8G8R8A8UIntNormalized, DirectXAlphaMode.Premultiplied);
+        return (_device, _graphics);
+    }
+
+    /// <summary>Draws into a part of a surface. The action gets the texture and the place of the part inside it.</summary>
+    public static unsafe void Draw(CompositionDrawingSurface surface, PixelRect? part, Action<nint, int, int> draw)
+    {
+        var drawing = surface.As<IDrawingSurfaceInterop>();
+        var texture = new Guid("6F15AAF2-D208-4E89-9AB4-489535D34F9C");
+        var area = stackalloc int[4];
+        if (part is { } rect) (area[0], area[1], area[2], area[3]) = (rect.X, rect.Y, rect.X + rect.Width, rect.Y + rect.Height);
+        Marshal.ThrowExceptionForHR(drawing.BeginDraw(part is null ? 0 : (nint)area, in texture, out nint target, out var offset));
+        try { draw(target, offset.X, offset.Y); }
+        finally
+        {
+            _ = Marshal.Release(target);
+            Marshal.ThrowExceptionForHR(drawing.EndDraw());
+        }
+    }
+
+    /// <summary>Copies a part of one texture into another, on the graphics card.</summary>
+    public static unsafe void Copy(nint source, PixelRect part, nint target, int x, int y)
+    {
+        var box = stackalloc uint[] { (uint)part.X, (uint)part.Y, 0, (uint)(part.X + part.Width), (uint)(part.Y + part.Height), 1 };
+        // ID3D11DeviceContext::CopySubresourceRegion
+        ((delegate* unmanaged<nint, nint, uint, uint, uint, uint, nint, uint, uint*, void>)(*(void***)_context)[46])
+            (_context, target, 0, (uint)x, (uint)y, 0, source, 0, box);
+    }
+
+    /// <summary>A small texture the processor may read.</summary>
+    public static unsafe nint CreateReadable(int width, int height)
+    {
+        // D3D11_TEXTURE2D_DESC: B8G8R8A8, D3D11_USAGE_STAGING, D3D11_CPU_ACCESS_READ
+        var text = stackalloc uint[] { (uint)width, (uint)height, 1, 1, 87, 1, 0, 3, 0, 0x20000, 0 };
+        nint texture = 0;
+        Marshal.ThrowExceptionForHR(((delegate* unmanaged<nint, uint*, nint, nint*, int>)(*(void***)_device)[5])(_device, text, 0, &texture));
+        return texture;
+    }
+
+    /// <summary>The brightness of every step-th pixel, or null while the graphics card is still busy.</summary>
+    public static unsafe List<byte>? Read(nint texture, int width, int height, int step, bool wait)
+    {
+        var mapped = stackalloc nint[2];
+        // ID3D11DeviceContext::Map with D3D11_MAP_READ, without waiting unless asked to
+        int result = ((delegate* unmanaged<nint, nint, uint, uint, uint, nint*, int>)(*(void***)_context)[14])(_context, texture, 0, 1, wait ? 0 : 0x100000u, mapped);
+        if (result == unchecked((int)0x887A000A)) return null;
+        Marshal.ThrowExceptionForHR(result);
+        var values = new List<byte>(width / step * height + height);
+        int pitch = (int)(uint)mapped[1];
+        for (int row = 0; row < height; row++)
+            for (int x = 0; x < width; x += step)
+            {
+                byte* pixel = (byte*)mapped[0] + row * pitch + x * 4;
+                values.Add((byte)(.0722 * pixel[0] + .7152 * pixel[1] + .2126 * pixel[2]));
+            }
+        ((delegate* unmanaged<nint, nint, uint, void>)(*(void***)_context)[15])(_context, texture, 0);
+        return values;
+    }
+
+    private static unsafe Scene Upload(Picture picture)
+    {
+        var surface = Graphics().Composition.CreateDrawingSurface(new(picture.Area.Width, picture.Area.Height), DirectXPixelFormat.B8G8R8A8UIntNormalized, DirectXAlphaMode.Premultiplied);
         try
         {
-            var drawing = surface.As<IDrawingSurfaceInterop>();
-            var texture = new Guid("6F15AAF2-D208-4E89-9AB4-489535D34F9C");
-            Marshal.ThrowExceptionForHR(drawing.BeginDraw(0, in texture, out nint target, out var offset));
-            try
+            Draw(surface, null, (target, x, y) =>
             {
-                var box = stackalloc uint[] { (uint)offset.X, (uint)offset.Y, 0, (uint)(offset.X + picture.Area.Width), (uint)(offset.Y + picture.Area.Height), 1 };
+                var box = stackalloc uint[] { (uint)x, (uint)y, 0, (uint)(x + picture.Area.Width), (uint)(y + picture.Area.Height), 1 };
                 fixed (byte* pixels = picture.Pixels)
                 {
                     // ID3D11DeviceContext::UpdateSubresource
                     var update = (delegate* unmanaged<nint, nint, uint, uint*, void*, uint, uint, void>)(*(void***)_context)[48];
                     update(_context, target, 0, box, pixels, (uint)picture.Area.Width * 4, 0);
                 }
-            }
-            finally
-            {
-                _ = Marshal.Release(target);
-                Marshal.ThrowExceptionForHR(drawing.EndDraw());
-            }
+            });
             return new(picture.Area, surface, picture.Light, picture.Columns, picture.Rows);
         }
         catch { surface.Dispose(); throw; }

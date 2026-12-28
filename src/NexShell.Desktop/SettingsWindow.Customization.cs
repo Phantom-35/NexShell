@@ -194,6 +194,10 @@ public partial class SettingsWindow
         var colors = Rows(AppearanceHost);
         Check(colors, "Klares Liquid Glass statt Milchglas", s => s.Customization.LiquidGlass,
             (s, v) => WithVisual(s, s.Customization with { LiquidGlass = v }));
+        Check(colors, "Glas zeigt, was wirklich darunter liegt", s => s.Customization is { LiquidGlass: true, LiveGlass: true },
+            (s, v) => WithVisual(s, s.Customization with { LiveGlass = v, LiquidGlass = v || s.Customization.LiquidGlass }));
+        colors.Children.Add(new SettingsNote { Text = Ui.Text("NexShell nimmt dafür laufend die Fenster unter dem Glas auf. Die Bilder werden nie gespeichert oder verschickt. Braucht etwas mehr Leistung."),
+            Margin = new Thickness(14, 0, 14, 12) });
         Check(colors, "Windows-Akzentfarbe verwenden", s => s.Customization.AccentSource == AccentSource.Windows,
             (s, v) => WithVisual(s, s.Customization with { AccentSource = v ? AccentSource.Windows : AccentSource.Palette }));
         Number(Rows(ReadabilityHost), "Textgröße in den Einstellungen", 90, 130, 5, " %", s => s.Customization.TextPercent,
