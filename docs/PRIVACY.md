@@ -1,5 +1,7 @@
 # Datenschutz und Mikrofon
 
+**Glas, seit 0.36.0.** NexShell liest von Haus aus laufend die Fenster unter sichtbaren Glasflächen, damit das Glas sie brechen kann. Die Bilder bleiben auf dem PC und werden nie gespeichert, protokolliert oder gesendet. Fenster mit Aufnahmeschutz werden nicht gelesen. Ausschalten: **Einstellungen → Design → Glas zeigt, was wirklich darunter liegt**. [Sicherheit](SECURITY.md)
+
 Stand 2. Dezember 2026. **Produktivität → Datenschutz und Streaming** aktiviert die Funktionen einzeln. **Privat** öffnet die Ansicht der Dynamic Island. Der Schalter für die Mikrofonsteuerung aktiviert standardmäßig **Ctrl + Alt + M** über die vorhandene Registrierung und Konflikterkennung. Das Kürzel lässt sich umbelegen. Schema 10 ergänzt die Standardbelegung um den neuen, zunächst inaktiven Befehl.
 
 Das Mikrofon steuert über Core Audio den jeweils aktuellen Windows-Standardaufnahme-Endpunkt für die Multimedia-Rolle. Der Adapter verwendet dieselben COM-Bindings wie die Wiedergabelaustärke, mit eigenem Datenfluss. Geräte- und Stummschaltänderungen kommen per Core-Audio-Benachrichtigung; vor einer Nutzeraktion wird das Standardgerät erneut aufgelöst. Die Steuerung öffnet keinen Audiostream. Vorhandene Stummschaltung, Hardware-Mute und OBS-Quellen bezeichnen unterschiedliche Zustände. Die Wiedergabelautstärke bleibt davon unabhängig.

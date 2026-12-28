@@ -1,5 +1,7 @@
 # Projektstatus
 
+**28. Dezember 2026 · 0.36.0 schaltet das Mitlesen der Fenster unter dem Glas als Standard ein, von Ben entschieden.** [Renderer](LIQUID_GLASS_RENDERER.md#mitlesen-seit-0350) · [Sicherheit](SECURITY.md)
+
 **28. Dezember 2026 · 0.35.3 macht das Glas im Suchfeld weicher und farbiger.** [Renderer](LIQUID_GLASS_RENDERER.md#linse-seit-0340)
 
 **28. Dezember 2026 · 0.35.2 entfernt die grauen Zwischenflächen und gibt den Namen im Dock Glas.** [Renderer](LIQUID_GLASS_RENDERER.md#linse-seit-0340)

@@ -7,6 +7,7 @@ using NexShell.Core;
     ("Defaults and settings normalization", NormalizeSettings),
     ("Liquid Glass places every kind of wallpaper", LensWallpaper),
     ("Liquid Glass bends at the rim and keeps text readable", LensRim),
+    ("Glass shows what lies below once for everyone, a later choice stays", LiveGlassMigration),
     ("Only absolute local executable syntax is accepted", ValidatePaths),
     ("Settings round-trip and replacement", RoundTrip),
     ("Corruption recovers a previous valid copy", Recover),
@@ -1511,6 +1512,16 @@ static void IslandMaterial() => WithStore((folder, store) =>
     Equal(SurfaceMaterial.Glass, loaded.Customization.Dock.Surface.Material);
     Equal("#182838", (loaded.Customization.Notch with { BlackMaterial = false }).EffectiveSurface.Background);
     Equal(false, File.ReadAllText(Path.Combine(folder, "settings.json")).Contains("effectiveSurface", StringComparison.OrdinalIgnoreCase));
+});
+
+static void LiveGlassMigration() => WithStore((folder, store) =>
+{
+    string file = Path.Combine(folder, "settings.json");
+    File.WriteAllText(file, """{"version":17,"customization":{"liquidGlass":true,"liveGlass":false}}""");
+    Equal(true, store.Load().Value.Customization.LiveGlass);
+    File.WriteAllText(file, """{"version":18,"customization":{"liquidGlass":true,"liveGlass":false}}""");
+    Equal(false, store.Load().Value.Customization.LiveGlass);
+    Equal(true, new AppSettings().Customization.LiveGlass);
 });
 
 static void RedesignMigration() => WithStore((folder, store) =>

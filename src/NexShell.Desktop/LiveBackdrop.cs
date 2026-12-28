@@ -398,9 +398,12 @@ internal sealed class LiveBackdrop(Border surface, Window owner, Action<bool> ch
         // Above a program the glass keeps its rim and the colours of the desktop, while the live backdrop shines through.
         bool covered = clear && LiquidLens.Behind(place) is null;
         int version = 0;
+        bool pending = false;
         if (LiquidLens.Enabled && LiveScene.Enabled && LiquidLens.Loaded && !frosted && (covered || !clear))
         {
             if (LiveScene.Want(plate, place) is { } live) (scene, clear, covered, version) = (live, true, false, live.Version);
+            // Until the first picture is there, the live backdrop shows the right colours. The wallpaper would flash up.
+            else if (LiveScene.Awaits(plate)) (pending, version) = (true, -1);
         }
         else LiveScene.Release(plate);
         if (plate.Drawn == (piece, scene, _light, covered, version, frosted)) return;
@@ -480,8 +483,9 @@ internal sealed class LiveBackdrop(Border surface, Window owner, Action<bool> ch
             }
         }
         if (plate.Liquid is null) return;
-        plate.Clear = clear &= !frosted;
-        float strength = !clear ? 0 : covered ? .74f : 1, before = plate.Strength;
+        clear &= !frosted;
+        plate.Clear = clear || pending;
+        float strength = !clear || pending ? 0 : covered ? .74f : 1, before = plate.Strength;
         if (strength == before) return;
         plate.Strength = strength;
         plate.Liquid.StopAnimation("Opacity");

@@ -12,8 +12,8 @@ using WinRT;
 namespace NexShell.Desktop;
 
 /// <summary>
-/// What really lies below the glass, for the optional live lens. Only the windows below a visible glass shape are captured,
-/// never the whole screen. The pictures stay on the graphics card; a few lines are read back for the brightness of the text.
+/// What really lies below the glass, for the live lens. Only the windows below a visible glass shape are captured,
+/// never the whole screen. The pictures stay on the graphics card; a few lines are read back for the brightness and the colour below the text.
 /// Nothing is saved, logged or sent. Windows only delivers a new picture when a window has changed.
 /// </summary>
 internal static class LiveScene
@@ -22,6 +22,10 @@ internal static class LiveScene
     internal sealed class View(PixelRect area, CompositionDrawingSurface surface) : LiquidLens.Scene(area, surface, [], 0, 0)
     {
         public PixelRect Region { get; set; }
+        /// <summary>The visible glass itself, and what of it the last measurement saw.</summary>
+        public PixelRect Shape { get; set; }
+        public PixelRect Measured { get; set; }
+        public bool Stale { get; set; }
         public List<(nint Window, PixelRect Place)> Layers { get; set; } = [];
         public bool Ready { get; set; }
         public int Version { get; private set; }
@@ -30,14 +34,17 @@ internal static class LiveScene
         public (int Width, int Height) StagingSize { get; set; }
         public bool Reading { get; set; }
         private (double Dark, double Bright) _light = (0, 1);
+        private (double Red, double Green, double Blue) _tone = (.5, .5, .5);
 
         public override (double Dark, double Bright) Light(double x, double y, double width, double height) => _light;
+        public override (double Red, double Green, double Blue)? Tone(double x, double y, double width, double height, double reach) => _tone;
 
         /// <summary>Small changes keep the brightness, so a video does not make the glass flicker.</summary>
-        public void Lit(double dark, double bright)
+        public void Lit(double dark, double bright, (double Red, double Green, double Blue) tone)
         {
-            if (Version > 0 && Math.Abs(dark - _light.Dark) < .06 && Math.Abs(bright - _light.Bright) < .06) return;
-            _light = (dark, bright);
+            if (Version > 0 && Math.Abs(dark - _light.Dark) < .06 && Math.Abs(bright - _light.Bright) < .06 &&
+                Math.Abs(tone.Red - _tone.Red) < .06 && Math.Abs(tone.Green - _tone.Green) < .06 && Math.Abs(tone.Blue - _tone.Blue) < .06) return;
+            (_light, _tone) = ((dark, bright), tone);
             Version++;
         }
 
@@ -137,7 +144,7 @@ internal static class LiveScene
     private static int _failures;
     private static long _checked;
 
-    /// <summary>Off by default. NexShell captures nothing before the user turns it on.</summary>
+    /// <summary>On since 0.36.0. Turned off in the settings, NexShell captures nothing.</summary>
     public static bool Enabled
     {
         get => _enabled;
@@ -168,6 +175,7 @@ internal static class LiveScene
                 view?.Dispose();
                 Views[owner] = view = new(display, Surface(display));
             }
+            view.Shape = visible;
             bool outside = !Contains(view.Region, visible);
             if (outside || view.Region.Width * (long)view.Region.Height > 3L * (visible.Width + 160) * (visible.Height + 160))
                 view.Region = Clip(new(visible.X - 48, visible.Y - 48, visible.Width + 96, visible.Height + 96), display)!.Value;
@@ -187,6 +195,9 @@ internal static class LiveScene
         }
         catch (Exception ex) when (CanFail(ex)) { Fail(ex); return null; }
     }
+
+    /// <summary>True while the first picture for a shape is still on its way.</summary>
+    public static bool Awaits(object owner) => Views.TryGetValue(owner, out var view) && !view.Ready;
 
     public static void Release(object owner)
     {
@@ -237,6 +248,8 @@ internal static class LiveScene
                     if (layer.Window != desktop && DesktopScenery.Place(layer.Window) != layer.Place) moved = true;
                 }
                 if (view.Reading && view.Staging != 0) Read(view, false);
+                // The last picture of a page that then stands still counts as well.
+                else if (view.Ready && (view.Stale || view.Shape != view.Measured) && now - view.Sampled > 160 && Complete(view)) Sample(view);
             }
             foreach (var source in Sources.Values.Where(source => source.Gone || now - source.Used > 1500).ToArray())
             {
@@ -330,14 +343,16 @@ internal static class LiveScene
 
     private static void Draw(View view)
     {
-        if (!view.Layers.TrueForAll(layer => Sources.TryGetValue(layer.Window, out var source) && source.Texture != 0))
-            return; // The previous picture stays until every window has sent its first one.
+        if (!Complete(view)) return; // The previous picture stays until every window has sent its first one.
         var region = view.Region;
         LiquidLens.Draw(view.Surface, new(region.X - view.Area.X, region.Y - view.Area.Y, region.Width, region.Height),
             (target, x, y) => Compose(view, target, x, y, region));
         if (!view.Reading && (!view.Ready || Environment.TickCount64 - view.Sampled > 400)) Sample(view);
+        else view.Stale = true;
         view.Ready = true;
     }
+
+    private static bool Complete(View view) => view.Layers.TrueForAll(layer => Sources.TryGetValue(layer.Window, out var source) && source.Texture != 0);
 
     private static void Compose(View view, nint target, int x, int y, PixelRect region)
     {
@@ -351,12 +366,12 @@ internal static class LiveScene
         }
     }
 
-    private const int Rows = 8;
+    private const int Rows = 24;
 
-    // Eight thin lines of the region tell how bright it is. Reading a moment later never makes the graphics card wait.
+    // Thin lines across the glass tell how bright it is. Reading a moment later never makes the graphics card wait.
     private static void Sample(View view)
     {
-        var region = view.Region;
+        var region = view.Shape;
         if (view.Staging == 0 || view.StagingSize != (region.Width, Rows))
         {
             if (view.Staging != 0) _ = Marshal.Release(view.Staging);
@@ -367,17 +382,28 @@ internal static class LiveScene
             Compose(view, view.Staging, 0, row, new(region.X, region.Y + region.Height * (row * 2 + 1) / (Rows * 2), region.Width, 1));
         view.Sampled = Environment.TickCount64;
         view.Reading = true;
+        view.Stale = false;
+        view.Measured = region;
         if (!view.Ready) Read(view, true);
     }
 
     private static void Read(View view, bool wait)
     {
-        var values = LiquidLens.Read(view.Staging, view.StagingSize.Width, Rows, 7, wait);
-        if (values is null) return;
+        if (LiquidLens.Read(view.Staging, view.StagingSize.Width, Rows, 7, wait) is not { } read) return;
+        var values = read.Light;
+        // A title bar below one line of a menu is a small part of the area, but that line has to stay readable.
+        int across = values.Count / Rows;
+        double darkest = 255, brightest = 0;
+        for (int row = 0; row < Rows; row++)
+        {
+            double sum = 0;
+            for (int at = row * across; at < (row + 1) * across; at++) sum += values[at];
+            (darkest, brightest) = (Math.Min(darkest, sum / across), Math.Max(brightest, sum / across));
+        }
         view.Reading = false;
         values.Sort();
         int before = view.Version;
-        view.Lit(values[values.Count / 20] / 255d, values[values.Count - 1 - values.Count / 20] / 255d);
+        view.Lit(Math.Min(values[values.Count / 20], darkest) / 255d, Math.Max(values[values.Count - 1 - values.Count / 20], brightest) / 255d, read.Tone);
         if (view.Ready && before != view.Version) LiquidLens.Tell();
     }
 

@@ -38,7 +38,7 @@ internal static class LiquidLens
         }
 
         /// <summary>The average colour around a shape, or null while it is not known.</summary>
-        public (double Red, double Green, double Blue)? Tone(double x, double y, double width, double height, double reach)
+        public virtual (double Red, double Green, double Blue)? Tone(double x, double y, double width, double height, double reach)
         {
             if (colours is null) return null;
             int left = Cell(x - reach, Area.X, Area.Width, columns), right = Cell(x + width + reach, Area.X, Area.Width, columns);
@@ -317,8 +317,8 @@ internal static class LiquidLens
         return texture;
     }
 
-    /// <summary>The brightness of every step-th pixel, or null while the graphics card is still busy.</summary>
-    public static unsafe List<byte>? Read(nint texture, int width, int height, int step, bool wait)
+    /// <summary>The brightness of every step-th pixel with their average colour, or null while the graphics card is still busy.</summary>
+    public static unsafe (List<byte> Light, (double Red, double Green, double Blue) Tone)? Read(nint texture, int width, int height, int step, bool wait)
     {
         var mapped = stackalloc nint[2];
         // ID3D11DeviceContext::Map with D3D11_MAP_READ, without waiting unless asked to
@@ -327,14 +327,17 @@ internal static class LiquidLens
         Marshal.ThrowExceptionForHR(result);
         var values = new List<byte>(width / step * height + height);
         int pitch = (int)(uint)mapped[1];
+        double red = 0, green = 0, blue = 0;
         for (int row = 0; row < height; row++)
             for (int x = 0; x < width; x += step)
             {
                 byte* pixel = (byte*)mapped[0] + row * pitch + x * 4;
+                (blue, green, red) = (blue + pixel[0], green + pixel[1], red + pixel[2]);
                 values.Add((byte)(.0722 * pixel[0] + .7152 * pixel[1] + .2126 * pixel[2]));
             }
         ((delegate* unmanaged<nint, nint, uint, void>)(*(void***)_context)[15])(_context, texture, 0);
-        return values;
+        double all = 255d * Math.Max(1, values.Count);
+        return (values, (red / all, green / all, blue / all));
     }
 
     private static unsafe Scene Upload(Picture picture)

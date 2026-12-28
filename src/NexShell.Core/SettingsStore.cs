@@ -168,6 +168,9 @@ public sealed class SettingsStore(string folder)
                     IndicatorSize = bar is { Indicator: DockIndicator.Bar, IndicatorSize: 2 } ? slim.IndicatorSize : bar.IndicatorSize
                 } } };
             }
+            // Version 18 lets the glass show what really lies below it. Until then false was only the default. Turned off afterwards it stays off.
+            if (settings is { Version: < 18, Customization: { } glass } fixedGlass)
+                settings = fixedGlass with { Customization = glass with { LiveGlass = true } };
             // Version 11 and older did not record whether false was a preference or a default.
             if (settings is { } previousDock && !document.RootElement.TryGetProperty("dockPreviews", out _) &&
                 (!document.RootElement.TryGetProperty("version", out var dockSchema) ||

@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.36.0 · Glas zeigt, was darunter liegt
+
+- Das Glas zeigt jetzt von Haus aus, was wirklich darunter liegt. Über einem Programm bricht es dieses Programm und nicht mehr das Hintergrundbild.
+- NexShell liest dafür laufend die Fenster unter sichtbaren Glasflächen mit. Die Bilder bleiben auf deinem PC und werden nie gespeichert oder verschickt. Geschützte Fenster werden nicht gelesen.
+- Das Update schaltet das einmal ein. Ausschalten: **Einstellungen → Design → Glas zeigt, was wirklich darunter liegt**. Danach bleibt es aus.
+- Beim Öffnen blitzt über Programmen kein Hintergrundbild mehr auf.
+- Menüzeilen bleiben auch über einer hellen Titelleiste lesbar.
+
 ## 0.35.3 · Ruhiges Suchfeld
 
 - Das Suchfeld ist weicher und nimmt die Farben seiner Umgebung an. Auf hellen Hintergründen wirkt es nicht mehr mattgrau.
