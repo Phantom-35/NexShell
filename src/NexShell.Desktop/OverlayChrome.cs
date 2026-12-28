@@ -81,7 +81,7 @@ internal sealed class OverlayChrome : IDisposable
 
         void Run(double milliseconds)
         {
-            _backdrop?.Fade(show ? 0 : 1, show ? 1 : 0, milliseconds);
+            _backdrop?.Fade(show ? 0 : 1, show ? 1 : 0, milliseconds, show && milliseconds > 0 ? 35 : 0);
             Veil(1, surface, shade);
             if (milliseconds <= 0)
             {

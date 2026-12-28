@@ -28,6 +28,8 @@ internal static class LiveScene
         public bool Stale { get; set; }
         public List<(nint Window, PixelRect Place)> Layers { get; set; } = [];
         public bool Ready { get; set; }
+        /// <summary>True while a program lies below, not only the desktop.</summary>
+        public bool Program { get; set; }
         public int Version { get; private set; }
         public long Sampled { get; set; }
         public nint Staging { get; set; }
@@ -183,6 +185,8 @@ internal static class LiveScene
             layers = Layers(view.Region) ?? layers;
             bool changed = outside || !view.Layers.SequenceEqual(layers);
             view.Layers = layers;
+            nint desktop = DesktopScenery.Desktop();
+            view.Program = layers.Exists(layer => layer.Window != desktop);
             foreach (var layer in layers)
             {
                 if (Sources.TryGetValue(layer.Window, out var known) && known.Gone) { known.Dispose(); Sources.Remove(layer.Window); }

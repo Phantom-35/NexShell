@@ -38,9 +38,10 @@
             </Setter>
         </Style>
     </Window.Resources>
-    <!-- The glass ends one pixel inside its surface. One unit of overhang brings it to the edge of the screen. -->
-    <Border x:Name="Surface" Margin="-1,-1,-1,0">
-        <DockPanel LastChildFill="False" Margin="9,1,9,0">
+    <!-- The glass ends one pixel inside its surface. One unit of overhang brings it to the edge of the screen
+         and to the last line of the bar, where the bare wallpaper would look like a frayed edge. -->
+    <Border x:Name="Surface" Margin="-1">
+        <DockPanel LastChildFill="False" Margin="9,1">
             <Button x:Name="LogoButton" Style="{StaticResource BarButton}" Padding="9,0">
                 <Path Data="{StaticResource Mark}" Fill="{DynamicResource Text}" Width="15" Height="15" />
             </Button>
