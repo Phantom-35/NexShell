@@ -63,17 +63,25 @@ internal static class LiquidLens
         public System.Windows.Media.Imaging.BitmapSource? Blurred(PixelRect part, PixelRect shape, bool light, double pixelsPerUnit)
         {
             if (Coarse is not { } coarse || part.Width < 1 || part.Height < 1) return null;
-            const double cell = 13;
+            // Three soft passes over cells of this size are as soft as the glass of the open Island, 12 units.
+            double cell = 8 * pixelsPerUnit;
             int wide = Math.Max(2, (int)Math.Round(part.Width / cell)), high = Math.Max(2, (int)Math.Round(part.Height / cell));
             var picture = new double[wide * high * 3];
             for (int y = 0; y < high; y++)
                 for (int x = 0; x < wide; x++)
                 {
-                    int column = Cell(part.X + (x + .5) * part.Width / wide, coarse.Area.X, coarse.Area.Width, coarse.Columns);
-                    int row = Cell(part.Y + (y + .5) * part.Height / high, coarse.Area.Y, coarse.Area.Height, coarse.Rows);
-                    for (int part3 = 0; part3 < 3; part3++) picture[(y * wide + x) * 3 + part3] = coarse.Colours[(row * coarse.Columns + column) * 3 + part3] / 255d;
+                    double across = Math.Clamp((part.X + (x + .5) * part.Width / wide - coarse.Area.X) / coarse.Area.Width * coarse.Columns - .5, 0, coarse.Columns - 1);
+                    double down = Math.Clamp((part.Y + (y + .5) * part.Height / high - coarse.Area.Y) / coarse.Area.Height * coarse.Rows - .5, 0, coarse.Rows - 1);
+                    int column = (int)across, row = (int)down, right = Math.Min(column + 1, coarse.Columns - 1), below = Math.Min(row + 1, coarse.Rows - 1);
+                    (across, down) = (across - column, down - row);
+                    for (int part3 = 0; part3 < 3; part3++)
+                    {
+                        double At(int c, int r) => coarse.Colours[(r * coarse.Columns + c) * 3 + part3] / 255d;
+                        picture[(y * wide + x) * 3 + part3] = (At(column, row) * (1 - across) + At(right, row) * across) * (1 - down) +
+                            (At(column, below) * (1 - across) + At(right, below) * across) * down;
+                    }
                 }
-            for (int turn = 0; turn < 4; turn++)
+            for (int turn = 0; turn < 3; turn++)
             {
                 var next = new double[picture.Length];
                 for (int y = 0; y < high; y++)

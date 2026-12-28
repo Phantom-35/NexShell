@@ -1,5 +1,7 @@
 # Projektstatus
 
+28. Dezember 2026: 0.36.5 gleicht Unschärfe und Tönung der Island in Bewegung an das fertige Glas an. Bild für Bild gegen den Endzustand gemessen.
+
 28. Dezember 2026: 0.36.4 ersetzt die einfarbige Abdeckung der Island in Bewegung durch das weichgezeichnete Bild des Hintergrunds. Am Desktop gefilmt.
 
 28. Dezember 2026: 0.36.3 hält das Glasbild der offenen Island schon bereit, solange sie geschlossen ist. Vorher sprang das Glas beim Öffnen um.

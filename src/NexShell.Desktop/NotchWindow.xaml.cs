@@ -642,7 +642,7 @@ public partial class NotchWindow : OverlayWindow
         var body = GlassBody.Island;
         // The tint of the open body. The surface itself may still wear the one of the closed Island.
         MotionBody.Child = scenery is null ? null : new Border { Background = body.Fill(light ? body.Light : body.Dark,
-            (byte)Math.Round(255 * body.Tint(_settings.Customization.Notch.EffectiveSurface.Opacity, light)), light) };
+            (byte)Math.Round(255 * LensModel.Tint(_settings.Customization.Notch.EffectiveSurface.Opacity, light, true)), light) };
         var hold = new DoubleAnimationUsingKeyFrames { FillBehavior = FillBehavior.Stop };
         // Clear glass next to a black body looks as if it still had to load. The shape is almost complete after a third
         // of the spring, so the glass clears up on the way.
