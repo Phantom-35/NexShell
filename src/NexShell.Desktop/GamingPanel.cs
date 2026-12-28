@@ -100,7 +100,9 @@ internal sealed class GamingPanel : UserControl, IDisposable, IIslandPage
                 _ => Numeric(gpu?.Temperature, " °C")
             };
             // Only what was measured is shown. The processor is always there.
-            bool known = !value.Contains('—') || reading.Metric == GamingMetric.Cpu;
+            // Before the first measurement every value keeps its place, so none jumps in later.
+            bool known = !value.Contains('—') || reading.Metric == GamingMetric.Cpu ||
+                latest is null && reading.Metric is (GamingMetric.Gpu or GamingMetric.Ram or GamingMetric.Vram or GamingMetric.Temperature);
             reading.Cell.Visibility = known ? Visibility.Visible : Visibility.Collapsed;
             if (!known && _metric == reading.Metric) _metric = GamingMetric.Cpu;
             reading.Value.Text = value;

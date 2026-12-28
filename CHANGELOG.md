@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.36.7 · Ruhiger Seitenwechsel
+
+- Wechselt die Island die Seite, schimmern keine verschmierten Textzeilen aus dem Fenster dahinter mehr durch.
+- Auf der Seite „Leistung“ hat jeder Wert von Anfang an seinen Platz. Vorher sprangen vier Werte erst nach der ersten Messung hinein.
+
 ## 0.36.6 · Saubere Übergänge in Menüs und Island
 
 - Menüs in der Leiste erscheinen gleich in den Farben ihres Hintergrunds statt zuerst dunkelgrau.
