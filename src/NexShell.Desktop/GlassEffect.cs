@@ -28,7 +28,7 @@ internal sealed class GlassEffect : IGraphicsEffect, IGraphicsEffectSource, IGra
 
     // Vivid colors with a bounded luminance: text keeps its contrast on any
     // background without a nearly opaque tint above the blur.
-    public static CompositionEffectBrush Create(Compositor compositor, CompositionBackdropBrush backdrop, bool light, float glow, float saturation,
+    public static CompositionEffectBrush Create(Compositor compositor, CompositionBrush backdrop, bool light, float glow, float saturation,
         (double Gain, double Lift)? range = null, float blur = 0)
     {
         var (gain, lift) = range ?? AdaptiveGlass.Luminance(light);

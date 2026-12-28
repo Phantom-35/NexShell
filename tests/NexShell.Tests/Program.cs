@@ -5,6 +5,8 @@ using NexShell.Core;
 (string Name, Action Run)[] tests =
 [
     ("Defaults and settings normalization", NormalizeSettings),
+    ("Liquid Glass places every kind of wallpaper", LensWallpaper),
+    ("Liquid Glass bends at the rim and keeps text readable", LensRim),
     ("Only absolute local executable syntax is accepted", ValidatePaths),
     ("Settings round-trip and replacement", RoundTrip),
     ("Corruption recovers a previous valid copy", Recover),
@@ -615,6 +617,37 @@ static void LauncherPrivacy()
         storage.Delete();
         Equal(0, storage.Read().Items.Length);
     });
+}
+
+static void LensWallpaper()
+{
+    var first = new PixelRect(0, 0, 1920, 1080);
+    var second = new PixelRect(1920, 0, 1920, 1200);
+    var all = new PixelRect(0, 0, 3840, 1200);
+    Equal((0d, 0d, 3840d, 1200d), WallpaperPlacement.Place(WallpaperFit.Span, 3840, 1200, first, all).Single());
+    Equal((-1920d, 0d, 3840d, 1200d), WallpaperPlacement.Place(WallpaperFit.Span, 3840, 1200, second, all).Single());
+    Equal((0d, -420d, 1920d, 1920d), WallpaperPlacement.Place(WallpaperFit.Fill, 100, 100, first, all).Single());
+    Equal((420d, 0d, 1080d, 1080d), WallpaperPlacement.Place(WallpaperFit.Fit, 100, 100, first, all).Single());
+    Equal((0d, 0d, 1920d, 1080d), WallpaperPlacement.Place(WallpaperFit.Stretch, 100, 100, first, all).Single());
+    Equal((910d, 490d, 100d, 100d), WallpaperPlacement.Place(WallpaperFit.Center, 100, 100, first, all).Single());
+    Equal(4, WallpaperPlacement.Place(WallpaperFit.Tile, 1000, 1000, first, all).Count());
+    Equal(-920d, WallpaperPlacement.Place(WallpaperFit.Tile, 1000, 1000, second, all).First().X);
+    Equal(0, WallpaperPlacement.Place(WallpaperFit.Fill, 0, 100, first, all).Count());
+}
+
+static void LensRim()
+{
+    var (depth, shift) = LensModel.Rim(60);
+    Equal(true, LensModel.Bend(0, depth, shift) > LensModel.Bend(depth / 2, depth, shift));
+    Equal(0d, LensModel.Bend(depth, depth, shift));
+    for (double dark = 0; dark <= 1; dark += .1)
+        for (double bright = dark; bright <= 1; bright += .1)
+        {
+            var night = LensModel.Range(dark, bright, false);
+            Equal(true, bright * night.Gain + night.Lift <= .44);
+            var day = LensModel.Range(dark, bright, true);
+            Equal(true, dark * day.Gain + day.Lift >= .69);
+        }
 }
 
 static void NormalizeSettings()

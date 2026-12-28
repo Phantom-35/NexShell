@@ -9,11 +9,12 @@ namespace NexShell.Desktop;
 
 internal sealed class OverlayChrome : IDisposable
 {
-    private (SurfaceStyle Style, bool HighContrast, Color Base, Color Accent, Color Border, GlassDensity? Density, bool Blur, bool Pieces)? _previous;
+    private (SurfaceStyle Style, bool HighContrast, Color Base, Color Accent, Color Border, GlassDensity? Density, bool Blur, bool Pieces, bool Clear)? _previous;
 
     private LinearGradientBrush? _reflection;
     private LiveBackdrop? _backdrop;
     private bool _blur;
+    private bool _clear;
     public double TransitionMs { get; set; }
 
     /// <summary>Own material recipe of one surface. Without it the shared glass applies unchanged. Set before tracking.</summary>
@@ -30,6 +31,7 @@ internal sealed class OverlayChrome : IDisposable
         _backdrop = new LiveBackdrop(surface, owner, active =>
         {
             _blur = active;
+            _clear = active && _backdrop?.IsClear == true;
             if (_previous is { Density: { } density } current && owner is not OverlayWindow { IsClosing: true })
                 Apply(surface, current.Style, density);
         }, Body, Moves);
@@ -133,7 +135,7 @@ internal sealed class OverlayChrome : IDisposable
         Color defaultBorder = Global("Outline");
         bool highContrast = SystemParameters.HighContrast;
         GlassDensity? glass = highContrast || style.Material != SurfaceMaterial.Glass ? null : density;
-        var state = (style, highContrast, global, accent, defaultBorder, glass, Blur: _blur && glass.HasValue, Pieces: Pieces is not null);
+        var state = (style, highContrast, global, accent, defaultBorder, glass, Blur: _blur && glass.HasValue, Pieces: Pieces is not null, Clear: _clear && glass.HasValue);
         var previousGlass = glass.HasValue && _previous?.Density is not null ? surface.Background as LinearGradientBrush : null;
         bool update = _previous != state;
         _previous = state;
@@ -152,7 +154,7 @@ internal sealed class OverlayChrome : IDisposable
             baseColor = style.Background is null ? neutral : Theme.Mix(neutral, baseColor, .18);
         }
         byte alpha = highContrast ? (byte)255 : glass is { } variant
-            ? (byte)Math.Round((state.Blur
+            ? (byte)Math.Round((state.Clear ? LensModel.Tint(style.Opacity, lightGlass, Body is not null) : state.Blur
                 ? Body?.Tint(style.Opacity, lightGlass) ?? AdaptiveGlass.BackdropTint(variant, style.Opacity, lightGlass)
                 : AdaptiveGlass.Opacity(variant, style.Opacity, lightGlass)) * 255)
             : (byte)Math.Round(style.Opacity * 2.55);

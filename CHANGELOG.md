@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.34.0 · Echtes Liquid Glass
+
+- Dock, Menüleiste, Island, Startmenü und Menüs sind klares Glas statt grauem Milchglas, auch im dunklen Modus. Die Farben deines Hintergrundbilds bleiben erhalten und biegen sich an den Rändern wie in einer Linse.
+- Liegt ein Programm unter dem Glas, scheint es weich durch. Lichtkante und Farben bleiben.
+- Dir gefällt das Milchglas besser? **Einstellungen → Design → Klares Liquid Glass statt Milchglas** ausschalten, dann sieht alles wieder aus wie vorher.
+
 ## 0.33.12 · Weiches Zurückholen
 
 - Holst du ein Fenster aus dem Dock zurück, verschwindet es am Ende der Bewegung nicht mehr kurz. Das gilt für alle Programme, deren Fenster sich aufnehmen lassen.
