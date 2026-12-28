@@ -4,6 +4,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Interop;
 using System.Windows.Threading;
+using NexShell.Core;
 using NexShell.Windows;
 using Windows.System;
 using Windows.UI.Composition;
@@ -55,6 +56,17 @@ internal sealed class LiveBackdrop(Border surface, Window owner, Action<bool> ch
         public ContainerVisual Root { get; } = root;
         public List<Lens> Lenses { get; } = [];
         public bool Toned { get; set; }
+        /// <summary>The bent wallpaper above the live glass. Weaker while a window lies below.</summary>
+        public ContainerVisual? Liquid { get; set; }
+        public List<Bend> Bends { get; } = [];
+        public LiquidLens.Scene? Scene { get; set; }
+        public (double Gain, double Lift) Range { get; set; }
+        public bool Clear { get; set; }
+        /// <summary>The state last drawn. Layout runs with every frame of an animation, the glass only when something moved.</summary>
+        public (Piece Piece, LiquidLens.Scene? Scene, bool Light, bool Covered)? Drawn { get; set; }
+        public float Strength { get; set; }
+        public bool Light { get; set; }
+        public float Calm { get; set; }
     }
 
     private sealed record Lens(SpriteVisual Visual, CompositionRoundedRectangleGeometry Geometry, CompositionGeometricClip Clip,
@@ -62,6 +74,18 @@ internal sealed class LiveBackdrop(Border surface, Window owner, Action<bool> ch
     {
         public CompositionEffectBrush? Brush { get; set; }
     }
+
+    /// <summary>One ring of the liquid edge, or the calm middle.</summary>
+    private sealed record Bend(SpriteVisual Visual, CompositionRoundedRectangleGeometry Geometry, CompositionGeometricClip Clip,
+        CompositionSurfaceBrush Picture)
+    {
+        public CompositionEffectBrush? Brush { get; set; }
+    }
+
+    private const int Rings = 14;
+
+    /// <summary>True while every shape has a wallpaper to bend, so the content above needs far less tint.</summary>
+    public bool IsClear { get; private set; }
 
     private static readonly global::Windows.UI.ViewManagement.UISettings Effects = new();
 
@@ -91,6 +115,7 @@ internal sealed class LiveBackdrop(Border surface, Window owner, Action<bool> ch
             return;
         }
         _tracking = true;
+        LiquidLens.Join(SceneChanged);
         surface.LayoutUpdated += LayoutUpdated;
         surface.IsVisibleChanged += VisibilityChanged;
         owner.Activated += OwnerChanged;
@@ -99,6 +124,25 @@ internal sealed class LiveBackdrop(Border surface, Window owner, Action<bool> ch
         owner.DpiChanged += OwnerDpiChanged;
         owner.Closed += OwnerClosed;
         Schedule();
+    }
+
+    private void SceneChanged()
+    {
+        if (!_visible || _root is null) return;
+        try
+        {
+            for (int i = 0; i < _plates.Count && i < _bounds.Length; i++) Refract(_plates[i], _bounds[i], true);
+            ShowClear();
+        }
+        catch (Exception ex) when (CanFallback(ex)) { HandleFailure(ex); }
+    }
+
+    private void ShowClear()
+    {
+        bool clear = _plates.Count > 0 && _plates.TrueForAll(plate => plate.Clear);
+        if (IsClear == clear) return;
+        IsClear = clear;
+        if (_active) changed(true);
     }
 
     private void OwnerClosed(object? sender, EventArgs e) => Dispose();
@@ -286,7 +330,12 @@ internal sealed class LiveBackdrop(Border surface, Window owner, Action<bool> ch
     {
         while (_plates.Count > pieces.Length) RemovePlate();
         while (_plates.Count < pieces.Length) AddPlate();
-        for (int i = 0; i < pieces.Length; i++) Shape(_plates[i], pieces[i], left, top);
+        for (int i = 0; i < pieces.Length; i++)
+        {
+            Shape(_plates[i], pieces[i], left, top);
+            Refract(_plates[i], pieces[i], false);
+        }
+        ShowClear();
     }
 
     private void Shape(Plate plate, Piece piece, int left, int top)
@@ -311,6 +360,91 @@ internal sealed class LiveBackdrop(Border surface, Window owner, Action<bool> ch
             previous?.Dispose();
         }
         plate.Toned = true;
+    }
+
+    // Every ring shows the wallpaper a little smaller around the middle of the shape. The next one inside covers it,
+    // so only a thin line of each remains and together they bend the scene like the rounded edge of thick glass.
+    private void Refract(Plate plate, Piece piece, bool fade)
+    {
+        var place = new PixelRect(piece.X, piece.Y, piece.Width, piece.Height);
+        var scene = LiquidLens.At(place);
+        bool clear = scene is not null;
+        // Above a program the glass keeps its rim and the colours of the desktop, while the live backdrop shines through.
+        bool covered = clear && LiquidLens.Behind(place) is null;
+        if (plate.Drawn == (piece, scene, _light, covered)) return;
+        plate.Drawn = (piece, scene, _light, covered);
+        if (scene is not null)
+        {
+            var compositor = LiveBackdropRuntime.Get(surface.Dispatcher);
+            if (plate.Liquid is null)
+            {
+                plate.Liquid = compositor.CreateContainerVisual();
+                plate.Liquid.Opacity = 0;
+                plate.Root.Children.InsertAtTop(plate.Liquid);
+                for (int i = 0; i <= Rings; i++)
+                {
+                    var geometry = compositor.CreateRoundedRectangleGeometry();
+                    var clip = compositor.CreateGeometricClip(geometry);
+                    var visual = compositor.CreateSpriteVisual();
+                    visual.Clip = clip;
+                    var picture = compositor.CreateSurfaceBrush();
+                    picture.Stretch = CompositionStretch.None;
+                    picture.HorizontalAlignmentRatio = picture.VerticalAlignmentRatio = 0;
+                    plate.Bends.Add(new(visual, geometry, clip, picture));
+                    plate.Liquid.Children.InsertAtTop(visual);
+                }
+            }
+            var (dark, bright) = scene.Light(piece.X, piece.Y, piece.Width, piece.Height);
+            var range = LensModel.Range(dark, bright, _light);
+            range = (Math.Round(range.Gain, 2), Math.Round(range.Lift, 2));
+            var (depth, shift) = LensModel.Rim(Math.Min(piece.Width, piece.Height) / piece.Scale);
+            // Large panels scatter the light more, like the thicker glass of a menu. The blur grows from the rim to the middle.
+            // A bar from edge to edge has no rounded rim. It stays calm, because small text runs across all of it.
+            bool sheet = piece.Radius < 1;
+            (depth, shift) = (depth * piece.Scale, sheet ? 0 : shift * piece.Scale);
+            float calm = (sheet ? 16 : Math.Clamp(Math.Min(piece.Width, piece.Height) / piece.Scale / 20, body is null ? 1.5f : 6, 26)) * piece.Scale;
+            if (covered) calm = Math.Max(calm, 20 * piece.Scale);
+            bool tone = plate.Scene != scene || plate.Range != range || Math.Abs(plate.Calm - calm) > 1.5f || plate.Light != _light || plate.Bends[0].Brush is null;
+            var middle = new Vector2(piece.Width / 2f, piece.Height / 2f);
+            var origin = new Vector2(piece.X - scene.Area.X, piece.Y - scene.Area.Y);
+            for (int i = 0; i < plate.Bends.Count; i++)
+            {
+                var bend = plate.Bends[i];
+                float inset = sheet ? 0 : (float)(depth * i / Rings);
+                float moved = (float)LensModel.Bend(inset + depth / Rings / 2, depth, shift);
+                var size = new Vector2(Math.Max(1, piece.Width - inset * 2), Math.Max(1, piece.Height - inset * 2));
+                bend.Visual.Offset = new Vector3(inset, inset, 0);
+                bend.Visual.Size = bend.Geometry.Size = size;
+                bend.Geometry.CornerRadius = new Vector2(Math.Max(0, piece.Radius - inset));
+                // A point at the edge shows what lies further inside: the scene grows around the middle.
+                var zoom = new Vector2(1 / Math.Max(.2f, 1 - moved / Math.Max(1, middle.X)), 1 / Math.Max(.2f, 1 - moved / Math.Max(1, middle.Y)));
+                bend.Picture.Scale = zoom;
+                bend.Picture.Offset = middle - new Vector2(inset) - (origin + middle) * zoom;
+                if (!tone) continue;
+                bend.Picture.Surface = scene.Surface;
+                var previous = bend.Brush;
+                float edge = 1 - i / (float)Rings;
+                float glow = sheet ? 0 : edge * edge * (_light ? .10f : .09f);
+                bend.Visual.Brush = bend.Brush = GlassEffect.Create(compositor, bend.Picture, _light, glow, 1.25f + .25f * edge, range,
+                    i == Rings ? calm : sheet || calm < 5 ? 0 : calm * MathF.Pow(1 - edge, 1.5f));
+                previous?.Dispose();
+            }
+            if (tone) plate.Calm = calm;
+            (plate.Scene, plate.Range, plate.Light) = (scene, range, _light);
+        }
+        if (plate.Liquid is null) return;
+        plate.Clear = clear;
+        float strength = !clear ? 0 : covered ? .74f : 1, before = plate.Strength;
+        if (strength == before) return;
+        plate.Strength = strength;
+        plate.Liquid.StopAnimation("Opacity");
+        plate.Liquid.Opacity = strength;
+        if (!fade) return;
+        using var change = LiveBackdropRuntime.Get(surface.Dispatcher).CreateScalarKeyFrameAnimation();
+        change.InsertKeyFrame(0, before);
+        change.InsertKeyFrame(1, strength);
+        change.Duration = TimeSpan.FromMilliseconds(180);
+        plate.Liquid.StartAnimation("Opacity", change);
     }
 
     private void AddPlate()
@@ -342,6 +476,15 @@ internal sealed class LiveBackdrop(Border surface, Window owner, Action<bool> ch
             lens.Clip.Dispose();
             lens.Geometry.Dispose();
         }
+        foreach (var bend in plate.Bends)
+        {
+            bend.Visual.Dispose();
+            bend.Brush?.Dispose();
+            bend.Picture.Dispose();
+            bend.Clip.Dispose();
+            bend.Geometry.Dispose();
+        }
+        plate.Liquid?.Dispose();
         plate.Root.Dispose();
     }
 
@@ -434,6 +577,7 @@ internal sealed class LiveBackdrop(Border surface, Window owner, Action<bool> ch
             if (_tracking)
             {
                 _tracking = false;
+                LiquidLens.Leave(SceneChanged);
                 surface.LayoutUpdated -= LayoutUpdated;
                 surface.IsVisibleChanged -= VisibilityChanged;
                 owner.Activated -= OwnerChanged;

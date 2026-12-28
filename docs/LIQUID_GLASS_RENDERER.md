@@ -1,8 +1,23 @@
 # Liquid Glass und iPhone Black
 
+## Linse seit 0.34.0
+
+**28. Dezember 2026 · von Ben verlangt („das ist einfach nur grau“, „richtiges Liquid Glass“).** Das Glas bricht das Hintergrundbild geometrisch, statt es nur weichzuzeichnen.
+
+- **Quelle.** `LiquidLens` liest über `IDesktopWallpaper` die Bilddatei, ihre Anordnung und die Hintergrundfarbe jedes Bildschirms und legt das Bild auf die Grafikkarte. Der Bildschirm wird nicht aufgenommen. Alle zwei Sekunden wird geprüft, ob sich Bild oder Anordnung geändert haben.
+- **Brechung.** 14 ineinanderliegende gerundete Ringe zeigen das Bild zum Rand hin immer weiter aus der Mitte versetzt. Die Biegung folgt einem Viertelkreis (`LensModel.Bend`). Große Flächen streuen zur Mitte hin stärker, die Menüleiste bleibt ruhig.
+- **Lesbarkeit.** `LensModel.Range` dunkelt nur so weit ab, wie es die hellste Stelle hinter der Fläche verlangt: im dunklen Modus höchstens 44 % Helligkeit, im hellen mindestens 69 %. Das prüft ein Kerntest.
+- **Über Programmen.** Dort liegt die Linse mit 74 % und mehr Weichzeichnung über dem bisherigen Live-Hintergrund. Sie zeigt also weiter die Farben des Hintergrundbilds, nicht eine Brechung des Programms.
+- **Bewegte Hintergründe** anderer Programme sind nicht die Datei, die Windows nennt. Auf diesem Bildschirm bleibt das bisherige Live-Glas. Dasselbe gilt, wenn die Grafikkarte ablehnt.
+- **Zurück.** „Klares Liquid Glass statt Milchglas“ in den Einstellungen unter Design stellt den Look bis 0.33.12 her.
+
+Verworfen: Brechung des Live-Hintergrunds (Windows lehnt das Verschieben ab: „Backdrop brushes cannot be transformed“), eine laufende Bildschirmaufnahme (Datenschutzgrenze). Neu bewerten, wenn Windows den Hintergrundpinsel verschiebbar macht. [Apple zu Lensing](https://developer.apple.com/videos/play/wwdc2025/219/) · [CompositionBackdropBrush](https://learn.microsoft.com/uwp/api/windows.ui.composition.compositionbackdropbrush)
+
+## Frühere Stände
+
 **25. Dezember 2026 · Branch `design/liquid-glass`.** Eine Farbmatrix im Windows-Compositor ersetzt die mindestens 61 % deckende Tönung. Sie verstärkt die Sättigung und begrenzt die Helligkeit des weichgezeichneten Hintergrunds. Verworfen: geometrische Brechung, weil Windows Transform-Effekte auf Hintergrundpinseln ablehnt, und Bildschirmaufnahme wegen der Datenschutzgrenze. Ohne Live-Blur gilt weiterhin die deckendere Tönung aus `AdaptiveGlass.Opacity`. [Material und Regeln](LIQUID_GLASS_DESIGN.md)
 
-**Aktuell ab 0.12.0.** Windows zeichnet die unmittelbar hinter dem gerundeten Overlay sichtbare Komposition live weich. WPF legt Materialtönung, analytische Reflexe und Inhalte darüber. Die folgenden älteren Versuche dienen als Architekturhistorie. [Renderer, Grenzen und gemessene Ausgabepixel](PRODUCT_ACCEPTANCE_0.12.0.md)
+**Von 0.12.0 bis 0.33.12, weiterhin als Einstellung.** Windows zeichnet die unmittelbar hinter dem gerundeten Overlay sichtbare Komposition live weich. WPF legt Materialtönung, analytische Reflexe und Inhalte darüber. Die folgenden älteren Versuche dienen als Architekturhistorie. [Renderer, Grenzen und gemessene Ausgabepixel](PRODUCT_ACCEPTANCE_0.12.0.md)
 
 0.11.0 nutzt für alle Overlay-Hüllen eine gemeinsame analytische Glaskonstruktion. Die großen Panels und ihre Unterflächen lassen den sichtbaren Hintergrund durch. Das frühere Wallpaper-Sampling ist aus dem Produkt entfernt. Die unten dokumentierte Abtastung ist eine historische Entscheidung. [Aktueller Materialpfad und Desktop-Prüfung](PRODUCT_ACCEPTANCE_0.11.0.md#adaptives-glas)
 

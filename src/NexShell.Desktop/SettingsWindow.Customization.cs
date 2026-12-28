@@ -191,7 +191,10 @@ public partial class SettingsWindow
 
     private void BuildAppearance()
     {
-        Check(Rows(AppearanceHost), "Windows-Akzentfarbe verwenden", s => s.Customization.AccentSource == AccentSource.Windows,
+        var colors = Rows(AppearanceHost);
+        Check(colors, "Klares Liquid Glass statt Milchglas", s => s.Customization.LiquidGlass,
+            (s, v) => WithVisual(s, s.Customization with { LiquidGlass = v }));
+        Check(colors, "Windows-Akzentfarbe verwenden", s => s.Customization.AccentSource == AccentSource.Windows,
             (s, v) => WithVisual(s, s.Customization with { AccentSource = v ? AccentSource.Windows : AccentSource.Palette }));
         Number(Rows(ReadabilityHost), "Textgröße in den Einstellungen", 90, 130, 5, " %", s => s.Customization.TextPercent,
             (s, v) => WithVisual(s, s.Customization with { TextPercent = v }));

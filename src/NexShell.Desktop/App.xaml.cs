@@ -242,6 +242,7 @@ public partial class App : Application
         if (_ending || _theme is null || _signals is null)
             return;
         Ui.Apply(Resources, _settings.Customization.Language);
+        LiquidLens.Enabled = _settings.Customization.LiquidGlass;
         _theme.Apply(_settings, _settings.Theme == AppearanceMode.System && _signals.IsDark,
             _signals.AccentColor);
         _gaming?.Update(_settings.Gaming, _settings.ShowNotch);

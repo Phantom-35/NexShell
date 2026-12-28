@@ -100,6 +100,8 @@ public sealed record Customization
     public string CustomCanvas { get; init; } = "#17191F";
     public UiLanguage Language { get; init; }
     public bool Animations { get; init; } = true;
+    /// <summary>Clear glass that bends the wallpaper. Off brings back the frosted glass of versions before 0.34.0.</summary>
+    public bool LiquidGlass { get; init; } = true;
     public int MotionPercent { get; init; } = 100;
     public int TextPercent { get; init; } = 100;
 
