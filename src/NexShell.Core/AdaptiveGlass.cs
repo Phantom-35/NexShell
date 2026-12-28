@@ -1,6 +1,6 @@
 namespace NexShell.Core;
 
-public enum GlassDensity { Compact, Expanded, Media, Dock, Launcher, Controls, Preview, Hint, SettingsRail }
+public enum GlassDensity { Compact, Expanded, Media, Dock, Launcher, Controls, Preview, Hint, SettingsRail, Search }
 
 public static class AdaptiveGlass
 {
@@ -13,7 +13,7 @@ public static class AdaptiveGlass
         double baseline = density switch
         {
             GlassDensity.Compact or GlassDensity.Dock => light ? .22 : .16,
-            GlassDensity.Launcher or GlassDensity.Controls => light ? .30 : .24,
+            GlassDensity.Launcher or GlassDensity.Controls or GlassDensity.Search => light ? .30 : .24,
             _ => light ? .32 : .26
         };
         return Math.Clamp(baseline + (Math.Clamp(preference, 78, 100) - 88) / 90d, .08, .50);
@@ -35,7 +35,7 @@ public static class AdaptiveGlass
             GlassDensity.Compact or GlassDensity.Dock => light ? .66 : .60,
             GlassDensity.Media => light ? .72 : .70,
             GlassDensity.Controls => light ? .70 : .64,
-            GlassDensity.Launcher => light ? .73 : .67,
+            GlassDensity.Launcher or GlassDensity.Search => light ? .73 : .67,
             GlassDensity.Expanded => light ? .73 : .69,
             GlassDensity.Preview => .80,
             GlassDensity.SettingsRail => .64,

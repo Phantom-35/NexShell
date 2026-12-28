@@ -20,7 +20,7 @@ namespace NexShell.Desktop;
 internal static class LiquidLens
 {
     /// <summary>One display with its wallpaper.</summary>
-    internal class Scene(PixelRect area, CompositionDrawingSurface surface, byte[] light, int columns, int rows) : IDisposable
+    internal class Scene(PixelRect area, CompositionDrawingSurface surface, byte[] light, int columns, int rows, byte[]? colours = null) : IDisposable
     {
         public PixelRect Area { get; } = area;
         public CompositionDrawingSurface Surface { get; } = surface;
@@ -35,9 +35,25 @@ internal static class LiquidLens
                 for (int column = left; column <= right; column++) values.Add(light[row * columns + column]);
             values.Sort();
             return (values[values.Count / 20] / 255d, values[values.Count - 1 - values.Count / 20] / 255d);
-
-            static int Cell(double at, int start, int size, int count) => Math.Clamp((int)((at - start) / size * count), 0, count - 1);
         }
+
+        /// <summary>The average colour around a shape, or null while it is not known.</summary>
+        public (double Red, double Green, double Blue)? Tone(double x, double y, double width, double height, double reach)
+        {
+            if (colours is null) return null;
+            int left = Cell(x - reach, Area.X, Area.Width, columns), right = Cell(x + width + reach, Area.X, Area.Width, columns);
+            int top = Cell(y - reach, Area.Y, Area.Height, rows), bottom = Cell(y + height + reach, Area.Y, Area.Height, rows);
+            double red = 0, green = 0, blue = 0, count = (right - left + 1) * (bottom - top + 1) * 255d;
+            for (int row = top; row <= bottom; row++)
+                for (int column = left; column <= right; column++)
+                {
+                    int at = (row * columns + column) * 3;
+                    (blue, green, red) = (blue + colours[at], green + colours[at + 1], red + colours[at + 2]);
+                }
+            return (red / count, green / count, blue / count);
+        }
+
+        private static int Cell(double at, int start, int size, int count) => Math.Clamp((int)((at - start) / size * count), 0, count - 1);
 
         public virtual void Dispose() => Surface.Dispose();
     }
@@ -188,7 +204,7 @@ internal static class LiquidLens
         (_context, _device) = (0, 0);
     }
 
-    private sealed record Picture(PixelRect Area, byte[] Pixels, byte[] Light, int Columns, int Rows);
+    private sealed record Picture(PixelRect Area, byte[] Pixels, byte[] Light, byte[] Colours, int Columns, int Rows);
 
     // WPF drawings need a single-threaded apartment.
     private static Task<Picture[]> Paint(DesktopWallpaper[] walls)
@@ -230,20 +246,24 @@ internal static class LiquidLens
         const int cell = 12;
         int columns = (width + cell - 1) / cell, rows = (height + cell - 1) / cell;
         var light = new byte[columns * rows];
+        var colours = new byte[columns * rows * 3];
         for (int row = 0; row < rows; row++)
             for (int column = 0; column < columns; column++)
             {
-                double sum = 0;
+                double red = 0, green = 0, blue = 0;
                 int count = 0;
                 for (int y = row * cell; y < Math.Min(height, (row + 1) * cell); y += 3)
                     for (int x = column * cell; x < Math.Min(width, (column + 1) * cell); x += 3, count++)
                     {
                         int at = (y * width + x) * 4;
-                        sum += .0722 * pixels[at] + .7152 * pixels[at + 1] + .2126 * pixels[at + 2];
+                        (blue, green, red) = (blue + pixels[at], green + pixels[at + 1], red + pixels[at + 2]);
                     }
-                light[row * columns + column] = (byte)(sum / Math.Max(1, count));
+                count = Math.Max(1, count);
+                int cellAt = row * columns + column;
+                light[cellAt] = (byte)((.0722 * blue + .7152 * green + .2126 * red) / count);
+                (colours[cellAt * 3], colours[cellAt * 3 + 1], colours[cellAt * 3 + 2]) = ((byte)(blue / count), (byte)(green / count), (byte)(red / count));
             }
-        return new(wall.Area, pixels, light, columns, rows);
+        return new(wall.Area, pixels, light, colours, columns, rows);
     }
 
     /// <summary>The device all glass pictures live on.</summary>
@@ -332,7 +352,7 @@ internal static class LiquidLens
                     update(_context, target, 0, box, pixels, (uint)picture.Area.Width * 4, 0);
                 }
             });
-            return new(picture.Area, surface, picture.Light, picture.Columns, picture.Rows);
+            return new(picture.Area, surface, picture.Light, picture.Columns, picture.Rows, picture.Colours);
         }
         catch { surface.Dispose(); throw; }
     }

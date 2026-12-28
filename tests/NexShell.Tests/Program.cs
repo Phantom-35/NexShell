@@ -647,6 +647,13 @@ static void LensRim()
             Equal(true, bright * night.Gain + night.Lift <= .44);
             var day = LensModel.Range(dark, bright, true);
             Equal(true, dark * day.Gain + day.Lift >= .69);
+            foreach (var tone in new[] { (0d, 0d, 0d), (1d, 1d, 1d), (.9, .1, .1), (.1, .9, .1), (.05, .05, .9), (.9, .8, .1), (.5, .5, .5) })
+            {
+                var shade = LensModel.Shade(dark, bright, tone, false);
+                Equal(true, bright * (1 - shade.Cover) + shade.Cover * LensModel.Luminance((shade.Red, shade.Green, shade.Blue)) <= .44);
+                shade = LensModel.Shade(dark, bright, tone, true);
+                Equal(true, dark * (1 - shade.Cover) + shade.Cover * LensModel.Luminance((shade.Red, shade.Green, shade.Blue)) >= .68);
+            }
         }
 }
 
