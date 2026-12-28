@@ -61,4 +61,33 @@ public static class LensModel
         double lift = Math.Clamp((Darkest - dark) / Math.Max(1 - dark, .01), .12, .72);
         return (1 - lift, lift);
     }
+
+    /// <summary>
+    /// The layer above the picture of a small field with one line of text. It takes its colour from the surroundings,
+    /// so a bright spot of the wallpaper turns into a dark shade of its colours and not into flat grey.
+    /// </summary>
+    /// <param name="tone">The average colour around the field, each part from 0 to 1.</param>
+    public static (double Cover, double Red, double Green, double Blue) Shade(double dark, double bright, (double Red, double Green, double Blue) tone, bool light)
+    {
+        const double Darkest = .74, Night = .13, Day = .95;
+        double own = Luminance(tone);
+        if (!light)
+        {
+            // White needs a deep shade. A middle one would look like a disabled control.
+            double brightest = .31 - .10 * Math.Clamp((bright - .5) / .5, 0, 1), cover = 1 - Math.Clamp(brightest / Math.Max(bright, .01), .2, 1);
+            // A black wallpaper has no colour to take over.
+            double scale = own < .02 ? 0 : Night / own;
+            return (cover, Deep(tone.Red), Deep(tone.Green), Deep(tone.Blue));
+
+            double Deep(double value) => Math.Clamp((own + (value - own) * 1.6) * scale, 0, .5);
+        }
+        double lift = Math.Clamp((Darkest - dark) / (Day - Math.Min(dark, .9)), .12, .80);
+        // The colour as a pastel: its difference to grey stays small next to white.
+        double part = .22 / Math.Max(.35, Math.Max(tone.Red, Math.Max(tone.Green, tone.Blue)));
+        return (lift, Pastel(tone.Red), Pastel(tone.Green), Pastel(tone.Blue));
+
+        double Pastel(double value) => Math.Clamp(Day + (value - own) * part, 0, 1);
+    }
+
+    public static double Luminance((double Red, double Green, double Blue) tone) => .2126 * tone.Red + .7152 * tone.Green + .0722 * tone.Blue;
 }

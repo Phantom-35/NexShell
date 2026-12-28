@@ -435,6 +435,8 @@ internal sealed class LiveBackdrop(Border surface, Window owner, Action<bool> ch
             bool sheet = piece.Radius < 1;
             (depth, shift) = (depth * piece.Scale, sheet ? 0 : shift * piece.Scale);
             float calm = (sheet ? 16 : Math.Clamp(Math.Min(piece.Width, piece.Height) / piece.Scale / 20, body is null ? 1.5f : 6, 26)) * piece.Scale;
+            // One line of text runs across a field that is as low as the Dock. Sharp shapes below it would look like dirt.
+            if (_density == GlassDensity.Search) calm = Math.Max(calm, 20 * piece.Scale);
             if (covered) calm = Math.Max(calm, 20 * piece.Scale);
             bool tone = plate.Light != _light || plate.Sheet != sheet || plate.Soft != calm >= 5 || plate.Bends[0].Brush is null;
             bool soften = tone || Math.Abs(plate.Calm - calm) > .5f;
@@ -466,7 +468,16 @@ internal sealed class LiveBackdrop(Border surface, Window owner, Action<bool> ch
             }
             if (soften) plate.Calm = calm;
             (plate.Scene, plate.Light, plate.Sheet, plate.Soft) = (scene, _light, sheet, calm >= 5);
-            Shade(compositor, plate, piece, range);
+            if (_density == GlassDensity.Search && scene.Tone(piece.X, piece.Y, piece.Width, piece.Height, 160 * piece.Scale) is { } around)
+            {
+                var (cover, red, green, blue) = LensModel.Shade(dark, bright, around, _light);
+                Shade(compositor, plate, piece, Tone(cover, red, green, blue));
+            }
+            else
+            {
+                double cover = 1 - range.Gain, grey = cover < .02 ? 0 : range.Lift / cover;
+                Shade(compositor, plate, piece, Tone(cover, grey, grey, grey));
+            }
         }
         if (plate.Liquid is null) return;
         plate.Clear = clear &= !frosted;
@@ -483,15 +494,18 @@ internal sealed class LiveBackdrop(Border surface, Window owner, Action<bool> ch
         plate.Liquid.StartAnimation("Opacity", change);
     }
 
+    private static global::Windows.UI.Color Tone(double cover, double red, double green, double blue)
+    {
+        return global::Windows.UI.Color.FromArgb(Part(cover), Part(red), Part(green), Part(blue));
+        static byte Part(double value) => (byte)Math.Round(255 * Math.Clamp(value, 0, 1));
+    }
+
     // Picture * gain + lift is the same as a grey layer with the opacity 1 - gain above the picture.
-    private void Shade(Compositor compositor, Plate plate, Piece piece, (double Gain, double Lift) range)
+    private void Shade(Compositor compositor, Plate plate, Piece piece, global::Windows.UI.Color tone)
     {
         var shade = plate.Shade!;
         shade.Visual.Size = shade.Geometry.Size = new Vector2(piece.Width, piece.Height);
         shade.Geometry.CornerRadius = new Vector2(piece.Radius);
-        double cover = 1 - range.Gain;
-        byte grey = (byte)Math.Round(255 * Math.Clamp(cover < .02 ? 0 : range.Lift / cover, 0, 1));
-        var tone = global::Windows.UI.Color.FromArgb((byte)Math.Round(255 * cover), grey, grey, grey);
         if (plate.Tone == tone) return;
         if (plate.Tone is null || shade.Visual.Brush is not CompositionColorBrush brush) shade.Visual.Brush = compositor.CreateColorBrush(tone);
         else if (plate.Strength == 0) { brush.StopAnimation("Color"); brush.Color = tone; }

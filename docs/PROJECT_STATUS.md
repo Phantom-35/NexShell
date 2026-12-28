@@ -1,5 +1,7 @@
 # Projektstatus
 
+**28. Dezember 2026 · 0.35.3 macht das Glas im Suchfeld weicher und farbiger.** [Renderer](LIQUID_GLASS_RENDERER.md#linse-seit-0340)
+
 **28. Dezember 2026 · 0.35.2 entfernt die grauen Zwischenflächen und gibt den Namen im Dock Glas.** [Renderer](LIQUID_GLASS_RENDERER.md#linse-seit-0340)
 
 **28. Dezember 2026 · 0.35.1 beruhigt Island, Beschriftungen und Menürand.** [Renderer](LIQUID_GLASS_RENDERER.md#linse-seit-0340)

@@ -195,7 +195,7 @@ internal sealed class MenuPanel : OverlayWindow
         double round = !sheet ? 28 : ReferenceEquals(surface, _surface) && Alone ? 26 : 12;
         shade.CornerRadius = new CornerRadius(round);
         chrome.Apply(surface, new SurfaceStyle { Material = SurfaceMaterial.Glass, Opacity = _settings.Customization.Dock.Surface.Opacity,
-            Radius = (int)round, BorderWidth = 1, Shadow = 0 }, sheet ? GlassDensity.Launcher : GlassDensity.Controls);
+            Radius = (int)round, BorderWidth = 1, Shadow = 0 }, !sheet ? GlassDensity.Controls : _search is not null && ReferenceEquals(surface, _surface) ? GlassDensity.Search : GlassDensity.Launcher);
         shade.Visibility = sheet && !SystemParameters.HighContrast ? Visibility.Visible : Visibility.Collapsed;
         Edge(surface, sheet);
     }

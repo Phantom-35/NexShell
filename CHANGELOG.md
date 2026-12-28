@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.35.3 · Ruhiges Suchfeld
+
+- Das Suchfeld ist weicher und nimmt die Farben seiner Umgebung an. Auf hellen Hintergründen wirkt es nicht mehr mattgrau.
+- Muster und Schrift im Hintergrundbild stören die Eingabe nicht mehr.
+
 ## 0.35.2 · Durchgehend Glas
 
 - Beim Seitenwechsel in der Island und im Kontrollzentrum bleibt das Glas durchgehend klar. Vorher erschien kurz eine graue oder schwarze Fläche.
