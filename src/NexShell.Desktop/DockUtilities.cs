@@ -301,13 +301,16 @@ internal sealed class DockUtilities : UserControl, IDisposable
             return;
         }
         int current = _movement;
-        Fade(_solid, 1, Cover * (1 - _solid.Opacity), finished: () => { if (current == _movement) _covered = true; });
+        // Clear glass follows the page by itself. A grey cover in between would look as if it had to load.
+        bool clear = LiquidLens.Enabled;
+        if (clear) { _covered = false; Fade(_solid, 0, 0); }
+        else Fade(_solid, 1, Cover * (1 - _solid.Opacity), finished: () => { if (current == _movement) _covered = true; });
         Move(target, () =>
         {
             if (current != _movement) return;
             _covered = false;
             _stage.InvalidateArrange();
-            Fade(_solid, 0, Cover * 3);
+            if (!clear) Fade(_solid, 0, Cover * 3);
         });
     }
 

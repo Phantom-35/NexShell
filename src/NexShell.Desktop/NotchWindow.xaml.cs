@@ -238,6 +238,7 @@ public partial class NotchWindow : OverlayWindow
         PaintActivity(gaming, widgets, productivity, modes);
         _animate = animate;
         bool morph = animate && IsVisible && _shape.Expanded != view.Expanded;
+        if (!view.Expanded) GlassToolTipFrame.Close(this);
         FrameworkElement frame = view.Expanded ? Envelope : Surface;
         var clockFrom = morph ? IslandMotion.Bounds(view.Expanded ? CompactTime : ExpandedTime, frame, view.Expanded) : null;
         var coverFrom = morph && view.Media is not null ? IslandMotion.Bounds(view.Expanded ? HeaderCover : LargeCover, frame, view.Expanded) : null;
@@ -604,7 +605,7 @@ public partial class NotchWindow : OverlayWindow
             if (IsVisible)
                 Dispatcher.BeginInvoke(() => { if (IsVisible && version == _animationVersion) ModuleLayoutChanged?.Invoke(); });
         });
-        Settle(milliseconds, shrinks);
+        Settle(milliseconds, shrinks, morph);
         (_pulse ??= new(Surface)).Run(milliseconds);
         var rotate = (RotateTransform)Chevron.RenderTransform;
         if (rotate.IsFrozen)
@@ -628,7 +629,7 @@ public partial class NotchWindow : OverlayWindow
 
     // The live glass belongs to another window and trails a moving shape by a few frames. The body closes
     // for the journey and clears up again once both agree.
-    private void Settle(double milliseconds, bool shrinks)
+    private void Settle(double milliseconds, bool shrinks, bool morph)
     {
         MotionBody.BeginAnimation(OpacityProperty, null);
         if (milliseconds <= 0 || SystemParameters.HighContrast ||
@@ -637,7 +638,8 @@ public partial class NotchWindow : OverlayWindow
         var hold = new DoubleAnimationUsingKeyFrames { FillBehavior = FillBehavior.Stop };
         // Clear glass next to a black body looks as if it still had to load. The shape is almost complete after a third
         // of the spring, so the glass clears up on the way.
-        bool clear = _view.Expanded && !shrinks && LiquidLens.Enabled;
+        bool clear = _view.Expanded && LiquidLens.Enabled;
+        if (clear && !morph) return;
         double cover = clear ? .9 : 1, until = clear ? milliseconds * .22 : milliseconds + 80, fade = Theme.Motion(_settings, clear ? 170 : 220);
         // A shrinking shape closes at once, or the glass is seen running ahead inside it.
         hold.KeyFrames.Add(new LinearDoubleKeyFrame(cover, TimeSpan.FromMilliseconds(shrinks ? 0 : 40)));
