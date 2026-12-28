@@ -175,8 +175,10 @@ public class OverlayWindow : Window
             {
                 await Task.Delay(20);
                 if (!_keyboard || IsClosing || !IsVisible || NativeWindows.ForegroundWindow == _handle) return;
-                if (ShellActions.FlyoutInFront) continue;
-                _previousFocus = NativeWindows.ForegroundWindow;
+                bool stuck = ShellActions.FlyoutInFront;
+                // Windows sometimes leaves a closed panel in front, where no key reaches anything any more.
+                if (stuck && attempt < 6) continue;
+                _previousFocus = stuck ? 0 : NativeWindows.ForegroundWindow;
                 Activate();
             }
         }
