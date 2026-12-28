@@ -7,6 +7,7 @@ using NexShell.Core;
     ("Defaults and settings normalization", NormalizeSettings),
     ("Liquid Glass places every kind of wallpaper", LensWallpaper),
     ("Liquid Glass bends at the rim and keeps text readable", LensRim),
+    ("A few failures never turn a function off for good", PatienceForgets),
     ("Glass shows what lies below once for everyone, a later choice stays", LiveGlassMigration),
     ("Only absolute local executable syntax is accepted", ValidatePaths),
     ("Settings round-trip and replacement", RoundTrip),
@@ -1513,6 +1514,19 @@ static void IslandMaterial() => WithStore((folder, store) =>
     Equal("#182838", (loaded.Customization.Notch with { BlackMaterial = false }).EffectiveSurface.Background);
     Equal(false, File.ReadAllText(Path.Combine(folder, "settings.json")).Contains("effectiveSurface", StringComparison.OrdinalIgnoreCase));
 });
+
+static void PatienceForgets()
+{
+    var trouble = new Patience();
+    Equal(true, trouble.Ready(0));
+    long now = 100_000;
+    Equal(500, trouble.Failed(now));
+    Equal(false, trouble.Ready(now + 499));
+    Equal(true, trouble.Ready(now + 500));
+    for (int i = 0; i < 20; i++) trouble.Failed(now += 10);
+    Equal(true, trouble.Ready(now + 32_000));
+    Equal(500, trouble.Failed(now + 61_000));
+}
 
 static void LiveGlassMigration() => WithStore((folder, store) =>
 {

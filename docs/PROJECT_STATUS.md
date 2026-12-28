@@ -1,5 +1,7 @@
 # Projektstatus
 
+28. Dezember 2026: 0.36.2 behebt Fehler aus einem Belastungstest: dauerhaft abgeschaltetes Glas, Tastatur nach der Mitteilungszentrale, dunkles Glas unter durchsichtigen Vollbild-Fenstern. Kernprüfungen 118/118.
+
 **28. Dezember 2026 · 0.36.1 behebt vier sichtbare Fehler des Glases über Fenstern.** [Renderer](LIQUID_GLASS_RENDERER.md#mitlesen-seit-0350)
 
 **28. Dezember 2026 · 0.36.0 schaltet das Mitlesen der Fenster unter dem Glas als Standard ein, von Ben entschieden.** [Renderer](LIQUID_GLASS_RENDERER.md#mitlesen-seit-0350) · [Sicherheit](SECURITY.md)

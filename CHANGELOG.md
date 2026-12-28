@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.36.2 · Glas und Tastatur bleiben zuverlässig
+
+- Das Glas schaltet sich nach einzelnen Fehlern nicht mehr bis zum Neustart ab. Schließt sich ein Fenster im falschen Moment, betrifft das nur das Glas darüber, und es versucht es kurz danach wieder.
+- Suche, Kontrollzentrum und Menüs bekommen die Tastatur auch dann, wenn vorher die Mitteilungszentrale offen war. Sie schließt sich jetzt wie bei der Windows-Taskleiste, und Esc schließt das Menü zuverlässig.
+- Fast unsichtbare Vollbild-Fenster anderer Programme, etwa Einblendungen, machen das Glas nicht mehr dunkel.
+
 ## 0.36.1 · Saubere Übergänge über Fenstern
 
 - Die Island klappt über hellen Fenstern als eine Form auf. Vorher war daneben kurz eine zweite, graue Fläche zu sehen.

@@ -50,8 +50,12 @@ internal static class LiveScene
             Version++;
         }
 
+        /// <summary>True once its shape let go of it.</summary>
+        public bool Gone { get; private set; }
+
         public override void Dispose()
         {
+            Gone = true;
             if (Staging != 0) _ = Marshal.Release(Staging);
             Staging = 0;
         }
@@ -143,7 +147,10 @@ internal static class LiveScene
     private static DispatcherTimer? _follow;
     private static IDirect3DDevice? _device;
     private static bool _enabled, _saving;
-    private static int _failures;
+    private static readonly Patience Trouble = new();
+    // Windows that closed or refused at the moment they were asked for. Only the glass above them does without.
+    private static readonly Dictionary<nint, long> Refused = [];
+    private static DispatcherTimer? _again;
     private static long _checked;
 
     /// <summary>On since 0.36.0. Turned off in the settings, NexShell captures nothing.</summary>
@@ -154,7 +161,8 @@ internal static class LiveScene
         {
             if (_enabled == value) return;
             _enabled = value;
-            _failures = 0;
+            Trouble.Forget();
+            Refused.Clear();
             if (!value) Reset();
             LiquidLens.Refresh();
         }
@@ -167,7 +175,7 @@ internal static class LiveScene
     /// <summary>The live scene below a shape, or null while it is not there. The caller then shows the wallpaper.</summary>
     public static View? Want(object owner, PixelRect place)
     {
-        if (!_enabled || !Supported || _failures > 3 || Saving()) { Release(owner); return null; }
+        if (!_enabled || !Supported || !Trouble.Ready(Environment.TickCount64) || Saving()) { Release(owner); return null; }
         if (LiquidLens.Display(place) is not { } display || Clip(place, display) is not { } visible) { Release(owner); return null; }
         try
         {
@@ -190,7 +198,7 @@ internal static class LiveScene
             foreach (var layer in layers)
             {
                 if (Sources.TryGetValue(layer.Window, out var known) && known.Gone) { known.Dispose(); Sources.Remove(layer.Window); }
-                if (!Sources.ContainsKey(layer.Window)) Sources[layer.Window] = new(layer.Window, Device(), Arrived);
+                if (!Sources.ContainsKey(layer.Window) && !Open(layer.Window)) { Release(owner); return null; }
             }
             if (changed) Draw(view);
             _follow ??= Timer();
@@ -202,6 +210,20 @@ internal static class LiveScene
 
     /// <summary>True while the first picture for a shape is still on its way.</summary>
     public static bool Awaits(object owner) => Views.TryGetValue(owner, out var view) && !view.Ready;
+
+    private static bool Open(nint window)
+    {
+        // A broken device concerns everything, one window only itself.
+        var device = Device();
+        try { Sources[window] = new(window, device, Arrived); return true; }
+        catch (Exception ex) when (CanFail(ex) && !LiquidLens.Lost)
+        {
+            Refused[window] = Environment.TickCount64 + 2000;
+            _follow ??= Timer();
+            _follow.Start();
+            return false;
+        }
+    }
 
     public static void Release(object owner)
     {
@@ -246,6 +268,7 @@ internal static class LiveScene
             var moved = false;
             foreach (var view in Views.Values.ToArray())
             {
+                if (view.Gone) continue;
                 foreach (var layer in view.Layers)
                 {
                     if (Sources.TryGetValue(layer.Window, out var source)) source.Used = now;
@@ -260,8 +283,10 @@ internal static class LiveScene
                 Sources.Remove(source.Window);
                 source.Dispose();
             }
+            foreach (var (window, until) in Refused.ToArray())
+                if (now > until) moved |= Refused.Remove(window);
             if (moved) LiquidLens.Refresh();
-            if (Views.Count == 0 && Sources.Count == 0) _follow?.Stop();
+            if (Views.Count == 0 && Sources.Count == 0 && Refused.Count == 0) _follow?.Stop();
         }
         catch (Exception ex) when (CanFail(ex)) { Fail(ex); }
     }
@@ -273,6 +298,7 @@ internal static class LiveScene
             bool tell = false;
             foreach (var view in Views.Values.Where(view => view.Layers.Exists(layer => layer.Window == source.Window)).ToArray())
             {
+                if (view.Gone) continue;
                 bool ready = view.Ready;
                 Draw(view);
                 tell |= ready != view.Ready;
@@ -287,9 +313,15 @@ internal static class LiveScene
 
     private static void Fail(Exception ex)
     {
-        _failures++;
+        int wait = Trouble.Failed(Environment.TickCount64);
         System.Diagnostics.Trace.TraceWarning("NexShell live lens failed ({0:X8}).", ex.HResult);
         Reset();
+        // Every shape still shows a picture that is gone now, and nothing else may move for a while.
+        _again?.Stop();
+        _again = new(DispatcherPriority.Background) { Interval = TimeSpan.FromMilliseconds(wait) };
+        _again.Tick += (_, _) => { _again?.Stop(); LiquidLens.Refresh(); };
+        _again.Start();
+        _ = Dispatcher.CurrentDispatcher.BeginInvoke(LiquidLens.Tell);
     }
 
     // From the top down until something covers the whole region, then turned around for drawing.
@@ -300,7 +332,7 @@ internal static class LiveScene
         {
             if (Clip(window.Area, region) is null) continue;
             // Windows that forbid pictures of themselves stay unread.
-            if (DesktopScenery.Protected(window.Handle) || layers.Count == 6) return null;
+            if (DesktopScenery.Protected(window.Handle) || layers.Count == 6 || Refused.ContainsKey(window.Handle)) return null;
             layers.Add((window.Handle, window.Area));
             if (Contains(window.Area, region)) { layers.Reverse(); return layers; }
         }

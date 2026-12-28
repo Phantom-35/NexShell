@@ -31,8 +31,7 @@ internal sealed class LiveBackdrop(Border surface, Window owner, Action<bool> ch
     private bool _visible;
     private bool _active;
     private bool _tracking;
-    private int _failures;
-    private long _failedAt;
+    private readonly Patience _trouble = new();
     private bool _stopping;
     private bool _scheduled;
     private int _radius;
@@ -131,7 +130,7 @@ internal sealed class LiveBackdrop(Border surface, Window owner, Action<bool> ch
             Stop();
             return;
         }
-        if (_stopping || _failures > 0 && (_failures > 3 || Environment.TickCount64 - _failedAt < 30_000)) return;
+        if (_stopping || !_trouble.Ready(Environment.TickCount64)) return;
         if (_tracking)
         {
             if (radiusChanged) Schedule();
@@ -594,10 +593,16 @@ internal sealed class LiveBackdrop(Border surface, Window owner, Action<bool> ch
     {
         System.Diagnostics.Trace.TraceWarning("NexShell live backdrop failed ({0:X8}).", ex.HResult);
         // Once more after a while: the screens may only have been changing.
-        _failures++;
-        _failedAt = Environment.TickCount64;
+        int wait = _trouble.Failed(Environment.TickCount64);
         Stop();
+        // Nobody else asks again while the settings stay the same.
+        _again = new(DispatcherPriority.Background, surface.Dispatcher) { Interval = TimeSpan.FromMilliseconds(wait + 50) };
+        _again.Tick += (_, _) => { StopWaiting(); Request(true, _radius, _light, _pieces); };
+        _again.Start();
     }
+
+    private DispatcherTimer? _again;
+    private void StopWaiting() { _again?.Stop(); _again = null; }
 
     private void CreateLayer()
     {
@@ -676,6 +681,7 @@ internal sealed class LiveBackdrop(Border surface, Window owner, Action<bool> ch
     {
         if (_stopping) return;
         _stopping = true;
+        StopWaiting();
         try
         {
             if (_tracking)
