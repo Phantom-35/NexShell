@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.36.3 · Island ohne Umspringen
+
+- Das Glas der Island springt beim Öffnen nicht mehr um. Sie zeigt sofort den endgültigen Effekt statt zuerst einen helleren.
+
 ## 0.36.2 · Glas und Tastatur bleiben zuverlässig
 
 - Das Glas schaltet sich nach einzelnen Fehlern nicht mehr bis zum Neustart ab. Schließt sich ein Fenster im falschen Moment, betrifft das nur das Glas darüber, und es versucht es kurz danach wieder.

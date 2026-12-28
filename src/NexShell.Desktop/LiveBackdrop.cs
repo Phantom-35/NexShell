@@ -412,9 +412,16 @@ internal sealed class LiveBackdrop(Border surface, Window owner, Action<bool> ch
         bool covered = clear && LiquidLens.Behind(place) is null;
         int version = 0;
         bool pending = false, program = false;
-        if (LiquidLens.Enabled && LiveScene.Enabled && LiquidLens.Loaded && !frosted && (covered || !clear))
+        bool below = covered || !clear;
+        // The closed Island touches no window, the open one does. Its picture is ready before it opens, and it is measured
+        // for the whole room of the Island, so neither the glass nor its brightness changes on the way.
+        var reach = body is not null && _hostBounds.Width > 0
+            ? new PixelRect(_hostBounds.X, _hostBounds.Y, _hostBounds.Width, _hostBounds.Height) : place;
+        if (LiquidLens.Enabled && LiveScene.Enabled && LiquidLens.Loaded && !frosted && (below || body is not null && LiquidLens.Behind(reach) is null))
         {
-            if (LiveScene.Want(plate, place) is { } live)
+            var view = LiveScene.Want(plate, reach);
+            if (!below) { }
+            else if (view is { } live)
                 (scene, clear, covered, program, version) = (live, true, false, live.Program, live.Version * 2 + (live.Program ? 1 : 0));
             // Until the first picture is there, the live backdrop shows the right colours. The wallpaper would flash up.
             else if (LiveScene.Awaits(plate)) (pending, version) = (true, -1);
