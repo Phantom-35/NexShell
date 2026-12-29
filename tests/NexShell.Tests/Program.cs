@@ -653,6 +653,9 @@ static void LensContrast()
             if (run == 4) light.AsSpan(band, band).Fill(byte.MaxValue);
             var sorted = light.Order().ToArray();
             int skip = light.Length / 20;
+            var counts = new int[256];
+            foreach (byte value in light) counts[value]++;
+            Equal(((int)sorted[skip], (int)sorted[^(skip + 1)]), LensModel.Percentiles(counts, light.Length));
             var means = light.Chunk(band).Select(row => row.Average(value => (double)value)).ToArray();
             Equal((Math.Min(sorted[skip], means.Min()) / 255, Math.Max(sorted[^(skip + 1)], means.Max()) / 255),
                 LensModel.Contrast(light, band));

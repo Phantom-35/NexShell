@@ -1,5 +1,11 @@
 # Aufbau der geöffneten Island
 
+## Öffnen · 29. Dezember 2026 · lokal
+
+Bei der Aufnahme wuchs die Breite schneller als die Höhe. Die Unterkante zog noch nach, als die Breite schon fast stand. Die Höhe folgt beim Öffnen nun einer stärker gedämpften Feder über dieselbe Zeit. Die Einstellung für die Bewegungsgeschwindigkeit bleibt gültig. Nur die aktive Inhaltsansicht benötigt eine Höhenmessung, Seiten und Dateiablage haben eine eigene Höhe. Die gesamte Oberfläche vor jeder Größenentscheidung neu anzuordnen entfällt.
+
+Die Endgröße festzuschreiben würde neue Inhalte abschneiden. Bei erneutem Nachziehen zuerst die Zielhöhen und den Bildschirmfilm vergleichen. [Messung](PERFORMANCE_AUDIT.md) und [Vorbereitung des Glases](LIQUID_GLASS_RENDERER.md).
+
 **Stand 26. Dezember 2026, ab 0.30.0.** Bens Rückmeldung zu 0.29.0: „die Island, die braucht nochmal ein komplettes Rework. Vom Workflow, vom Design“, besonders die Unterseiten. Bis dahin lagen Schnellaktionen, Modulverzeichnis und Seitennavigation in drei verschiedenen Leisten am unteren Rand. Jede Seite hatte eine eigene Breite und Kopfzeile und stellte ihre Zeilen in einen zusätzlichen Kasten.
 
 ## Bedienung

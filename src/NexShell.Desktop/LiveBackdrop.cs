@@ -141,6 +141,7 @@ internal sealed class LiveBackdrop(Border surface, Window owner, Action<bool> ch
         LiquidLens.Join(SceneChanged);
         surface.LayoutUpdated += LayoutUpdated;
         surface.IsVisibleChanged += VisibilityChanged;
+        if (owner is DockWindow dock) dock.KeyboardModeChanged += RestoreOrder;
         owner.Activated += OwnerChanged;
         owner.Deactivated += OwnerChanged;
         owner.LocationChanged += OwnerMoved;
@@ -181,6 +182,14 @@ internal sealed class LiveBackdrop(Border surface, Window owner, Action<bool> ch
     {
         _bounds = [];
         Schedule();
+    }
+
+    private void RestoreOrder()
+    {
+        // The foreground change can restack topmost windows after the activation event. Restore the
+        // order synchronously on both entry and exit, before a frame can show the content alone.
+        if (_visible && _host is { IsDisposed: false } && _content is { IsDisposed: false })
+            _ = SetWindowPos(_host.Handle, _content.Handle, 0, 0, 0, 0, KeepPlace);
     }
 
     private void Schedule()
@@ -310,6 +319,8 @@ internal sealed class LiveBackdrop(Border surface, Window owner, Action<bool> ch
         if (!_visible || _hostBounds != host || _bounds.Length == 0)
         {
             StopFollowing();
+            // The very first compact frame must already request the full opening, even on a static desktop.
+            _hostBounds = host;
             Shape(bounds, window.Left, window.Top);
             if (!Place(foreground, window.Left, window.Top, host.Item3, host.Item4))
                 throw new System.ComponentModel.Win32Exception();
@@ -426,16 +437,24 @@ internal sealed class LiveBackdrop(Border surface, Window owner, Action<bool> ch
         // for the whole room of the Island, so neither the glass nor its brightness changes on the way.
         var reach = body is not null && _hostBounds.Width > 0
             ? new PixelRect(_hostBounds.X, _hostBounds.Y, _hostBounds.Width, _hostBounds.Height) : place;
-        if (LiquidLens.Enabled && LiveScene.Enabled && LiquidLens.Loaded && (below && !frosted || body is not null && LiquidLens.Behind(reach) is null))
+        var opening = body is null ? null : LiquidLens.Behind(reach);
+        if (LiquidLens.Enabled && LiveScene.Enabled && LiquidLens.Loaded && (below && !frosted || body is not null && opening is null))
         {
             var view = LiveScene.Want(plate, reach);
-            if (!below || frosted) { }
-            else if (view is { } live)
-                (scene, clear, covered, program, version) = (live, true, false, live.Program, live.Version * 2 + (live.Program ? 1 : 0));
-            // Until the first picture is there, the live backdrop shows the right colours. The wallpaper would flash up.
-            else if (LiveScene.Awaits(plate)) (pending, version) = (true, -1);
+            opening = view;
+            if (view is not null) view.PrepareOpening = frosted ? PrepareOpening : null;
+            // Bind the live surface while it is still hidden. A display with an animated wallpaper
+            // may have no static scene to build the refraction layers from.
+            if (below && !frosted || body is not null && frosted && view is not null)
+            {
+                if (view is { } live)
+                    (scene, clear, covered, program, version) = (live, true, false, live.Program, live.Version * 2 + (live.Program ? 1 : 0));
+                // Until the first picture is there, the live backdrop shows the right colours. The wallpaper would flash up.
+                else if (LiveScene.Awaits(plate)) (pending, version) = (true, -1);
+            }
         }
         else LiveScene.Release(plate);
+        if (body is not null && frosted && opening is not null) PrepareOpening?.Invoke(opening);
         if (plate.Drawn == (piece, scene, _light, covered, version, frosted)) return;
         plate.Drawn = (piece, scene, _light, covered, version, frosted);
         if (scene is not null)
@@ -533,6 +552,8 @@ internal sealed class LiveBackdrop(Border surface, Window owner, Action<bool> ch
         change.Duration = TimeSpan.FromMilliseconds(140);
         plate.Liquid.StartAnimation("Opacity", change);
     }
+
+    internal Action<LiquidLens.Scene>? PrepareOpening { get; init; }
 
     /// <summary>What lies below the whole room of a moving body, or null while it is not known.</summary>
     public LiquidLens.Scene? Below(PixelRect room)
@@ -718,6 +739,7 @@ internal sealed class LiveBackdrop(Border surface, Window owner, Action<bool> ch
                 LiquidLens.Leave(SceneChanged);
                 surface.LayoutUpdated -= LayoutUpdated;
                 surface.IsVisibleChanged -= VisibilityChanged;
+                if (owner is DockWindow dock) dock.KeyboardModeChanged -= RestoreOrder;
                 owner.Activated -= OwnerChanged;
                 owner.Deactivated -= OwnerChanged;
                 owner.LocationChanged -= OwnerMoved;

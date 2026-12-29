@@ -9,6 +9,8 @@ namespace NexShell.Desktop;
 internal sealed class IslandSpring(double damping, double speed) : IEasingFunction
 {
     public static readonly IslandSpring Open = new(.75, 9.6), Close = new(.92, 8.5);
+    // Rise with the width, with almost no vertical overshoot at the lower edge.
+    public static readonly IslandSpring Height = new(.94, 10.5);
 
     public double Ease(double time)
     {

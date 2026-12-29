@@ -1,5 +1,9 @@
 # Update-Hinweis
 
+**29. Dezember 2026 · [0.36.9](https://github.com/Phantom-35/NexShell/releases/tag/0.36.9).** PR #81 und main bestanden die GitHub-Prüfung. Das aus d5177ac gebaute x64-Setup steht zusammen mit der Update-Signatur und SHA256SUMS.txt als normale GitHub-Version bereit. Bei mehreren lokalen Builds das Verzeichnis nach Commit in `build.json` auswählen. Veröffentlicht wurde `artifacts/beta/0.36.9-68e978ce/release`.
+
+Windows 11 x64, öffentlicher Test mit `ReadReleases` und `SaveSigned` aus 0.36.8. Beide Kanäle wählten 0.36.9. Die Prüfung der Update-Signatur gelang. Der erneute Download hatte 69.249.650 Bytes und SHA-256 `e638c09347d9477440b9f5448e3d1edc767d4cfd345e1607c2a7066e79ce4ab1`. 0.36.9 fand auf beiden Kanälen kein Update. Das Setup wurde bei diesem Test nicht ausgeführt.
+
 **27. Dezember 2026 · Fehler in 0.33.8, behoben in 0.33.9.** 0.33.8 bot sich selbst als Update an, die Installation lehnte es ab. Ursache: Eine Beta sollte auf die fertige Fassung derselben Nummer wechseln können, und jede Version unter 1.0 galt als Beta. Seit 0.33.8 erscheinen normale Veröffentlichungen, dadurch traf die Regel auf die eigene Version zu. Jetzt zählt nur noch eine höhere Nummer. Bei jeder Veröffentlichung wird zusätzlich geprüft, dass die neue Version sich nicht selbst findet.
 
 **27. Dezember 2026 · Entscheidung von Ben, ab 0.33.8.** Die neueste Version erscheint als normale Veröffentlichung mit dem Tag `X.Y.Z`, damit GitHub sie als „Latest“ zeigt. Vorher stand dort 0.10.5, weil alle späteren Versionen Vorabversionen waren. **Folge:** Auch Installationen ohne **Vorabversionen einbeziehen** erhalten sie. **Alternative:** eine Vorabversion nachträglich umstellen. Verworfen, weil die App Tags mit `-beta` nur als Vorabversion annimmt und das Update dann nicht mehr fände. NexShell bleibt in Arbeit, der Hinweis dazu steht in README, Setup, Einstellungen und Release-Texten. **Neu bewerten,** wenn es einen getrennten stabilen Kanal geben soll.

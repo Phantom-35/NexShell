@@ -58,12 +58,19 @@ public static class LensModel
             bright = Math.Max(bright, mean);
             light = light[bandSize..];
         }
+        var (low, high) = Percentiles(counts, samples);
+        return (Math.Min(low, dark) / 255, Math.Max(high, bright) / 255);
+    }
+
+    /// <summary>Five percent from each end of a nonempty histogram of byte values.</summary>
+    public static (int Low, int High) Percentiles(ReadOnlySpan<int> counts, int samples)
+    {
         int low = 0, high = 255;
         int skip = samples / 20;
         while (skip >= counts[low]) skip -= counts[low++];
         skip = samples / 20;
         while (skip >= counts[high]) skip -= counts[high--];
-        return (Math.Min(low, dark) / 255, Math.Max(high, bright) / 255);
+        return (low, high);
     }
 
     /// <summary>Width of the bent rim and the largest shift, in layout units.</summary>
