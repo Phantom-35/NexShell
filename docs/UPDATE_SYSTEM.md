@@ -1,5 +1,9 @@
 # Update-Hinweis
 
+## 0.36.11 · 29. Dezember 2026
+
+[GitHub Latest](https://github.com/Phantom-35/NexShell/releases/tag/0.36.11) aus 6452d9c nach PR #83. Auf Windows 11 x64 wählten die Updater aus dem Paket 0.36.10 und aus der lokalen Installation 0.36.8 auf beiden Kanälen die neue Version. Beide prüften die öffentliche RSA-PSS-Signatur und luden jeweils 69.265.184 Bytes mit SHA-256 `bca8e2a05bd8dd2d2e79f1d57ffef7c9ebb1020e0d5fbb43a67e7997d1b37261`. 0.36.11 erkannte sich als aktuell. Kein Setup ausgeführt.
+
 ## 0.36.10 · 29. Dezember 2026
 
 [GitHub Latest](https://github.com/Phantom-35/NexShell/releases/tag/0.36.10) aus 8dda20d nach PR #82. Windows 11 x64, öffentlicher Test mit dem Update-Code aus 0.36.9. Beide Kanäle wählten 0.36.10. Download und RSA-PSS-Prüfung bestanden. Das Setup hatte 69.252.929 Bytes und SHA-256 `6a7479d1d8c1c1c532ae05e571d5acb03a6c5c8955f5f062397c5410b86d9ec0`. 0.36.10 meldete kein weiteres Update. Das Setup wurde nicht ausgeführt.
