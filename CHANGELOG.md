@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.36.11 · Fenster und Menüs
+
+- Ein zweiter Klick während der Fensteranimation kehrt die Bewegung direkt um. Das Bild folgt bewegten Dock-Kacheln genauer.
+- Start bereitet die erste Ansicht im Leerlauf vor und spart eine doppelte Filterung.
+- Die Menüleiste verwendet die Zeilen des Logo-Menüs erneut. Menüs und Suche sparen bei gleicher Skalierung eine Messung.
+- Die Schnellsteuerung baut zuerst ihre Oberfläche auf und fragt anschließend die verbundenen Geräte ab.
+
 ## 0.36.10 · Flüssigere Island
 
 - Die geschlossene Island bereitet das Glas für die offene Ansicht vor.

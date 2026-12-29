@@ -1,5 +1,7 @@
 # NexShell Start
 
+**29. Dezember 2026 · 0.36.11.** Nach dem Katalog lädt ein sichtbares Dock im Leerlauf einmal die Startansicht und berechnet im nächsten Leerlauf ihr Layout mit der üblichen Inhaltsgröße. Beim Öffnen aktualisiert Start weiterhin Fenster, Pins und Vorschläge und misst mit den tatsächlichen Monitorgrenzen. Sind Suche und Filter schon leer, setzt der Fokus nur Auswahl und Scrollposition zurück. Nach vollständiger Vorbereitung wartet das erste Einblenden drei Zeichenzyklen. Bei einem Start während des Ladens bleibt der direkte Aufbau mit bisher vier Zyklen möglich. Später bleiben es zwei. Bei leerem Glas vor dem Inhalt wieder auf vier zurückgehen. Bei Störungen direkt nach der Anmeldung den Vorlauf in `PrepareLibrary` getrennt abschalten und die [Bildschirmzeiten](PERFORMANCE_AUDIT.md) vergleichen.
+
 **29. Dezember 2026 · 0.36.9, lokal.** Die Suche in Start reagiert auch auf laufende Fenster ohne Katalogeintrag und auf geänderte Pins. Zuvor blieb der Treffer nach dem Schließen des letzten Fensters stehen. Der WPF-Test reproduzierte den Fehler mit dem unveränderten leeren Katalog und bestand nach der Korrektur. Das Zurücksetzen von Suchtext und Pinfilter löst eine gemeinsame Filterung aus. Unveränderte Gruppen behalten ihre Beschriftung. Bei neuen Suchquellen den Vergleich in `AppLibrary.Update` ergänzen.
 
 ## Neugestaltung in 0.32.0

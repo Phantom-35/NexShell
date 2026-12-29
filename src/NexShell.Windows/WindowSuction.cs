@@ -22,7 +22,7 @@ public static class WindowSuction
     private sealed class Job(nint window, bool restore)
     {
         public nint Window { get; } = window;
-        public bool Restore { get; } = restore;
+        public bool Restore { get; set; } = restore;
         public volatile bool Wanted = restore, Begun;
     }
     private sealed record Layer(nint[] Links, int Width, int Height, double Left, double Top, double Right, double Bottom, (int X, int Y) Grip)
@@ -107,7 +107,7 @@ public static class WindowSuction
         return true;
     }
 
-    // Whoever clicks again during a movement means the way back. It follows as soon as this one has ended.
+    // Only changes during the final handoff still need a separate trip.
     private static void End(Job job)
     {
         lock (Gate)
@@ -203,25 +203,31 @@ public static class WindowSuction
                 if (!Wait(() => IsIconic(window), 260)) return true; // The program refused, for example because of a dialog.
             }
 
-            var frames = new List<double>();
-            Tick();
+            var frames = Measured is null ? null : new List<double>(48);
             var clock = Stopwatch.StartNew();
-            double last = 0, progress = 0;
-            while (progress < 1)
+            double last = 0, progress = job.Restore ? 1 : 0, work = 0;
+            while (true)
             {
-                double begin = clock.Elapsed.TotalMilliseconds;
-                Draw(place.Step(Aim(window, bounds) ?? aim, begin - last, progress), job.Restore ? 1 - progress : progress);
-                double work = clock.Elapsed.TotalMilliseconds - begin;
                 Tick();
                 Answer();
-                double now = clock.Elapsed.TotalMilliseconds;
-                if (frames.Count > 0) Balance(work, now - last);
-                frames.Add(now - last);
-                // Others wait for their turn, so this one hurries. A late frame never makes the picture jump far.
-                progress = Math.Min(1, progress + Math.Min(now - last, 34) / length * (Jobs.Count > 0 ? 1.7 : 1));
+                double now = clock.Elapsed.TotalMilliseconds, elapsed = now - last;
+                if (last > 0) Balance(work, elapsed);
+                frames?.Add(elapsed);
                 last = now;
+                // Both directions use the same minimized source and the same two stages.
+                bool restore = job.Wanted;
+                double step = Math.Min(elapsed, 34) / Math.Max(1, length) * (Jobs.Count > 0 ? 1.7 : 1);
+                progress = Math.Clamp(progress + (restore ? -step : step), 0, 1);
+                var target = Aim(window, bounds) ?? aim;
+                if (progress == (restore ? 0 : 1))
+                {
+                    job.Restore = restore;
+                    Draw(target, progress);
+                    break;
+                }
+                Draw(place.Step(target, elapsed, progress), progress);
+                work = clock.Elapsed.TotalMilliseconds - now;
             }
-            Draw(Aim(window, bounds) ?? aim, job.Restore ? 0 : 1);
             // Right after a refresh a program has the longest time to draw itself before Windows shows it.
             Tick();
             if (job.Restore)
@@ -261,7 +267,7 @@ public static class WindowSuction
                 _landing = 0;
                 Tick();
             }
-            Measured?.Invoke([.. frames]);
+            if (frames is not null) Measured?.Invoke([.. frames]);
             return true;
         }
         finally
@@ -443,7 +449,10 @@ public static class WindowSuction
                 foreach (nint link in links.Take(i)) _ = DwmUnregisterThumbnail(link);
                 return null;
             }
-        return DwmQueryThumbnailSourceSize(links[0], out var size) < 0 ? null : new(links, size.Width, size.Height, left, top, right, bottom, WindowGrip.Of(source));
+        if (DwmQueryThumbnailSourceSize(links[0], out var size) >= 0)
+            return new(links, size.Width, size.Height, left, top, right, bottom, WindowGrip.Of(source));
+        foreach (var link in links) _ = DwmUnregisterThumbnail(link);
+        return null;
     }
 
     // Half of a refresh belongs to the slices, the rest to Windows and the Dock.
@@ -473,14 +482,15 @@ public static class WindowSuction
             {
                 int count = Model.Slice(strips[..room], n / (double)pictures, n == 0 && pictures > 1, layer.Left, layer.Top, layer.Right, layer.Bottom);
                 var (x, y) = SuctionModel.Sample(n, pictures);
+                var (x0, x1) = SuctionModel.Shift(0, layer.Width, layer.Width, x, perPixel);
+                byte opacity = (byte)Math.Round(255d / (n + 1));
                 foreach (var (from, to, area) in strips[..count])
                 {
                     int row = (int)Math.Round(from * layer.Height), end = Math.Max(row + 1, (int)Math.Round(to * layer.Height));
-                    var (x0, x1) = SuctionModel.Shift(0, layer.Width, layer.Width, x, perPixel);
                     var (y0, y1) = SuctionModel.Shift(row, end, layer.Height, y, perPixel);
                     _ = DwmUpdateThumbnailProperties(layer.Links[used++], new Properties
                     {
-                        Flags = 1 | 2 | 4 | 8, Opacity = (byte)Math.Round(255d / (n + 1)), Visible = 1,
+                        Flags = 1 | 2 | 4 | 8, Opacity = opacity, Visible = 1,
                         Source = new() { Left = layer.Grip.X + x0, Top = layer.Grip.Y + y0, Right = layer.Grip.X + x1, Bottom = layer.Grip.Y + y1 },
                         Destination = new() { Left = area.X - left, Top = area.Y - top, Right = area.X + area.Width - left, Bottom = area.Y + area.Height - top }
                     });
@@ -510,8 +520,14 @@ public static class WindowSuction
     {
         var landings = _landings;
         int x = bounds.X + bounds.Width / 2, y = bounds.Y + bounds.Height / 2;
-        var next = landings.FirstOrDefault(item => x >= item.Display.X && x < item.Display.X + item.Display.Width &&
-            y >= item.Display.Y && y < item.Display.Y + item.Display.Height);
+        DockLanding? next = null;
+        foreach (var item in landings)
+            if (x >= item.Display.X && x < item.Display.X + item.Display.Width &&
+                y >= item.Display.Y && y < item.Display.Y + item.Display.Height)
+            {
+                next = item;
+                break;
+            }
         // Several Docks can hold a tile for the same window. The one on its own display comes first.
         if (next is not null && next.Tiles.TryGetValue(window, out var near)) return Fit(near);
         if (next is null)

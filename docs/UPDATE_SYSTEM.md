@@ -1,5 +1,9 @@
 # Update-Hinweis
 
+## 0.36.10 · 29. Dezember 2026
+
+[GitHub Latest](https://github.com/Phantom-35/NexShell/releases/tag/0.36.10) aus 8dda20d nach PR #82. Windows 11 x64, öffentlicher Test mit dem Update-Code aus 0.36.9. Beide Kanäle wählten 0.36.10. Download und RSA-PSS-Prüfung bestanden. Das Setup hatte 69.252.929 Bytes und SHA-256 `6a7479d1d8c1c1c532ae05e571d5acb03a6c5c8955f5f062397c5410b86d9ec0`. 0.36.10 meldete kein weiteres Update. Das Setup wurde nicht ausgeführt.
+
 **29. Dezember 2026 · [0.36.9](https://github.com/Phantom-35/NexShell/releases/tag/0.36.9).** PR #81 und main bestanden die GitHub-Prüfung. Das aus d5177ac gebaute x64-Setup steht zusammen mit der Update-Signatur und SHA256SUMS.txt als normale GitHub-Version bereit. Bei mehreren lokalen Builds das Verzeichnis nach Commit in `build.json` auswählen. Veröffentlicht wurde `artifacts/beta/0.36.9-68e978ce/release`.
 
 Windows 11 x64, öffentlicher Test mit `ReadReleases` und `SaveSigned` aus 0.36.8. Beide Kanäle wählten 0.36.9. Die Prüfung der Update-Signatur gelang. Der erneute Download hatte 69.249.650 Bytes und SHA-256 `e638c09347d9477440b9f5448e3d1edc767d4cfd345e1607c2a7066e79ce4ab1`. 0.36.9 fand auf beiden Kanälen kein Update. Das Setup wurde bei diesem Test nicht ausgeführt.

@@ -544,34 +544,6 @@ internal sealed class DockWorkspace(string profile, OutputAudio outputAudio, Act
         Offer();
         return;
 
-        AppLibrary NewLibrary()
-        {
-            var library = new AppLibrary();
-            library.RefreshRequested += () => { Icons.Clear(); _ = LoadCatalog(); };
-            library.HideRequested += (keys, hide) => save(_settings with { HiddenApps = hide ? [.. _settings.HiddenApps, .. keys]
-                : _settings.HiddenApps.Except(keys, StringComparer.OrdinalIgnoreCase).ToArray() });
-            library.LaunchProgram += key =>
-            {
-                _libraryOwner?.DismissPanel();
-                _ = Launch(key);
-            };
-            library.TogglePin += key => TogglePin(key, start: true);
-            library.ToggleDockPin += TogglePin;
-            library.MovePin += (source, target, after) => MovePin(source, target, after, start: true);
-            library.PreferencesRequested += () => { _libraryOwner?.DismissPanel(); openLauncherSettings(); };
-            library.ExcludeRequested += key =>
-            {
-                _learning.Exclude(key);
-                library.RemoveSuggestion(key);
-            };
-            library.WindowAction += (window, minimize) =>
-            {
-                _libraryOwner?.DismissPanel();
-                UseWindow(window, minimize);
-            };
-            return library;
-        }
-
         void Offer()
         {
             var candidates = Programs.Where(app => !_settings.HiddenApps.Any(app.Answers)).Prepend(new InstalledApp(LocalProgram.Explorer, Ui.Text("Datei-Explorer"), LocalProgram.Explorer));
@@ -588,6 +560,56 @@ internal sealed class DockWorkspace(string profile, OutputAudio outputAudio, Act
             RefreshCatalog();
         }
     }
+    private AppLibrary NewLibrary()
+    {
+        var library = new AppLibrary();
+        library.RefreshRequested += () => { Icons.Clear(); _ = LoadCatalog(); };
+        library.HideRequested += (keys, hide) => save(_settings with { HiddenApps = hide ? [.. _settings.HiddenApps, .. keys]
+            : _settings.HiddenApps.Except(keys, StringComparer.OrdinalIgnoreCase).ToArray() });
+        library.LaunchProgram += key =>
+        {
+            _libraryOwner?.DismissPanel();
+            _ = Launch(key);
+        };
+        library.TogglePin += key => TogglePin(key, start: true);
+        library.ToggleDockPin += TogglePin;
+        library.MovePin += (source, target, after) => MovePin(source, target, after, start: true);
+        library.PreferencesRequested += () => { _libraryOwner?.DismissPanel(); openLauncherSettings(); };
+        library.ExcludeRequested += key =>
+        {
+            _learning.Exclude(key);
+            library.RemoveSuggestion(key);
+        };
+        library.WindowAction += (window, minimize) =>
+        {
+            _libraryOwner?.DismissPanel();
+            UseWindow(window, minimize);
+        };
+        return library;
+    }
+
+    // Split construction and the bounded first layout so input can run between them.
+    private void PrepareLibrary()
+    {
+        if (PrimaryDock is not { IsVisible: true } dock || _library is not null || _resting is not null) return;
+        dock.Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, () =>
+        {
+            if (_disposed || WindowSuction.Moving || !dock.IsVisible || _library is not null || _resting is not null) return;
+            var library = NewLibrary();
+            (_resting, _restingRevision) = (library, Ui.Revision);
+            dock.Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, () =>
+            {
+                if (_disposed || WindowSuction.Moving || !dock.IsVisible || _resting != library || _restingRevision != Ui.Revision || library.Parent is not null) return;
+                library.Update(Catalog, DockModel.Project(_settings.Pins, Catalog, _windows, LocalProgram.Explorer),
+                    _settings.StartPins, Icons, _status, _settings.HiddenApps);
+                var size = new Size(752, 666);
+                library.Measure(size);
+                library.Arrange(new Rect(size));
+                library.Prepared = true;
+            });
+        });
+    }
+
     private AppLibrary? _resting;
     private int _restingRevision;
 
@@ -639,6 +661,7 @@ internal sealed class DockWorkspace(string profile, OutputAudio outputAudio, Act
             Icons.Know(apps);
             CatalogChanged?.Invoke();
             Render(reloadIcons: true);
+            PrepareLibrary();
             _ = Icons.Warm(Programs);
         }
         catch (Exception ex) when (!_disposed)

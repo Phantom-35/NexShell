@@ -1,5 +1,13 @@
 # Einsaugeffekt und Dock-Aufbau
 
+## Richtungswechsel · 29. Dezember 2026 · 0.36.11
+
+Während des Flugs liegt das echte Fenster in beiden Richtungen minimiert vor. Bei einem Gegenklick fährt dasselbe Bild ab seiner aktuellen Position zurück. Nur während der Übergabe an Windows oder das Dock braucht es gegebenenfalls einen weiteren Flug. Die Zeiten für das Zeichnen des zurückkehrenden Fensters und die Überblendung bleiben erhalten.
+
+Das erste Bild steht bereits vor dem Start der Uhr. Ab dem ersten Takt geht die Bewegung weiter. Die Zielverfolgung nutzt den Abstand zwischen zwei Takten. Bisher bekam sie nur die wenigen Mikrosekunden vom Ende der Schleife bis zum nächsten Anfang. Die horizontale Abtastung und die Deckkraft werden einmal je Teilbild berechnet. Streifenzahl, Filter und Doppelbuffer bleiben erhalten. Scheitert die Größenabfrage, werden auch die bereits registrierten DWM-Vorschauen freigegeben.
+
+Bei Sprüngen oder einer falschen Endposition mit einer zweiten Anzeige die Umkehr separat zurücknehmen und mit dem [Ankunftsfilm](TESTING.md) vergleichen.
+
 **Umgesetzt am 26. Dezember 2026 für 0.21.0, von Ben freigegeben mit „Ja, dann macht das genauso“.** Fenster fließen beim Minimieren in das Dock und beim Klick wieder heraus. Das Dock ist flacher und kürzer.
 
 ## Dock
