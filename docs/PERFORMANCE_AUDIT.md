@@ -1,5 +1,15 @@
 # Performance-Audit
 
+## 0.36.9 · 29. Dezember 2026 · lokaler Kandidat
+
+Windows 11 Home 26300, RTX 4060, 1920 × 1080 bei gemeldeten 74 Hz, .NET SDK 11.0.101, Release x64. Ausgangspunkt 9afbfd0 mit bereits vorhandener lokaler Änderung zur Fokusrückgabe. Geprüft wurden projektweit Build, Abhängigkeiten, Regressionen, Timer, blockierende Aufrufe und Updateweg. Die Detailprüfung betraf vor allem Glas, Start, Dock und Menüleiste.
+
+- **Helligkeit.** Ein Histogramm mit 256 Einträgen ersetzt die Sortierung der Messpunkte. Bei 72 × 275 zufälligen Helligkeitswerten lagen zwei warme Durchgänge zu je 500 Wiederholungen bei 710–724 µs mit Sortieren und Wiederbefüllen der Liste und 8,6–8,9 µs mit Histogramm. Bei 72 × 549 Werten waren es 1370–1454 bzw. 18,2–18,5 µs. Lokaler Versuch in `artifacts/contrast-audit.cs`, Seed 368. Der Test `LensContrast` vergleicht 30 Fälle mit sortierten Referenzwerten. Kein Maß für die gesamte Bildzeit. Die Farbdaten gehen direkt ins Zielarray, ohne zweite Kopie.
+- **Start.** Vier Renderdurchläufe vor der ersten Einblendung statt sechs. Zwei hatten früher eine leere Fläche gezeigt. Im [Filmtest](TESTING.md) ohne Live-Glas erschien die erste Änderung nach 242 statt 269 ms, das fertige Bild nach 322 statt 348 ms. Mit Live-Glas vor und nach dem letzten Optimierungsschritt 283 und 230 ms bis zur ersten Änderung, 363 und 312 ms bis zum fertigen Bild. Beim erneuten Öffnen mit Live-Glas 109 ms bis zur ersten Änderung. Einzelmessungen in `artifacts/base.log`, `check-smooth-live.log` und `final-smooth*.log`. Die erste Aktion selbst braucht weiter rund 126 ms. Bei leeren Flächen auf langsamerer Hardware die Wartezeit erneut prüfen.
+- **Desktop.** Beide abschließenden Filme bestanden mit jeweils 20 Übergängen. In früheren Läufen verschwand beim Schließen von Start vereinzelt das Glas für ein Bild. Ursache offen, bei Wiederkehr Fokus und Fensterreihenfolge prüfen. Beim direkten Menüwechsel beseitigte die gemeinsame Darstellung den im Ausgangsfilm sichtbaren Versatz. Dock-Hover über 919 Bilder ohne Bewegung der Enden, 0 von 1200 Punkten blockiert. Test mit 1000 Apps, zwei Dock-Platzierungen, Island-Rückkehr und zwölf Seiten bestanden.
+
+Keine Abnahme des installierten Kandidaten. Der frühere Hänger von 0.36.1 ist weiter ungeklärt. Ein echter Treiberneustart, längere GPU-Last und andere Bildwiederholraten wurden nicht geprüft.
+
 0.13.0 begrenzt die neue visuelle Gaming-Kurve auf 45 vorhandene GPU-Stichproben. App-Aktionen laufen nur bei Profilstart. Automatische Erkennung verwendet das bestehende Vordergrundsignal und einen kurzen, bedarfsgesteuerten Timer. Die eigene Leistung sowie die bisherigen GPU- und Langzeitspeicherfragen brauchen weiterhin zusammenhängende Messläufe. [Abnahmegrenzen](PRODUCT_ACCEPTANCE_0.13.0.md)
 
 ## 0.13.0 · Desktop-Regression

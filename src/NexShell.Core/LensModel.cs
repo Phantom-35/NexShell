@@ -35,6 +35,37 @@ public static class WallpaperPlacement
 /// <summary>The shape of the liquid edge: a rounded rim that bends the scene more the closer it comes to the edge.</summary>
 public static class LensModel
 {
+    /// <summary>Keep the outer five percent out of the range unless a whole band needs the contrast.</summary>
+    public static (double Dark, double Bright) Contrast(ReadOnlySpan<byte> light, int bandSize)
+    {
+        if (light.IsEmpty || bandSize <= 0 || light.Length % bandSize != 0)
+            throw new ArgumentException("Expected complete bands of brightness samples.");
+
+        int samples = light.Length;
+        Span<int> counts = stackalloc int[256];
+        counts.Clear();
+        double dark = 255, bright = 0;
+        while (!light.IsEmpty)
+        {
+            long sum = 0;
+            foreach (byte value in light[..bandSize])
+            {
+                counts[value]++;
+                sum += value;
+            }
+            double mean = (double)sum / bandSize;
+            dark = Math.Min(dark, mean);
+            bright = Math.Max(bright, mean);
+            light = light[bandSize..];
+        }
+        int low = 0, high = 255;
+        int skip = samples / 20;
+        while (skip >= counts[low]) skip -= counts[low++];
+        skip = samples / 20;
+        while (skip >= counts[high]) skip -= counts[high--];
+        return (Math.Min(low, dark) / 255, Math.Max(high, bright) / 255);
+    }
+
     /// <summary>Width of the bent rim and the largest shift, in layout units.</summary>
     public static (double Depth, double Shift) Rim(double height) =>
         (Math.Clamp(height * .30, 6, 22), Math.Clamp(height * .42, 7, 24));

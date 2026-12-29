@@ -1,5 +1,7 @@
 # NexShell Start
 
+**29. Dezember 2026 · 0.36.9, lokal.** Die Suche in Start reagiert auch auf laufende Fenster ohne Katalogeintrag und auf geänderte Pins. Zuvor blieb der Treffer nach dem Schließen des letzten Fensters stehen. Der WPF-Test reproduzierte den Fehler mit dem unveränderten leeren Katalog und bestand nach der Korrektur. Das Zurücksetzen von Suchtext und Pinfilter löst eine gemeinsame Filterung aus. Unveränderte Gruppen behalten ihre Beschriftung. Bei neuen Suchquellen den Vergleich in `AppLibrary.Update` ergänzen.
+
 ## Neugestaltung in 0.32.0
 
 **27. Dezember 2026.** Ben wünschte Start „wirklich komplett“ neu, nach dem Vorbild von Apple, und ohne die doppelte Möglichkeit zum Herunterfahren. Dieser Abschnitt ersetzt ältere Angaben weiter unten zu Maßen, Fußleiste und Filtern.

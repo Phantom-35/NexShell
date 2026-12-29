@@ -40,7 +40,7 @@ internal sealed class OverlayChrome : IDisposable
     public LiquidLens.Scene? Below(PixelRect room) => _backdrop?.Below(room);
 
     public void PrepareBackdrop() => _backdrop?.Prepare();
-    public void PresentBackdrop() => _backdrop?.Present();
+    public void PresentBackdrop(bool refresh = false) => _backdrop?.Present(refresh);
 
     /// <summary>Keeps the glass invisible while a new panel is put together. <see cref="Fade"/> brings it up.</summary>
     public void Hold(UIElement surface, UIElement? shade = null, bool all = false)
@@ -99,6 +99,14 @@ internal sealed class OverlayChrome : IDisposable
         }
     }
     private int _fade;
+
+    // The glass is already visible. Cancel a pending fade and present the new rows in the same layout pass.
+    public void SwitchMenu(UIElement surface, UIElement shade)
+    {
+        ++_fade;
+        _backdrop?.Fade(1, 1, 0);
+        Veil(1, surface, shade);
+    }
 
     public void Light(Border surface, Point pointer)
     {

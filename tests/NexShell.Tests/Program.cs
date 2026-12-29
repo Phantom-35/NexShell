@@ -5,6 +5,7 @@ using NexShell.Core;
 (string Name, Action Run)[] tests =
 [
     ("Defaults and settings normalization", NormalizeSettings),
+    ("Live glass matches sorted brightness samples and band averages", LensContrast),
     ("Liquid Glass places every kind of wallpaper", LensWallpaper),
     ("Liquid Glass bends at the rim and keeps text readable", LensRim),
     ("A few failures never turn a function off for good", PatienceForgets),
@@ -635,6 +636,28 @@ static void LensWallpaper()
     Equal(4, WallpaperPlacement.Place(WallpaperFit.Tile, 1000, 1000, first, all).Count());
     Equal(-920d, WallpaperPlacement.Place(WallpaperFit.Tile, 1000, 1000, second, all).First().X);
     Equal(0, WallpaperPlacement.Place(WallpaperFit.Fill, 0, 100, first, all).Count());
+}
+
+static void LensContrast()
+{
+    var random = new Random(368);
+    foreach (int columns in new[] { 1, 7, 20, 275, 549 })
+    {
+        int band = columns * 3;
+        var light = new byte[24 * band];
+        for (int run = 0; run < 6; run++)
+        {
+            if (run == 1) Array.Fill(light, byte.MaxValue);
+            if (run >= 2) random.NextBytes(light);
+            if (run == 3) light.AsSpan(0, band).Clear();
+            if (run == 4) light.AsSpan(band, band).Fill(byte.MaxValue);
+            var sorted = light.Order().ToArray();
+            int skip = light.Length / 20;
+            var means = light.Chunk(band).Select(row => row.Average(value => (double)value)).ToArray();
+            Equal((Math.Min(sorted[skip], means.Min()) / 255, Math.Max(sorted[^(skip + 1)], means.Max()) / 255),
+                LensModel.Contrast(light, band));
+        }
+    }
 }
 
 static void LensRim()

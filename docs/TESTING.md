@@ -1,5 +1,7 @@
 # Tests und Messungen
 
+**29. Dezember 2026 · 0.36.9.** `--desktop-smooth-live` schaltet vor dem vorhandenen Filmtest die Linse und das Live-Glas ein. `--desktop-smooth` behält seine bisherige Konfiguration als Vergleich. Als zweites Argument ist jeweils ein lokaler Ausgabeordner für die Bildfolgen möglich. Beide Läufe nacheinander ohne zweite NexShell-Instanz am interaktiven Windows-Desktop ausführen. Die Tests bewegen den Zeiger und erfassen Bildschirmbereiche. Die Live-Variante erlaubt weiterhin den normalen Rückfall auf die Bilddatei. [Messwerte und Grenzen](PERFORMANCE_AUDIT.md)
+
 0.29.0 ergänzt `--desktop-phone-home` (Phone Connect im eigenen WLAN mit einem echten Browser ohne sicheren Kontext, 20 MiB hin und 5 MiB zurück) und `--desktop-dock-hover` (beide Dock-Enden in jedem Bild, Klickdurchlass aus einem fremden Prozess). Offen bleiben ein echtes Smartphone und die Windows-Rückfrage bei **Zugriff erlauben**.
 
 0.15.0 ergänzt Pin-/Monitor-Migration und den interaktiven Windows-Test `--desktop-simplification` für zwei Dock-Platzierungen, Panelrouting, 1.000 virtuelle App-Zeilen und eine neutrale pausierte Mediensitzung. `--desktop-preview` prüft zusätzlich die Wartezeit ohne Titelblitz. [Abnahme](PRODUCT_ACCEPTANCE_0.15.0.md#prüfungen)

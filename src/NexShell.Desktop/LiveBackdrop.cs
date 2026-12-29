@@ -63,13 +63,13 @@ internal sealed class LiveBackdrop(Border surface, Window owner, Action<bool> ch
         public Bend? Shade { get; set; }
         public bool Program { get; set; }
         public global::Windows.UI.Color? Tone { get; set; }
+        public Piece? Geometry { get; set; }
         public bool? Sheet { get; set; }
         public bool Soft { get; set; }
         public bool Clear { get; set; }
         /// <summary>The state last drawn. Layout runs with every frame of an animation, the glass only when something moved.</summary>
         public (Piece Piece, LiquidLens.Scene? Scene, bool Light, bool Covered, int Version, bool Frosted)? Drawn { get; set; }
         public float Strength { get; set; }
-        public bool Light { get; set; }
         public float Calm { get; set; }
     }
 
@@ -220,9 +220,9 @@ internal sealed class LiveBackdrop(Border surface, Window owner, Action<bool> ch
         catch (Exception ex) when (CanFallback(ex)) { HandleFailure(ex); }
     }
 
-    public void Present()
+    public void Present(bool refresh)
     {
-        if (!_tracking || _visible || !surface.IsVisible) return;
+        if (!_tracking || (_visible && !refresh) || !surface.IsVisible) return;
         owner.UpdateLayout();
         Update();
     }
@@ -333,6 +333,8 @@ internal sealed class LiveBackdrop(Border surface, Window owner, Action<bool> ch
                 // The body covers its glass while it shrinks. Glass that goes first is never seen, late glass is a bright strip.
                 if (body is not null && lag == ShrinkingLag) lag = 0;
             }
+            // An immediate shrink must not wait behind a delayed expansion.
+            if (lag == 0) _following.Clear();
             _following.Enqueue((_frame + lag, bounds));
         }
         _hostBounds = host;
@@ -352,11 +354,11 @@ internal sealed class LiveBackdrop(Border surface, Window owner, Action<bool> ch
         _frame++;
         try
         {
+            // A composition frame can only show the last layout due now.
+            Piece[]? latest = null;
             while (_following.TryPeek(out var next) && next.Due <= _frame)
-            {
-                _following.Dequeue();
-                Shape(next.Pieces, _hostBounds.X, _hostBounds.Y);
-            }
+                latest = _following.Dequeue().Pieces;
+            if (latest is not null) Shape(latest, _hostBounds.X, _hostBounds.Y);
             if (_following.Count == 0) StopFollowing();
         }
         catch (Exception ex) when (CanFallback(ex)) { HandleFailure(ex); }
@@ -366,6 +368,7 @@ internal sealed class LiveBackdrop(Border surface, Window owner, Action<bool> ch
     {
         System.Windows.Media.CompositionTarget.Rendering -= Follow;
         _following.Clear();
+        _leaping = false;
     }
 
     private void Shape(Piece[] pieces, int left, int top)
@@ -470,12 +473,14 @@ internal sealed class LiveBackdrop(Border surface, Window owner, Action<bool> ch
             if (covered) calm = Math.Max(calm, 20 * piece.Scale);
             // Text of a program would stand mirrored and sharp in the rim of the Dock.
             if (program) calm = Math.Max(calm, 12 * piece.Scale);
-            bool tone = plate.Light != _light || plate.Sheet != sheet || plate.Soft != calm >= 5 || plate.Bends[0].Brush is null;
-            bool soften = tone || Math.Abs(plate.Calm - calm) > .5f || plate.Program != program;
+            bool tone = plate.Sheet != sheet || plate.Soft != calm >= 5 || plate.Bends[0].Brush is null;
+            bool soften = tone || Math.Abs(plate.Calm - calm) > .5f || plate.Program != program || plate.Geometry?.Scale != piece.Scale;
             plate.Program = program;
             var middle = new Vector2(piece.Width / 2f, piece.Height / 2f);
             var origin = new Vector2(piece.X - scene.Area.X, piece.Y - scene.Area.Y);
-            for (int i = 0; i < plate.Bends.Count; i++)
+            // Brightness updates only change the shade. Avoid rewriting all 15 composition layers.
+            bool update = soften || plate.Geometry != piece || plate.Scene != scene;
+            for (int i = 0; update && i < plate.Bends.Count; i++)
             {
                 var bend = plate.Bends[i];
                 float inset = sheet ? 0 : (float)(depth * i / Rings);
@@ -499,8 +504,9 @@ internal sealed class LiveBackdrop(Border surface, Window owner, Action<bool> ch
                 }
                 if (soft && soften) GlassEffect.Soften(bend.Brush!, i == Rings ? calm : Math.Max((program ? 8 : 3) * piece.Scale, calm * MathF.Pow(1 - edge, 1.2f)));
             }
+            plate.Geometry = piece;
             if (soften) plate.Calm = calm;
-            (plate.Scene, plate.Light, plate.Sheet, plate.Soft) = (scene, _light, sheet, calm >= 5);
+            (plate.Scene, plate.Sheet, plate.Soft) = (scene, sheet, calm >= 5);
             if (_density == GlassDensity.Search && scene.Tone(piece.X, piece.Y, piece.Width, piece.Height, 160 * piece.Scale) is { } around)
             {
                 var (cover, red, green, blue) = LensModel.Shade(dark, bright, around, _light);

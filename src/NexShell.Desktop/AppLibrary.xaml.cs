@@ -28,8 +28,8 @@ public partial class AppLibrary : UserControl
         public string Hint => Contents is { } apps ? Ui.Format("{0} · {1} Apps", Name, apps.Length) : Reason is null ? Name : Name + " · " + Reason;
         public string Detail => string.Join(" · ", new[] { Place, Group == AppGroup.Hidden ? Ui.Text("Ausgeblendet") : null,
             Pin is not null ? Ui.Text("Angeheftet") : null, Windows > 0 ? Ui.Format("{0} Fenster", Windows) : null }.OfType<string>());
-        public bool Same(Row other) => this with { Contents = null } == other with { Contents = null } &&
-            (Contents is null ? other.Contents is null : other.Contents is { } theirs && Contents.SequenceEqual(theirs));
+        public bool Same(Row other) => Contents is null ? this == other :
+            other.Contents is { } theirs && this == (other with { Contents = Contents }) && Contents.SequenceEqual(theirs);
         public override string ToString() => Name;
     }
 
@@ -213,8 +213,11 @@ public partial class AppLibrary : UserControl
             _loadStatus = status;
             Message(status);
         }
-        bool changed = !_ready || languageChanged || arranged || _dockOverflow && !dockPinned.SequenceEqual(_dockPinned) || !(PinnedOnly.IsChecked == true ? pinned.SequenceEqual(_pinned)
-            : installed.SequenceEqual(_installed));
+        // Search also includes windows with no installed app, and pins can change order independently of the catalog.
+        bool changed = !_ready || languageChanged || arranged || !pinned.SequenceEqual(_pinned)
+            || _dockOverflow && !dockPinned.SequenceEqual(_dockPinned)
+            || Searching && !_dockOverflow && !running.SequenceEqual(_running)
+            || (Searching || PinnedOnly.IsChecked != true) && !installed.SequenceEqual(_installed);
         _languageRevision = Ui.Revision;
         _ready = true;
         _installed = installed;
@@ -240,9 +243,15 @@ public partial class AppLibrary : UserControl
         ClearContext();
         _dockOverflow = overflow;
         _group = null;
-        PinnedOnly.IsChecked = overflow;
+        // Both setters raise FilterChanged. Only filter once, with the final query and pin mode.
+        _resettingSearch = true;
+        try
+        {
+            PinnedOnly.IsChecked = overflow;
+            Query.Clear();
+        }
+        finally { _resettingSearch = false; }
         PaintGroups();
-        Query.Clear();
         ClearGroup();
         CloseFolder(animate: false);
         Filter(resetScroll: true);
@@ -253,9 +262,11 @@ public partial class AppLibrary : UserControl
     private static Row FromEntry(DockEntry entry) => new(entry.Key, entry.Key == LocalProgram.Explorer ? Ui.Text("Datei-Explorer") : entry.Name, entry.Executable,
         entry.Pin, entry.CanLaunch, entry.Windows.Length);
 
+    private bool _resettingSearch;
+
     private void FilterChanged(object sender, RoutedEventArgs e)
     {
-        if (_initialized)
+        if (_initialized && !_resettingSearch)
         {
             // One chip is active at a time. Typing searches everything.
             if (sender is System.Windows.Controls.Primitives.ToggleButton { IsChecked: true })
@@ -477,6 +488,7 @@ public partial class AppLibrary : UserControl
             {
                 AppGroup.Games => "Spiele", AppGroup.Tools => "Windows-Tools", _ => "Ausgeblendet"
             });
+            if (chip.Content is SoftText label && label.Text == name) continue;
             chip.Content = new SoftText { Style = null, Text = name };
             AutomationProperties.SetName(chip, name);
         }

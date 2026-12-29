@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.36.9 · Start und Glas
+
+- Start erscheint beim ersten Öffnen früher. Die Suche entfernt Treffer auch dann, wenn das zugehörige Programm nur über ein offenes Fenster bekannt war.
+- Beim Wechsel zwischen Menüs der oberen Leiste erscheinen Text und Glas zusammen.
+- Das Glas berechnet die Helligkeit schneller und überspringt überholte Größen beim Verkleinern der Island. Nach einem Grafikfehler greift es nicht mehr auf bereits freigegebene Bilder zu.
+
 ## 0.36.8 · Menüs im Dock
 
 - Untermenüs und die Menüs im Dock erscheinen gleich in den Farben ihres Hintergrunds statt zuerst grau.
