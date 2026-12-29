@@ -1,6 +1,6 @@
 # Projektstatus
 
-29. Dezember 2026 · lokal auf `perf/island-preload`, nach der Veröffentlichung. Die [Island](ISLAND_REWORK.md) bereitet das [Glas](LIQUID_GLASS_RENDERER.md) im kompakten Zustand vor. Die Höhe folgt der Breite früher. [Desktopvergleich und Grenzen](PERFORMANCE_AUDIT.md). Der [Update-Test](UPDATE_SYSTEM.md) unten bezieht sich ausschließlich auf die veröffentlichte 0.36.9.
+29. Dezember 2026 · 0.36.10 zur Veröffentlichung freigegeben. Die [Island](ISLAND_REWORK.md) bereitet das [Glas](LIQUID_GLASS_RENDERER.md) im kompakten Zustand vor. Die Höhe folgt der Breite früher. [Desktopvergleich und Grenzen](PERFORMANCE_AUDIT.md). Der [Update-Test](UPDATE_SYSTEM.md) unten bezieht sich ausschließlich auf die veröffentlichte 0.36.9.
 
 29. Dezember 2026 · 0.36.9 als [GitHub Latest](https://github.com/Phantom-35/NexShell/releases/tag/0.36.9) veröffentlicht (PR #81, d5177ac). Bei der Fokusrückgabe zählt auch das zuvor aktive Werkzeugfenster. [Glas und Start](PERFORMANCE_AUDIT.md) brauchen weniger Rechenarbeit. Die [Start-Suche](INTELLIGENT_LAUNCHER.md) entfernt geschlossene Fenster, die [Menüleiste](MENU_BAR.md) wechselt Text und Glas zusammen. 119 Kerntests, WPF und beide Filmvarianten bestanden. Der Update-Code aus 0.36.8 fand den öffentlichen Download mit und ohne Vorabversionen. Die Signatur, 69.249.650 Bytes und SHA-256 stimmten. 0.36.9 bot sich selbst kein Update an. Die Installation auf diesem PC steht aus.
 

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.36.10 · Flüssigere Island
+
+- Die geschlossene Island bereitet das Glas für die offene Ansicht vor.
+- Die Höhe folgt beim Öffnen früher der Breite. Die Unschärfe und die Brechung am Rand bleiben erhalten.
+- Das Dock richtet sein Glas beim Fokuswechsel direkt wieder aus. Kurze Menüs blenden ihren Hintergrund früher ein.
+
 ## 0.36.9 · Start und Glas
 
 - Start erscheint beim ersten Öffnen früher. Die Suche entfernt Treffer auch dann, wenn das zugehörige Programm nur über ein offenes Fenster bekannt war.
