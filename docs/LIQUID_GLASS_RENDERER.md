@@ -1,5 +1,11 @@
 # Liquid Glass und iPhone Black
 
+## Laufende Layoutarbeit · 29. Dezember 2026 · lokal nach 0.36.11
+
+WPF meldet Layoutänderungen auch an ausgeblendete Elemente. Unsichtbares Glas plant dafür keinen Zeichenauftrag mehr ein. Die Sichtbarkeitsmeldung entfernt die Fläche sofort und plant beim Einblenden eine neue Messung. Unveränderte einzelne Rechtecke verwenden das vorhandene Array. Die Trefferprüfung auf ein davorliegendes Fenster benötigt keine zweite Wallpaperauswahl.
+
+Wenn mehrere Flächen dasselbe Fenster sehen, lesen sie seine Position pro 40-ms-Takt nur einmal. Bereits als Programme erkannte Fenster brauchen keine erneute Suche nach dem Desktop. Der nächste Takt liest wieder frisch. Bei falscher Zuordnung nach Verschiebungen zuerst die Positionswiederverwendung aussetzen. Aufnahmegrenzen, Intervall, Weichzeichnung und Brechung bleiben erhalten.
+
 ## Island vor dem Öffnen · 29. Dezember 2026 · lokal nach 0.36.9
 
 Ben möchte das Glas vom ersten Bild an ohne Qualitätsverlust. Beim ersten Anlegen des Fensters stand die Größe der Hülle erst nach dem Zeichnen zur Verfügung. Damit konnte zunächst nur der kompakte Ausschnitt angefragt werden. Jetzt steht das Rechteck vor dem Zeichnen fest. Die geschlossene Island bereitet die Live-Fläche, die Brechung und das weichgezeichnete Farbraster für den Platz der offenen Island vor. Die kleine Form selbst behält ihr Milchglas.

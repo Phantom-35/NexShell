@@ -1,5 +1,13 @@
 # NexShell 0.10.5 · Interaktion, Stabilität und Produktivität
 
+## Fensterreihenfolge beim Schließen · 29. Dezember 2026 · lokal nach 0.36.11
+
+Im Film lag nach der Fokusrückgabe für ein Bild die Testfläche zwischen dem Dock und seinen Glasflächen. Die Symbole blieben sichtbar. Der Test meldet solche Abweichungen pauschal als Bewegung. Ein zusätzliches Sortieren im Aktivierungsereignis, ein zweites Sortieren im Zeichentakt und eine geänderte Reihenfolge bei der Fokusübergabe halfen nicht zuverlässig. Alle drei Versuche wurden zurückgenommen.
+
+Bei einem Dock mit eigenem WPF-Besitzer übernimmt das passive Glas dessen Fensterzuordnung für die Dauer der Fokusrückgabe. Unmittelbar danach wird die Zuordnung wieder gelöst. Eine dauerhafte Zuordnung schob im Bluetooth-Test zwischenzeitlich zwei der drei Flächen hinter das Testfenster. Windows kann damit den gesamten Verbund zusammen anheben. Die Anwendung verwendet nur das von WPF zugeordnete eigene Fenster. Normale eigenständige Overlays behalten ihre bisherige Zuordnung. Kein fremdes Vordergrundfenster wird zum Besitzer. Die bestehende Freigabe bei WM_NCDESTROY bleibt erhalten.
+
+Die Testfläche ist ein eigenes maximiertes Fenster im Vordergrund. Der [Film](TESTING.md) belegt diesen Aufbau. Ein Effekt bei beliebigen anderen Programmen ist damit nicht bewiesen. Bei Problemen mit der Reihenfolge oder dem Schließen des Besitzers die Zuordnung in `LiveBackdrop.MatchOwner` isoliert zurücknehmen und mit denselben Filmen vergleichen.
+
 ## Dock nach 0.36.9 · 29. Dezember 2026 · lokal
 
 Bei der Rückgabe der Tastatur an das oberste Testfenster verschwanden die Glasflächen des Docks in einzelnen Aufnahmen für ein Bild. Eine Korrektur allein während des Aktivierungsereignisses kam zu früh. Das Dock stellt die bestehende Reihenfolge von Inhalt und Glas unmittelbar nach dem Wechsel des Tastaturmodus wieder her. Der folgende Layoutdurchgang bleibt als zweite Kontrolle erhalten. Die Steuerelemente ändern dabei weder ihren Platz noch den Fokus. Bei kurzen Einblendungen wartet das Glas höchstens 30 Prozent der Animationsdauer, weiterhin maximal 35 ms. In den letzten Filmen mit und ohne Live-Glas bestand jeder Übergang. Zuvor gab es einzelne Zwischenbilder beim Menüwechsel und beim Öffnen und Schließen von Start. Bei erneutem Aufblitzen mit dem [Filmtest](TESTING.md) die Fensterreihenfolge und die Glasfläche getrennt prüfen.

@@ -39,6 +39,18 @@ public sealed class PassiveWindow : IDisposable
         lock (Gate) Windows[Handle] = this;
     }
 
+    private nint _owner;
+
+    /// <summary>Keep a passive layer in the same activation group as its content.</summary>
+    public void SetOwner(nint owner)
+    {
+        if (Handle == 0 || _owner == owner) return;
+        const int OwnerIndex = -8; // GWLP_HWNDPARENT for a top-level window
+        Marshal.SetLastPInvokeError(0);
+        if (SetWindowLongPtrW(Handle, OwnerIndex, owner) != 0 || Marshal.GetLastPInvokeError() == 0)
+            _owner = owner;
+    }
+
     private bool _through;
 
     /// <summary>
@@ -87,7 +99,7 @@ public sealed class PassiveWindow : IDisposable
     [DllImport("user32.dll", CharSet = CharSet.Unicode, SetLastError = true)] private static extern ushort RegisterClassExW(in WindowClass type);
     [DllImport("user32.dll", CharSet = CharSet.Unicode, SetLastError = true)] private static extern nint CreateWindowExW(uint extended, string type, string title, uint style,
         int x, int y, int width, int height, nint parent, nint menu, nint instance, nint data);
-    [DllImport("user32.dll")] private static extern nint SetWindowLongPtrW(nint window, int index, nint value);
+    [DllImport("user32.dll", SetLastError = true)] private static extern nint SetWindowLongPtrW(nint window, int index, nint value);
     [DllImport("user32.dll", SetLastError = true)] private static extern bool SetLayeredWindowAttributes(nint window, uint key, byte alpha, uint flags);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern nint DefWindowProcW(nint window, uint message, nint first, nint second);
     [DllImport("user32.dll")] private static extern bool DestroyWindow(nint window);

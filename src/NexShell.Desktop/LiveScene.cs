@@ -92,6 +92,19 @@ internal static class LiveScene
         public int Width { get; private set; }
         public int Height { get; private set; }
         public long Used { get; set; }
+        private long _positionTime = -1;
+        private PixelRect? _position;
+
+        // Multiple glass surfaces can share a source. Query its bounds once per tick.
+        public PixelRect? Position(long now)
+        {
+            if (_positionTime != now)
+            {
+                _position = DesktopScenery.ProgramPlace(Window);
+                _positionTime = now;
+            }
+            return _position;
+        }
         public bool Gone { get; private set; }
 
         public Source(nint window, IDirect3DDevice device, Action<Source> changed)
@@ -295,8 +308,9 @@ internal static class LiveScene
                 if (view.Gone) continue;
                 foreach (var layer in view.Layers)
                 {
-                    if (Sources.TryGetValue(layer.Window, out var source)) source.Used = now;
-                    if (layer.Window != desktop && DesktopScenery.Place(layer.Window) != layer.Place) moved = true;
+                    if (!Sources.TryGetValue(layer.Window, out var source)) { moved = true; continue; }
+                    source.Used = now;
+                    if (!moved && layer.Window != desktop && source.Position(now) != layer.Place) moved = true;
                 }
                 if (view.Reading && view.Staging != 0) Read(view, false);
                 // The last picture of a page that then stands still counts as well.
@@ -320,14 +334,22 @@ internal static class LiveScene
         try
         {
             bool tell = false;
-            foreach (var view in Views.Values.Where(view => view.Layers.Exists(layer => layer.Window == source.Window)).ToArray())
+            // Drawing can synchronously notify clients and change the collection.
+            foreach (var view in Views.Values.ToArray())
             {
-                if (view.Gone) continue;
+                if (view.Gone || !UsesSource(view)) continue;
                 bool ready = view.Ready;
                 Draw(view);
                 tell |= ready != view.Ready;
             }
             if (tell) LiquidLens.Tell();
+
+            bool UsesSource(View view)
+            {
+                foreach (var layer in view.Layers)
+                    if (layer.Window == source.Window) return true;
+                return false;
+            }
         }
         catch (Exception ex) when (CanFail(ex)) { Fail(ex); }
     }

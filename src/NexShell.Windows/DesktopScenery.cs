@@ -60,7 +60,7 @@ public static class DesktopScenery
             name.Clear();
             _ = GetClassNameW(window, name, name.Capacity);
             if (name.ToString() is "Progman" or "WorkerW" or "Shell_TrayWnd" or "Shell_SecondaryTrayWnd") return true;
-            if (Place(window) is { } place && !((style & 0x80000) != 0 && See(window, place))) found.Add(new(window, place));
+            if (ProgramPlace(window) is { } place && !((style & 0x80000) != 0 && See(window, place))) found.Add(new(window, place));
             return true;
         }, 0);
         return found;
@@ -81,6 +81,12 @@ public static class DesktopScenery
     public static PixelRect? Place(nint window)
     {
         if (window == Desktop()) return GetWindowRect(window, out var all) ? new(all.Left, all.Top, all.Right - all.Left, all.Bottom - all.Top) : null;
+        return ProgramPlace(window);
+    }
+
+    /// <summary>For callers that already excluded the desktop.</summary>
+    public static PixelRect? ProgramPlace(nint window)
+    {
         if (DwmGetWindowAttribute(window, 9, out Rect frame, Marshal.SizeOf<Rect>()) != 0) return null;
         var info = new MonitorInfo { Size = Marshal.SizeOf<MonitorInfo>() };
         // A maximized window reaches over its work area, but nothing is drawn there.

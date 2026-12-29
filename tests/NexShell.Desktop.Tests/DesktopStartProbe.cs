@@ -33,6 +33,7 @@ internal static partial class DesktopPreviewProbe
         Console.WriteLine($"Grid: {grid.Length} tiles, {grid.Count(item => item.Folder is not null)} folders, {dock.Catalog.Count(StartCatalog.IsExtra)} documents and uninstallers aside, " +
             $"{dock.Catalog.Sum(app => app.Aliases.Length)} joined, {dock.Catalog.Count(app => app.Target is not null && app.Folder is null)} without a known place.");
         await Task.Delay(2500);
+        AppLibrary? previous = null;
         for (int round = 1; round <= 2; round++)
         {
             watch.Restart();
@@ -50,8 +51,13 @@ internal static partial class DesktopPreviewProbe
                 if (now != ready) (ready, last) = (now, watch.ElapsedMilliseconds);
             }
             Console.WriteLine($"Open {round}: Start after {shown} ms with {first} of {all} icons, {ready} of {all} after {last} ms.");
+            if (previous is not null && previous != library)
+                throw new InvalidOperationException("The same Dock should reuse Start.");
+            previous = library;
             window.DismissPanel();
             await Task.Delay(500);
+            if (library.IsVisible || library.IsKeyboardFocusWithin || library.Parent is null)
+                throw new InvalidOperationException("Resting Start must keep its parent without keeping visibility or focus.");
         }
 
         // Reading the programs again in the background holds nothing up, clears an old error and never swallows a refresh.

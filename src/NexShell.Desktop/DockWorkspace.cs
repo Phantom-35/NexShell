@@ -497,17 +497,27 @@ internal sealed class DockWorkspace(string profile, OutputAudio outputAudio, Act
         window.OpenLibrary += overflow => ShowLibrary(overflow, window);
         window.OpeningPanel += () =>
         {
-            foreach (var other in _docks.Values.Where(dock => dock != window).ToArray()) other.DismissPanel();
+            foreach (var other in _docks.Values.Where(dock => dock != window).ToArray())
+            {
+                other.DismissPanel();
+                other.ReleaseLibrary();
+            }
         };
         window.LibraryClosed += library =>
         {
             if (_library != library) return;
             // Kept for the next time, so Start stands at once.
-            (_resting, _restingRevision) = (library, Ui.Revision);
+            (_resting, _restingRevision, _restingOwner) = (library, Ui.Revision, window);
             _library = null;
             _libraryOwner = null;
             if (_disposed) return;
             window.Dispatcher.BeginInvoke(DispatcherPriority.Background, () => { UpdateTracking(); Render(); });
+        };
+        window.Closed += (_, _) =>
+        {
+            if (_restingOwner != window) return;
+            _restingOwner = null;
+            _resting = null;
         };
         window.OpenSettings += openSettings;
         window.LaunchProgram += key => _ = Launch(key);
@@ -534,12 +544,25 @@ internal sealed class DockWorkspace(string profile, OutputAudio outputAudio, Act
         if (_libraryOwner is not null && _libraryOwner != owner) _libraryOwner.DismissPanel();
         if (_library is null)
         {
-            var library = _resting is { Parent: null } rested && _restingRevision == Ui.Revision ? rested : NewLibrary();
+            bool current = _restingRevision == Ui.Revision;
+            if (!current || owner != _restingOwner) _restingOwner?.ReleaseLibrary();
+            _library = current && _resting is { } rested && (rested.Parent is null || owner == _restingOwner)
+                ? rested : NewLibrary();
             _resting = null;
-            _library = library;
+            _restingOwner = null;
             _libraryOwner = owner;
-            UpdateTracking();
-            Render();
+            if (_settings.ShowDock && owner is { IsVisible: true } && _docks.ContainsValue(owner))
+            {
+                // A visible Dock already tracks windows. Opening Start only needs its own rows.
+                _library.OffersPower = !_settings.MenuBar;
+                _library.Update(Catalog, DockModel.Project(_settings.Pins, Catalog, _windows, LocalProgram.Explorer),
+                    _settings.StartPins, Icons, _status, _settings.HiddenApps);
+            }
+            else
+            {
+                UpdateTracking();
+                Render();
+            }
         }
         Offer();
         return;
@@ -602,14 +625,12 @@ internal sealed class DockWorkspace(string profile, OutputAudio outputAudio, Act
                 if (_disposed || WindowSuction.Moving || !dock.IsVisible || _resting != library || _restingRevision != Ui.Revision || library.Parent is not null) return;
                 library.Update(Catalog, DockModel.Project(_settings.Pins, Catalog, _windows, LocalProgram.Explorer),
                     _settings.StartPins, Icons, _status, _settings.HiddenApps);
-                var size = new Size(752, 666);
-                library.Measure(size);
-                library.Arrange(new Rect(size));
-                library.Prepared = true;
+                if (dock.PrepareLibrary(library)) _restingOwner = dock;
             });
         });
     }
 
+    private DockWindow? _restingOwner;
     private AppLibrary? _resting;
     private int _restingRevision;
 
