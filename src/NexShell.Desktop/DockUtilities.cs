@@ -341,7 +341,7 @@ internal sealed class DockUtilities : UserControl, IDisposable
         Grid.SetRowSpan(Add(Music(), first, 2, 2), second - first + 1);
         Add(FocusSwitch(), third, 0, 2);
         var battery = SystemPower.Read();
-        int screens = NativeWindows.GetDisplays().Count;
+        int screens = System.Windows.Forms.SystemInformation.MonitorCount;
         Shortcut(third, 2, "Anzeige", "Anzeige", "IconDisplay", Page.Display,
             screens == 1 ? Ui.Text("1 Bildschirm") : Ui.Format("{0} Bildschirme", screens));
         Shortcut(third, 3, "Energie", battery?.Percent is int level ? level + " %" : "Energie", battery is null ? "PartBolt" : "IconBattery", Page.Energy, PowerCaption(battery));
@@ -357,7 +357,11 @@ internal sealed class DockUtilities : UserControl, IDisposable
         Tool(last, 1, "Nachtmodus in Windows öffnen", "Nachtmodus", "IconFocus", () => _openSystem(SystemPage.NightLight));
         Shortcut(last, 2, "Bedienhilfen", "Bedienhilfen", "IconAccessibility", Page.Accessibility);
         Shortcut(last, 3, "Weitere Systemaktionen", "Mehr", "IconMore", Page.More);
-        ReadConnections(token);
+        // Device discovery can start after layout. A closed page never starts a watcher.
+        Dispatcher.BeginInvoke(DispatcherPriority.Background, () =>
+        {
+            if (!_disposed && !token.IsCancellationRequested) ReadConnections(token);
+        });
 
         int Row(object height, double above = 0)
         {

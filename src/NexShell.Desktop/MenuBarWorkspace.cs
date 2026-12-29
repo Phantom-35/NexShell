@@ -73,6 +73,21 @@ internal sealed class MenuBarWorkspace : IDisposable
         (_settings, _displays, _animate) = (settings, displays, animate);
         if (!settings.MenuBar) { Clear(); return; }
         if (moved) _panel?.Dismiss();
+        if (_panel is null && !_preparing)
+        {
+            _preparing = true;
+            Application.Current.Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, () =>
+            {
+                _preparing = false;
+                if (_disposed || !_settings.MenuBar || _panel is not null || WindowSuction.Moving) return;
+                EnsurePanel();
+                var list = new MenuList();
+                var actions = Enum.GetValues<SessionAction>().Where(Available).ToArray();
+                LogoMenu(list, actions);
+                list.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+                _ready = (list, Ui.Revision, actions);
+            });
+        }
         Render();
         _ = KeepClear();
     }
@@ -81,6 +96,7 @@ internal sealed class MenuBarWorkspace : IDisposable
     {
         _panel?.Close();
         _panel = null;
+        _ready = null;
         foreach (var bar in _bars.Values) bar.Close();
         _bars.Clear();
         _front = null;
@@ -207,9 +223,12 @@ internal sealed class MenuBarWorkspace : IDisposable
         if (!accepted) _report("Windows hat die Aktion gerade nicht angenommen.", null);
     }
 
-    internal void Show(MenuBarWindow bar, BarMenu menu)
+    private bool _preparing;
+    private (MenuList List, int Revision, SessionAction[] Actions)? _ready;
+
+    [System.Diagnostics.CodeAnalysis.MemberNotNull(nameof(_panel))]
+    private void EnsurePanel()
     {
-        if (bar.Display is not { } display) return;
         if (_panel is null)
         {
             _panel = new MenuPanel { PointerOnBar = () => _owner is { } owner && NativeWindows.PointerOnWindow(owner.Handle) };
@@ -225,6 +244,12 @@ internal sealed class MenuBarWorkspace : IDisposable
                 Render();
             };
         }
+    }
+
+    internal void Show(MenuBarWindow bar, BarMenu menu)
+    {
+        if (bar.Display is not { } display) return;
+        EnsurePanel();
         _owner?.Mark(null);
         (_owner, _open, _utilities, _devices) = (bar, menu, null, null);
         double motion = _animate ? Theme.Motion(_settings, 145) : 0;
@@ -244,8 +269,14 @@ internal sealed class MenuBarWorkspace : IDisposable
             _devices.SizeChanged += (_, _) => _panel.Dispatcher.BeginInvoke(_panel.Fit);
             content = _devices;
         }
+        else if (menu == BarMenu.Logo && _ready is { List.Parent: null } ready && ready.Revision == Ui.Revision &&
+            Enum.GetValues<SessionAction>().Where(Available).SequenceEqual(ready.Actions))
+        {
+            content = ready.List;
+        }
         else
         {
+            if (menu == BarMenu.Logo) _ready = null;
             var list = new MenuList();
             content = list;
             Fill(list, menu);
@@ -277,7 +308,7 @@ internal sealed class MenuBarWorkspace : IDisposable
         }
     }
 
-    private void LogoMenu(MenuList list)
+    private void LogoMenu(MenuList list, SessionAction[]? prepared = null)
     {
         list.Row(Ui.Text("Über diesen PC"), () => Run(() => _dock.OpenPage(SystemPage.About)));
         list.Line();
@@ -294,7 +325,7 @@ internal sealed class MenuBarWorkspace : IDisposable
             [SessionAction.Lock, SessionAction.SignOut]
         })
         {
-            var actions = group.Where(Available).ToArray();
+            var actions = group.Where(action => prepared?.Contains(action) ?? Available(action)).ToArray();
             if (actions.Length > 0) list.Line();
             foreach (var action in actions)
             {
@@ -355,6 +386,7 @@ internal sealed class MenuBarWorkspace : IDisposable
     /// <summary>Another page inside the open menu, with the way back on top.</summary>
     private void Page(MenuList list, Action<MenuList> fill)
     {
+        if (_ready?.List == list) _ready = null;
         list.Children.Clear();
         list.Row("‹  " + Ui.Text("Zurück"), () => Home(list));
         list.Line();

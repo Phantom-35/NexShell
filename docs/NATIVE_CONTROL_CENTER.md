@@ -1,5 +1,7 @@
 # NexShell Control Center
 
+**29. Dezember 2026 · 0.36.11.** Die Übersicht liest nur die Anzahl der Anzeigen. Namen und Gerätekennungen ermittelt erst die Detailansicht. WLAN-Verbindungsabfrage und Beobachtung verbundener Bluetooth-Geräte starten nach dem Layout mit niedriger Dispatcher-Priorität. Beim schnellen Verlassen verhindert das Seitentoken den verspäteten Start. Bei ausbleibenden Meldungen den Startzeitpunkt prüfen. Nur bestätigte Zustände werden angezeigt.
+
 **26. Dezember 2026 · für 0.23.0, Bens Vorgabe.** Die einzelnen Glasstücke wirkten wie „Boxen, die so random rumschweben“. Alle Bausteine liegen jetzt auf einem gemeinsamen Glas-Panel (Radius 28, Innenabstand 12, Bausteine mit Radius 16 als hellere Felder). Das gilt am Dock und unter der Menüleiste.
 
 - Eine Seite öffnet sich im selben Panel: Die Höhe gleitet, der Inhalt blendet über. Die Kante am Dock oder an der Leiste bleibt stehen.

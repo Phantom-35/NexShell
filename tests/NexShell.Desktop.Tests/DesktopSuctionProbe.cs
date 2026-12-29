@@ -90,6 +90,33 @@ internal static partial class DesktopPreviewProbe
                 await Task.Delay(150);
             }
             pulse.Stop();
+            if (pictures is null)
+            {
+                int trips = 0;
+                void Count(nint handle) { if (handle == target) Interlocked.Increment(ref trips); }
+                WindowSuction.Started += Count;
+                try
+                {
+                    WindowSuction.Minimize(target);
+                    await Until(() => WindowSuction.Flying(target) && CaptionWindows.IsMinimized(target), "Missing departure.");
+                    await Task.Delay(80);
+                    WindowSuction.Restore(target);
+                    await Until(() => !WindowSuction.Busy(target) && !CaptionWindows.IsMinimized(target), "Reversal failed.");
+                    if (trips != 1 || CaptionWindows.Place(target)?.Bounds != before)
+                        throw new InvalidOperationException("Reversing should reuse the flight and restore the original bounds.");
+                    WindowSuction.Minimize(target);
+                    await Until(() => !WindowSuction.Busy(target) && CaptionWindows.IsMinimized(target), "Missing landing.");
+                    WindowSuction.Restore(target);
+                    await Until(() => WindowSuction.Flying(target), "Missing return flight.");
+                    await Task.Delay(80);
+                    WindowSuction.Minimize(target);
+                    await Until(() => !WindowSuction.Busy(target) && CaptionWindows.IsMinimized(target) && Tile(window, target) is not null, "Reversed landing failed.");
+                    if (trips != 3) throw new InvalidOperationException("Reversing on the way out should reuse the flight.");
+                    WindowSuction.Restore(target);
+                    await Until(() => !WindowSuction.Busy(target) && !CaptionWindows.IsMinimized(target), "Final restore failed.");
+                }
+                finally { WindowSuction.Started -= Count; }
+            }
             if (pictures is not null)
             {
                 var items = (Panel)window.FindName("Items");

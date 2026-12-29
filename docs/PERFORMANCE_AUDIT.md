@@ -1,5 +1,24 @@
 # Performance-Audit
 
+## Fenster und Menüs · 29. Dezember 2026 · 0.36.11
+
+Windows 11 Home 26300, RTX 4060, 1920 × 1080 bei 74 Hz, daneben 1920 × 1200. Release-Builds des Prüfprogramms mit Testfenster, installierte Instanz beendet. Die Tabelle vergleicht zwei Durchläufe von `--desktop-smooth-live` mit rund 27 ms zwischen den Bildern. Alle Angaben in ms ab Aufruf. Einzelne Bilder Unterschied sind kein gesicherter Geschwindigkeitsgewinn.
+
+| Oberfläche | Erste Änderung 0.36.10 → 0.36.11 | Endbild 0.36.10 → 0.36.11 |
+| --- | --- | --- |
+| Start erstmals | 214 → 193 | 323 → 284 |
+| Start erneut | 81 → 112 | 190 → 202 |
+| Logo erstmals | 94 → 80 | 268 → 215 |
+| App-Menü zum Logo | 28 → 27 | 57 → 54 |
+| Schnellsteuerung erstmals | 107 → 109 | 242 → 243 |
+| Dock-Menü erstmals | 123 → 109 | 148 → 134 |
+
+Start belegte den UI-Thread beim ersten Aufruf 84 statt 129 ms. Beim zweiten waren es 31 statt 29 ms. Das erneute Öffnen blieb im Vergleich langsamer. Die Schnellsteuerung reagierte ähnlich. Beim Test mit dem lokalen Katalog waren 27 von 27 sichtbaren Symbolen beim ersten Layout da. Keine Verringerung der Glasqualität. Ein kürzerer Vorlauf ohne fertiges Layout birgt das Risiko, leeres Glas zu zeigen.
+
+In Zwischenständen zeigte der Film beim Wechsel zur größeren Liste eine abgeschnittene Glasfläche und vereinzelt Abweichungen bei Status, Logo und Dock. Allein das frühere Positionieren der Glasfläche half nicht und wurde verworfen. Der letzte Live-Film mit wiederverwendeter Liste und vorbereitetem Einblenden bestand beide Runden ohne Änderung der Grenzwerte. Rohdaten lokal in `artifacts/flight-before-smooth-live.log` und `artifacts/rc3611-smooth-live.log`.
+
+Die fünf normalen Fensterpaare und die Umkehr in beiden Richtungen bestanden. Interne Takte im letzten Fenstertest über 417 Bilder lagen im Median bei 13,3 ms, im 95. Perzentil bei 13,4 ms und höchstens bei 26,7 ms. Median und Perzentil blieben gegenüber dem Ausgangstest gleich. Der Ankunftsfilm zeigte keinen Sprung. Die längste gemessene Dock-Pause schwankte zwischen 34 und 63 ms. Weitere Bildraten, andere GPUs und eine Abnahme nach Installation bleiben offen.
+
 ## Öffnen der Island · 29. Dezember 2026 · lokal nach 0.36.9
 
 Windows 11 Home 26300, RTX 4060, 1920 × 1080, 74 Hz. Vergleich des veröffentlichten Pakets und des lokalen Release-Builds mit getrennten Vorschauprofilen, Menüleiste, Standardmodi, 100 % Skalierung, Live-Glas, ohne Medien und Wetter. Das Skript `artifacts/island-motion.py` bewegt den Zeiger und vergleicht Bildschirmzeilen mit der geschlossenen Ansicht. Die unterste veränderte Zeile mit mehr als 68 abweichenden Pixeln war in beiden Läufen 151. Die Messung erfasst auch Schatten und Inhalt.
@@ -11,7 +30,7 @@ Windows 11 Home 26300, RTX 4060, 1920 × 1080, 74 Hz. Vergleich des veröffentli
 
 Einzelmessungen aus `artifacts/hover-release.log` und `artifacts/hover-dev.log`, etwa 27 ms zwischen den Bildern. Die erste sichtbare Reaktion blieb fast gleich. Der Gewinn liegt im früheren Erreichen der Endgröße. Im isolierten Test gab es bei statischem Inhalt jeweils nur eine Zielhöhe. Eine nachträgliche echte zweite Vergrößerung durch neue Inhalte ist damit nicht ausgeschlossen. Ben beschrieb eine spürbare Pause, keine gemessene Sekunde.
 
-[Reproduzierbarer Test](TESTING.md) · [Glas](LIQUID_GLASS_RENDERER.md). Die Freigabe und der öffentliche Update-Test gelten für 0.36.9. Die Änderungen an der Island sind noch lokal. Der Vergleich erfolgte vor der abschließenden Änderung am Dock. Im finalen Test mit kompakter Menüleistenhöhe, einfarbiger Testfläche und jeweils 55 Aufnahmen lag die letzte Abweichung über vier Pixel bei 360, 279 und 229 ms. Alle drei Durchgänge hatten vor Hover ein vorbereitetes Raster, beim Öffnen einen Bildpinsel und genau eine Zielhöhe. Beide Menüfilme, Tastaturfokus und Dock-Hover bestanden. Frühere Läufe zeigten zeitweise abweichende Zwischenbilder. Weitere Bildraten und langsame GPUs sind offen.
+[Reproduzierbarer Test](TESTING.md) · [Glas](LIQUID_GLASS_RENDERER.md). Nachtrag vom selben Tag. Die Änderungen an der Island sind in 0.36.10 veröffentlicht. Der [Update-Test](UPDATE_SYSTEM.md) aus 0.36.9 ist bestanden. Der Vergleich erfolgte vor der abschließenden Änderung am Dock. Im finalen Test mit kompakter Menüleistenhöhe, einfarbiger Testfläche und jeweils 55 Aufnahmen lag die letzte Abweichung über vier Pixel bei 360, 279 und 229 ms. Alle drei Durchgänge hatten vor Hover ein vorbereitetes Raster, beim Öffnen einen Bildpinsel und genau eine Zielhöhe. Beide Menüfilme, Tastaturfokus und Dock-Hover bestanden. Frühere Läufe zeigten zeitweise abweichende Zwischenbilder. Weitere Bildraten und langsame GPUs sind offen.
 
 ## 0.36.9 · 29. Dezember 2026 · lokaler Kandidat
 

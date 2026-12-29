@@ -237,10 +237,13 @@ public partial class AppLibrary : UserControl
         FeedbackPlate.Visibility = status.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
     }
 
+    internal bool Prepared { get; set; }
+
     internal void FocusSearch(bool overflow)
     {
         CloseSessionMenu();
         ClearContext();
+        bool unchanged = !overflow && !_dockOverflow && !Filtered && Query.Text.Length == 0 && Results.ItemsSource is not null;
         _dockOverflow = overflow;
         _group = null;
         // Both setters raise FilterChanged. Only filter once, with the final query and pin mode.
@@ -254,7 +257,12 @@ public partial class AppLibrary : UserControl
         PaintGroups();
         ClearGroup();
         CloseFolder(animate: false);
-        Filter(resetScroll: true);
+        if (unchanged)
+        {
+            FluidScroll.Reset(Results, toTop: true);
+            Results.SelectedItem = null;
+        }
+        else Filter(resetScroll: true);
         Query.Focus();
         Query.SelectAll();
     }

@@ -145,8 +145,6 @@ internal sealed class MenuPanel : OverlayWindow
     /// <summary>Length of the usual panel movement. Zero turns it off.</summary>
     internal double MotionMs { get; set; }
     private int _leaving;
-    // The very first picture of a process takes longer: letters appear after the surface. A short fade covers that.
-    private bool _drawn;
     internal nint Handle => new WindowInteropHelper(this).Handle;
 
     internal void Open(Display display, AppSettings settings, FrameworkElement content, int left, bool right)
@@ -167,9 +165,16 @@ internal sealed class MenuPanel : OverlayWindow
         _chrome.Pieces = _utilities is { } separate ? () => separate.Pieces : null;
         Dress(_surface, _shade, _chrome, sheet: _utilities is null);
         bool switching = again && !Alone;
-        if (!switching) _chrome.Hold(_surface, _shade, all: !_drawn);
+        // Even a reused window can present a frame during Show(), before Fade has started.
+        if (!switching) _chrome.Hold(_surface, _shade, all: true);
         // The picture of the menu before must not travel to the new place.
-        if (again && _place is { } before && before.Left != left) NativeWindows.ForgetPicture(Handle);
+        bool moved = again && _place is { } before && (before.Left != left || before.Display.Id != display.Id || before.Right != right);
+        if (moved)
+        {
+            // Clear both layers together. Otherwise the new tall lens can still be clipped by the old short host.
+            if (switching) _chrome.Hold(_surface, _shade);
+            NativeWindows.ForgetPicture(Handle);
+        }
         _place = (display, left, right);
         Settle(Fit);
         WatchDismiss(true);
@@ -181,9 +186,9 @@ internal sealed class MenuPanel : OverlayWindow
         // As on the Mac a menu stands almost at once, the quick settings come up softly. A new menu waits four pictures
         // for its glass, or it would be grey first and take the colours of its background before the eyes.
         bool menu = !Alone && _utilities is null;
-        if (switching) _chrome.SwitchMenu(_surface, _shade);
+        if (switching && moved) _chrome.Fade(_surface, true, 0, shade: _shade);
+        else if (switching) _chrome.SwitchMenu(_surface, _shade);
         else _chrome.Fade(_surface, true, menu ? Math.Min(MotionMs, 80) : MotionMs, shade: _shade, pictures: menu ? 4 : 2);
-        _drawn = true;
     }
 
     // On a white window the light rim alone would leave the sheet without an edge.
@@ -305,6 +310,8 @@ internal sealed class MenuPanel : OverlayWindow
             // The placement keeps a gap at both sides on its own, so the area starts that much further out.
             Present(place.Display with { WorkArea = new(bounds.X + left - before - gap, bounds.Y + top, bounds.Width - left + before + 2 * gap, bounds.Height - top) },
                 size.Width, Math.Min(size.Height, room), OverlayEdge.Top, 0, OverlayAlignment.Left);
+            // Moving onto a different DPI requires another sizing pass.
+            if (ScreenScale == scale) break;
         }
     }
 
@@ -349,6 +356,11 @@ internal sealed class MenuPanel : OverlayWindow
         _sideShade.BeginAnimation(OpacityProperty, null);
         (_parent, _side.Child) = (null, null);
         _side.Visibility = _sideShade.Visibility = Visibility.Collapsed;
+        if (_surface.Child is ScrollViewer { Content: MenuList list } scroll)
+        {
+            list.Pointed -= Point;
+            scroll.Content = null;
+        }
         _surface.Child = null;
     }
 

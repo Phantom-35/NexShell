@@ -1,5 +1,7 @@
 # Menüleiste oben
 
+**29. Dezember 2026 · 0.36.11.** Bei eingeschalteter Leiste baut die Anwendung im Leerlauf einmal die unsichtbare Hülle und die Zeilen des Logo-Menüs auf. Vor jeder Wiederverwendung prüft sie Sprache und verfügbare Energieaktionen erneut. Beim Verlassen löst sie die Zeigerbehandlung und den Scrollbereich. Die Unterseite zum Beenden von Programmen verwirft die vorbereitete Liste. Beim Positionswechsel verschwinden der alte Inhalt und seine Glasfläche zusammen. Die neue Fläche wird im Zeichentakt freigegeben. Auch eine erneut geöffnete Hülle hält den Inhalt bis zum Einblenden zurück. Die Inhalte anderer Menüs entstehen weiterhin beim Aufruf. Menü, Suche und Seitenmenüs wiederholen die Größenberechnung nur nach einem Wechsel der DPI-Skalierung. Bei abgeschnittenen Zeilen zuerst die zweite Messung wieder aktivieren und auf beiden Monitoren prüfen.
+
 **29. Dezember 2026 · 0.36.9, lokal.** Beim direkten Wechsel zwischen offenen Menüs bleibt das Glas sichtbar. Nach dem Layout übernimmt es die neuen Maße im selben Durchlauf wie die Beschriftung. Im Film stand vorher neuer Text über dem kurzen Glas des alten Menüs. Ein zusätzlicher Warteschritt zeigte dagegen eine leere Glasfläche. Bei erneutem Versatz beide Glasvarianten mit dem [Filmtest](TESTING.md) prüfen.
 
 **26. Dezember 2026 · 0.22.0.** Eine schmale Glasleiste am oberen Rand jedes Bildschirms. Sie ist ab Werk aus. Einschalten unter **Smart Dock → Leiste & Fenster** oder im Tray-Menü.

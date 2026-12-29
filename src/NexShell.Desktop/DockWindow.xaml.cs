@@ -1274,7 +1274,7 @@ public partial class DockWindow : OverlayWindow
         // glass, or it would be grey first.
         bool menu = _utilities is null && _libraryPanel is null;
         _inlineChrome.Fade(InlinePanel, true, _animate ? Theme.Motion(_settings, menu ? 80 : 145) : 0,
-            pictures: menu || (_libraryPanel is not null && !_libraryDrawn) ? 4 : 2);
+            pictures: menu ? 4 : _libraryPanel is { } start && !_libraryDrawn ? (start.Prepared ? 3 : 4) : 2);
         // All its icons are new to the renderer the first time. Two pictures were too few, and an empty sheet of glass showed.
         _libraryDrawn |= _libraryPanel is not null;
     }
