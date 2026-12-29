@@ -1,5 +1,13 @@
 # NexShell Start
 
+## Wiederholtes Öffnen · 29. Dezember 2026 · lokal nach 0.36.11
+
+WPF hat beim Abtrennen der Startansicht die sichtbaren Kacheln wieder verworfen. Die Liste im Arbeitsspeicher zu behalten reichte nicht. Der Messpunkt um `Settle(Position)` erfasste beim erneuten Öffnen 9,38 MB von insgesamt 9,87 MB auf dem UI-Thread. Deshalb bleibt die Ansicht in der eingeklappten Hülle des Docks. Auch die erste Vorbereitung misst jetzt dort. Die Hülle ist geschlossen weder sichtbar noch fokussierbar. Ein anderes Menü kann den Platz jederzeit übernehmen.
+
+Auf einem anderen Bildschirm muss die alte Hülle Start freigeben. Solange die alte Ansicht ausblendet, kann eine neue Ansicht entstehen. Beim Schließen des zugehörigen Docks wird die gespeicherte Zuordnung entfernt. Beim Sprachwechsel wird die alte Ansicht verworfen. Bei sichtbarem Dock aktualisiert das Öffnen nur die Startdaten. Ein ausgeblendetes oder temporäres Dock braucht den vollständigen Durchlauf.
+
+Bei dauerhaft höherem Speicherbedarf oder Problemen mit Fokus und Monitorwechsel zuerst das Behalten des Inhalts beim Schließen zurücknehmen. Mit [wiederholtem Öffnen, realem Katalog und zwei Monitoren](TESTING.md) nachprüfen.
+
 **29. Dezember 2026 · 0.36.11.** Nach dem Katalog lädt ein sichtbares Dock im Leerlauf einmal die Startansicht und berechnet im nächsten Leerlauf ihr Layout mit der üblichen Inhaltsgröße. Beim Öffnen aktualisiert Start weiterhin Fenster, Pins und Vorschläge und misst mit den tatsächlichen Monitorgrenzen. Sind Suche und Filter schon leer, setzt der Fokus nur Auswahl und Scrollposition zurück. Nach vollständiger Vorbereitung wartet das erste Einblenden drei Zeichenzyklen. Bei einem Start während des Ladens bleibt der direkte Aufbau mit bisher vier Zyklen möglich. Später bleiben es zwei. Bei leerem Glas vor dem Inhalt wieder auf vier zurückgehen. Bei Störungen direkt nach der Anmeldung den Vorlauf in `PrepareLibrary` getrennt abschalten und die [Bildschirmzeiten](PERFORMANCE_AUDIT.md) vergleichen.
 
 **29. Dezember 2026 · 0.36.9, lokal.** Die Suche in Start reagiert auch auf laufende Fenster ohne Katalogeintrag und auf geänderte Pins. Zuvor blieb der Treffer nach dem Schließen des letzten Fensters stehen. Der WPF-Test reproduzierte den Fehler mit dem unveränderten leeren Katalog und bestand nach der Korrektur. Das Zurücksetzen von Suchtext und Pinfilter löst eine gemeinsame Filterung aus. Unveränderte Gruppen behalten ihre Beschriftung. Bei neuen Suchquellen den Vergleich in `AppLibrary.Update` ergänzen.

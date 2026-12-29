@@ -13,13 +13,13 @@ using Application = System.Windows.Application;
 
 internal static partial class DesktopPreviewProbe
 {
-    public static int RunSmooth(Application app, string? pictures) => Run(app, () => CheckSmooth(app, pictures));
+    public static int RunSmooth(Application app, string? pictures, bool repeat = false) => Run(app, () => CheckSmooth(app, pictures, repeat));
 
     /// <summary>
     /// Films every surface while it opens. Between the picture before and the picture after nothing else may appear:
     /// no content of the last menu, no empty sheet, no Dock at a wrong place.
     /// </summary>
-    private static async Task CheckSmooth(Application app, string? pictures)
+    private static async Task CheckSmooth(Application app, string? pictures, bool repeat)
     {
         _ = SetProcessDpiAwarenessContext(-4);
         Ui.Apply(app.Resources, UiLanguage.German);
@@ -52,8 +52,24 @@ internal static partial class DesktopPreviewProbe
             var corner = new Rectangle(area.X + area.Width - 460, area.Y, 460, 700);
             var low = new Rectangle(area.X + area.Width / 2 - 520, area.Y + area.Height - 780, 1040, 780);
 
-            for (int round = 0; round < 2; round++)
+            async Task Quiet(string phase)
             {
+                using var process = Process.GetCurrentProcess();
+                var cpu = process.TotalProcessorTime;
+                long allocated = GC.GetAllocatedBytesForCurrentThread();
+                var elapsed = Stopwatch.StartNew();
+                await Task.Delay(5000);
+                Console.WriteLine($"{phase} {elapsed.ElapsedMilliseconds} ms, CPU {(process.TotalProcessorTime - cpu).TotalMilliseconds:F0} ms, UI {GC.GetAllocatedBytesForCurrentThread() - allocated} bytes.");
+            }
+            if (repeat) await Quiet("Startup");
+            for (int round = 0; round < (repeat ? 7 : 2); round++)
+            {
+                if (repeat)
+                {
+                    await Film($"start{round}", low, () => dock.ShowLibrary(), dockBelow: true);
+                    await Film($"start-close{round}", low, window.DismissPanel, dockBelow: true);
+                    continue;
+                }
                 await Film($"logo{round}", top, () => bar.Show(strip, BarMenu.Logo));
                 await Film($"logo-close{round}", top, () => bar.Panel!.Dismiss());
                 await Film($"app-after-logo{round}", top, () => bar.Show(strip, BarMenu.App));
@@ -67,6 +83,7 @@ internal static partial class DesktopPreviewProbe
                 await Film($"start{round}", low, () => dock.ShowLibrary(), dockBelow: true);
                 await Film($"start-close{round}", low, () => Call(window, "CloseInline", true), dockBelow: true);
             }
+            if (repeat) await Quiet("Idle");
             // After full screen nothing has changed inside Dock and bar. They must be visible again all the same.
             await Returns("Dock", window, new Rectangle(low.X, low.Bottom - 70, low.Width, 70), () => dock.Update(settings, primary, true, true, displays));
             await Returns("bar", strip, new Rectangle(area.X, area.Y, area.Width, 34), () => bar.Update(settings, displays, animate: true));
@@ -125,8 +142,11 @@ internal static partial class DesktopPreviewProbe
             });
             await ready.Task;
             double start = clock.Elapsed.TotalMilliseconds;
+            long bytes = GC.GetAllocatedBytesForCurrentThread();
             action();
+            bytes = GC.GetAllocatedBytesForCurrentThread() - bytes;
             double busy = clock.Elapsed.TotalMilliseconds - start;
+            if (repeat) Console.WriteLine($"{name} UI {bytes} bytes.");
             await film;
             var pixels = frames.Select(frame => Read(frame.Picture)).ToArray();
             var (first, last) = (pixels[0], pixels[^1]);

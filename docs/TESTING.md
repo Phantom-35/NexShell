@@ -1,5 +1,12 @@
 # Tests und Messungen
 
+## Start und Glas · 29. Dezember 2026 · lokal nach 0.36.11
+
+- `--desktop-start-repeat` nutzt den Bildschirmfilm mit Live-Glas und sieben Öffnungen ohne andere Menüs dazwischen. Die erste Runde separat auswerten. Vorher und nachher jeweils fünf Sekunden Prozess-CPU und Speicherzuweisungen des UI-Threads messen. Unmittelbar nach dem Programmstart läuft die Vorbereitung der Symbole noch. Die zugewiesenen Bytes sind keine Messung des bleibenden Speichers. Mit einem optionalen Zielordner werden lokale Kontaktbögen angelegt. Sie können App-Namen enthalten.
+- `--desktop-start <Ordner>` prüft zusätzlich, dass die geschlossene Ansicht am selben Dock bleibt und den Fokus freigibt. `--desktop-simplification` prüft das Freigeben für ein anderes Dock.
+- `--desktop-glass-native` prüft die Farben und den Streifenkontrast ohne Wallpaper-Linse. `--desktop-glass-live` verwendet die Linse mit Mitlesen. Der bisherige Aufruf `--desktop-glass` bleibt ein eigener Vergleich mit Wallpaper-Linse ohne Mitlesen. Er erwartet die gleiche Farbantwort wie der native Test, obwohl sich hier [74 Prozent Wallpaper](LIQUID_GLASS_RENDERER.md) mit dem echten Hintergrund mischen. Die Prüfschwellen bleiben gleich.
+- `--desktop-glass-soak` zählt neben Dock, Start und Island genau dann eine weitere Glasfläche, wenn die separate Statuskapsel sichtbar ist. Die Prüfung umfasst auch deren Position, das Ausblenden der Startfläche und die Freigabe sämtlicher Fenster beim Beenden.
+
 **29. Dezember 2026 · 0.36.11.** `--desktop-suction` prüft ohne Bildordner zusätzlich beide Gegenklicks mit 80 ms Abstand zum erkannten Flug. Im Testprozess zählen die Starts, die ursprüngliche Fensterposition und die Rückkehr der Dock-Kachel. Bei Filmaufnahmen mit Bildordner bleibt der bisherige langsame Ablauf erhalten. Die gemeldeten Taktwerte sind interne Messungen. Für die sichtbare Landung auch `--desktop-arrival` ausführen.
 
 **29. Dezember 2026 · lokaler Island-Test.** `--desktop-island-open` nutzt den primären Bildschirm, eine einfarbige Testfläche, die kompakte Höhe der Menüleiste und echtes Hover. Er verlangt vor jedem der drei Öffnungsvorgänge ein vorbereitetes Live-Raster und beim ersten Größenwechsel ein Hintergrundbild. Über 1,45 Sekunden vergleicht er den per Bildschirmkopie erfassten Rand mit der letzten Aufnahme. Nur eine Zielhöhe ist erlaubt. Die letzte Abweichung über vier Pixel darf höchstens 500 ms nach Beginn liegen. Das ist eine Prüfgrenze für diese Testszene, keine vom Nutzer vorgegebene Wartezeit. Live-Glas muss auf dem Testsystem verfügbar sein.

@@ -64,6 +64,10 @@ internal sealed class OverlayChrome : IDisposable
     public void Fade(FrameworkElement surface, bool show, double milliseconds, Action? done = null, UIElement? shade = null, int pictures = 2)
     {
         int turn = ++_fade;
+        // A prepared wallpaper needs no incoming capture frame. Start the text a
+        // frame earlier and let the high-contrast wallpaper catch up with it.
+        bool wallpaperMenu = show && shade is not null && pictures == 4 && _clear && !LiveScene.Enabled;
+        if (wallpaperMenu) pictures--;
         if (show)
         {
             // The first picture of a large panel takes longer than its glass. Both start together once it is drawn.
@@ -85,7 +89,7 @@ internal sealed class OverlayChrome : IDisposable
         void Run(double milliseconds)
         {
             // The first WPF frame of a short menu arrives sooner than the full launcher.
-            double lead = show && milliseconds > 0 ? Math.Min(35, milliseconds * .3) : 0;
+            double lead = show && milliseconds > 0 ? Math.Min(35, milliseconds * (wallpaperMenu ? .45 : .3)) : 0;
             _backdrop?.Fade(show ? 0 : 1, show ? 1 : 0, milliseconds, lead);
             Veil(1, surface, shade);
             if (milliseconds <= 0)

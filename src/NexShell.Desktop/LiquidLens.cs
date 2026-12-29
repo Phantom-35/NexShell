@@ -211,7 +211,14 @@ internal static class LiquidLens
     /// <summary>The wallpaper behind a shape, or null while anything else can be seen there.</summary>
     public static Scene? Behind(PixelRect shape)
     {
-        return _windows.Any(window => Overlaps(window.Area, shape)) ? null : At(shape);
+        return Covered(shape) ? null : At(shape);
+    }
+
+    public static bool Covered(PixelRect shape)
+    {
+        foreach (var window in _windows)
+            if (Overlaps(window.Area, shape)) return true;
+        return false;
     }
 
     /// <summary>The wallpaper of the display, no matter what lies in front of it.</summary>
@@ -219,8 +226,10 @@ internal static class LiquidLens
     {
         if (!_enabled) return null;
         int x = shape.X + shape.Width / 2, y = shape.Y + shape.Height / 2;
-        return _scenes.FirstOrDefault(scene => x >= scene.Area.X && x < scene.Area.X + scene.Area.Width &&
-            y >= scene.Area.Y && y < scene.Area.Y + scene.Area.Height);
+        foreach (var scene in _scenes)
+            if (x >= scene.Area.X && x < scene.Area.X + scene.Area.Width &&
+                y >= scene.Area.Y && y < scene.Area.Y + scene.Area.Height) return scene;
+        return null;
     }
 
     private static bool Overlaps(PixelRect a, PixelRect b) =>

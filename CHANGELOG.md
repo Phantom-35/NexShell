@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.36.12 · Start und Glas
+
+- Start behält beim Schließen am selben Dock die vorbereiteten App-Kacheln. Das spart beim nächsten Öffnen Zeit und Speicherzuweisungen.
+- Beim Zurückgeben des Tastaturfokus bleiben die Glasflächen mit dem Dock zusammen.
+- Unsichtbare Glasflächen überspringen unnötige Berechnungen. Bei der statischen Linse blendet die Menüleiste den Inhalt früher ein.
+
 ## 0.36.11 · Fenster und Menüs
 
 - Ein zweiter Klick während der Fensteranimation kehrt die Bewegung direkt um. Das Bild folgt bewegten Dock-Kacheln genauer.

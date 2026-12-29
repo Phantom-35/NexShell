@@ -107,6 +107,10 @@ internal static partial class DesktopPreviewProbe
             var items = (Panel)dock.FindName("Items");
             var panel = (Border)dock.FindName("InlinePanel");
             nint dockHandle = new WindowInteropHelper(dock).Handle;
+            var status = (Border)dock.FindName("StatusSurface");
+            // A visible status capsule owns a separate glass layer next to the Dock.
+            int expected = status.IsVisible ? 4 : 3;
+            Console.WriteLine($"Expected {expected} open layers, status visible: {status.IsVisible}.");
             var start = items.Children.OfType<Button>().Single(button => AutomationProperties.GetName(button) == "NexShell Start");
             await Cycle();
             LogResources("warm");
@@ -130,7 +134,14 @@ internal static partial class DesktopPreviewProbe
                 await MeasureTransition(true);
                 start.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                 await Until(() => launcher.IsVisible, "Launcher failed to open.");
-                await Until(() => CountNativeBackdrops() == (3, 3), "Expected live glass for Dock, Launcher and Island.");
+                await Until(() => CountNativeBackdrops() == (expected, expected),
+                    $"Expected {expected} live layers for Dock, optional status, Launcher and Island.");
+                if (status.IsVisible)
+                {
+                    var center = status.PointToScreen(new Point(status.ActualWidth / 2, status.ActualHeight / 2));
+                    if (FindMaterial(dockHandle, new((int)center.X, (int)center.Y)) == 0)
+                        throw new InvalidOperationException("The status capsule lost its glass.");
+                }
                 var middle = panel.PointToScreen(new Point(panel.ActualWidth / 2, panel.ActualHeight / 2));
                 nint current = FindMaterial(dockHandle, new((int)middle.X, (int)middle.Y));
                 if (current == 0 || launcherLayer != 0 && current != launcherLayer)
@@ -138,7 +149,7 @@ internal static partial class DesktopPreviewProbe
                 launcherLayer = current;
                 dock.DismissLibrary();
                 await MeasureTransition(false);
-                await Until(() => CountNativeBackdrops() == (3, 2) && !IsWindowVisible(launcherLayer),
+                await Until(() => CountNativeBackdrops() == (expected, expected - 1) && !IsWindowVisible(launcherLayer),
                     "Launcher did not retain exactly one hidden backdrop after closing.");
             }
         }

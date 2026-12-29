@@ -141,7 +141,11 @@ internal sealed class LiveBackdrop(Border surface, Window owner, Action<bool> ch
         LiquidLens.Join(SceneChanged);
         surface.LayoutUpdated += LayoutUpdated;
         surface.IsVisibleChanged += VisibilityChanged;
-        if (owner is DockWindow dock) dock.KeyboardModeChanged += RestoreOrder;
+        if (owner is DockWindow dock)
+        {
+            dock.ReturningFocus += MatchOwner;
+            dock.KeyboardModeChanged += RestoreOrder;
+        }
         owner.Activated += OwnerChanged;
         owner.Deactivated += OwnerChanged;
         owner.LocationChanged += OwnerMoved;
@@ -188,13 +192,28 @@ internal sealed class LiveBackdrop(Border surface, Window owner, Action<bool> ch
     {
         // The foreground change can restack topmost windows after the activation event. Restore the
         // order synchronously on both entry and exit, before a frame can show the content alone.
+        // Release the temporary group even if a panel hid during activation.
+        _host?.SetOwner(0);
         if (_visible && _host is { IsDisposed: false } && _content is { IsDisposed: false })
             _ = SetWindowPos(_host.Handle, _content.Handle, 0, 0, 0, 0, KeepPlace);
     }
 
+    private void MatchOwner()
+    {
+        // Windows raises an owned overlay together with its WPF owner. An unrelated
+        // glass window would stay underneath that group for a frame on focus return.
+        // Never attach to the foreground app. Standalone overlays have no owner.
+        if (!_visible) return;
+        var parent = owner.Owner;
+        _host?.SetOwner(parent is not null && PresentationSource.FromVisual(parent) is HwndSource source
+            ? source.Handle : 0);
+    }
+
     private void Schedule()
     {
-        if (_scheduled || !_tracking || surface.Dispatcher.HasShutdownStarted) return;
+        // LayoutUpdated also fires for changes elsewhere on the dispatcher.
+        // VisibilityChanged hides synchronously and schedules again on return.
+        if (_scheduled || !_tracking || !surface.IsVisible || surface.Dispatcher.HasShutdownStarted) return;
         _scheduled = true;
         _ = surface.Dispatcher.BeginInvoke(DispatcherPriority.Render, () =>
         {
@@ -248,9 +267,12 @@ internal sealed class LiveBackdrop(Border surface, Window owner, Action<bool> ch
 
         try
         {
-            Piece[] bounds = _pieces is { } pieces
-                ? [.. pieces().Where(piece => piece.IsVisible).Select(piece => Measure(piece, piece.CornerRadius.TopLeft)).OfType<Piece>()]
-                : [.. new[] { Measure(surface, _radius) }.OfType<Piece>()];
+            Piece[] bounds;
+            if (_pieces is { } pieces)
+                bounds = [.. pieces().Where(piece => piece.IsVisible).Select(piece => Measure(piece, piece.CornerRadius.TopLeft)).OfType<Piece>()];
+            else if (Measure(surface, _radius) is { } single)
+                bounds = _bounds.Length == 1 && _bounds[0] == single ? _bounds : [single];
+            else bounds = [];
             if (bounds.Length == 0) { HideLayer(); return; }
             Attach(foreground);
             if (body is not null || moving || _pieces is not null) { Contain(foreground, bounds); return; }
@@ -259,7 +281,7 @@ internal sealed class LiveBackdrop(Border surface, Window owner, Action<bool> ch
             _host!.LetClicksThrough(false);
 
             var shape = bounds[0];
-            Shape([shape], shape.X, shape.Y);
+            Shape(bounds, shape.X, shape.Y);
             if (!Place(foreground, shape.X, shape.Y, shape.Width, shape.Height))
                 throw new System.ComponentModel.Win32Exception();
             _bounds = bounds;
@@ -429,7 +451,7 @@ internal sealed class LiveBackdrop(Border surface, Window owner, Action<bool> ch
         var scene = LiquidLens.At(place);
         bool clear = scene is not null;
         // Above a program the glass keeps its rim and the colours of the desktop, while the live backdrop shines through.
-        bool covered = clear && LiquidLens.Behind(place) is null;
+        bool covered = clear && LiquidLens.Covered(place);
         int version = 0;
         bool pending = false, program = false;
         bool below = covered || !clear;
@@ -739,7 +761,11 @@ internal sealed class LiveBackdrop(Border surface, Window owner, Action<bool> ch
                 LiquidLens.Leave(SceneChanged);
                 surface.LayoutUpdated -= LayoutUpdated;
                 surface.IsVisibleChanged -= VisibilityChanged;
-                if (owner is DockWindow dock) dock.KeyboardModeChanged -= RestoreOrder;
+                if (owner is DockWindow dock)
+                {
+                    dock.ReturningFocus -= MatchOwner;
+                    dock.KeyboardModeChanged -= RestoreOrder;
+                }
                 owner.Activated -= OwnerChanged;
                 owner.Deactivated -= OwnerChanged;
                 owner.LocationChanged -= OwnerMoved;

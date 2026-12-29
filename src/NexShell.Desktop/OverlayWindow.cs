@@ -196,6 +196,7 @@ public class OverlayWindow : Window
         }
     }
 
+    internal event Action? ReturningFocus;
     internal event Action? KeyboardModeChanged;
 
     protected void SetKeyboardMode(bool enabled)
@@ -215,6 +216,7 @@ public class OverlayWindow : Window
             if (IsKeyboardFocusWithin)
                 System.Windows.Input.Keyboard.ClearFocus();
             NativeWindows.SetPassive(_handle);
+            ReturningFocus?.Invoke();
             NativeWindows.RestoreForeground(_handle, _previousFocus);
             _previousFocus = 0;
         }

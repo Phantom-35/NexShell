@@ -1133,6 +1133,30 @@ public partial class DockWindow : OverlayWindow
         InlineContent.Content = WindowGroup(current);
     }
 
+    // Keep the realized tiles in the collapsed panel. Moving Start to another
+    // display must detach the old content before it joins the new visual tree.
+    internal void ReleaseLibrary()
+    {
+        if (_libraryPanel is not null) return;
+        _keepLibrary = false;
+        if (InlinePanel.Visibility == Visibility.Collapsed && InlineContent.Content is AppLibrary)
+            InlineContent.Content = null;
+    }
+
+    internal bool PrepareLibrary(AppLibrary library)
+    {
+        if (_inlineOpen || InlinePanel.Visibility != Visibility.Collapsed || InlineContent.Content is not null) return false;
+        _keepLibrary = true;
+        InlineContent.Content = library;
+        var size = new Size(750, 664);
+        InlineContent.Measure(size);
+        InlineContent.Arrange(new Rect(size));
+        library.Prepared = true;
+        return true;
+    }
+
+    private bool _keepLibrary;
+
     internal bool PresentLibrary(AppLibrary library, bool overflow)
     {
         if (_suspended || _searchButton is null) return false;
@@ -1256,6 +1280,7 @@ public partial class DockWindow : OverlayWindow
         _collapse.Stop();
         _panelAnchor = anchor;
         anchor.SetResourceReference(Control.ForegroundProperty, "Accent");
+        _keepLibrary = content is AppLibrary;
         InlineContent.Content = content;
         _inlineChrome.Hold(InlinePanel);
         _inlineChrome.Pieces = _utilities is { } separate ? () => separate.Pieces : null;
@@ -1312,7 +1337,7 @@ public partial class DockWindow : OverlayWindow
         {
             if (leaving != _inlineLeaving) return;
             InlinePanel.Visibility = Visibility.Collapsed;
-            InlineContent.Content = null;
+            if (!_keepLibrary || IsClosing) InlineContent.Content = null;
             if (reposition && !IsClosing) Position();
         });
         if (_libraryPanel is { } library)

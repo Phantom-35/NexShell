@@ -1,5 +1,26 @@
 # Performance-Audit
 
+## Start am selben Dock · 29. Dezember 2026 · 0.36.12
+
+Windows 11 x64, zwei Anzeigen mit 96 DPI, Release-Builds, installierte Instanz beendet. Die Vergleichskopie aus 6452d9c erhielt nur den neuen [Test](TESTING.md). `--desktop-start-repeat` filmt bei Live-Glas nach einer Vorlaufzeit sieben Öffnungen und Schließvorgänge. Lokal liegen die Ergebnisse in `artifacts/control12-start-repeat.log` und `artifacts/done12-start-repeat.log`.
+
+| Messung | 0.36.11 | 0.36.12 |
+| --- | ---: | ---: |
+| Erster Aufruf auf dem UI-Thread | 116 ms | 37 ms |
+| Erstes Endbild | 312 ms | 243 ms |
+| UI-Thread ab dem zweiten Aufruf, Median | 28,5 ms | 11 ms |
+| Erste sichtbare Änderung ab dem zweiten Aufruf, Median | 110 ms | 84 ms |
+| Endbild ab dem zweiten Aufruf, Median | 190,5 ms | 163,5 ms |
+| Zuweisungen auf dem UI-Thread beim erneuten Aufruf, Median | 9.781.688 Bytes | 323.360 Bytes |
+
+Für die Tabelle ein Lauf je Build, sechs Wiederholungen pro Median. Der Film misst ungefähr alle 27 ms. Eine erste Änderung kann auch die Hervorhebung einer Taste sein. Bei dazwischen geöffneten anderen Menüs muss WPF die Kacheln ggf. erneut aufbauen. Die Zuweisungen sind die während des Aufrufs erzeugten verwalteten Daten. Aus dem geringeren Wert folgt keine entsprechende Einsparung an dauerhaft belegtem Speicher. Für die CPU in Ruhe ließ sich keine Verbesserung belegen. Im Fünf-Sekunden-Intervall verbrauchte das gesamte Prüfprogramm einschließlich Testfenster 109 bzw. 188 ms CPU-Zeit.
+
+Zuvor meldete der Test in beiden Codeversionen gelegentlich [Abweichungen beim Schließen](INTERACTION_STABILITY.md). Mit übereinstimmender Fensterzuordnung bestanden zwei Serien mit je sieben Paaren. In der vorausgehenden Serie mit zusätzlicher Diagnose (`artifacts/handoff12-start-repeat.log`) lag der Median der sechs Wiederholungen bei 11 ms UI-Zeit, 83 ms bis zur ersten sichtbaren Änderung und 163 ms bis zum Endbild. Der UI-Thread reservierte dabei im Median 323.388 Bytes. Im zugehörigen Leerlaufintervall waren es 141 ms CPU-Zeit.
+
+Vor der Beschränkung der Fensterzuordnung auf die Fokusrückgabe lief ein Dauertest. Über 90 Zyklen mit Statuskapsel blieben 53 GDI-Objekte und nach dem Aufwärmen 47 USER-Objekte erhalten. Nach 30 Sekunden Ruhe waren es 53 bzw. 44. Beim Suspendieren blieb die Island wie erwartet allein sichtbar. Beim Schließen waren alle nativen Materialfenster freigegeben. Die Zeit zwischen WPF-Rückrufen lag im Median bei 13,3 ms und im 95. Perzentil bei 13,5 ms. Diese Werte messen keine tatsächlich präsentierten Frames.
+
+Die [Glasprüfung](TESTING.md) mit statischer Linse ohne Mitlesen verfehlt auf beiden Ständen dieselbe Farbgrenze. Der separate native Test bestand. Der Test mit Mitlesen zeigte beim Dock einen Streifenkontrast von 234 vor und 1 nach der Weichzeichnung. Die ursprüngliche Schwelle wurde nicht geändert.
+
 ## Fenster und Menüs · 29. Dezember 2026 · 0.36.11
 
 Windows 11 Home 26300, RTX 4060, 1920 × 1080 bei 74 Hz, daneben 1920 × 1200. Release-Builds des Prüfprogramms mit Testfenster, installierte Instanz beendet. Die Tabelle vergleicht zwei Durchläufe von `--desktop-smooth-live` mit rund 27 ms zwischen den Bildern. Alle Angaben in ms ab Aufruf. Einzelne Bilder Unterschied sind kein gesicherter Geschwindigkeitsgewinn.

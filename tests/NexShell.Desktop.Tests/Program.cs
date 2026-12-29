@@ -44,7 +44,13 @@ internal static class Program
         if (args is ["--desktop-start", var startProfile]) return DesktopPreviewProbe.RunStart(application, startProfile);
         if (args is ["--desktop-preview"]) return DesktopPreviewProbe.Run(application);
         if (args is ["--desktop-launch"]) return DesktopPreviewProbe.RunLaunch(application);
-        if (args is ["--desktop-glass"]) return DesktopPreviewProbe.RunGlass(application);
+        if (args is ["--desktop-glass" or "--desktop-glass-native" or "--desktop-glass-live"])
+        {
+            LiquidLens.Enabled = args[0] != "--desktop-glass-native";
+            LiveScene.Enabled = args[0] == "--desktop-glass-live";
+            try { return DesktopPreviewProbe.RunGlass(application); }
+            finally { LiveScene.Reset(); }
+        }
         if (args is ["--desktop-glass-placement"]) return DesktopPreviewProbe.RunGlassPlacement(application);
         if (args is ["--desktop-glass-soak"]) return DesktopPreviewProbe.RunGlassSoak(application);
         if (args is ["--desktop-displacement"]) return DesktopPreviewProbe.RunDisplacement(application);
@@ -60,11 +66,11 @@ internal static class Program
         if (args is ["--desktop-tidy"]) return DesktopPreviewProbe.RunTidy(application);
         if (args is ["--desktop-layout", ..]) return DesktopPreviewProbe.RunLayout(application, args.ElementAtOrDefault(1));
         if (args is ["--desktop-search", ..]) return DesktopPreviewProbe.RunSearch(application, args.ElementAtOrDefault(1));
-        if (args is ["--desktop-smooth-live", ..])
+        if (args is ["--desktop-smooth-live" or "--desktop-start-repeat", ..])
         {
             LiquidLens.Enabled = true;
             LiveScene.Enabled = true;
-            try { return DesktopPreviewProbe.RunSmooth(application, args.ElementAtOrDefault(1)); }
+            try { return DesktopPreviewProbe.RunSmooth(application, args.ElementAtOrDefault(1), args[0] == "--desktop-start-repeat"); }
             finally { LiveScene.Reset(); }
         }
         if (args is ["--desktop-smooth", ..]) return DesktopPreviewProbe.RunSmooth(application, args.ElementAtOrDefault(1));
