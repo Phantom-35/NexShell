@@ -118,7 +118,7 @@ public partial class NotchWindow : OverlayWindow
         // Every module view scrolls with the same slim Island bar.
         ModuleHost.Resources[typeof(System.Windows.Controls.Primitives.ScrollBar)] = FindResource("IslandWidgetScrollBar");
         SourcesPanel.Resources[typeof(System.Windows.Controls.Primitives.ScrollBar)] = FindResource("IslandWidgetScrollBar");
-        _chrome.TrackBackdrop(Surface, this);
+        _chrome.TrackBackdrop(Surface, this, PrepareOpening);
         Surface.SizeChanged += (_, _) => FitCorners();
         _clock.Tick += (_, _) => RefreshClock();
         _progress.Tick += (_, _) => { if (ModeActivityHost.IsVisible && _gamingValues is { } values) PaintRun(values); else PaintTimeline(); };
@@ -570,9 +570,9 @@ public partial class NotchWindow : OverlayWindow
     private void SetShape(bool motionChanged, int body)
     {
         var layout = _settings.Customization.Notch;
-        // Pending visibility changes must be processed, or a switched activity keeps the previous height.
-        Details.UpdateLayout();
-        Details.Measure(new Size(Details.Width, double.PositiveInfinity));
+        // Only the activity needs a measured height. Pages and file drops already supply their own.
+        if (_view.Expanded && !_view.FileDrag && !HasModule)
+            Details.Measure(new Size(Details.Width, double.PositiveInfinity));
         var next = (_view.Expanded ? PageWidth : _view.Notice is not null ? HeaderWidth(Math.Min(150, layout.ExpandedWidth - 12), layout.ExpandedWidth - 12)
             : _blank ? 132
             : _gamingCompact ? GamingWidth(layout.ExpandedWidth - 12)
@@ -605,7 +605,7 @@ public partial class NotchWindow : OverlayWindow
             if (version != _animationVersion) return;
             if (IsVisible)
                 Dispatcher.BeginInvoke(() => { if (IsVisible && version == _animationVersion) ModuleLayoutChanged?.Invoke(); });
-        });
+        }, spring: morph && _view.Expanded ? IslandSpring.Height : null);
         Settle(milliseconds, shrinks, morph, shrinks ? before : next);
         (_pulse ??= new(Surface)).Run(milliseconds);
         var rotate = (RotateTransform)Chevron.RenderTransform;
@@ -658,14 +658,27 @@ public partial class NotchWindow : OverlayWindow
         MotionBody.BeginAnimation(OpacityProperty, hold);
     }
 
-    private ImageBrush? Scenery(double width, double height)
+    private void PrepareOpening(LiquidLens.Scene scene)
+    {
+        if (_animate && !_view.Expanded && !SystemParameters.HighContrast && OpeningRoom() is { } area)
+            scene.Prepare(area.Room, area.Scale);
+    }
+
+    private (PixelRect Room, double Scale)? OpeningRoom()
     {
         if (PresentationSource.FromVisual(Envelope) is null) return null;
         Point start = Envelope.PointToScreen(new Point()), end = Envelope.PointToScreen(new Point(Envelope.ActualWidth, Envelope.ActualHeight));
         double scale = (end.X - start.X) / Math.Max(1, Envelope.ActualWidth), top = start.Y + Surface.BorderThickness.Top * scale;
         if (scale <= 0) return null;
         var room = new PixelRect((int)Math.Round(start.X), (int)Math.Round(top), (int)Math.Round(end.X - start.X), (int)Math.Round(end.Y - top));
-        var shape = new PixelRect((int)((start.X + end.X - width * scale) / 2), room.Y, (int)(width * scale), (int)(height * scale));
+        return (room, scale);
+    }
+
+    private ImageBrush? Scenery(double width, double height)
+    {
+        if (OpeningRoom() is not { } area) return null;
+        var (room, scale) = area;
+        var shape = new PixelRect(room.X + (int)((room.Width - width * scale) / 2), room.Y, (int)(width * scale), (int)(height * scale));
         if (_chrome.Below(room)?.Blurred(room, shape, IslandPalette.IsLight(Surface), scale) is not { } picture) return null;
         RenderOptions.SetBitmapScalingMode(MotionBody, BitmapScalingMode.HighQuality);
         // The body grows from the middle of the upper edge, so the picture stays in place on the screen.

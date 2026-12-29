@@ -27,14 +27,14 @@ internal sealed class OverlayChrome : IDisposable
     /// to them through the resources PieceFill, PieceEdge and PieceSolid, a closed body for shapes in motion.</summary>
     public Func<IEnumerable<Border>>? Pieces { get; set; }
 
-    public void TrackBackdrop(Border surface, Window owner) =>
+    public void TrackBackdrop(Border surface, Window owner, Action<LiquidLens.Scene>? prepare = null) =>
         _backdrop = new LiveBackdrop(surface, owner, active =>
         {
             _blur = active;
             _clear = active && _backdrop?.IsClear == true;
             if (_previous is { Density: { } density } current && owner is not OverlayWindow { IsClosing: true })
                 Apply(surface, current.Style, density);
-        }, Body, Moves);
+        }, Body, Moves) { PrepareOpening = prepare };
 
     /// <inheritdoc cref="LiveBackdrop.Below"/>
     public LiquidLens.Scene? Below(PixelRect room) => _backdrop?.Below(room);
@@ -84,7 +84,9 @@ internal sealed class OverlayChrome : IDisposable
 
         void Run(double milliseconds)
         {
-            _backdrop?.Fade(show ? 0 : 1, show ? 1 : 0, milliseconds, show && milliseconds > 0 ? 35 : 0);
+            // The first WPF frame of a short menu arrives sooner than the full launcher.
+            double lead = show && milliseconds > 0 ? Math.Min(35, milliseconds * .3) : 0;
+            _backdrop?.Fade(show ? 0 : 1, show ? 1 : 0, milliseconds, lead);
             Veil(1, surface, shade);
             if (milliseconds <= 0)
             {

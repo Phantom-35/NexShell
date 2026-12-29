@@ -8,7 +8,7 @@ using NexShell.Windows;
 
 internal static partial class DesktopPreviewProbe
 {
-    public static int RunIslandReturn(Application app) => Run(app, async () =>
+    public static int RunIslandReturn(Application app, bool opening = false) => Run(app, async () =>
     {
         var display = NativeWindows.GetDisplays().First(item => item.Primary);
         var settings = new AppSettings { NotchMedia = false, NotchVolume = false, NotchBattery = false, NotchBrightness = false, NotchBluetooth = false,
@@ -30,6 +30,14 @@ internal static partial class DesktopPreviewProbe
         if (!GetCursorPos(out var cursor)) throw new InvalidOperationException("Interactive desktop unavailable.");
         try
         {
+            if (opening)
+            {
+                settings = MenuBarWorkspace.Island(settings with { MenuBar = true, NotchOpenOnHover = true });
+                display = MenuBarWorkspace.Island(settings, display)!;
+                LiquidLens.Enabled = LiveScene.Enabled = true;
+                var area = display.Bounds ?? display.WorkArea;
+                SetCursorPos(area.X + area.Width / 2, area.Y + area.Height / 2);
+            }
             backdrop.Show();
             backdrop.WindowState = WindowState.Maximized;
             backdrop.Activate();
@@ -37,6 +45,11 @@ internal static partial class DesktopPreviewProbe
             workspace.Update(settings, display, null, true, null, []);
             var island = app.Windows.OfType<NotchWindow>().Single();
             var surface = (Border)island.FindName("Surface");
+            if (opening)
+            {
+                await CheckOpening(island, surface);
+                return;
+            }
             var home = (FrameworkElement)island.FindName("Day");
             var time = (TextBlock)island.FindName("CompactTime");
             var title = (TextBlock)island.FindName("HeaderTitle");
@@ -101,8 +114,65 @@ internal static partial class DesktopPreviewProbe
         }
         finally
         {
+            if (opening) LiveScene.Enabled = false;
             backdrop.Close();
             SetCursorPos(cursor.X, cursor.Y);
         }
     });
+
+    private static async Task CheckOpening(NotchWindow island, Border surface)
+    {
+        await Task.Delay(1300);
+        var layer = (Border)island.FindName("MotionBody");
+        var point = surface.PointToScreen(new Point(surface.ActualWidth / 2, surface.ActualHeight / 2));
+        int x = (int)point.X, y = (int)point.Y;
+        for (int attempt = 0; attempt < 3; attempt++)
+        {
+            if (!LiveScene.OpeningPrepared) throw new InvalidOperationException("No live blur prepared before hover.");
+            var clock = new System.Diagnostics.Stopwatch();
+            var targets = new HashSet<double>();
+            bool picture = false;
+            void Measure(object? sender, SizeChangedEventArgs e)
+            {
+                if (surface.ActualHeight <= 55) return;
+                if (targets.Count == 0) picture = layer.Background is ImageBrush;
+                targets.Add((double)surface.GetAnimationBaseValue(FrameworkElement.HeightProperty));
+            }
+            surface.SizeChanged += Measure;
+            List<(long Time, int Height)> film;
+            try { film = await Task.Run(Record); }
+            finally { surface.SizeChanged -= Measure; }
+
+            List<(long Time, int Height)> Record()
+            {
+                // A vertical strip of our own solid backdrop gives the visible lower edge, independently of WPF.
+                using var strip = new System.Drawing.Bitmap(4, 540);
+                using var graphics = System.Drawing.Graphics.FromImage(strip);
+                var frames = new List<(long Time, int Height)>();
+                clock.Start();
+                SetCursorPos(x, y);
+                while (clock.ElapsedMilliseconds < 1450)
+                {
+                    graphics.CopyFromScreen(x + 54, y, 0, 0, strip.Size);
+                    int row = strip.Height - 1;
+                    for (; row > 0; row -= 2)
+                    {
+                        var pixel = strip.GetPixel(1, row);
+                        if (Math.Abs(pixel.R - 25) + Math.Abs(pixel.G - 25) + Math.Abs(pixel.B - 112) > 24) break;
+                    }
+                    frames.Add((clock.ElapsedMilliseconds, row));
+                    _ = DwmFlushFilm();
+                }
+                return frames;
+            }
+            int final = film[^1].Height;
+            var settled = film.LastOrDefault(frame => Math.Abs(frame.Height - final) > 4).Time;
+            Console.WriteLine($"Open {attempt}: targets {string.Join(",", targets)}, first glass {picture}, height {final}, last deviation {settled} ms, frames {film.Count}");
+            Console.WriteLine(string.Join(" ", film.Where(f => f.Time < 500).Select(f => $"{f.Time}/{f.Height}")));
+            if (targets.Count != 1 || !picture || final < 65 || settled > 500 || film.Count < 20)
+                throw new InvalidOperationException("The Island must open once with its glass ready.");
+            SetCursorPos(x, y + 600);
+            await Task.Delay(600);
+        }
+    }
 }

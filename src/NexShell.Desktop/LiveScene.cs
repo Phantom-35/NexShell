@@ -35,8 +35,17 @@ internal static class LiveScene
         public nint Staging { get; set; }
         public (int Width, int Height) StagingSize { get; set; }
         /// <summary>The colours of the last measurement, a few hundred points that never leave this process.</summary>
-        public (byte[] Colours, int Columns, int Rows, PixelRect Area)? Points { get; set; }
+        public (byte[] Colours, int Columns, int Rows, PixelRect Area)? Points { get; private set; }
         public override (byte[] Colours, int Columns, int Rows, PixelRect Area)? Coarse => Points;
+        public Action<LiquidLens.Scene>? PrepareOpening { get; set; }
+        public void SetPoints(byte[] colours, int columns)
+        {
+            if (Points is { } old && old.Area == Measured && old.Columns == columns && colours.AsSpan().SequenceEqual(old.Colours)) return;
+            Points = (colours, columns, Rows, Measured);
+            InvalidateBlur();
+            // The background can change without crossing the brightness threshold for a UI refresh.
+            PrepareOpening?.Invoke(this);
+        }
         public bool Reading { get; set; }
         private (double Dark, double Bright) _light = (0, 1);
         private (double Red, double Green, double Blue) _tone = (.5, .5, .5);
@@ -59,6 +68,9 @@ internal static class LiveScene
         public override void Dispose()
         {
             Gone = true;
+            PrepareOpening = null;
+            Points = null;
+            InvalidateBlur();
             if (Staging != 0) _ = Marshal.Release(Staging);
             Staging = 0;
         }
@@ -220,6 +232,8 @@ internal static class LiveScene
 
     /// <summary>True while the first picture for a shape is still on its way.</summary>
     public static bool Awaits(object owner) => Views.TryGetValue(owner, out var view) && !view.Ready;
+
+    internal static bool OpeningPrepared => Views.Values.Any(view => view.PrepareOpening is not null && view.Prepared);
 
     private static bool Open(nint window)
     {
@@ -441,7 +455,7 @@ internal static class LiveScene
     {
         if (LiquidLens.Read(view.Staging, view.StagingSize.Width, Rows, 7, wait) is not { } read) return;
         int across = read.Light.Length / Rows;
-        view.Points = (read.Colours, across, Rows, view.Measured);
+        view.SetPoints(read.Colours, across);
         view.Reading = false;
         int before = view.Version;
         var (dark, bright) = LensModel.Contrast(read.Light, Together * across);

@@ -196,6 +196,8 @@ public class OverlayWindow : Window
         }
     }
 
+    internal event Action? KeyboardModeChanged;
+
     protected void SetKeyboardMode(bool enabled)
     {
         if (IsClosing || _keyboard == enabled || _handle == 0)
@@ -216,6 +218,7 @@ public class OverlayWindow : Window
             NativeWindows.RestoreForeground(_handle, _previousFocus);
             _previousFocus = 0;
         }
+        KeyboardModeChanged?.Invoke();
     }
 
     protected virtual void OnEffectiveDpiChanged() { }

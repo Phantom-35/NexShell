@@ -1,5 +1,18 @@
 # Performance-Audit
 
+## Öffnen der Island · 29. Dezember 2026 · lokal nach 0.36.9
+
+Windows 11 Home 26300, RTX 4060, 1920 × 1080, 74 Hz. Vergleich des veröffentlichten Pakets und des lokalen Release-Builds mit getrennten Vorschauprofilen, Menüleiste, Standardmodi, 100 % Skalierung, Live-Glas, ohne Medien und Wetter. Das Skript `artifacts/island-motion.py` bewegt den Zeiger und vergleicht Bildschirmzeilen mit der geschlossenen Ansicht. Die unterste veränderte Zeile mit mehr als 68 abweichenden Pixeln war in beiden Läufen 151. Die Messung erfasst auch Schatten und Inhalt.
+
+| Erste Aufnahme mit der endgültigen Unterkante | 0.36.9 | Lokaler Build |
+| --- | ---: | ---: |
+| Erstes Öffnen | 396 ms | 320 ms |
+| Zweites Öffnen | 373 ms | 296 ms |
+
+Einzelmessungen aus `artifacts/hover-release.log` und `artifacts/hover-dev.log`, etwa 27 ms zwischen den Bildern. Die erste sichtbare Reaktion blieb fast gleich. Der Gewinn liegt im früheren Erreichen der Endgröße. Im isolierten Test gab es bei statischem Inhalt jeweils nur eine Zielhöhe. Eine nachträgliche echte zweite Vergrößerung durch neue Inhalte ist damit nicht ausgeschlossen. Ben beschrieb eine spürbare Pause, keine gemessene Sekunde.
+
+[Reproduzierbarer Test](TESTING.md) · [Glas](LIQUID_GLASS_RENDERER.md). Die Freigabe und der öffentliche Update-Test gelten für 0.36.9. Die Änderungen an der Island sind noch lokal. Der Vergleich erfolgte vor der abschließenden Änderung am Dock. Im finalen Test mit kompakter Menüleistenhöhe, einfarbiger Testfläche und jeweils 55 Aufnahmen lag die letzte Abweichung über vier Pixel bei 360, 279 und 229 ms. Alle drei Durchgänge hatten vor Hover ein vorbereitetes Raster, beim Öffnen einen Bildpinsel und genau eine Zielhöhe. Beide Menüfilme, Tastaturfokus und Dock-Hover bestanden. Frühere Läufe zeigten zeitweise abweichende Zwischenbilder. Weitere Bildraten und langsame GPUs sind offen.
+
 ## 0.36.9 · 29. Dezember 2026 · lokaler Kandidat
 
 Windows 11 Home 26300, RTX 4060, 1920 × 1080 bei gemeldeten 74 Hz, .NET SDK 11.0.101, Release x64. Ausgangspunkt 9afbfd0 mit bereits vorhandener lokaler Änderung zur Fokusrückgabe. Geprüft wurden projektweit Build, Abhängigkeiten, Regressionen, Timer, blockierende Aufrufe und Updateweg. Die Detailprüfung betraf vor allem Glas, Start, Dock und Menüleiste.

@@ -1,5 +1,9 @@
 # NexShell 0.10.5 · Interaktion, Stabilität und Produktivität
 
+## Dock nach 0.36.9 · 29. Dezember 2026 · lokal
+
+Bei der Rückgabe der Tastatur an das oberste Testfenster verschwanden die Glasflächen des Docks in einzelnen Aufnahmen für ein Bild. Eine Korrektur allein während des Aktivierungsereignisses kam zu früh. Das Dock stellt die bestehende Reihenfolge von Inhalt und Glas unmittelbar nach dem Wechsel des Tastaturmodus wieder her. Der folgende Layoutdurchgang bleibt als zweite Kontrolle erhalten. Die Steuerelemente ändern dabei weder ihren Platz noch den Fokus. Bei kurzen Einblendungen wartet das Glas höchstens 30 Prozent der Animationsdauer, weiterhin maximal 35 ms. In den letzten Filmen mit und ohne Live-Glas bestand jeder Übergang. Zuvor gab es einzelne Zwischenbilder beim Menüwechsel und beim Öffnen und Schließen von Start. Bei erneutem Aufblitzen mit dem [Filmtest](TESTING.md) die Fensterreihenfolge und die Glasfläche getrennt prüfen.
+
 Stand 3. Dezember 2026. Diese Iteration setzt den Auftrag nach 0.10.4 um. Die visuelle Zielrichtung des Settings Centers bleibt bestehen.
 
 ## Dock

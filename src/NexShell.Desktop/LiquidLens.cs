@@ -30,11 +30,12 @@ internal static class LiquidLens
         {
             int left = Cell(x, Area.X, Area.Width, columns), right = Cell(x + width, Area.X, Area.Width, columns);
             int top = Cell(y, Area.Y, Area.Height, rows), bottom = Cell(y + height, Area.Y, Area.Height, rows);
-            var values = new List<byte>((right - left + 1) * (bottom - top + 1));
+            Span<int> counts = stackalloc int[256];
+            counts.Clear();
             for (int row = top; row <= bottom; row++)
-                for (int column = left; column <= right; column++) values.Add(light[row * columns + column]);
-            values.Sort();
-            return (values[values.Count / 20] / 255d, values[values.Count - 1 - values.Count / 20] / 255d);
+                for (int column = left; column <= right; column++) counts[light[row * columns + column]]++;
+            var (dark, bright) = LensModel.Percentiles(counts, (right - left + 1) * (bottom - top + 1));
+            return (dark / 255d, bright / 255d);
         }
 
         /// <summary>The average colour around a shape, or null while it is not known.</summary>
@@ -66,6 +67,39 @@ internal static class LiquidLens
             // Three soft passes over cells of this size are as soft as the glass of the open Island, 12 units.
             double cell = 8 * pixelsPerUnit;
             int wide = Math.Max(2, (int)Math.Round(part.Width / cell)), high = Math.Max(2, (int)Math.Round(part.Height / cell));
+            var picture = Blur(coarse, part, wide, high);
+            var (dark, bright) = Light(shape.X, shape.Y, shape.Width, shape.Height);
+            var (gain, lift) = LensModel.Range(dark, bright, light);
+            var pixels = new byte[wide * high * 4];
+            for (int at = 0; at < wide * high; at++)
+            {
+                double own = .0722 * picture[at * 3] + .7152 * picture[at * 3 + 1] + .2126 * picture[at * 3 + 2];
+                for (int part3 = 0; part3 < 3; part3++)
+                    pixels[at * 4 + part3] = (byte)Math.Round(255 * Math.Clamp(Math.Clamp(own + (picture[at * 3 + part3] - own) * 1.25, 0, 1) * gain + lift, 0, 1));
+                pixels[at * 4 + 3] = 255;
+            }
+            var result = BitmapSource.Create(wide, high, 96d * wide * pixelsPerUnit / part.Width, 96d * high * pixelsPerUnit / part.Height, PixelFormats.Bgra32, null, pixels, wide * 4);
+            result.Freeze();
+            return result;
+        }
+
+        // A single blurred grid belongs to the current sample. The final tint still uses the exact opening size.
+        private (PixelRect Part, int Width, int Height, double[] Grid)? _blur;
+        internal bool Prepared => _blur is not null;
+
+        internal void Prepare(PixelRect part, double scale)
+        {
+            if (Coarse is not { } coarse || part.Width <= 0 || part.Height <= 0 || scale <= 0) return;
+            double cell = 8 * scale;
+            Blur(coarse, part, Math.Max(2, (int)Math.Round(part.Width / cell)), Math.Max(2, (int)Math.Round(part.Height / cell)));
+        }
+
+        protected void InvalidateBlur() => _blur = null;
+
+        private double[] Blur((byte[] Colours, int Columns, int Rows, PixelRect Area) coarse, PixelRect part, int wide, int high)
+        {
+            if (_blur is { } cached && cached.Part == part && cached.Width == wide && cached.Height == high)
+                return cached.Grid;
             var picture = new double[wide * high * 3];
             for (int y = 0; y < high; y++)
                 for (int x = 0; x < wide; x++)
@@ -81,9 +115,9 @@ internal static class LiquidLens
                             (At(column, below) * (1 - across) + At(right, below) * across) * down;
                     }
                 }
+            var next = new double[picture.Length];
             for (int turn = 0; turn < 3; turn++)
             {
-                var next = new double[picture.Length];
                 for (int y = 0; y < high; y++)
                     for (int x = 0; x < wide; x++)
                         for (int part3 = 0; part3 < 3; part3++)
@@ -94,21 +128,10 @@ internal static class LiquidLens
                                     sum += picture[(Math.Clamp(y + dy, 0, high - 1) * wide + Math.Clamp(x + dx, 0, wide - 1)) * 3 + part3];
                             next[(y * wide + x) * 3 + part3] = sum / 9;
                         }
-                picture = next;
+                (picture, next) = (next, picture);
             }
-            var (dark, bright) = Light(shape.X, shape.Y, shape.Width, shape.Height);
-            var (gain, lift) = LensModel.Range(dark, bright, light);
-            var pixels = new byte[wide * high * 4];
-            for (int at = 0; at < wide * high; at++)
-            {
-                double own = .0722 * picture[at * 3] + .7152 * picture[at * 3 + 1] + .2126 * picture[at * 3 + 2];
-                for (int part3 = 0; part3 < 3; part3++)
-                    pixels[at * 4 + part3] = (byte)Math.Round(255 * Math.Clamp(Math.Clamp(own + (picture[at * 3 + part3] - own) * 1.25, 0, 1) * gain + lift, 0, 1));
-                pixels[at * 4 + 3] = 255;
-            }
-            var result = BitmapSource.Create(wide, high, 96d * wide * pixelsPerUnit / part.Width, 96d * high * pixelsPerUnit / part.Height, PixelFormats.Bgra32, null, pixels, wide * 4);
-            result.Freeze();
-            return result;
+            _blur = (part, wide, high, picture);
+            return picture;
         }
 
         private static int Cell(double at, int start, int size, int count) => Math.Clamp((int)((at - start) / size * count), 0, count - 1);

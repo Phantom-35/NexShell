@@ -1,5 +1,13 @@
 # Liquid Glass und iPhone Black
 
+## Island vor dem Öffnen · 29. Dezember 2026 · lokal nach 0.36.9
+
+Ben möchte das Glas vom ersten Bild an ohne Qualitätsverlust. Beim ersten Anlegen des Fensters stand die Größe der Hülle erst nach dem Zeichnen zur Verfügung. Damit konnte zunächst nur der kompakte Ausschnitt angefragt werden. Jetzt steht das Rechteck vor dem Zeichnen fest. Die geschlossene Island bereitet die Live-Fläche, die Brechung und das weichgezeichnete Farbraster für den Platz der offenen Island vor. Die kleine Form selbst behält ihr Milchglas.
+
+Das Raster gehört zur jeweiligen Szene. Ändert sich die Messung, verliert die bisherige Unschärfe ihre Gültigkeit. Auch bei fast gleicher Helligkeit wird eine neue Farbe im kompakten Zustand vorbereitet. Die endgültige Tönung verwendet die tatsächliche Zielgröße. Die drei Durchgänge der Weichzeichnung, Messauflösung und 14 Ringe bleiben erhalten. Die Helligkeitsgrenzen der Bilddatei kommen nun wie die der Live-Fläche aus einem Histogramm.
+
+Ein dauerndes zweites Aufnahmefenster wäre unnötig. Der bestehende Schalter, Aufnahmeschutz, Energiesparmodus und die Rückfälle bleiben wirksam. Vor der ersten gültigen Messung oder bei einem Gerätewechsel kann die Vorbereitung noch fehlen. Bei hoher Last durch bewegte Hintergründe die Kosten der Vorbereitung getrennt messen.
+
 ## 0.36.9 · 29. Dezember 2026 · lokal
 
 `LiveScene.Want` prüft zuerst die Fläche samt Bewegungsreserve. Nur wenn das scheitert, prüft es die sichtbare Fläche allein. Die Aufnahmegrenzen gelten für beide Versuche. Eine Flächenänderung löst auch bei gleichbleibender Fensterliste einen neuen Bildaufbau aus. Nach einem Gerätefehler darf der Aufrufer kein inzwischen freigegebenes Bild mehr verwenden. Die alte Textur wird vor einer Neuzuweisung aus dem Zustand entfernt.
