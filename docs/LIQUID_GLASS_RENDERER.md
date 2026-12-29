@@ -1,5 +1,11 @@
 # Liquid Glass und iPhone Black
 
+## 0.36.9 · 29. Dezember 2026 · lokal
+
+`LiveScene.Want` prüft zuerst die Fläche samt Bewegungsreserve. Nur wenn das scheitert, prüft es die sichtbare Fläche allein. Die Aufnahmegrenzen gelten für beide Versuche. Eine Flächenänderung löst auch bei gleichbleibender Fensterliste einen neuen Bildaufbau aus. Nach einem Gerätefehler darf der Aufrufer kein inzwischen freigegebenes Bild mehr verwenden. Die alte Textur wird vor einer Neuzuweisung aus dem Zustand entfernt.
+
+Eine reine Helligkeitsänderung aktualisiert die Tönung und lässt die Geometrie der 15 Schichten in Ruhe. Bei mehreren fälligen Größen pro Bild zählt die letzte. Verkleinert sich die Island sofort, verfallen ausstehende Vergrößerungen. Eine längere Warteschlange würde alte Größen nachträglich anzeigen. Bei einem sichtbaren Versatz erneut mit dem [Filmtest](TESTING.md) untersuchen.
+
 ## Linse seit 0.34.0
 
 **28. Dezember 2026 · von Ben verlangt („das ist einfach nur grau“, „richtiges Liquid Glass“).** Das Glas bricht das Hintergrundbild geometrisch, statt es nur weichzuzeichnen.
@@ -22,7 +28,7 @@ Verworfen: Brechung des Live-Hintergrunds (Windows lehnt das Verschieben ab: „
 **28. Dezember 2026 · von Ben freigegeben („Ja mach das auf jeden Fall“, „als Schalter“, „Halte die Leistungsverbrauch gering“).** Seit 0.36.0 standardmäßig an (Ben: „Jaja das soll immer ein sein“). Einstellungen bis Version 17 werden einmal umgestellt, wer danach ausschaltet, behält das. `LiveScene` ersetzt über Programmen und bewegten Hintergründen die Bilddatei durch das, was dort wirklich liegt.
 
 - **Quelle.** `Windows.Graphics.Capture` je Fenster (`CreateForWindow`), nie der ganze Bildschirm. Dadurch sieht das Glas sich nicht selbst, und NexShell bleibt in Bens eigenen Bildschirmfotos sichtbar. Der Desktop samt Symbolen und Wallpaper Engine kommt aus dem Fenster `Progman`.
-- **Sparsam.** Aufgenommen wird nur, was unter einer sichtbaren Glasfläche liegt, höchstens etwa 30-mal je Sekunde. Windows schickt nur bei Änderungen ein Bild. Kopiert wird auf der Grafikkarte, nur 24 dünne Zeilen (bis 0.35.3 acht) gehen für die Lesbarkeit an den Prozessor. Nach 1,5 Sekunden ohne Bedarf endet die Aufnahme, im Energiesparmodus läuft keine.
+- **Sparsam.** Aufgenommen wird nur, was unter einer sichtbaren Glasfläche liegt, höchstens etwa 30-mal je Sekunde. Windows schickt nur bei Änderungen ein Bild. Kopiert wird auf der Grafikkarte, nur 72 dünne Zeilen in 24 Gruppen (bis 0.35.3 acht Zeilen, danach bis 0.36.6 insgesamt 24) gehen für die Lesbarkeit an den Prozessor. Nach 1,5 Sekunden ohne Bedarf endet die Aufnahme, im Energiesparmodus läuft keine.
 - **Ausnahmen.** Verbietet ein Fenster Aufnahmen, liegen mehr als sechs Fenster übereinander oder scheitert die Aufnahme, gilt wieder die Linse mit der Bilddatei.
 - **Messung** am 28. Dezember 2026, zwei Bildschirme, rechts Wallpaper Engine, Release-Build, in Prozent eines Kerns: Ruhe 3,4 % (ausgeschaltet 0,0 %), Menü über einer bewegten Seite 5,9 %. Grafikkarte: NexShell 0,1 bis 0,2 %, `dwm` 0,8 % in Ruhe und 5,7 % mit Menü über der bewegten Seite. Privater Speicher nach achtmal Öffnen und Schließen nicht gewachsen.
 - **0.36.0.** Bis das erste Bild da ist, bleibt der Live-Hintergrund von Windows stehen, vorher blitzte das Hintergrundbild auf. Die Helligkeit wird an der Glasfläche selbst gemessen, und die hellste und dunkelste Zeile zählen mit: Eine weiße Titelleiste unter einer Menüzeile war sonst zu klein, um das Glas abzudunkeln. Preis: Der Rest eines solchen Menüs wird etwas dunkler. Bleibt eine Seite nach einer Änderung stehen, wird ihr letztes Bild jetzt auch gemessen. Geprüft hell und dunkel über weißem, dunklem und buntem Fenster mit Suche, Start, Control Center und Menü. Ruhe an diesem Tag 2,1 % eines Kerns.

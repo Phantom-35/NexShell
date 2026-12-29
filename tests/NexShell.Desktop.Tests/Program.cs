@@ -60,6 +60,13 @@ internal static class Program
         if (args is ["--desktop-tidy"]) return DesktopPreviewProbe.RunTidy(application);
         if (args is ["--desktop-layout", ..]) return DesktopPreviewProbe.RunLayout(application, args.ElementAtOrDefault(1));
         if (args is ["--desktop-search", ..]) return DesktopPreviewProbe.RunSearch(application, args.ElementAtOrDefault(1));
+        if (args is ["--desktop-smooth-live", ..])
+        {
+            LiquidLens.Enabled = true;
+            LiveScene.Enabled = true;
+            try { return DesktopPreviewProbe.RunSmooth(application, args.ElementAtOrDefault(1)); }
+            finally { LiveScene.Reset(); }
+        }
         if (args is ["--desktop-smooth", ..]) return DesktopPreviewProbe.RunSmooth(application, args.ElementAtOrDefault(1));
         if (args is ["--symbols", var symbolSheet]) { StatusSymbolSheet.Save(symbolSheet); return 0; }
         if (args is ["--desktop-phone-home", .. var target]) return DesktopPreviewProbe.RunPhoneHome(application, target.FirstOrDefault());
@@ -397,6 +404,21 @@ internal static class Program
         var launcher = new AppLibrary(action => action != SessionAction.Hibernate, action => { effects.Add(action); return true; });
         launcher.Measure(new Size(450, 480));
         launcher.Arrange(new Rect(0, 0, 450, 480));
+        using (var shell = new ShellApps())
+        {
+            var icons = new DockIcons(shell);
+            InstalledApp[] catalog = [];
+            var window = new TrackedWindow(17, 1, "OrbitProbe", null, null, "OrbitProbe", true, false);
+            var app = new DockEntry("window:17", "OrbitProbe", null, false, null, [window]);
+            var results = (ListBox)launcher.FindName("Results");
+            launcher.Update(catalog, [app], [], icons, "");
+            var query = (TextBox)launcher.FindName("Query");
+            query.Text = "OrbitProbe";
+            Assert(results.SelectedItem?.ToString() == "OrbitProbe", "A running app outside the catalog is searchable.");
+            launcher.Update(catalog, [], [], icons, "");
+            Assert(results.SelectedItem is null && results.Items.Count == 1, "Closing the window removes the hit, leaving the header.");
+            query.Clear();
+        }
         var power = (Button)launcher.FindName("PowerButton");
         power.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
         var menu = (StackPanel)launcher.FindName("SessionContent");

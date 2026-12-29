@@ -166,7 +166,8 @@ internal sealed class MenuPanel : OverlayWindow
         _surface.Child = content is MenuList rows_ ? Scroll(rows_) : content;
         _chrome.Pieces = _utilities is { } separate ? () => separate.Pieces : null;
         Dress(_surface, _shade, _chrome, sheet: _utilities is null);
-        _chrome.Hold(_surface, _shade, all: !_drawn);
+        bool switching = again && !Alone;
+        if (!switching) _chrome.Hold(_surface, _shade, all: !_drawn);
         // The picture of the menu before must not travel to the new place.
         if (again && _place is { } before && before.Left != left) NativeWindows.ForgetPicture(Handle);
         _place = (display, left, right);
@@ -174,12 +175,14 @@ internal sealed class MenuPanel : OverlayWindow
         WatchDismiss(true);
         SetKeyboardMode(true);
         ResetDismissFocus();
-        _chrome.PresentBackdrop();
+        // An already visible backdrop skips Present. Give it the new menu bounds before the text is drawn.
+        _chrome.PresentBackdrop(refresh: switching);
         Edge(_surface, sheet: _utilities is null);
         // As on the Mac a menu stands almost at once, the quick settings come up softly. A new menu waits four pictures
         // for its glass, or it would be grey first and take the colours of its background before the eyes.
         bool menu = !Alone && _utilities is null;
-        _chrome.Fade(_surface, true, !Alone && again ? 0 : menu ? Math.Min(MotionMs, 80) : MotionMs, shade: _shade, pictures: menu ? 4 : 2);
+        if (switching) _chrome.SwitchMenu(_surface, _shade);
+        else _chrome.Fade(_surface, true, menu ? Math.Min(MotionMs, 80) : MotionMs, shade: _shade, pictures: menu ? 4 : 2);
         _drawn = true;
     }
 

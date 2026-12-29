@@ -1,5 +1,7 @@
 # Menüleiste oben
 
+**29. Dezember 2026 · 0.36.9, lokal.** Beim direkten Wechsel zwischen offenen Menüs bleibt das Glas sichtbar. Nach dem Layout übernimmt es die neuen Maße im selben Durchlauf wie die Beschriftung. Im Film stand vorher neuer Text über dem kurzen Glas des alten Menüs. Ein zusätzlicher Warteschritt zeigte dagegen eine leere Glasfläche. Bei erneutem Versatz beide Glasvarianten mit dem [Filmtest](TESTING.md) prüfen.
+
 **26. Dezember 2026 · 0.22.0.** Eine schmale Glasleiste am oberen Rand jedes Bildschirms. Sie ist ab Werk aus. Einschalten unter **Smart Dock → Leiste & Fenster** oder im Tray-Menü.
 
 ## Aufbau

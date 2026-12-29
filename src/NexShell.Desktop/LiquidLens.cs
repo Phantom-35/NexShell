@@ -380,28 +380,37 @@ internal static class LiquidLens
     }
 
     /// <summary>The brightness of every step-th pixel with their average colour, or null while the graphics card is still busy.</summary>
-    public static unsafe (List<byte> Light, byte[] Colours, (double Red, double Green, double Blue) Tone)? Read(nint texture, int width, int height, int step, bool wait)
+    public static unsafe (byte[] Light, byte[] Colours, (double Red, double Green, double Blue) Tone)? Read(nint texture, int width, int height, int step, bool wait)
     {
         var mapped = stackalloc nint[2];
         // ID3D11DeviceContext::Map with D3D11_MAP_READ, without waiting unless asked to
         int result = ((delegate* unmanaged<nint, nint, uint, uint, uint, nint*, int>)(*(void***)_context)[14])(_context, texture, 0, 1, wait ? 0 : 0x100000u, mapped);
         if (result == unchecked((int)0x887A000A)) return null;
         Marshal.ThrowExceptionForHR(result);
-        var values = new List<byte>(width / step * height + height);
-        var colours = new List<byte>(values.Capacity * 3);
-        int pitch = (int)(uint)mapped[1];
-        double red = 0, green = 0, blue = 0;
-        for (int row = 0; row < height; row++)
-            for (int x = 0; x < width; x += step)
-            {
-                byte* pixel = (byte*)mapped[0] + row * pitch + x * 4;
-                (blue, green, red) = (blue + pixel[0], green + pixel[1], red + pixel[2]);
-                colours.Add(pixel[0]); colours.Add(pixel[1]); colours.Add(pixel[2]);
-                values.Add((byte)(.0722 * pixel[0] + .7152 * pixel[1] + .2126 * pixel[2]));
-            }
-        ((delegate* unmanaged<nint, nint, uint, void>)(*(void***)_context)[15])(_context, texture, 0);
-        double all = 255d * Math.Max(1, values.Count);
-        return (values, [.. colours], (red / all, green / all, blue / all));
+        try
+        {
+            int samples = checked(((width + step - 1) / step) * height);
+            var values = new byte[samples];
+            var colours = new byte[checked(samples * 3)];
+            int pitch = (int)(uint)mapped[1], index = 0;
+            double red = 0, green = 0, blue = 0;
+            for (int row = 0; row < height; row++)
+                for (int x = 0; x < width; x += step)
+                {
+                    byte* pixel = (byte*)mapped[0] + row * pitch + x * 4;
+                    (blue, green, red) = (blue + pixel[0], green + pixel[1], red + pixel[2]);
+                    colours[index * 3] = pixel[0];
+                    colours[index * 3 + 1] = pixel[1];
+                    colours[index * 3 + 2] = pixel[2];
+                    values[index++] = (byte)(.0722 * pixel[0] + .7152 * pixel[1] + .2126 * pixel[2]);
+                }
+            double all = 255d * Math.Max(1, samples);
+            return (values, colours, (red / all, green / all, blue / all));
+        }
+        finally
+        {
+            ((delegate* unmanaged<nint, nint, uint, void>)(*(void***)_context)[15])(_context, texture, 0);
+        }
     }
 
     private static unsafe Scene Upload(Picture picture)

@@ -119,6 +119,7 @@ internal static class LiveScene
             Texture = texture;
             (Width, Height) = (Math.Min(_size.Width, newest.ContentSize.Width), Math.Min(_size.Height, newest.ContentSize.Height));
             _changed(this);
+            if (Gone) return; // Drawing may have reset the device and disposed this frame.
             if (newest.ContentSize != _size && newest.ContentSize is { Width: > 0, Height: > 0 })
             {
                 _size = newest.ContentSize;
@@ -182,22 +183,28 @@ internal static class LiveScene
         if (LiquidLens.Display(place) is not { } display || Clip(place, display) is not { } visible) { Release(owner); return null; }
         try
         {
-            if (Layers(visible) is not { } layers) { Release(owner); return null; }
-            if (!Views.TryGetValue(owner, out var view) || view.Area != display)
+            Views.TryGetValue(owner, out var view);
+            var region = view is not null && view.Area == display ? view.Region : default;
+            if (!Contains(region, visible) || region.Width * (long)region.Height > 3L * (visible.Width + 160) * (visible.Height + 160))
+                region = Clip(new(visible.X - 48, visible.Y - 48, visible.Width + 96, visible.Height + 96), display)!.Value;
+            // Only retry with the visible rectangle if the margin itself cannot be captured.
+            var layers = Layers(region, out bool program);
+            if (layers is null && region != visible)
+            {
+                region = visible;
+                layers = Layers(region, out program);
+            }
+            if (layers is null) { Release(owner); return null; }
+            if (view is null || view.Area != display)
             {
                 view?.Dispose();
                 Views[owner] = view = new(display, Surface(display));
             }
+            bool changed = region != view.Region || !view.Layers.SequenceEqual(layers);
             view.Shape = visible;
-            bool outside = !Contains(view.Region, visible);
-            if (outside || view.Region.Width * (long)view.Region.Height > 3L * (visible.Width + 160) * (visible.Height + 160))
-                view.Region = Clip(new(visible.X - 48, visible.Y - 48, visible.Width + 96, visible.Height + 96), display)!.Value;
-            // The shape may have grown over a window that did not lie below it before.
-            layers = Layers(view.Region) ?? layers;
-            bool changed = outside || !view.Layers.SequenceEqual(layers);
+            view.Region = region;
             view.Layers = layers;
-            nint desktop = DesktopScenery.Desktop();
-            view.Program = layers.Exists(layer => layer.Window != desktop);
+            view.Program = program;
             foreach (var layer in layers)
             {
                 if (Sources.TryGetValue(layer.Window, out var known) && known.Gone) { known.Dispose(); Sources.Remove(layer.Window); }
@@ -328,14 +335,16 @@ internal static class LiveScene
     }
 
     // From the top down until something covers the whole region, then turned around for drawing.
-    private static List<(nint Window, PixelRect Place)>? Layers(PixelRect region)
+    private static List<(nint Window, PixelRect Place)>? Layers(PixelRect region, out bool program)
     {
+        program = false;
         var layers = new List<(nint Window, PixelRect Place)>();
         foreach (var window in LiquidLens.Windows)
         {
             if (Clip(window.Area, region) is null) continue;
             // Windows that forbid pictures of themselves stay unread.
             if (DesktopScenery.Protected(window.Handle) || layers.Count == 6 || Refused.ContainsKey(window.Handle)) return null;
+            program = true;
             layers.Add((window.Handle, window.Area));
             if (Contains(window.Area, region)) { layers.Reverse(); return layers; }
         }
@@ -415,6 +424,7 @@ internal static class LiveScene
         if (view.Staging == 0 || view.StagingSize != (region.Width, Rows))
         {
             if (view.Staging != 0) _ = Marshal.Release(view.Staging);
+            view.Staging = 0; // A failed allocation must not release the old pointer again during Reset.
             view.Staging = LiquidLens.CreateReadable(region.Width, Rows);
             view.StagingSize = (region.Width, Rows);
         }
@@ -430,22 +440,12 @@ internal static class LiveScene
     private static void Read(View view, bool wait)
     {
         if (LiquidLens.Read(view.Staging, view.StagingSize.Width, Rows, 7, wait) is not { } read) return;
-        var values = read.Light;
-        // A title bar below one line of a menu is a small part of the area, but that line has to stay readable.
-        int across = values.Count / Rows;
+        int across = read.Light.Length / Rows;
         view.Points = (read.Colours, across, Rows, view.Measured);
-        double darkest = 255, brightest = 0;
-        for (int row = 0; row < Rows; row += Together)
-        {
-            double sum = 0;
-            for (int at = row * across; at < (row + Together) * across; at++) sum += values[at];
-            sum /= Together * across;
-            (darkest, brightest) = (Math.Min(darkest, sum), Math.Max(brightest, sum));
-        }
         view.Reading = false;
-        values.Sort();
         int before = view.Version;
-        view.Lit(Math.Min(values[values.Count / 20], darkest) / 255d, Math.Max(values[values.Count - 1 - values.Count / 20], brightest) / 255d, read.Tone);
+        var (dark, bright) = LensModel.Contrast(read.Light, Together * across);
+        view.Lit(dark, bright, read.Tone);
         if (view.Ready && before != view.Version) LiquidLens.Tell();
     }
 

@@ -76,7 +76,9 @@ public static class NativeWindows
         if (GetForegroundWindow() != overlay)
             return;
 
-        if (CanActivate(previous) && SetForegroundWindow(previous))
+        // The keyboard goes back to where it was, also to the desktop and to small tool windows. Otherwise the next program
+        // would come to the front. Only the search for a replacement below leaves tool windows out.
+        if (CanActivate(previous, tools: true) && SetForegroundWindow(previous))
             return;
 
         // A previous owner may have closed while the Island was active.
@@ -85,8 +87,8 @@ public static class NativeWindows
             if (CanActivate(candidate) && SetForegroundWindow(candidate))
                 return;
 
-        bool CanActivate(nint window) => window != 0 && window != overlay && IsWindowVisible(window)
-            && !IsIconic(window) && (GetWindowLongPtrW(window, -20) & 0x08000080) == 0;
+        bool CanActivate(nint window, bool tools = false) => window != 0 && window != overlay && IsWindowVisible(window)
+            && !IsIconic(window) && (GetWindowLongPtrW(window, -20) & (tools ? 0x08000000 : 0x08000080)) == 0;
     }
 
     /// <summary>

@@ -1,5 +1,7 @@
 # Projektstatus
 
+29. Dezember 2026 · 0.36.9 zur Veröffentlichung freigegeben. Bei der Fokusrückgabe zählt auch das zuvor aktive Werkzeugfenster. [Glas und Start](PERFORMANCE_AUDIT.md) brauchen weniger Rechenarbeit. Die [Start-Suche](INTELLIGENT_LAUNCHER.md) entfernt geschlossene Fenster, die [Menüleiste](MENU_BAR.md) wechselt Text und Glas zusammen. 119 Kerntests, WPF und beide Filmvarianten bestanden. Das lokale Setup wurde gebaut. Der Update-Code aus 0.36.8 erkennt 0.36.9 mit simulierten GitHub-Metadaten zu Setup und Signatur und bietet der gleichen Version kein Update an. Signaturprüfung am veröffentlichten Paket, Download und installierter Kandidat stehen aus.
+
 28. Dezember 2026: 0.36.8 lässt auch Untermenüs und Dock-Menüs auf ihr Glas warten. Esc schließt Dock-Menüs, ohne dass sie dem Programm darunter die Tastatur nehmen. Das Glas der Island geht beim Schrumpfen voraus.
 
 28. Dezember 2026: 0.36.7 misst Fenster unter dem Glas mit 72 statt 24 Zeilen, je drei zusammen. Textzeilen schimmern beim Seitenwechsel der Island nicht mehr durch. Über einem Fenster voller Text gefilmt.
