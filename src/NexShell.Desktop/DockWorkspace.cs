@@ -202,7 +202,7 @@ internal sealed class DockWorkspace(string profile, OutputAudio outputAudio, Act
             WindowSuction.Started -= Departed;
             WindowSuction.Finished -= Arrived;
             WindowSuction.Refused -= Stuck;
-            _tracker.GeometryChanged -= ScheduleReconcile;
+            _tracker.GeometryChanged -= OnGeometryChanged;
             _tracker.Dispose();
             _tracker = null;
             _windowsDirty = false;
@@ -217,7 +217,7 @@ internal sealed class DockWorkspace(string profile, OutputAudio outputAudio, Act
             WindowSuction.Started += Departed;
             WindowSuction.Finished += Arrived;
             WindowSuction.Refused += Stuck;
-            _tracker.GeometryChanged += ScheduleReconcile;
+            _tracker.GeometryChanged += OnGeometryChanged;
             _settle.Tick += Reconcile;
             if (!_tracker.HasHooks)
                 report("Einige Windows-Fensterereignisse sind nicht verfügbar.", null);
@@ -243,6 +243,12 @@ internal sealed class DockWorkspace(string profile, OutputAudio outputAudio, Act
     private void OnWindowEvent()
     {
         _windowsDirty = true;
+        ScheduleReconcile();
+    }
+
+    private void OnGeometryChanged(nint window)
+    {
+        LiquidLens.QueuePosition(window);
         ScheduleReconcile();
     }
 

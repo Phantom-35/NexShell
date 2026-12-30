@@ -138,7 +138,7 @@ internal sealed class LiveBackdrop(Border surface, Window owner, Action<bool> ch
             return;
         }
         _tracking = true;
-        LiquidLens.Join(SceneChanged);
+        LiquidLens.Join(this);
         surface.LayoutUpdated += LayoutUpdated;
         surface.IsVisibleChanged += VisibilityChanged;
         if (owner is DockWindow dock)
@@ -154,7 +154,17 @@ internal sealed class LiveBackdrop(Border surface, Window owner, Action<bool> ch
         Schedule();
     }
 
-    private void SceneChanged()
+    internal bool Intersects(PixelRect area)
+    {
+        if (!_visible || _density == GlassDensity.Hint) return false;
+        // Include the prepared opening and the margin sampled around each live lens.
+        if (body is not null && LiquidLens.Overlaps(area, new(_hostBounds.X, _hostBounds.Y, _hostBounds.Width, _hostBounds.Height))) return true;
+        foreach (var piece in _bounds)
+            if (LiquidLens.Overlaps(area, new(piece.X - 48, piece.Y - 48, piece.Width + 96, piece.Height + 96))) return true;
+        return false;
+    }
+
+    internal void SceneChanged()
     {
         if (!_visible || _root is null) return;
         try
@@ -366,6 +376,8 @@ internal sealed class LiveBackdrop(Border surface, Window owner, Action<bool> ch
                 // The body covers its glass while it shrinks. Glass that goes first is never seen, late glass is a bright strip.
                 if (body is not null && lag == ShrinkingLag) lag = 0;
             }
+            // The Control Center has no opaque cover in clear mode. Keep its header over the glass.
+            if (_pieces is not null && LiquidLens.Enabled) lag = 2;
             // An immediate shrink must not wait behind a delayed expansion.
             if (lag == 0) _following.Clear();
             _following.Enqueue((_frame + lag, bounds));
@@ -758,7 +770,7 @@ internal sealed class LiveBackdrop(Border surface, Window owner, Action<bool> ch
             if (_tracking)
             {
                 _tracking = false;
-                LiquidLens.Leave(SceneChanged);
+                LiquidLens.Leave(this);
                 surface.LayoutUpdated -= LayoutUpdated;
                 surface.IsVisibleChanged -= VisibilityChanged;
                 if (owner is DockWindow dock)

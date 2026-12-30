@@ -24,6 +24,7 @@ internal sealed class OutputAudio
         private SystemAudio? Audio => _disposed ? null : owner._audio;
         public OutputVolume? Read() => Audio?.Read();
         public OutputVolume? Rebind() => Audio?.Rebind();
+        public string? BoundOutputName() => Audio?.BoundOutputName();
         public AudioOutput[] RenderDevices() => Audio?.RenderDevices() ?? [];
         public bool SetVolume(int value) => Audio?.SetVolume(value) == true;
         public bool SetMuted(bool value) => Audio?.SetMuted(value) == true;

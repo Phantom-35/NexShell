@@ -81,6 +81,13 @@ internal sealed class CaptionPiece : IDisposable
     public FrameworkElement Content => _content;
     public PixelRect Area { get; private set; }
 
+    public void Shift(int dx, int dy)
+    {
+        if (!_shown || _source.IsDisposed || Area.Width == 0) return;
+        Area = Area with { X = Area.X + dx, Y = Area.Y + dy };
+        CaptionWindows.Move(Handle, Area, true);
+    }
+
     public void Update(PixelRect area, CaptionLook look, Action<FrameworkElement> paint)
     {
         if (_source.IsDisposed || area.Width <= 0 || area.Height <= 0) return;

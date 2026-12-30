@@ -73,6 +73,7 @@ internal sealed class DockUtilities : UserControl, IDisposable
     private int _movement;
     /// <summary>The page still waits for its content. It may grow, but shrinks only once it is complete.</summary>
     private bool _loading;
+    private double _loadingHeight;
     private bool _disposed;
 
     /// <summary>The panel hangs below the menu bar instead of standing on the Dock.</summary>
@@ -228,6 +229,9 @@ internal sealed class DockUtilities : UserControl, IDisposable
     {
         (next.IsHitTestVisible, next.IsEnabled, last.IsHitTestVisible, last.IsEnabled) = (true, true, false, false);
         next.Visibility = Visibility.Visible;
+        // Keep the overview's height as a floor until the paired list replaces the loading row.
+        // Set the detail frame even if the outer size stays the same.
+        _loadingHeight = _loading ? (_target.IsEmpty ? _sheet.ActualHeight : _target.Height) : 0;
         _target = Rect.Empty;
         if (_stage.IsLoaded)
         {
@@ -264,14 +268,25 @@ internal sealed class DockUtilities : UserControl, IDisposable
         var from = (Rect)GetValue(FrameProperty);
         SetValue(FrameProperty, target);
         var change = new RectAnimation(from, target, TimeSpan.FromMilliseconds(PageMotion))
-            { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseInOut }, FillBehavior = FillBehavior.Stop };
+            { EasingFunction = new SineEase { EasingMode = EasingMode.EaseInOut }, FillBehavior = FillBehavior.Stop };
         change.Completed += (_, _) => { if (!_disposed) finished?.Invoke(); };
         BeginAnimation(FrameProperty, change);
     }
 
     private double PageMotion => _motion * 1.7;
 
-    private void QueueFit() => Dispatcher.BeginInvoke(DispatcherPriority.Render, () => Fit());
+    private bool _fitPending;
+
+    private void QueueFit()
+    {
+        if (_disposed || _fitPending) return;
+        _fitPending = true;
+        Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () =>
+        {
+            _fitPending = false;
+            Fit();
+        });
+    }
 
     // Moves the page to the height its content needs. Its lower edge stays above the Dock.
     private void Fit(bool animate = true)
@@ -281,8 +296,8 @@ internal sealed class DockUtilities : UserControl, IDisposable
         if (home) _home.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
         double natural = home ? _home.DesiredSize.Height + 2 * Pad + 2 : _frame.Margin.Top + _header.DesiredSize.Height + _content.DesiredSize.Height +
             _noticeRow.DesiredSize.Height + _frame.Margin.Bottom + 2;
+        if (_loading && !home) natural = _loadingHeight = Math.Max(natural, _loadingHeight);
         double height = Math.Min(natural, _stage.ActualHeight);
-        if (!_target.IsEmpty && !home && _loading && height < _target.Height) return;
         var target = new Rect(0, Hanging ? 0 : _stage.ActualHeight - height, _stage.ActualWidth, height);
         if (!_target.IsEmpty && Math.Abs(target.Height - _target.Height) < .5 && Math.Abs(target.Width - _target.Width) < .5 && animate) return;
         _target = target;
@@ -293,7 +308,7 @@ internal sealed class DockUtilities : UserControl, IDisposable
             _frame.Width = Math.Max(1, target.Width - _frame.Margin.Left - _frame.Margin.Right - 2);
             _frame.Height = Math.Max(1, height - _frame.Margin.Top - _frame.Margin.Bottom - 2);
         }
-        if (!animate || _motion <= 0)
+        if (!animate || _motion <= 0 || target == (Rect)GetValue(FrameProperty))
         {
             _covered = false;
             Fade(_solid, 0, 0);
@@ -794,6 +809,8 @@ internal sealed class DockUtilities : UserControl, IDisposable
         if (_radioCaptions.ContainsKey(RadioKind.WiFi) && _page is { } page) ReadWirelessConnection(page.Token);
     });
 
+    internal Func<CancellationToken, Task<BluetoothDeviceStatus[]>> ReadPairedDevices { get; set; } = ConnectedBluetooth.ReadPaired;
+
     private void Bluetooth(CancellationToken token)
     {
         RadioRow("Bluetooth", "IconBluetooth", RadioKind.Bluetooth);
@@ -801,7 +818,7 @@ internal sealed class DockUtilities : UserControl, IDisposable
         _content.Children.Add(devices);
         BluetoothDeviceStatus[] connected = [], paired = [];
         _loading = true;
-        bool ready = false, connectedFailed = false, pairedLoaded = false, pairedFailed = false;
+        bool ready = false, connectedFailed = false, pairedLoaded = false, pairedFailed = false, queued = false;
         try
         {
             _bluetooth = new ConnectedBluetooth(action => Post(action, token));
@@ -811,7 +828,7 @@ internal sealed class DockUtilities : UserControl, IDisposable
                 connected = snapshot.Devices;
                 ready = snapshot.Ready;
                 connectedFailed = snapshot.Failed;
-                RenderDevices();
+                QueueDevices();
             };
             _bluetooth.Start();
         }
@@ -824,20 +841,31 @@ internal sealed class DockUtilities : UserControl, IDisposable
         {
             try
             {
-                paired = await ConnectedBluetooth.ReadPaired(token);
+                paired = await ReadPairedDevices(token);
             }
             catch (OperationCanceledException) { }
             catch (Exception ex) when (AccessError(ex)) { pairedFailed = true; }
             finally
             {
                 pairedLoaded = true;
-                if (!token.IsCancellationRequested)
-                {
-                    _loading = false;
-                    RenderDevices();
-                    QueueFit();
-                }
+                if (!token.IsCancellationRequested) QueueDevices();
             }
+        }
+
+        // Multiple watcher notifications can describe the same frame.
+        void QueueDevices()
+        {
+            if (queued) return;
+            queued = true;
+            Dispatcher.BeginInvoke(DispatcherPriority.Render, () =>
+            {
+                queued = false;
+                if (token.IsCancellationRequested) return;
+                RenderDevices();
+                if (!pairedLoaded || !_loading) return;
+                _loading = false;
+                QueueFit();
+            });
         }
 
         void RenderDevices()
@@ -975,14 +1003,15 @@ internal sealed class DockUtilities : UserControl, IDisposable
         };
         _audioCatalog = () =>
         {
+            if (outputDevices is null)
+            {
+                try { output.Text = _audio?.BoundOutputName() is { } name ? DeviceName(name).Name : ""; }
+                catch (COMException) { output.Text = ""; }
+                return;
+            }
             AudioOutput[] entries;
             try { entries = _audio?.RenderDevices() ?? []; }
             catch (COMException) { entries = []; }
-            if (outputDevices is null)
-            {
-                output.Text = entries.FirstOrDefault(item => item.Default) is { } current ? DeviceName(current.Name).Name : "";
-                return;
-            }
             outputDevices.Clear();
             foreach (var item in entries)
             {

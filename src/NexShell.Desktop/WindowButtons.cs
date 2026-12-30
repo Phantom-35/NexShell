@@ -296,10 +296,26 @@ internal sealed class WindowButtons : IDisposable
     {
         if (!_frames.TryGetValue(window, out var frame) || frame.Dots is null || frame.Parked) return;
         if (CaptionWindows.Place(window) is not { } place) return;
-        bool other = place.Scale != frame.Place.Scale || place.Maximized != frame.Place.Maximized;
+        var previous = frame.Place;
+        bool other = place.Scale != previous.Scale || place.Maximized != previous.Maximized;
         frame.Place = place;
         CaptionWindows.Settle(window);
-        Draw(frame);
+        // Translation alone requires no title read, DPI reset or content update.
+        // Activation and title events still run ScanWindows.
+        if (!other && !frame.Full && !CaptionWindows.Fills(window) && previous.Display == place.Display &&
+            previous.Bounds.Width == place.Bounds.Width && previous.Bounds.Height == place.Bounds.Height &&
+            frame.Dots.Area.Width > 0)
+        {
+            int dx = place.Bounds.X - previous.Bounds.X, dy = place.Bounds.Y - previous.Bounds.Y;
+            if (dx != 0 || dy != 0)
+            {
+                frame.Bar?.Shift(dx, dy);
+                frame.Strip?.Shift(dx, dy);
+                frame.Dots.Shift(dx, dy);
+                PublishCovers(frame);
+            }
+        }
+        else Draw(frame);
         if (_menu?.Target == window) CloseMenu();
         if (other && _scan is { IsEnabled: false }) _scan.Start();
     }
@@ -336,7 +352,15 @@ internal sealed class WindowButtons : IDisposable
                 .Update(new(bounds.X + bounds.Width - 2 * line - strip, bounds.Y + line + frame.Shape.StripTop, strip + 2 * line, height), look,
                     element => ((CaptionDots)element).Set(look, false, line / scale));
         }
-        WindowSuction.Covers[frame.Window] = frame.Pieces.Where(piece => piece.Content is not CaptionStrip).Select(piece => (piece.Handle, piece.Area)).ToArray();
+        PublishCovers(frame);
+    }
+
+    private static void PublishCovers(Frame frame)
+    {
+        if (frame.Dots is not { } dots) return;
+        WindowSuction.Covers[frame.Window] = frame.Bar is { } bar
+            ? [(bar.Handle, bar.Area), (dots.Handle, dots.Area)]
+            : [(dots.Handle, dots.Area)];
     }
 
     private CaptionPiece Dots(Frame frame, bool capsule)

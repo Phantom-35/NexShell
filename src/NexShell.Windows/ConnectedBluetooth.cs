@@ -23,10 +23,17 @@ public sealed class ConnectedBluetooth : IDisposable
 
     public static async Task<BluetoothDeviceStatus[]> ReadPaired(CancellationToken token)
     {
-        var classic = await DeviceInformation.FindAllAsync(BluetoothDevice.GetDeviceSelectorFromPairingState(true),
-            [Container, Category], DeviceInformationKind.AssociationEndpoint).AsTask(token);
-        var lowEnergy = await DeviceInformation.FindAllAsync(BluetoothLEDevice.GetDeviceSelectorFromPairingState(true),
-            [Container, Category], DeviceInformationKind.AssociationEndpoint).AsTask(token);
+        static async Task<DeviceInformationCollection> Find(bool le, CancellationToken token)
+        {
+            var selector = le ? BluetoothLEDevice.GetDeviceSelectorFromPairingState(true)
+                : BluetoothDevice.GetDeviceSelectorFromPairingState(true);
+            return await DeviceInformation.FindAllAsync(selector, [Container, Category],
+                DeviceInformationKind.AssociationEndpoint).AsTask(token);
+        }
+
+        var lists = await Task.WhenAll(Find(false, token), Find(true, token));
+        var classic = lists[0];
+        var lowEnergy = lists[1];
         return classic.Select(info => From(info, false)).Concat(lowEnergy.Select(info => From(info, true)))
             .Where(item => !string.IsNullOrWhiteSpace(item.Name)).DistinctBy(item => item.Key, StringComparer.OrdinalIgnoreCase)
             .OrderBy(item => item.Name, StringComparer.CurrentCultureIgnoreCase).Take(32).ToArray();

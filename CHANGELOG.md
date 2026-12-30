@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.36.13 · Fensterbewegung und Schnellsteuerung
+
+- Beim Verschieben eines Fensters folgt das Live-Glas seiner Position. Die Fensterknöpfe bewegen sich mit, ohne den Titel erneut auszulesen.
+- Die Bluetooth-Seite behält beim Laden die Höhe der Übersicht. Klassische und Bluetooth-LE-Geräte werden parallel abgefragt.
+- Die Schnellsteuerung liest in der Übersicht nur den Namen der aktuellen Audioausgabe.
+- Sobald ein USB-Gerät angeschlossen ist, verschwindet die Meldung über die leere Geräteliste.
+
 ## 0.36.12 · Start und Glas
 
 - Start behält beim Schließen am selben Dock die vorbereiteten App-Kacheln. Das spart beim nächsten Öffnen Zeit und Speicherzuweisungen.

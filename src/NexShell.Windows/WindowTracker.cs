@@ -24,7 +24,7 @@ public sealed class WindowTracker : IDisposable
     private HashSet<nint> _known = [];
     private nint _foregroundCandidate;
     public event Action? Changed;
-    public event Action? GeometryChanged;
+    public event Action<nint>? GeometryChanged;
     public bool HasHooks => _hooks.All(hook => hook != 0);
 
     /// <summary>The one window of this program that belongs into the Dock. Its events are not reported, so its owner asks for a new reading.</summary>
@@ -66,7 +66,7 @@ public sealed class WindowTracker : IDisposable
         if (type is 0x000B or 0x800B)
         {
             if (hwnd == _foregroundCandidate || hwnd == GetForegroundWindow())
-                GeometryChanged?.Invoke();
+                GeometryChanged?.Invoke(hwnd);
             return;
         }
 

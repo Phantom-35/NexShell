@@ -1,5 +1,9 @@
 # NexShell 0.10.5 · Interaktion, Stabilität und Produktivität
 
+## USB-Liste · 29. Dezember 2026 · lokal nach 0.36.12
+
+Bei leerer Liste speicherte das Panel den Leertext als dauerhafte Rückmeldung. Nach dem Anschließen blieb er unter dem neuen Gerät stehen und vergrößerte das Panel. Der Leertext folgt jetzt nur der aktuellen Liste. Echte Rückmeldungen zum Auswerfen bleiben erhalten. [Prüfung](TESTING.md)
+
 ## Fensterreihenfolge beim Schließen · 29. Dezember 2026 · lokal nach 0.36.11
 
 Im Film lag nach der Fokusrückgabe für ein Bild die Testfläche zwischen dem Dock und seinen Glasflächen. Die Symbole blieben sichtbar. Der Test meldet solche Abweichungen pauschal als Bewegung. Ein zusätzliches Sortieren im Aktivierungsereignis, ein zweites Sortieren im Zeichentakt und eine geänderte Reihenfolge bei der Fokusübergabe halfen nicht zuverlässig. Alle drei Versuche wurden zurückgenommen.

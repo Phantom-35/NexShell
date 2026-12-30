@@ -1,5 +1,13 @@
 # Tests und Messungen
 
+## Verschieben · 30. Dezember 2026
+
+`--desktop-glass-move` bewegt ein eigenes rotes Fenster vor einem blauen unter einer klaren Glasfläche. Eine Bildschirmkopie pro Stichprobe enthält die Farbkante innen und darunter. Auswertung im Speicher. Erst mit regulären Abfragen, danach mit Positionsmeldungen. Das rote Fenster gehört zu einem separaten Prüfprozess. Der Fensterbeobachter muss im zweiten Durchgang mindestens 20 echte Positionsmeldungen für genau dieses Fenster liefern. Die sichtbare Bewegung wird über dieselbe Bildregion in beiden Durchgängen gemessen. Zusätzlich `--desktop-glass-placement` für Monitorwechsel und `--desktop-window-buttons` für das Ziehen über die eigene Titelleiste ausführen.
+
+## Öffnen der Schnellsteuerung · 29. Dezember 2026
+
+`--desktop-controls` und `--desktop-controls-live` prüfen die Übersicht, die echte Bluetooth-Seite und die Rückkehr. Beim zweiten Öffnen liefert der Test nach 210 ms 16 zusätzliche Testgeräte. Die Unterkante soll stehen bleiben und die Fläche darf zwischen Übersicht und langer Liste nicht schrumpfen. Die WPF-Höhenfolge im Protokoll dient der Layoutprüfung. Für die tatsächliche Glasposition den optionalen Ausgabeordner angeben und die Bildschirmbilder auf Abstand zwischen heller Kontur und Glas untersuchen. Lokale Aufnahmen können Gerätenamen enthalten. Der Test prüft außerdem die USB-Leeranzeige mit einem virtuellen Eintrag ohne Gerätezugriff.
+
 ## Start und Glas · 29. Dezember 2026 · lokal nach 0.36.11
 
 - `--desktop-start-repeat` nutzt den Bildschirmfilm mit Live-Glas und sieben Öffnungen ohne andere Menüs dazwischen. Die erste Runde separat auswerten. Vorher und nachher jeweils fünf Sekunden Prozess-CPU und Speicherzuweisungen des UI-Threads messen. Unmittelbar nach dem Programmstart läuft die Vorbereitung der Symbole noch. Die zugewiesenen Bytes sind keine Messung des bleibenden Speichers. Mit einem optionalen Zielordner werden lokale Kontaktbögen angelegt. Sie können App-Namen enthalten.
