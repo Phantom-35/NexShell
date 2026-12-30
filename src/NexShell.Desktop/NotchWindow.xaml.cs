@@ -297,11 +297,32 @@ public partial class NotchWindow : OverlayWindow
         Present(display, Envelope.Width * ratio, Envelope.Height * ratio, OverlayEdge.Top, layout.EdgeGap);
         _chrome.PresentBackdrop();
         WatchDismiss(view.Expanded && !view.FileDrag);
+        if (!_openingScheduled)
+        {
+            _openingScheduled = true;
+            if (!view.Expanded) Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, PrepareLayout);
+        }
         bool liveProgress = _activity == IslandActivity.Media && view.Expanded && !view.FileDrag && !moduleVisible && !_showSources && view.Media is { Status: Playback.Playing, Timeline: not null };
         liveProgress |= view.Expanded && ModeActivityHost.Visibility == Visibility.Visible;
         if (liveProgress && !_progress.IsEnabled) _progress.Start();
         else if (!liveProgress) _progress.Stop();
+    }
 
+    private bool _openingScheduled;
+
+    private void PrepareLayout()
+    {
+        if (!IsVisible || IsClosing || _view.Expanded || HasModule || Details.Visibility != Visibility.Collapsed) return;
+        if (_activityWidgets is { } widgets && _activityProductivity is { } productivity && _view.Media is null)
+            PaintDay(widgets, productivity);
+        // Realize templates once, without changing focus, the current page or the compact size.
+        foreach (var panel in new FrameworkElement[] { Rail, Details })
+        {
+            if (panel.Visibility != Visibility.Collapsed) continue;
+            panel.Visibility = Visibility.Hidden;
+            try { panel.Measure(new Size(PageWidth, double.PositiveInfinity)); }
+            finally { panel.Visibility = Visibility.Collapsed; }
+        }
     }
 
     // Transparent space for the overshoot of the spring.

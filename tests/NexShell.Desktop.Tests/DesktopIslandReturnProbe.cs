@@ -24,7 +24,7 @@ internal static partial class DesktopPreviewProbe
             productivity, widgets, phone, gaming, privacy, new OutputAudio());
         var backdrop = new Window
         {
-            ShowInTaskbar = false, WindowStyle = WindowStyle.None, Background = Brushes.MidnightBlue,
+            ShowInTaskbar = false, WindowStyle = WindowStyle.None, Background = Brushes.MidnightBlue, Topmost = opening,
             Title = "NexShell QA — neutral pointer fixture"
         };
         if (!GetCursorPos(out var cursor)) throw new InvalidOperationException("Interactive desktop unavailable.");
@@ -39,6 +39,14 @@ internal static partial class DesktopPreviewProbe
                 SetCursorPos(area.X + area.Width / 2, area.Y + area.Height / 2);
             }
             backdrop.Show();
+            if (opening)
+            {
+                // A new window can inherit the last active monitor. Keep the entire strip on the test background.
+                var screen = display.Bounds ?? display.WorkArea;
+                var handle = new System.Windows.Interop.WindowInteropHelper(backdrop).Handle;
+                if (!SetWindowPos(handle, 0, screen.X + 16, screen.Y + 16, 320, 240, 0x14))
+                    throw new InvalidOperationException("Could not place the Island backdrop on the primary display.");
+            }
             backdrop.WindowState = WindowState.Maximized;
             backdrop.Activate();
             productivity.Update(settings);
@@ -123,9 +131,16 @@ internal static partial class DesktopPreviewProbe
     private static async Task CheckOpening(NotchWindow island, Border surface)
     {
         await Task.Delay(1300);
+        foreach (var name in new[] { "Rail", "Details" })
+        {
+            var panel = (FrameworkElement)island.FindName(name);
+            if (panel.Visibility != Visibility.Collapsed || panel.IsKeyboardFocusWithin)
+                throw new InvalidOperationException($"Prepared {name} must remain collapsed without focus.");
+        }
         var layer = (Border)island.FindName("MotionBody");
         var point = surface.PointToScreen(new Point(surface.ActualWidth / 2, surface.ActualHeight / 2));
         int x = (int)point.X, y = (int)point.Y;
+        const int stripHeight = 540;
         for (int attempt = 0; attempt < 3; attempt++)
         {
             if (!LiveScene.OpeningPrepared) throw new InvalidOperationException("No live blur prepared before hover.");
@@ -146,7 +161,7 @@ internal static partial class DesktopPreviewProbe
             List<(long Time, int Height)> Record()
             {
                 // A vertical strip of our own solid backdrop gives the visible lower edge, independently of WPF.
-                using var strip = new System.Drawing.Bitmap(4, 540);
+                using var strip = new System.Drawing.Bitmap(4, stripHeight);
                 using var graphics = System.Drawing.Graphics.FromImage(strip);
                 var frames = new List<(long Time, int Height)>();
                 clock.Start();
@@ -165,11 +180,15 @@ internal static partial class DesktopPreviewProbe
                 }
                 return frames;
             }
+            if (film.Count < 20 || film.Any(frame => frame.Height == stripHeight - 1))
+                throw new InvalidOperationException("The capture strip missed the backdrop or was obstructed.");
             int final = film[^1].Height;
+            var firstGrowth = film.FirstOrDefault(frame => frame.Height > film[0].Height + 4).Time;
+            Console.WriteLine($"First visible growth beyond four pixels: {firstGrowth} ms.");
             var settled = film.LastOrDefault(frame => Math.Abs(frame.Height - final) > 4).Time;
             Console.WriteLine($"Open {attempt}: targets {string.Join(",", targets)}, first glass {picture}, height {final}, last deviation {settled} ms, frames {film.Count}");
             Console.WriteLine(string.Join(" ", film.Where(f => f.Time < 500).Select(f => $"{f.Time}/{f.Height}")));
-            if (targets.Count != 1 || !picture || final < 65 || settled > 500 || film.Count < 20)
+            if (targets.Count != 1 || !picture || final < 65 || firstGrowth == 0 || settled > 500)
                 throw new InvalidOperationException("The Island must open once with its glass ready.");
             SetCursorPos(x, y + 600);
             await Task.Delay(600);

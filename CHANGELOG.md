@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.36.14 · Island und Menüs
+
+- Die kompakte Island bereitet Navigation und Tagesansicht im Leerlauf vor, damit sie beim ersten Öffnen schneller reagiert.
+- Nach mehreren schnellen Eingaben bleibt die unterste Zeile der Tagesansicht vollständig lesbar.
+- Mit Live-Glas blendet sich das kurze Dock-Menü früher ein. Beim Wechsel in der Menüleiste verschwindet das Glas des alten Menüs zusammen mit dessen Inhalt.
+
 ## 0.36.13 · Fensterbewegung und Schnellsteuerung
 
 - Beim Verschieben eines Fensters folgt das Live-Glas seiner Position. Die Fensterknöpfe bewegen sich mit, ohne den Titel erneut auszulesen.

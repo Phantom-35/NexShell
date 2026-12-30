@@ -37,8 +37,9 @@ internal sealed class DayPanel : StackPanel
 
     public void FocusEntry() { if (_entry.IsVisible) _entry.Focus(); }
 
-    public void Paint(DayView view)
+    public bool Paint(DayView view)
     {
+        bool entryChanged = (_entry.Visibility == Visibility.Visible) != view.Entry;
         _entry.Visibility = view.Entry ? Visibility.Visible : Visibility.Collapsed;
         _entry.Allow(view.Tasks, view.Timer, view.TimerBusy);
         // Rows with the same content stay, so a refresh never interrupts a click.
@@ -51,7 +52,9 @@ internal sealed class DayPanel : StackPanel
                 Row("IconFolder", file, Ui.Text("Fertig geladen"), Ui.Format("{0} im Ordner zeigen", file), () => DownloadOpened?.Invoke());
             foreach (var row in view.Rows) Plan(row);
             if (view.Invite is { } invite) Invite(invite);
+            return true;
         }
+        return entryChanged;
     }
 
     private void Plan(DayRow row)
