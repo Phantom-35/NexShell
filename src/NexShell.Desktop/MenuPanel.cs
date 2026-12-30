@@ -172,7 +172,11 @@ internal sealed class MenuPanel : OverlayWindow
         if (moved)
         {
             // Clear both layers together. Otherwise the new tall lens can still be clipped by the old short host.
-            if (switching) _chrome.Hold(_surface, _shade);
+            if (switching)
+            {
+                _chrome.Hold(_surface, _shade);
+                if (LiveScene.Enabled) _chrome.HideForMove();
+            }
             NativeWindows.ForgetPicture(Handle);
         }
         _place = (display, left, right);

@@ -747,7 +747,7 @@ internal sealed class LiveBackdrop(Border surface, Window owner, Action<bool> ch
         changed(active);
     }
 
-    private void HideLayer()
+    internal void HideLayer()
     {
         StopFollowing();
         if (_visible && _host is { IsDisposed: false }) _ = ShowWindow(_host.Handle, 0);

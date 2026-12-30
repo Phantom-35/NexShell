@@ -1,5 +1,18 @@
 # Performance-Audit
 
+## Erste Island-Öffnung und Menüs · 30. Dezember 2026 · lokal nach 0.36.13
+
+Windows 11 x64, zwei Anzeigen mit 96 DPI, Hauptanzeige 74 Hz. Release-Prüfprogramm bei beendeter installierter App. Drei Starts mit je drei Öffnungen, lokaler Filmtest `artifacts/film14-1.log` bis `film14-3.log`. Alle neun Öffnungen hatten nur eine Zielhöhe von 104 Einheiten und das vorbereitete Glasbild beim ersten geprüften Größenwechsel.
+
+| Erste Öffnung | Lauf 1 | Lauf 2 | Lauf 3 |
+| --- | ---: | ---: | ---: |
+| Erste sichtbare Zunahme um mehr als vier Pixel | 111 ms | 67 ms | 92 ms |
+| Letzte Abweichung vom Endbild um mehr als vier Pixel | 299 ms | 279 ms | 253 ms |
+
+Wiederholungen lagen bei 250 bis 257 ms bis zur letzten Abweichung. Vor der [Vorbereitung](ISLAND_REWORK.md) waren es in einem früheren Lauf 166 ms bis zur ersten Zunahme und 328 ms bis zur letzten Abweichung. Zwischen zwei Messpunkten liegen etwa 27 ms. Ein einzelner Vergleichslauf und der inzwischen zuverlässiger platzierte Testhintergrund erlauben keine allgemeine Prozentangabe. Verdeckte Bildstreifen wurden verworfen.
+
+Die [Menüfilme](MENU_BAR.md) mit und ohne Mitlesen bestanden im letzten Durchlauf. Mit Mitlesen lagen beim Dock-Menü zweimal 0 Bildpunkte außerhalb der Farbbereiche des Anfangs- und Endbilds. Beim Wechsel zum Logo waren es zweimal 340 gegenüber vorher bis zu 823. Der Kontaktbogen des Zwischenstands `move14/switch-to-logo1.png` zeigt nach 26 ms kurz freien Hintergrund zwischen den Menüs. Die frühere Glasfläche ohne Schrift ist hier verschwunden. Einzelne Auffälligkeiten auf anderen Systemen sind weiter möglich.
+
 ## Verschieben unter Glas · 30. Dezember 2026 · lokal nach 0.36.12
 
 Windows 11 x64, zwei Anzeigen mit 96 DPI, Hauptanzeige 74 Hz. Release-Prüfprogramm bei beendeter installierter App. [Farbstreifentest](TESTING.md) mit 94 Bildschirmbildern je Durchgang. Der Median des sichtbaren Abstands lag in allen Läufen bei 0 Pixeln. Das 95. Perzentil lag mit bisherigen Abfragen bei 51, 34 und 39 Pixeln, mit den zusätzlichen Positionsmeldungen jeweils bei 0. In jedem Vergleich kamen 91 Meldungen für das rote Fenster aus dem zweiten Prozess an. Lokales Protokoll in `artifacts/external13.log`. Der erste Versuch mit direkt eingespeisten Meldungen im eigenen Prozess ergab 20, 19 und 19 gegenüber jeweils 0 Pixeln. Die Werte beschreiben die Position der Farbkante in diesem Aufbau. Sie messen weder die Eingabelatenz noch die Dauer fremder Zeichenoperationen.

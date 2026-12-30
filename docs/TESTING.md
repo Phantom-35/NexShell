@@ -1,5 +1,9 @@
 # Tests und Messungen
 
+## Erste Bewegung der Island · 30. Dezember 2026
+
+`--desktop-island-open` dokumentiert zusätzlich den ersten Messpunkt mit mehr als vier Pixeln Wachstum. Vor dem Öffnen müssen die vorbereiteten Elemente eingeklappt und ohne Tastaturfokus sein. Das Testfenster wird vor dem Maximieren auf die Hauptanzeige gesetzt. Erreicht der gemessene Inhalt das Ende des 540 Pixel langen Bildstreifens, wird der Lauf als unbrauchbar gemeldet. Zuvor konnten konstante 539 Pixel als bereits erreichte Zielgröße durchgehen. Die bisherigen Anforderungen an das erste Glasbild, die Zielgröße und das Ende der Bewegung gelten weiterhin.
+
 ## Verschieben · 30. Dezember 2026
 
 `--desktop-glass-move` bewegt ein eigenes rotes Fenster vor einem blauen unter einer klaren Glasfläche. Eine Bildschirmkopie pro Stichprobe enthält die Farbkante innen und darunter. Auswertung im Speicher. Erst mit regulären Abfragen, danach mit Positionsmeldungen. Das rote Fenster gehört zu einem separaten Prüfprozess. Der Fensterbeobachter muss im zweiten Durchgang mindestens 20 echte Positionsmeldungen für genau dieses Fenster liefern. Die sichtbare Bewegung wird über dieselbe Bildregion in beiden Durchgängen gemessen. Zusätzlich `--desktop-glass-placement` für Monitorwechsel und `--desktop-window-buttons` für das Ziehen über die eigene Titelleiste ausführen.

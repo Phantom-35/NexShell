@@ -1295,11 +1295,10 @@ public partial class DockWindow : OverlayWindow
         WatchDismiss(true);
         Settle(Position);
         _inlineChrome.PresentBackdrop();
-        // As on the Mac a menu stands almost at once, large panels come up softly. A menu waits four pictures for its
-        // glass, or it would be grey first.
+        // The live menu is ready one frame earlier. Keep the wallpaper-only delay and the large panel timings.
         bool menu = _utilities is null && _libraryPanel is null;
         _inlineChrome.Fade(InlinePanel, true, _animate ? Theme.Motion(_settings, menu ? 80 : 145) : 0,
-            pictures: menu ? 4 : _libraryPanel is { } start && !_libraryDrawn ? (start.Prepared ? 3 : 4) : 2);
+            pictures: menu ? (LiveScene.Enabled ? 3 : 4) : _libraryPanel is { } start && !_libraryDrawn ? (start.Prepared ? 3 : 4) : 2);
         // All its icons are new to the renderer the first time. Two pictures were too few, and an empty sheet of glass showed.
         _libraryDrawn |= _libraryPanel is not null;
     }

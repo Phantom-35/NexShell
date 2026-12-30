@@ -1,5 +1,9 @@
 # Island im Alltag
 
+## Höhe nach Eingaben · 30. Dezember 2026 · lokal nach 0.36.13
+
+Mit Timer und drei rasch eingegebenen Aufgaben schnitt die Island unten vier bis sechs Pixel des Hinweises und der Bestätigung ab. WPF hatte die Änderung der verschachtelten Zeilen noch nicht bis zur synchronen Höhenmessung weitergegeben. Bei geänderten Zeilen oder ein- und ausgeblendeter Eingabe werden die drei umgebenden Panels ausdrücklich zur Messung markiert. Somit bleibt die übrige Oberfläche unberührt. Keine pauschale Zusatzhöhe. Falls sich der Aufbau ändert, den Weg von `Day` bis `Details` nachziehen. `--desktop-day` in Hell und Dunkel auf Windows 11 bei 96 DPI bestanden. Die Aufnahme mit Timer zeigt beide vollständigen Texte.
+
 **Stand 26. Dezember 2026, ab 0.27.0.** Auslöser war Bens Auftrag, die Island „wirklich im Alltag sinnvoll nutzen“ zu können. Seit 0.30.0 ist das der Tab **Heute** im neuen [Aufbau der Island](ISLAND_REWORK.md). Bis 0.26.0 war sie in der Menüleiste ein leerer Streifen, öffnete sich mit einer zweiten großen Uhr, und Wetter und Termine erschienen erst nach dem Öffnen ihrer Ansicht.
 
 ## In Ruhe

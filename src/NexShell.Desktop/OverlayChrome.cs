@@ -40,6 +40,8 @@ internal sealed class OverlayChrome : IDisposable
     public LiquidLens.Scene? Below(PixelRect room) => _backdrop?.Below(room);
 
     public void PrepareBackdrop() => _backdrop?.Prepare();
+    public void HideForMove() => _backdrop?.HideLayer();
+
     public void PresentBackdrop(bool refresh = false) => _backdrop?.Present(refresh);
 
     /// <summary>Keeps the glass invisible while a new panel is put together. <see cref="Fade"/> brings it up.</summary>

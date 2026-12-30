@@ -172,8 +172,14 @@ public partial class NotchWindow
         // One invitation at a time.
         WidgetView? invite = weather && widgets.Options is { Location: null, WeatherInvite: true } ? WidgetView.Weather
             : calendar && widgets.Options is { HasCalendar: false, CalendarInvite: true } ? WidgetView.Calendar : null;
-        Day.Paint(new(rows, _download is { } path ? System.IO.Path.GetFileName(path) : null,
-            invite, tasks || timer, widgets.TimerActive, tasks, timer));
+        if (Day.Paint(new(rows, _download is { } path ? System.IO.Path.GetFileName(path) : null,
+            invite, tasks || timer, widgets.TimerActive, tasks, timer)))
+        {
+            // The new rows must reach the synchronous height measurement in this same update.
+            Day.InvalidateMeasure();
+            NotchContent.InvalidateMeasure();
+            Details.InvalidateMeasure();
+        }
     }
 
     private IslandGlance? ReadGlance() => _activityWidgets is not { } widgets || _activityProductivity is not { } productivity ? null

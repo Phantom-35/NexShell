@@ -1,5 +1,11 @@
 # Aufbau der geöffneten Island
 
+## Erste Öffnung · 30. Dezember 2026 · lokal nach 0.36.13
+
+Das vorbereitete Bild unter der Island war schon vor dem ersten Öffnen vorhanden. Den ersten Aufbau der Steuerelemente erledigte WPF weiterhin beim Betreten. `PrepareLayout` misst Navigation und Inhalt einmal mit niedriger Priorität, solange die Island kompakt ist. Die beiden Bereiche sind dabei unsichtbar und anschließend wieder eingeklappt. Der Ablauf ändert weder Fokus noch aktuelle Seite. Wenn die Island schon geöffnet ist, entfällt die Vorbereitung. Bei einer Startverzögerung diesen einen Auftrag isoliert entfernen und die [erste Öffnung filmen](TESTING.md).
+
+Ohne Medien baut der Auftrag auch die [Tageszeilen](ISLAND_DAY.md) aus bereits vorliegenden Daten auf. Beim Öffnen zählt der aktuelle Zustand. Die Größe wird weiterhin anhand dieses Inhalts bestimmt. Ein fester Zielwert könnte neu eingegangene Inhalte abschneiden.
+
 ## Öffnen · 29. Dezember 2026 · lokal
 
 Bei der Aufnahme wuchs die Breite schneller als die Höhe. Die Unterkante zog noch nach, als die Breite schon fast stand. Die Höhe folgt beim Öffnen nun einer stärker gedämpften Feder über dieselbe Zeit. Die Einstellung für die Bewegungsgeschwindigkeit bleibt gültig. Nur die aktive Inhaltsansicht benötigt eine Höhenmessung, Seiten und Dateiablage haben eine eigene Höhe. Die gesamte Oberfläche vor jeder Größenentscheidung neu anzuordnen entfällt.
