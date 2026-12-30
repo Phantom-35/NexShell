@@ -49,7 +49,7 @@ public sealed record ReleaseInfo(string Tag, Version Version, bool Preview, int 
             return null;
         int.TryParse(match.Groups[3].Value, out int number);
         var notes = item.TryGetProperty("body", out var body) && body.ValueKind == JsonValueKind.String ? body.GetString() ?? "" : "";
-        notes = new string(notes.Take(880).Where(c => !char.IsControl(c) || c is '\n' or '\t')
+        notes = new string(notes.Where(c => !char.IsControl(c) || c is '\n' or '\t')
             .Where(c => c is not (>= '\u202a' and <= '\u202e' or >= '\u2066' and <= '\u2069')).ToArray());
         DateTimeOffset? published = item.TryGetProperty("published_at", out var date) && date.ValueKind == JsonValueKind.String
             && date.TryGetDateTimeOffset(out var value) ? value : null;

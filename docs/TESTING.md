@@ -1,5 +1,9 @@
 # Tests und Messungen
 
+## 30.12.2026 · Updateansicht
+
+Windows 11 x64, 96 DPI. --desktop-updates artifacts/updates15 artifacts/notes3614.md öffnet das WPF-Settings-Fenster mit lokaler Antwort und inaktivem Direktinstallationspfad. Dunkel und hell bei Mindestbreite geprüft, Liste und letzter Hinweis lesbar. Testdaten sind keine öffentliche Folgeversion. Der Kerntest prüft auch einen Unicode-Übergang an der alten Grenze und den Richtungsfilter.
+
 ## Erste Bewegung der Island · 30. Dezember 2026
 
 `--desktop-island-open` dokumentiert zusätzlich den ersten Messpunkt mit mehr als vier Pixeln Wachstum. Vor dem Öffnen müssen die vorbereiteten Elemente eingeklappt und ohne Tastaturfokus sein. Das Testfenster wird vor dem Maximieren auf die Hauptanzeige gesetzt. Erreicht der gemessene Inhalt das Ende des 540 Pixel langen Bildstreifens, wird der Lauf als unbrauchbar gemeldet. Zuvor konnten konstante 539 Pixel als bereits erreichte Zielgröße durchgehen. Die bisherigen Anforderungen an das erste Glasbild, die Zielgröße und das Ende der Bewegung gelten weiterhin.

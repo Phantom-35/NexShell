@@ -1,5 +1,9 @@
 # Update-Hinweis
 
+## 30.12.2026 · Versionshinweise ab 0.36.15
+
+Beschlossen und umgesetzt. Der bisherige Schnitt nach 880 Zeichen trennte auch Links und Unicode-Zeichen. Die Grenze von 512 KiB für die gesamte Antwort und die Zeichenfilter bleiben. Die Oberfläche zeigt alle Hinweise der ausgewählten Version auf derselben Seite. Die ersten 128 Zeilen erhalten einfache Formatierung, danach folgt der restliche Text am Stück, um die Zahl der WPF-Elemente zu begrenzen. Verweise ins Projekt zeigen den Titel und im Tooltip das Ziel. Nur der bestehende Button öffnet die feste Release-Seite. Prüfung, Signatur und Installation bleiben unverändert.
+
 ## 0.36.14 · 30. Dezember 2026
 
 [GitHub Latest](https://github.com/Phantom-35/NexShell/releases/tag/0.36.14) aus ad1fe71 nach PR #86. Windows 11 x64. Direkt nach der Freigabe sah 0.36.13 zunächst kein Update und 0.36.12 zeitweise noch 0.36.13. Bei Wiederholung fanden beide Paketversionen und die installierte 0.36.13 das neue Update mit und ohne Vorabversionen. Alle drei prüften die RSA-PSS-Signatur und luden 69.260.142 Bytes mit SHA-256 `1bf312c8800b81ab8099b29cbdf70b8ea65568a2c14baf5acabd2a9365f2b08b`. 0.36.14 meldete kein weiteres Update. Kein Setup ausgeführt.

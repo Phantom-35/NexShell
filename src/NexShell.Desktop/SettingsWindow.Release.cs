@@ -18,7 +18,7 @@ public partial class SettingsWindow
     private static readonly Uri LatestRelease = new("https://api.github.com/repos/Phantom-35/NexShell/releases/latest");
     private static readonly Uri Releases = new("https://api.github.com/repos/Phantom-35/NexShell/releases?per_page=20");
 
-    private void BuildRelease(Panel root)
+    internal void BuildRelease(Panel root, Func<bool, CancellationToken, Task<ReleaseInfo?>>? previewLookup = null)
     {
         var card = Card(root, null);
         var actions = new WrapPanel { HorizontalAlignment = HorizontalAlignment.Right };
@@ -26,15 +26,17 @@ public partial class SettingsWindow
         installed.Hint = Ui.Text("Installierte Version");
         var previews = new CheckBox { Content = Ui.Text("Vorabversionen einbeziehen"), IsChecked = Beta };
         card.Children.Add(previews);
-        var status = new SoftText { Text = "", TextWrapping = TextWrapping.Wrap, Margin = new Thickness(14, 12, 14, 12) };
+        card = Card(root, null);
+        var result = (SettingsSection)root.Children[^1];
+        result.Visibility = Visibility.Collapsed;
+        var status = new SoftText { FontSize = 19, FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(14, 12, 14, 12) };
         card.Children.Add(status);
         status.Visibility = Visibility.Collapsed;
         System.Windows.Automation.AutomationProperties.SetLiveSetting(status, System.Windows.Automation.AutomationLiveSetting.Polite);
         var metadata = Note(card, "");
         metadata.Margin = new Thickness(14, -8, 14, 10);
         metadata.Visibility = Visibility.Collapsed;
-        var notes = new SettingsNote { Visibility = Visibility.Collapsed };
-        card.Children.Add(notes);
+        var notes = new StackPanel { Visibility = Visibility.Collapsed, Margin = new Thickness(16, 4, 16, 16) };
         var meter = new ProgressBar { Minimum = 0, Maximum = 100, Visibility = Visibility.Collapsed, Margin = new Thickness(14, 12, 14, 12) };
         System.Windows.Automation.AutomationProperties.SetName(meter, Ui.Text("Downloadfortschritt"));
         card.Children.Add(meter);
@@ -107,6 +109,7 @@ public partial class SettingsWindow
                 download.IsEnabled = check.IsEnabled = true;
             }
         }, "SettingsPrimary");
+        card.Children.Add(notes);
         download.IsEnabled = false;
         download.Visibility = Visibility.Collapsed;
         check = Pill("Nach Updates suchen", async () =>
@@ -124,13 +127,15 @@ public partial class SettingsWindow
             download.Visibility = Visibility.Collapsed;
             open.IsEnabled = false;
             open.Visibility = Visibility.Collapsed;
+            notes.Children.Clear();
+            result.Visibility = Visibility.Visible;
             notes.Visibility = Visibility.Collapsed;
             status.Visibility = Visibility.Visible;
             status.Text = Ui.Text("Suche nach veröffentlichten Versionen …");
             try
             {
                 bool includePreviews = previews.IsChecked == true;
-                var available = await ReadReleases(includePreviews, timeout.Token);
+                var available = await (_preview && previewLookup is not null ? previewLookup : ReadReleases)(includePreviews, timeout.Token);
                 if (!IsLoaded) return;
                 if (available is null)
                     status.Text = Ui.Text("Keine neuere veröffentlichte Version gefunden.");
@@ -140,7 +145,7 @@ public partial class SettingsWindow
                     page = available.Page;
                     open.IsEnabled = true;
                     open.Visibility = Visibility.Visible;
-                    notes.Text = available.Notes;
+                    ReleaseNotes.Render(notes, available.Notes);
                     notes.Visibility = available.Notes.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
                     signed = available is { Package: not null, Signature: not null } ? available : null;
                     if (!_preview && signed is not null && UpdateDownload.InstalledHere())

@@ -1,5 +1,9 @@
 # NexShell · Neuentwurf der Windows-Einstellungen
 
+## 30.12.2026 · System → Updates
+
+Umgesetzt auf Bens Wunsch. Installierte Version und Suchoption bleiben zusammen. Eine zweite Gruppe zeigt die gefundene Version, Datum, Paketgröße und Aktionen vor den vollständigen Änderungen. Eingerückte Listen, Überschriften und ein dezenter Nutzungshinweis ersetzen die Markdown-Ausgabe. Keine eingeklappte Kurzfassung. Bei neuen Formaten der [Versionshinweise](UPDATE_SYSTEM.md) die Darstellung erneut prüfen.
+
 **6. Dezember 2026 · 0.16.0 Beta 1.** Die Einstellungen laufen im vorhandenen nativen WPF-Fenster. Die Beta verwendet die bestehende Build- und Installer-Kette für Windows x64. [Projektstatus](PROJECT_STATUS.md) · [Installer](INSTALLER.md)
 
 ## Bestandsanalyse
