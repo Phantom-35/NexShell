@@ -28,6 +28,7 @@ internal static class Program
             int[] n = [.. spot.Select(int.Parse)];
             return DesktopPreviewProbe.WhoGetsClicks(n[0], n[1], n[2], n[3], n[4]);
         }
+        if (args is ["--glass-move-fixture"]) return DesktopPreviewProbe.GlassMoveFixture();
         if (args is ["--preview-fixture"]) return DesktopPreviewProbe.Fixture();
         if (args is ["--page-fixture"]) return DesktopPreviewProbe.PageFixture();
         if (args is ["--launch-fixture"]) return DesktopPreviewProbe.Fixture(delay: true);
@@ -51,12 +52,20 @@ internal static class Program
             try { return DesktopPreviewProbe.RunGlass(application); }
             finally { LiveScene.Reset(); }
         }
+        if (args is ["--desktop-glass-move"]) return DesktopPreviewProbe.RunGlassMove(application);
         if (args is ["--desktop-glass-placement"]) return DesktopPreviewProbe.RunGlassPlacement(application);
         if (args is ["--desktop-glass-soak"]) return DesktopPreviewProbe.RunGlassSoak(application);
         if (args is ["--desktop-displacement"]) return DesktopPreviewProbe.RunDisplacement(application);
         if (args is ["--desktop-mode", var playlistId]) return DesktopPreviewProbe.RunMode(application, playlistId);
         if (args is ["--desktop-taskbar", ..]) return DesktopPreviewProbe.RunTaskbar(application, args.ElementAtOrDefault(1));
         if (args is ["--desktop-taskbar-owner"]) return DesktopPreviewProbe.RunTaskbarOwner(application);
+        if (args is ["--desktop-controls-live", ..])
+        {
+            LiquidLens.Enabled = true;
+            LiveScene.Enabled = true;
+            try { return DesktopPreviewProbe.RunControls(application, args.ElementAtOrDefault(1)); }
+            finally { LiveScene.Reset(); }
+        }
         if (args is ["--desktop-controls", ..]) return DesktopPreviewProbe.RunControls(application, args.Length > 1 ? args[1] : null);
         if (args is ["--desktop-day", ..]) return DesktopPreviewProbe.RunDay(application, args.ElementAtOrDefault(1));
         if (args is ["--desktop-menubar", ..]) return DesktopPreviewProbe.RunMenuBar(application, args.ElementAtOrDefault(1));

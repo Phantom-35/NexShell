@@ -88,6 +88,14 @@ public sealed class SystemAudio : IDisposable
     public bool SetVolume(int percent) => !_capture && _endpoint?.SetMasterVolumeLevelScalar(Math.Clamp(percent, 0, 100) / 100f, 0) >= 0;
     public bool SetMuted(bool muted) => _endpoint?.SetMute(muted, 0) >= 0;
 
+    public string? BoundOutputName()
+    {
+        if (_disposed || _capture || _endpointId is not { } id ||
+            _devices.GetDevice(id, out var device) < 0 || device is null) return null;
+        try { return NameOf(device); }
+        finally { Marshal.ReleaseComObject(device); }
+    }
+
     public AudioOutput[] RenderDevices()
     {
         if (_disposed || _capture || _devices.EnumAudioEndpoints(0, 1, out var devices) < 0 || devices is null) return [];

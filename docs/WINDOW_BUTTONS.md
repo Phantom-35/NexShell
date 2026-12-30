@@ -1,5 +1,11 @@
 # Fensterknöpfe, Vollbild und Dock
 
+## Verschieben · 30. Dezember 2026 · lokal nach 0.36.12
+
+Bei gleichbleibender Größe, Skalierung, Maximierung und Anzeige verschiebt `FollowWindow` die vorhandenen Knöpfe und die Titelleiste um den gemessenen Abstand. Dadurch entfallen beim reinen Ziehen Titelabfrage, erneute Gestaltung und eine LINQ-Kopie. Die Positionen für die Fensteranimation werden weiterhin gemeinsam aktualisiert. Andere Änderungen, neue Titel und Aktivierung laufen über den bisherigen Aufbau. Bei stehen gebliebenen Teilen zuerst die Abkürzung in `FollowWindow` mit dem vollständigen `Draw` vergleichen.
+
+Windows 11 x64, 96 DPI, `--desktop-window-buttons` mit zwei eigenen Testfenstern. Ziehen am überlagerten Streifen, Anordnen, Vollbild, Minimieren, Rückkehr und Aufräumen bestanden. Beide Testfenster nutzten eine ganze Leiste. Die Variante mit Knöpfen allein und verschiedene DPI bleiben offen.
+
 **Umgesetzt am 25. Dezember 2026 für 0.20.0, von Ben freigegeben mit „Halte das Risiko gering“.** Drei farbige Punkte ersetzen auf Wunsch die Windows-Knöpfe. Ab Werk aus.
 
 ## Verhalten

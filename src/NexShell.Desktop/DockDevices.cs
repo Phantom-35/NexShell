@@ -38,8 +38,8 @@ internal sealed class DockDevices : UserControl
         title.Margin = new Thickness(8, 2, 8, 8);
         _content.Children.Add(title);
         foreach (var device in _devices) _content.Children.Add(Row(device));
-        if (_devices.Length == 0 && _message.Length == 0) _message = Ui.Text("Kein Gerät angeschlossen.");
-        if (_message.Length > 0) _content.Children.Add(GlassParts.State(_message, false, 0));
+        var message = _devices.Length == 0 && _message.Length == 0 ? Ui.Text("Kein Gerät angeschlossen.") : _message;
+        if (message.Length > 0) _content.Children.Add(GlassParts.State(message, false, 0));
     }
 
     private FrameworkElement Row(RemovableDevice device)

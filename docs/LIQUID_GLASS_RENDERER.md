@@ -1,5 +1,15 @@
 # Liquid Glass und iPhone Black
 
+## Fenster unter Glas verschieben · 30. Dezember 2026 · lokal nach 0.36.12
+
+Bei aktivem Mitlesen gibt der vorhandene Fensterbeobachter des Docks Positionsmeldungen zum Vordergrundfenster an `LiquidLens` weiter. Beim nächsten WPF-Bild liest die App die letzte Position eines bereits bekannten Fensters und aktualisiert nur betroffene Glasflächen. Die bisherige und die neue Lage zählen, damit das Glas auch nach dem Wegziehen stimmt. Die vorbereitete Island und der Rand der Linse sind einbezogen. Beim letzten Abmelden entfällt auch der ausstehende Zeichenauftrag.
+
+Die regulären Prüfungen bleiben für neue Fenster, Reihenfolge, fehlenden Beobachter und verlorene Meldungen erhalten. Eine schnellere ständige Abfrage würde auch in Ruhe laufen. Wenn die Arbeit während schneller Bewegungen zu teuer wird, zunächst die Weiterleitung in `DockWorkspace.OnGeometryChanged` deaktivieren und [nachmessen](PERFORMANCE_AUDIT.md).
+
+## Schnellsteuerung · 29. Dezember 2026 · lokal nach 0.36.12
+
+Die klare Schnellsteuerung an Dock und Menüleiste hat beim Seitenwechsel keine deckende Zwischenfläche. Beim Wachsen wartete ihr Glas vier Zeichentakte auf WPF. Dadurch konnte der Titel bereits über dem scharfen Hintergrund stehen. Ein Takt ließ das Glas im Film vorauseilen. Zwei Takte für die separaten Glasflächen und ein sinusförmiger Verlauf bei gleicher Dauer begrenzen die Abweichung im [Versuch](PERFORMANCE_AUDIT.md). Die Regeln für die Island bleiben erhalten. Bei anderer Bildfrequenz und Skalierung beide Richtungen erneut filmen. Die Übergänge sind weiterhin von zwei getrennten Renderern abhängig.
+
 ## Laufende Layoutarbeit · 29. Dezember 2026 · lokal nach 0.36.11
 
 WPF meldet Layoutänderungen auch an ausgeblendete Elemente. Unsichtbares Glas plant dafür keinen Zeichenauftrag mehr ein. Die Sichtbarkeitsmeldung entfernt die Fläche sofort und plant beim Einblenden eine neue Messung. Unveränderte einzelne Rechtecke verwenden das vorhandene Array. Die Trefferprüfung auf ein davorliegendes Fenster benötigt keine zweite Wallpaperauswahl.

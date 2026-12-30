@@ -1,5 +1,13 @@
 # NexShell Control Center
 
+**30. Dezember 2026 · lokal nach 0.36.12.** Die Übersicht liest nur den Namen der gebundenen Audioausgabe. Die Detailseite benötigt weiterhin alle Geräte. Bei verschwundenem Endpunkt bleibt die Beschriftung bis zur nächsten Bindung leer. Die vollständige Aufzählung zur Ermittlung eines Namens entfällt. Ein Zeitgewinn beim Öffnen ist aus den bisherigen Menüfilmen nicht sicher abzuleiten. Bei fehlendem Namen die Ausgabe mit der Detailseite vergleichen.
+
+## Bluetooth öffnen · 29. Dezember 2026 · lokal nach 0.36.12
+
+Die Ladezeile gab bisher die erste Zielhöhe vor. Die Höhe der Übersicht bleibt jetzt bis zur gemessenen Geräteliste die Untergrenze innerhalb des verfügbaren Platzes. Geräte und Navigation erscheinen sofort, auch wenn Windows langsam antwortet. Eine kurze fertige Liste darf die Fläche weiterhin verkleinern. Die Übersicht und eine zurückliegende Seite teilen keine offenen Ladevorgänge. Bei Änderungen am Seitenwechsel auch schnelle Rücknavigation prüfen.
+
+Die Abfragen für klassische und LE-Geräte laufen gleichzeitig. Bei doppelten Einträgen gilt weiter die bisherige Reihenfolge. Meldungen der Verbindungsbeobachter vor demselben Zeichenauftrag bauen die Liste nur einmal auf. Größenmeldungen lösen zusammen eine Messung nach dem Layout aus. Bei Fehlern auf einzelnen Adaptern die parallele Abfrage getrennt von der Höhenkorrektur überprüfen. [Messwerte](PERFORMANCE_AUDIT.md)
+
 **29. Dezember 2026 · 0.36.11.** Die Übersicht liest nur die Anzahl der Anzeigen. Namen und Gerätekennungen ermittelt erst die Detailansicht. WLAN-Verbindungsabfrage und Beobachtung verbundener Bluetooth-Geräte starten nach dem Layout mit niedriger Dispatcher-Priorität. Beim schnellen Verlassen verhindert das Seitentoken den verspäteten Start. Bei ausbleibenden Meldungen den Startzeitpunkt prüfen. Nur bestätigte Zustände werden angezeigt.
 
 **26. Dezember 2026 · für 0.23.0, Bens Vorgabe.** Die einzelnen Glasstücke wirkten wie „Boxen, die so random rumschweben“. Alle Bausteine liegen jetzt auf einem gemeinsamen Glas-Panel (Radius 28, Innenabstand 12, Bausteine mit Radius 16 als hellere Felder). Das gilt am Dock und unter der Menüleiste.

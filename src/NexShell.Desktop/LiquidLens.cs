@@ -141,7 +141,7 @@ internal static class LiquidLens
 
     private static bool _enabled = true;
     private static List<Scene> _scenes = [];
-    private static readonly List<Action> Clients = [];
+    private static readonly List<LiveBackdrop> Clients = [];
     private static DispatcherTimer? _watch;
     private static CompositionGraphicsDevice? _graphics;
     private static nint _device, _context;
@@ -178,7 +178,7 @@ internal static class LiquidLens
     }
 
     /// <summary>Calls back whenever the wallpaper or the windows above it have changed.</summary>
-    public static void Join(Action changed)
+    public static void Join(LiveBackdrop changed)
     {
         Clients.Add(changed);
         if (_watch is null)
@@ -190,10 +190,47 @@ internal static class LiquidLens
         Look();
     }
 
-    public static void Leave(Action changed)
+    public static void Leave(LiveBackdrop changed)
     {
         Clients.Remove(changed);
-        if (Clients.Count == 0) _watch?.Stop();
+        if (Clients.Count != 0) return;
+        _watch?.Stop();
+        CancelPosition();
+    }
+
+    private static nint _pendingWindow;
+
+    // Collapse bursts of foreground move notifications into one position read per picture.
+    // The full scan still discovers new windows, stacking changes and missed events.
+    internal static void QueuePosition(nint window)
+    {
+        if (window == 0 || !_enabled || !LiveScene.Enabled || Clients.Count == 0) return;
+        if (_pendingWindow == 0) System.Windows.Media.CompositionTarget.Rendering += FollowPosition;
+        _pendingWindow = window;
+    }
+
+    private static void CancelPosition()
+    {
+        if (_pendingWindow == 0) return;
+        System.Windows.Media.CompositionTarget.Rendering -= FollowPosition;
+        _pendingWindow = 0;
+    }
+
+    private static void FollowPosition(object? sender, EventArgs args)
+    {
+        var window = _pendingWindow;
+        CancelPosition();
+        if (!_enabled || !LiveScene.Enabled) return;
+        for (int i = 0; i < _windows.Count; i++)
+        {
+            var known = _windows[i];
+            if (known.Handle != window) continue;
+            if (DesktopScenery.ProgramPlace(window) is not { } area || known.Area == area) return;
+            _windows[i] = known with { Area = area };
+            foreach (var client in Clients.ToArray())
+                if (client.Intersects(known.Area) || client.Intersects(area)) client.SceneChanged();
+            return;
+        }
     }
 
     /// <summary>Looks at the windows right now.</summary>
@@ -205,7 +242,7 @@ internal static class LiquidLens
 
     public static void Tell()
     {
-        foreach (var client in Clients.ToArray()) client();
+        foreach (var client in Clients.ToArray()) client.SceneChanged();
     }
 
     /// <summary>The wallpaper behind a shape, or null while anything else can be seen there.</summary>
@@ -232,7 +269,7 @@ internal static class LiquidLens
         return null;
     }
 
-    private static bool Overlaps(PixelRect a, PixelRect b) =>
+    internal static bool Overlaps(PixelRect a, PixelRect b) =>
         a.X < b.X + b.Width && b.X < a.X + a.Width && a.Y < b.Y + b.Height && b.Y < a.Y + a.Height;
 
     private static void Look()

@@ -1,5 +1,30 @@
 # Performance-Audit
 
+## Verschieben unter Glas · 30. Dezember 2026 · lokal nach 0.36.12
+
+Windows 11 x64, zwei Anzeigen mit 96 DPI, Hauptanzeige 74 Hz. Release-Prüfprogramm bei beendeter installierter App. [Farbstreifentest](TESTING.md) mit 94 Bildschirmbildern je Durchgang. Der Median des sichtbaren Abstands lag in allen Läufen bei 0 Pixeln. Das 95. Perzentil lag mit bisherigen Abfragen bei 51, 34 und 39 Pixeln, mit den zusätzlichen Positionsmeldungen jeweils bei 0. In jedem Vergleich kamen 91 Meldungen für das rote Fenster aus dem zweiten Prozess an. Lokales Protokoll in `artifacts/external13.log`. Der erste Versuch mit direkt eingespeisten Meldungen im eigenen Prozess ergab 20, 19 und 19 gegenüber jeweils 0 Pixeln. Die Werte beschreiben die Position der Farbkante in diesem Aufbau. Sie messen weder die Eingabelatenz noch die Dauer fremder Zeichenoperationen.
+
+Die [Knöpfe](WINDOW_BUTTONS.md) erschienen nach 21 ms am neuen Testfenster. `--desktop-glass-placement` bestand den Wechsel auf die zweite Anzeige und zurück. Beim Dock lagen beide Enden in 939 Bildern still. Von 1.200 Punkten oberhalb waren 0 blockiert. Die Island hatte beim Öffnen dreimal ein vorbereitetes Bild und eine Zielhöhe. Die letzte Abweichung im Bildschirmfilm lag bei 328, 251 und 254 ms. Das erste Öffnen blieb langsamer.
+
+Bei Zwischenständen waren im gemischten Menüfilm einzelne auffällige Bilder beim Öffnen der Schnellsteuerung, bei Menüwechseln und beim Schließen von Start zu sehen. Insbesondere das Schließen von Start war auch in früheren Versionen [unregelmäßig](INTERACTION_STABILITY.md). Im letzten Lauf bestand der Film ohne Mitlesen. Mit Mitlesen meldete der Test 650 abweichende Bildpunkte beim Dock-Menü nach 123 ms und 823 beim Wechsel zum Logo-Menü nach 31 ms. Start und die Schnellsteuerung blieben in diesem Lauf innerhalb der Grenzen. Keine Prüfschwellen geändert.
+
+## Größenwechsel der Schnellsteuerung · 29. Dezember 2026 · lokal nach 0.36.12
+
+Windows 11 x64, zwei Anzeigen mit 96 DPI, Hauptanzeige 74 Hz. Release-Prüfprogramm am Desktop mit eigenem Testfenster. `--desktop-controls` lief mit statischer Linse. Die Höhen stammen aus den Layouts von WPF. Auf diesem PC entspricht eine Einheit einem Pixel.
+
+| Öffnen am Dock | Übersicht | Kleinste Höhe beim Wechsel | Ziel |
+| --- | ---: | ---: | ---: |
+| Echte Bluetooth-Liste vorher | 382 | 341 | 568 |
+| Echte Bluetooth-Liste korrigiert | 382 | 382 | 568 |
+| Liste nach 210 ms vorher | 382 | 255 | 602 |
+| Liste nach 210 ms korrigiert | 382 | 382 | 602 |
+
+Der neue Test schlug vor der Korrektur an. Mit Mitlesen erreichten beide Listen ebenfalls ihr Ziel ohne vorheriges Schrumpfen. Lokale Protokolle unter `artifacts/before13.log`, `done13-controls.log` und `done13-controls-live.log`.
+
+Der Bildschirmfilm zeigte nach Korrektur der Höhe noch einen zweiten Fehler. Beim Öffnen lag der weiche Hintergrund in einem Bild 90 Pixel unter dem oberen Rand. Auf dem blauen Testhintergrund wurde in der Mitte des Ausschnitts ab der hellen Kontur die erste Zeile mit Blauwert unter 157 gesucht. Nach der [Glasanpassung](LIQUID_GLASS_RENDERER.md) betrug der größte beobachtete Abstand beim Öffnen mit echter Liste 9 Pixel, mit Mitlesen 25 Pixel. Beim Schließen ohne Mitlesen stand in einem Bild Glas rund 14 Pixel über. Einzelne Stichproben aus jeweils rund zehn Bildern, keine garantierten Obergrenzen. Aufnahmen aus `after13` und `done13-controls*` vor der separaten Audiokorrektur.
+
+Die [Island](ISLAND_REWORK.md) meldete bei drei Öffnungen jeweils ein Ziel von 104 Einheiten und ein vorbereitetes Bild. Der Film zeigte die letzte Abweichung nach 308, 306 und 256 ms. Beim ersten Öffnen blieb die Unterkante länger im kompakten Bereich. Die Messung belegt keinen zweiten Zielwechsel.
+
 ## Start am selben Dock · 29. Dezember 2026 · 0.36.12
 
 Windows 11 x64, zwei Anzeigen mit 96 DPI, Release-Builds, installierte Instanz beendet. Die Vergleichskopie aus 6452d9c erhielt nur den neuen [Test](TESTING.md). `--desktop-start-repeat` filmt bei Live-Glas nach einer Vorlaufzeit sieben Öffnungen und Schließvorgänge. Lokal liegen die Ergebnisse in `artifacts/control12-start-repeat.log` und `artifacts/done12-start-repeat.log`.

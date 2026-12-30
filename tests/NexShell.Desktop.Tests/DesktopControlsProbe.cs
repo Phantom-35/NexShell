@@ -22,6 +22,11 @@ internal static partial class DesktopPreviewProbe
         var dock = new DockWindow(new OutputAudio());
         try
         {
+            var devices = new DockDevices([], 0, _ => { });
+            var rows = (StackPanel)devices.Content;
+            Require(rows.Children.Count == 2, "Missing empty device state.");
+            devices.Update([new RemovableDevice("qa", "QA", ["X:"], 0, 0)]);
+            Require(rows.Children.Count == 2, "Empty state stayed below the newly connected device.");
             behind.Show();
             behind.WindowState = WindowState.Maximized;
             dock.Owner = behind;
@@ -51,6 +56,20 @@ internal static partial class DesktopPreviewProbe
             Require(ScreenBounds(panel) == whole, "Opening a page moved the panel.");
             Console.WriteLine("PASS one glass panel turns from the overview into a page and back.");
 
+            // Windows can return the paired list well after the transition has started.
+            controls.ReadPairedDevices = async token =>
+            {
+                await Task.Delay(210, token);
+                return Enumerable.Range(1, 16).Select(i => new BluetoothDeviceStatus($"qa-{i}", $"QA {i}", false)).ToArray();
+            };
+            var again = Descendants<Button>(panel).Single(button => AutomationProperties.GetName(button) == Ui.Format("{0} · Details", Ui.Text("Bluetooth")));
+            var delayed = await Follow("delayed", () => Click(again));
+            Require(delayed[^1].Height > home.Height && delayed.Min(rect => rect.Height) >= home.Height - 1,
+                "The panel shrank to its loading row before growing to the device list.");
+
+            Require(delayed.All(rect => Math.Abs(rect.Bottom - home.Bottom) <= 1), "The delayed page left its anchor.");
+            Console.WriteLine("PASS delayed device list grows from the overview without shrinking first.");
+
             async Task<List<Rect>> Follow(string name, Action start)
             {
                 var path = new List<Rect>();
@@ -72,6 +91,7 @@ internal static partial class DesktopPreviewProbe
                         using var output = File.Create(Path.Combine(folder, $"{name}-{at:000}.png"));
                         encoder.Save(output);
                     }
+                Console.WriteLine($"{name} heights: {string.Join(" ", path.Select(rect => Math.Round(rect.Height)))}");
                 return path;
 
                 void Step(object? sender, EventArgs e)
