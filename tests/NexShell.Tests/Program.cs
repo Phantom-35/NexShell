@@ -1928,6 +1928,10 @@ static void BetaReleases()
     Equal("v0.10.0", stable?.Tag);
     Equal("https://github.com/Phantom-35/NexShell/releases/tag/v0.10.0", stable?.Page.AbsoluteUri);
     Equal("plain text", stable?.Notes);
+    var complete = new string('a', 879) + "🚀\nLetzter Abschnitt";
+    var jsonNotes = System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(new
+        { tag_name = "0.36.15", draft = false, prerelease = false, body = complete + "\u202E" });
+    Equal(complete, ReleaseInfo.Select(jsonNotes, new Version(0, 36, 14), false)?.Notes);
     var latest = System.Text.Encoding.UTF8.GetBytes("""
         {"tag_name":"0.10.1","draft":false,"prerelease":false,"body":"Latest stable"}
         """);

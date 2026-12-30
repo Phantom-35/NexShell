@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.36.15 · Updates
+
+- Die Einstellungen zeigen alle Änderungen direkt mit Überschriften und Listen. Lange Versionshinweise bleiben vollständig.
+- Version, Datum, Größe und Download stehen über den Änderungen. Der Nutzungshinweis folgt darunter.
+
 ## 0.36.14 · Island und Menüs
 
 - Die kompakte Island bereitet Navigation und Tagesansicht im Leerlauf vor, damit sie beim ersten Öffnen schneller reagiert.

@@ -97,6 +97,11 @@ internal static class Program
         if (args is ["--desktop-island-return"]) return DesktopPreviewProbe.RunIslandReturn(application);
         if (args is ["--desktop-island-pages"]) return DesktopPreviewProbe.RunIslandPages(application);
         if (args is ["--desktop-capture", var captureDirectory, ..]) return DesktopPreviewProbe.RunCapture(application, captureDirectory, args.ElementAtOrDefault(2) ?? "all");
+        if (args is ["--desktop-updates", var folder, var file])
+        {
+            VerifySettings(application, folder, System.IO.File.ReadAllText(file));
+            return 0;
+        }
         if (args is ["--desktop-settings", var destination])
         {
             VerifySettings(application, destination);
@@ -117,7 +122,7 @@ internal static class Program
         return 0;
     }
 
-    private static void VerifySettings(Application application, string? screenshots = null)
+    private static void VerifySettings(Application application, string? screenshots = null, string? releaseBody = null)
     {
         application.Resources.MergedDictionaries.Add(new ResourceDictionary
         {
@@ -150,6 +155,30 @@ internal static class Program
             Route("recovery", "Windows-Taskleiste wiederherstellen", 2, "DockTaskbar");
             Route("clipboard history", "Zwischenablageverlauf aktivieren", 7, "PrivacyClipboard");
             Route("Nach Updates", "Nach Updates suchen", 8, "GeneralUpdates");
+            if (releaseBody is not null)
+            {
+                System.IO.Directory.CreateDirectory(screenshots!);
+                var panel = (StackPanel)((ContentControl)window.FindName("ReleaseHost")).Content;
+                panel.Children.Clear();
+                var sample = new ReleaseInfo("0.36.16", new Version(0, 36, 16), false, 0, releaseBody)
+                {
+                    Published = DateTimeOffset.Now,
+                    Package = new("preview.exe", 69260142, "", new Uri("https://example.invalid")),
+                    Signature = new Uri("https://example.invalid")
+                };
+                window.BuildRelease(panel, (_, _) => Task.FromResult<ReleaseInfo?>(sample));
+                window.Show();
+                Pump(250);
+                var trigger = Controls(panel).OfType<Button>().Single(b => NameOf(b) == "Nach Updates suchen");
+                trigger.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                Pump(250);
+                Assert(Controls(panel).OfType<SoftText>().Any(t => t.IsVisible && t.Text.Contains(sample.Tag)), "Missing update");
+                Capture("updates-dark", true);
+                new Theme(application.Resources).Apply(new() { Theme = AppearanceMode.Light }, systemDark: false, "#2B7DE0");
+                window.Width = window.MinWidth;
+                Capture("updates-light", true);
+                return;
+            }
             Route("App für Start auswählen", "App für Start auswählen", 2, "DockApps");
             var startPins = (ContentControl)window.FindName("StartPinsHost");
             bool started = false;
